@@ -1,0 +1,28 @@
+[package]
+name = "vui-material3"
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+
+[lib]
+module = "vui.material3"
+path = "src/mod.cppm"
+source-root = "src"
+
+[profile.base]
+exceptions = false
+rtti = false
+
+[dependencies]
+vui = { version = "0.1.0", pub = true }
+rstd-std = { version = "0.1.5" }
+
+[dev-dependencies]
+vui-host = { version = "0.1.0" }
+vectext = { version = "0.1.0" }
+rstd-nostd = { version = "0.1.5", usage = "link" }
+
+[[example]]
+name = "showcase"
+module = "vui.material3.showcase"
+path = "examples/showcase.cppm"
+link-stdlib = false

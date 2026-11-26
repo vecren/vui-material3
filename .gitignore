@@ -1,0 +1,6 @@
+/build/
+/.lito/
+/.cache/
+/.vscode/
+/AGENTS.md
+/tests/
