@@ -55,7 +55,8 @@ auto screen(DemoState &state, Composition &composition) -> Element {
             auto mode_semantics = Button::default_semantics();
             mode_semantics.label = String::make(mode_label);
             auto apply = m3::button("Apply"_str,
-                m3::ClickAction{[&state, refresh] { ++state.apply_count; refresh(); }});
+                m3::ClickAction{[&state, refresh] { ++state.apply_count; refresh(); }},
+                {.variant = m3::ButtonVariant::Elevated});
             if (apply.is_err()) return Err(apply.unwrap_err());
             auto thumb = native(LayoutKind::Leaf)
                 .style(NodeStyleBuilder{}.width(32).height(22).radius(8).background(colors.primary).build());

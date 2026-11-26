@@ -71,6 +71,14 @@ struct ButtonSurface {
         const auto shape = Shape::rounded_rect(container, paint.style().radius);
         const auto enabled = paint.style().enabled;
         auto &canvas = paint.canvas();
+        const auto &levels = style.elevation;
+        const auto elevation = !enabled ? levels.disabled
+            : status && status->pressed ? levels.pressed
+            : status && status->hovered ? levels.hovered
+            : status && status->focused ? levels.focused
+            : levels.normal;
+        if (elevation > 0)
+            canvas.shadow(shape, {.color = style.shadow_color, .offset = {0, elevation}, .sigma = .75 * elevation});
         const auto background = enabled ? style.container : style.disabled_container;
         if (background.a > 0) canvas.fill(shape, background);
         if (enabled && status) {
@@ -138,6 +146,11 @@ auto button_style(const Theme &theme, ButtonVariant variant) -> ButtonStyle {
         result.container = result.disabled_container = transparent;
         result.content = result.focus = colors.primary;
         result.content_padding.left = result.content_padding.right = 12;
+        break;
+    case ButtonVariant::Elevated:
+        result.container = colors.surface_container_low;
+        result.content = result.focus = colors.primary;
+        result.elevation = {.normal = 1, .pressed = 1, .focused = 1, .hovered = 3};
         break;
     }
     return result;
