@@ -1,3 +1,6 @@
+module;
+#include <rstd/macro.hpp>
+
 module vui.material3;
 import :button;
 import :button_surface;
@@ -246,18 +249,16 @@ auto button_style(const Theme &theme, ButtonVariant variant) -> ButtonStyle {
 
 auto button(Element content, ClickAction clicked, ButtonOptions options, source_location source)
     -> ComposeResult<Element> {
-    auto resolved = resolve(options);
-    if (resolved.is_err()) return Err(resolved.unwrap_err());
+    const auto resolved = rstd_try(resolve(options));
     return Ok(button_surface(rstd::move(content), rstd::move(clicked),
-        resolved->style, resolved->shapes, resolved->motion, options, source));
+        resolved.style, resolved.shapes, resolved.motion, options, source));
 }
 
 auto button(ButtonContent content, ClickAction clicked, ButtonOptions options, source_location source)
     -> ComposeResult<Element> {
-    auto resolved = resolve(options);
-    if (resolved.is_err()) return Err(resolved.unwrap_err());
-    return Ok(button_surface(content(resolved->content.color), rstd::move(clicked),
-        resolved->style, resolved->shapes, resolved->motion, options, source));
+    const auto resolved = rstd_try(resolve(options));
+    return Ok(button_surface(content(resolved.content.color), rstd::move(clicked),
+        resolved.style, resolved.shapes, resolved.motion, options, source));
 }
 
 auto button(ref<str> label, ClickAction clicked, ButtonOptions options, source_location source)
@@ -267,20 +268,20 @@ auto button(ref<str> label, ClickAction clicked, ButtonOptions options, source_l
 
 auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options, source_location source)
     -> ComposeResult<Element> {
-    auto resolved = resolve(options, slots.leading.is_some(), slots.trailing.is_some());
-    if (resolved.is_err()) return Err(resolved.unwrap_err());
-    auto label = slots.content ? (*slots.content)(resolved->content) : button_label(slots.label, *resolved);
+    const auto resolved = rstd_try(resolve(options, slots.leading.is_some(), slots.trailing.is_some()));
+    auto label = slots.content ? (*slots.content)(resolved.content) : button_label(slots.label, resolved);
     auto &first = options.right_to_left ? slots.trailing : slots.leading;
     auto &last = options.right_to_left ? slots.leading : slots.trailing;
     Vec<Element> content;
-    if (first) content.push(icon(*first, resolved->content)
+    if (first) content.push(icon(*first, resolved.content)
         .key(compose::Key{options.right_to_left ? "trailing"_str : "leading"_str}));
     content.push(rstd::move(label).key(compose::Key{"label"_str}));
-    if (last) content.push(icon(*last, resolved->content)
+    if (last) content.push(icon(*last, resolved.content)
         .key(compose::Key{options.right_to_left ? "leading"_str : "trailing"_str}));
-    auto arranged = row(rstd::move(content)).style(NodeStyleBuilder{}.gap(resolved->content.icon_spacing)
+    auto arranged = row(rstd::move(content)).style(NodeStyleBuilder{}.gap(resolved.content.icon_spacing)
         .vertical(Alignment::Center).horizontal(Alignment::Center).hit_self(false).build());
-    auto result = button_surface(rstd::move(arranged), rstd::move(clicked), resolved->style, resolved->shapes, resolved->motion, options, source);
+    auto result = button_surface(rstd::move(arranged), rstd::move(clicked),
+        resolved.style, resolved.shapes, resolved.motion, options, source);
     auto semantics = Button::default_semantics();
     semantics.label = String::make(slots.label);
     return Ok(with_semantics(rstd::move(result), rstd::move(semantics)));

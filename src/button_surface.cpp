@@ -1,3 +1,6 @@
+module;
+#include <rstd/macro.hpp>
+
 module vui.material3;
 import :button_surface;
 import :button;
@@ -259,13 +262,11 @@ struct ButtonSurfaceState {
     }
     auto link() -> ComposeResult<empty> {
         if (config.source) {
-            auto subscription = config.source->subscribe(session->document(),
+            observed = rstd_try(config.source->subscribe(session->document(),
                 [receiver = receiver](UiDocument &document, const ButtonInteraction &event) {
                     auto self = receiver.upgrade();
                     if (self && &document == &self->get()->session->document()) self->get()->receive(event);
-                });
-            if (subscription.is_err()) return Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit)));
-            observed = subscription.unwrap();
+                }), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
         }
         return Ok(empty{});
     }
@@ -283,10 +284,7 @@ struct ButtonSurfaceState {
             config.right_to_left == options.right_to_left) return Ok(empty{});
         if (changed || disabling) unlink();
         config = options.copy();
-        if ((changed || enabling) && config.enabled) {
-            auto linked = link();
-            if (linked.is_err()) return linked;
-        }
+        if ((changed || enabling) && config.enabled) rstd_try(link());
         if (!config.indication.press) ripples.clear();
         retarget(disabling || enabling || changed);
         return Ok(empty{});
@@ -309,14 +307,13 @@ struct ButtonSurfaceState {
         auto inset = [](Option<Scalar> limit, Scalar amount) -> Option<Scalar> {
             return limit ? Some(max(Scalar{}, *limit - amount)) : None();
         };
-        auto content = context.measure_content({
+        const auto content = rstd_try(context.measure_content({
             inset(constraints.max_width, horizontal), inset(constraints.max_height, vertical),
-        });
-        if (content.is_err()) return Err(content.unwrap_err());
+        }));
         const auto width = max(max(style.minimum_width, style.minimum_interactive_size),
-            max(constraints.min_width, content->width + horizontal));
+            max(constraints.min_width, content.width + horizontal));
         const auto height = max(max(style.container_height, style.minimum_interactive_size),
-            max(constraints.min_height, content->height + vertical));
+            max(constraints.min_height, content.height + vertical));
         return Ok(Size{min(width, constraints.max_width.unwrap_or(width)),
             min(height, constraints.max_height.unwrap_or(height))});
     }
@@ -370,7 +367,7 @@ struct ButtonSurfaceState {
             for (const auto &ripple : ripples) ripple.draw(canvas, container, style.content, time);
         }
         canvas.restore();
-        if (painted.is_err()) return painted;
+        rstd_try(rstd::move(painted));
         auto border = style.outline;
         if (!config.enabled)
             border = style.disabled_outline ? *style.disabled_outline : opacity(border, .10f);
@@ -425,18 +422,15 @@ struct ButtonSurface {
         state.session = &context.session();
         state.target = context.target();
         state.receiver = receiver;
-        auto listening = Button::on_interaction(context.document(), context.target(),
+        state.input = rstd_try(Button::on_interaction(context.document(), context.target(),
             [receiver](UiDocument &document, const ButtonInteraction &event) {
                 if (auto self = receiver.upgrade()) self->get()->relay(document, event);
-            });
-        if (listening.is_err()) return Err(ComposeError(ComposeStage::Effect, listening.unwrap_err().ui));
-        state.input = listening.unwrap();
+            }), Err(ComposeError(ComposeStage::Effect, _e.ui)));
         if (state.config.enabled) {
-            auto linked = state.link();
-            if (linked.is_err()) {
+            rstd_try(state.link(), [&state](ComposeError error) {
                 state.input.disconnect();
-                return Err(linked.unwrap_err());
-            }
+                return Err(rstd::move(error));
+            });
         }
         state.retarget(true);
         return Ok(EffectLease([receiver] {

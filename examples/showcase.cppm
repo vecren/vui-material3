@@ -1,3 +1,6 @@
+module;
+#include <rstd/macro.hpp>
+
 export module vui.material3.showcase;
 import vui.material3;
 import vui.host;
@@ -35,7 +38,7 @@ struct Panel {};
 auto screen(DemoState &state, Composition &composition) -> Element {
     return m3::with_theme(state.dark ? m3::dark_theme() : m3::light_theme(),
         component<Panel>(compose::Key{"settings"_str}, [&](CompositionContext &) -> ComposeResult<Element> {
-            auto theme = m3::current_theme().unwrap();
+            auto theme = rstd_try(m3::current_theme());
             const auto &colors = theme.colors;
             const auto refresh = [&state, &composition] {
                 composition.set_content(screen(state, composition)).unwrap();
@@ -48,34 +51,30 @@ auto screen(DemoState &state, Composition &composition) -> Element {
                     .background(preview.colors.primary).vertical(Alignment::Center).build());
             auto mode_content = row({move(swatch), text(mode_label, 14, colors.primary, true)})
                 .gap(8).style(NodeStyleBuilder{}.hit_test_visible(false).vertical(Alignment::Center).build());
-            auto mode = m3::button(move(mode_content),
+            auto mode = rstd_try(m3::button(move(mode_content),
                 m3::ClickAction{[&state, refresh] { state.dark = !state.dark; refresh(); }},
-                {.variant = m3::ButtonVariant::Outlined});
-            if (mode.is_err()) return Err(mode.unwrap_err());
+                {.variant = m3::ButtonVariant::Outlined}));
             auto mode_semantics = Button::default_semantics();
             mode_semantics.label = String::make(mode_label);
-            auto apply = m3::button("Apply"_str,
+            auto apply = rstd_try(m3::button("Apply"_str,
                 m3::ClickAction{[&state, refresh] { ++state.apply_count; refresh(); }},
-                {.variant = m3::ButtonVariant::Elevated});
-            if (apply.is_err()) return Err(apply.unwrap_err());
+                {.variant = m3::ButtonVariant::Elevated}));
             auto thumb = native(LayoutKind::Leaf)
                 .style(NodeStyleBuilder{}.width(32).height(22).radius(8).background(colors.primary).build());
-            auto brightness = m3::slider("Brightness"_str, state.brightness,
+            auto brightness = rstd_try(m3::slider("Brightness"_str, state.brightness,
                 m3::ValueAction{[&state](Scalar value) { state.brightness = value; }},
-                {.input = {.step = .05}});
-            if (brightness.is_err()) return Err(brightness.unwrap_err());
-            auto warmth = m3::slider("Warmth"_str, state.warmth,
+                {.input = {.step = .05}}));
+            auto warmth = rstd_try(m3::slider("Warmth"_str, state.warmth,
                 m3::ValueAction{[&state](Scalar value) { state.warmth = value; }},
-                {.slots = {.thumb = Some(move(thumb))}});
-            if (warmth.is_err()) return Err(warmth.unwrap_err());
+                {.slots = {.thumb = Some(move(thumb))}}));
 
             return Ok(column({
                 text("Color and light"_str, 36, colors.on_surface, true),
                 column({
-                    text("Brightness"_str, 16, colors.on_surface, true), brightness.unwrap(),
-                    text("Warmth"_str, 16, colors.on_surface, true), warmth.unwrap(),
+                    text("Brightness"_str, 16, colors.on_surface, true), move(brightness),
+                    text("Warmth"_str, 16, colors.on_surface, true), move(warmth),
                 }).gap(6),
-                row({apply.unwrap(), with_semantics(mode.unwrap(), move(mode_semantics))}).gap(12),
+                row({move(apply), with_semantics(move(mode), move(mode_semantics))}).gap(12),
                 text(count.as_str(), 14, colors.on_surface),
             }).style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch)
                 .padding(36).gap(26).background(colors.surface).build()));

@@ -1,3 +1,6 @@
+module;
+#include <rstd/macro.hpp>
+
 module vui.material3;
 import :slider;
 import :theme;
@@ -31,8 +34,7 @@ struct TrackPaint {
         return {};
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
-        auto drawn = context.draw_content();
-        if (drawn.is_err()) return drawn;
+        rstd_try(context.draw_content());
         auto id = slider.id();
         const auto status = document && id.is_ok()
             ? Slider::status(*document, id.unwrap()).unwrap_or(SliderStatus{}) : SliderStatus{};
@@ -90,8 +92,7 @@ struct SliderFocus {
         return {};
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
-        auto drawn = context.draw_content();
-        if (drawn.is_err()) return drawn;
+        rstd_try(context.draw_content());
         auto &paint = context.paint();
         if (session && session->input().focused() == Some(paint.id())) {
             const auto size = paint.size();
@@ -113,9 +114,8 @@ auto slider_style(const Theme &theme) -> SliderStyle {
 
 auto slider(ref<str> label, Scalar value, ValueAction changed, SliderOptions options, source_location source)
     -> ComposeResult<Element> {
-    auto theme = current_theme();
-    if (theme.is_err()) return Err(theme.unwrap_err());
-    auto style = options.style.unwrap_or(slider_style(theme.unwrap()));
+    const auto theme = rstd_try(current_theme());
+    auto style = options.style.unwrap_or(slider_style(theme));
     auto reference = options.reference.unwrap_or(NodeRef{});
     const auto vertical = options.input.axis == SliderAxis::Vertical;
     auto track = options.slots.track ? options.slots.track.unwrap() : native(LayoutKind::Leaf)

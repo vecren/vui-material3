@@ -1,3 +1,6 @@
+module;
+#include <rstd/macro.hpp>
+
 module vui.material3;
 import :theme;
 
@@ -23,9 +26,8 @@ auto expressive_theme() -> Theme {
 }
 
 auto current_theme() -> ComposeResult<Theme> {
-    auto theme = read(local_theme);
-    if (theme.is_err()) return Err(theme.unwrap_err());
-    return Ok(Theme(theme->value().value));
+    auto theme = rstd_try(read(local_theme));
+    return Ok(Theme(theme.value().value));
 }
 
 auto with_theme(Theme theme, Element content) -> Element {
