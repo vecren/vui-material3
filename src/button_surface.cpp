@@ -321,15 +321,20 @@ struct ButtonSurfaceState {
         const auto &style = config.style;
         const auto &padding = style.content_padding;
         const auto desired = context.desired_content();
+        const auto horizontal = padding.left + padding.right;
+        const auto vertical = padding.top + padding.bottom;
         auto visible = [target = style.minimum_interactive_size](Scalar allocated, Scalar natural) {
             return allocated > target ? allocated : min(allocated, natural);
         };
-        const auto width = visible(size.width, max(style.minimum_width, desired.width + padding.left + padding.right));
-        const auto height = visible(size.height, max(style.container_height, desired.height + padding.top + padding.bottom));
+        const auto width = visible(size.width, max(style.minimum_width, desired.width + horizontal));
+        const auto height = visible(size.height, max(style.container_height, desired.height + vertical));
+        auto content_extent = [](Scalar extent, Scalar inset, Scalar measured) {
+            // Subtracting padding from an exact fit can round below the measured extent.
+            return extent == measured + inset ? measured : max(Scalar{}, extent - inset);
+        };
         container = {(size.width - width) / 2, (size.height - height) / 2, width, height};
         const Rect slot{container.x + min(padding.left, width), container.y + min(padding.top, height),
-            max(Scalar{}, width - padding.left - padding.right),
-            max(Scalar{}, height - padding.top - padding.bottom)};
+            content_extent(width, horizontal, desired.width), content_extent(height, vertical, desired.height)};
         return context.place_content({slot, {slot.width, slot.height}, {}});
     }
     auto outline() const -> Shape {

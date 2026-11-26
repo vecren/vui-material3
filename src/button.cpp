@@ -67,7 +67,6 @@ struct ResolvedButton {
     ButtonShapes shapes;
     ButtonContentScope content;
     MotionScheme motion;
-    Scalar line_height;
 };
 
 auto resolve(const ButtonOptions &options, bool leading = false, bool trailing = false)
@@ -110,14 +109,13 @@ auto resolve(const ButtonOptions &options, bool leading = false, bool trailing =
     if (options.right_to_left) text_style.direction = TextDirection::RightToLeft;
     const auto color = options.enabled ? style.content : style.disabled_content;
     const auto icon_size = options.size || options.shapes ? metrics.icon_size : BaselineButtonTokens::IconSize;
-    return Ok(ResolvedButton{style, shapes, {color, text_style, icon_size, metrics.icon_spacing}, active_theme.motion,
-        options.label_format ? 0 : metrics.typography.line_height});
+    return Ok(ResolvedButton{style, shapes, {color, text_style, icon_size, metrics.icon_spacing}, active_theme.motion});
 }
 
 auto button_label(ref<str> label, const ResolvedButton &button) -> Element {
     return text(label).format(button.content.text_style).color(button.content.color)
-        .style(NodeStyleBuilder{}.min_height(button.line_height).horizontal(Alignment::Center)
-            .vertical(Alignment::Center).hit_test_visible(false).build());
+        .style(NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center)
+            .hit_test_visible(false).build());
 }
 
 auto icon(const ButtonSlot &slot, const ButtonContentScope &scope) -> Element {

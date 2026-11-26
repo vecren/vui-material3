@@ -68,7 +68,8 @@ auto FontFamilyName::name() const -> ref<str> {
 }
 
 auto TypographyStyle::format() const -> TextFormat {
-    return TextFormatBuilder{}.family(family.name()).size(size).character_spacing(tracking).bold(weight >= 500).build();
+    return TextFormatBuilder{}.family(family.name()).size(size).line_height(line_height)
+        .line_height_alignment(TextLineHeightAlignment::Center).character_spacing(tracking).bold(weight >= 500).build();
 }
 
 Typography::Typography() {
