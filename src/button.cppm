@@ -10,20 +10,7 @@ export namespace vui::material3 {
 enum class ButtonVariant { Filled, Outlined, FilledTonal, Text, Elevated };
 enum class ButtonSize { ExtraSmall, Small, Medium, Large, ExtraLarge };
 
-struct ButtonShape {
-    ShapeKind kind{ShapeKind::RoundedRectangle};
-    CornerRadii radii;
-    bool full_round{true};
-
-    static constexpr auto rounded(CornerRadii corners) -> ButtonShape {
-        return {ShapeKind::RoundedRectangle, corners, false};
-    }
-    static constexpr auto rounded(Scalar radius) -> ButtonShape {
-        return rounded({radius, radius, radius, radius});
-    }
-    auto resolve(Rect bounds) const -> Shape;
-    friend auto operator==(const ButtonShape &, const ButtonShape &) -> bool = default;
-};
+using ButtonShape = ShapeSpec;
 
 struct ButtonShapes {
     ButtonShape normal;
@@ -31,11 +18,7 @@ struct ButtonShapes {
     friend auto operator==(const ButtonShapes &, const ButtonShapes &) -> bool = default;
 };
 
-struct ButtonTypography {
-    Scalar size{14}, line_height{20}, tracking{.1};
-    unsigned weight{500};
-    auto format() const -> TextFormat;
-};
+using ButtonTypography = TypographyStyle;
 
 struct ButtonMetrics {
     Scalar height, icon_size, icon_spacing, outline_width;
@@ -47,9 +30,14 @@ struct ButtonMetrics {
 
 auto button_metrics(ButtonSize size, bool leading_icon = false, bool trailing_icon = false,
                     bool precision_pointer = false) -> ButtonMetrics;
+auto button_metrics(const Theme &theme, ButtonSize size, bool leading_icon = false, bool trailing_icon = false,
+                    bool precision_pointer = false) -> ButtonMetrics;
 auto button_metrics_for(Scalar height, bool leading_icon = false, bool trailing_icon = false,
                         bool precision_pointer = false) -> ButtonMetrics;
+auto button_metrics_for(const Theme &theme, Scalar height, bool leading_icon = false, bool trailing_icon = false,
+                        bool precision_pointer = false) -> ButtonMetrics;
 auto button_shapes_for(Scalar height, bool precision_pointer = false) -> ButtonShapes;
+auto button_shapes_for(const Theme &theme, Scalar height, bool precision_pointer = false) -> ButtonShapes;
 
 struct ButtonElevation {
     Scalar normal{}, pressed{}, focused{}, hovered{}, disabled{};

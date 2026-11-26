@@ -11,6 +11,7 @@ export namespace vui::material3 {
 struct SliderStyle {
     Color active, inactive, thumb, focus;
     Scalar length{200}, thickness{8}, thumb_size{20};
+    ShapeSpec active_shape, inactive_shape, thumb_shape;
 
     friend auto operator==(const SliderStyle &, const SliderStyle &) -> bool = default;
 };

@@ -1,6 +1,7 @@
 module vui.material3;
 import :button_surface;
 import :button;
+import vui.material3.tokens.foundation;
 
 using namespace rstd::prelude;
 using namespace rstd::literals;
@@ -10,6 +11,10 @@ using rstd::cmp::min;
 using rstd::rc::Weak;
 
 namespace vui::material3 {
+using tokens::MotionTokens::EasingLegacyCubicBezier;
+using tokens::StateLayerTokens::FocusOpacity;
+using tokens::StateLayerTokens::HoverOpacity;
+using tokens::StateLayerTokens::PressedOpacity;
 namespace {
 constexpr Serial ms = 1'000'000;
 constexpr Serial ripple_grow = 225 * ms;
@@ -24,19 +29,7 @@ auto mix_value(Scalar from, Scalar to, Scalar fraction) -> Scalar {
     return from + (to - from) * fraction;
 }
 
-auto ease(Scalar x, Scalar second_control) -> Scalar {
-    if (x <= 0 || x >= 1) return x;
-    Scalar lo{}, hi{1};
-    for (unsigned i{}; i < 16; ++i) {
-        auto t = (lo + hi) / 2;
-        auto u = 1 - t;
-        auto progress = 3 * u * u * t * .4 + 3 * u * t * t * second_control + t * t * t;
-        if (progress < x) lo = t;
-        else hi = t;
-    }
-    auto t = (lo + hi) / 2;
-    return t * t * (3 - 2 * t);
-}
+constexpr CubicBezier outgoing_elevation_easing{.4, 0, .6, 1};
 
 auto opacity(Color color, float amount) -> Color {
     return color.modulate({amount, amount, amount, amount});
@@ -55,7 +48,8 @@ struct Tween {
         if (!running(now)) return target;
         auto progress = fraction(now, since, duration);
         if (interpolation != Interpolation::Linear)
-            progress = ease(progress, interpolation == Interpolation::Incoming ? 0 : .6);
+            progress = (interpolation == Interpolation::Incoming ? EasingLegacyCubicBezier : outgoing_elevation_easing)
+                .sample(progress);
         return mix_value(from, target, progress);
     }
     void set(Scalar value, Serial now, Serial time, Interpolation curve = Interpolation::Linear) {
@@ -78,10 +72,12 @@ struct SpringTransition {
     auto running(Serial time) const -> bool { return !spring.settled(sample(time)); }
     auto value(Serial time) const -> Scalar { return min(Scalar(1), max(Scalar(0), sample(time).value)); }
 
-    void set(Scalar target, Serial time, Scalar stiffness, Scalar damping_ratio, bool snap) {
-        if (spring.target == target && !snap) return;
-        spring = {snap ? ScalarMotion{target} : sample(time), target, stiffness,
-                  2 * damping_ratio * __builtin_sqrt(stiffness)};
+    void set(Scalar target, Serial time, SpringSpec spec, bool snap) {
+        auto next = spec.make({}, target);
+        if (spring.target == target && !snap && spring.stiffness == next.stiffness &&
+            spring.damping == next.damping) return;
+        next.initial = snap ? ScalarMotion{target} : sample(time);
+        spring = next;
         since = time;
     }
 };
@@ -140,21 +136,22 @@ struct Ripple {
         const auto p = origin ? *origin : center;
         const Point at{mix_value(p.x, center.x, grow), mix_value(p.y, center.y, grow)};
         const auto radius = mix_value(.3 * max(box.width, box.height),
-            __builtin_hypot(box.width, box.height) / 2 + 10, ease(grow, 0));
-        canvas.fill(Shape::circle(at, radius), opacity(color, float(.10 * alpha)));
+            __builtin_hypot(box.width, box.height) / 2 + 10, EasingLegacyCubicBezier.sample(grow));
+        canvas.fill(Shape::circle(at, radius), opacity(color, float(PressedOpacity * alpha)));
     }
 };
 
 struct SurfaceOptions {
     ButtonStyle style;
     ButtonShapes shapes;
+    MotionScheme motion;
     Option<ButtonInteractionSource> source;
     ButtonIndication indication;
-    bool enabled;
+    bool enabled, right_to_left;
 
     auto copy() const -> SurfaceOptions {
-        return {style, shapes, source ? Some(ButtonInteractionSource(*source)) : None<ButtonInteractionSource>(),
-                indication, enabled};
+        return {style, shapes, motion, source ? Some(ButtonInteractionSource(*source)) : None<ButtonInteractionSource>(),
+                indication, enabled, right_to_left};
     }
 };
 
@@ -211,19 +208,20 @@ struct ButtonSurfaceState {
             pressed |= type == Kind::Press;
             focused |= type == Kind::Focus;
             if (!found_layer && type == Kind::HoverEnter && config.indication.hover) {
-                alpha = .08;
+                alpha = HoverOpacity;
                 found_layer = true;
             }
             if (!found_layer && type == Kind::Focus && config.indication.focus == ButtonFocusIndication::StateLayer) {
-                alpha = .10;
+                alpha = FocusOpacity;
                 found_layer = true;
             }
         }
-        layer.set(config.enabled ? alpha : 0, time, snap ? 0 : (alpha == .10 ? 45 : 15) * ms);
-        shape.set(config.enabled && pressed ? 1 : 0, time, 1600, 1,
+        layer.set(config.enabled ? alpha : 0, time, snap ? 0 : (alpha == FocusOpacity ? 45 : 15) * ms);
+        shape.set(config.enabled && pressed ? 1 : 0, time, config.motion.default_effects,
             snap || !rounded() || config.shapes.normal == config.shapes.pressed);
         auto show_ring = config.enabled && config.indication.focus == ButtonFocusIndication::InsetRing;
-        focus_ring.set(show_ring && focused ? 1 : 0, time, focused ? 1400 : 3800, focused ? .9 : 1,
+        focus_ring.set(show_ring && focused ? 1 : 0, time,
+            focused ? config.motion.fast_spatial : config.motion.fast_effects,
             snap || !show_ring);
         repaint();
         wake();
@@ -280,8 +278,9 @@ struct ButtonSurfaceState {
             (config.source && options.source && !config.source->same_instance(*options.source));
         const auto enabling = !config.enabled && options.enabled;
         const auto disabling = config.enabled && !options.enabled;
-        if (!changed && !enabling && !disabling && config.style == options.style &&
-            config.shapes == options.shapes && config.indication == options.indication) return Ok(empty{});
+        if (!changed && !enabling && !disabling && config.style == options.style && config.shapes == options.shapes &&
+            config.motion == options.motion && config.indication == options.indication &&
+            config.right_to_left == options.right_to_left) return Ok(empty{});
         if (changed || disabling) unlink();
         config = options.copy();
         if ((changed || enabling) && config.enabled) {
@@ -338,10 +337,11 @@ struct ButtonSurfaceState {
     }
     auto outline() const -> Shape {
         const auto &shapes = config.shapes;
-        if (shapes.normal == shapes.pressed) return shapes.normal.resolve(container);
-        if (!rounded()) return (shape.spring.target > 0 ? shapes.pressed : shapes.normal).resolve(container);
-        const auto from = shapes.normal.resolve(container).radii;
-        const auto to = shapes.pressed.resolve(container).radii;
+        if (shapes.normal == shapes.pressed) return shapes.normal.resolve(container, config.right_to_left);
+        if (!rounded()) return (shape.spring.target > 0 ? shapes.pressed : shapes.normal)
+            .resolve(container, config.right_to_left);
+        const auto from = shapes.normal.resolve(container, config.right_to_left).radii;
+        const auto to = shapes.pressed.resolve(container, config.right_to_left).radii;
         const auto t = shape.value(time);
         return Shape::rounded_rect(container, {
             mix_value(from.top_left, to.top_left, t), mix_value(from.top_right, to.top_right, t),
@@ -457,7 +457,7 @@ auto ButtonInteractionSource::emit(UiDocument &document, const ButtonInteraction
     return events.get()->emit(document, interaction);
 }
 
-auto button_surface(Element content, ClickAction clicked, ButtonStyle style, ButtonShapes shapes,
+auto button_surface(Element content, ClickAction clicked, ButtonStyle style, ButtonShapes shapes, MotionScheme motion,
                     const ButtonOptions &options, source_location source) -> Element {
     auto interactions = options.interaction_source ? Some(ButtonInteractionSource(*options.interaction_source))
                                                     : None<ButtonInteractionSource>();
@@ -466,6 +466,7 @@ auto button_surface(Element content, ClickAction clicked, ButtonStyle style, But
     return pressable(rstd::move(centered), rstd::move(clicked), {}, source)
         .style(NodeStyleBuilder{}.enabled(options.enabled).build())
         .behavior(compose::Key{"material3-button-surface"_str},
-            ButtonSurface{{style, shapes, rstd::move(interactions), options.indication, options.enabled}});
+            ButtonSurface{{style, shapes, motion, rstd::move(interactions), options.indication,
+                           options.enabled, options.right_to_left}});
 }
 } // namespace vui::material3

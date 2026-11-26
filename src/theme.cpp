@@ -18,6 +18,10 @@ auto dark_theme() -> Theme {
     return {dark_color_scheme()};
 }
 
+auto expressive_theme() -> Theme {
+    return {.colors = expressive_light_color_scheme(), .motion = MotionScheme::expressive()};
+}
+
 auto current_theme() -> ComposeResult<Theme> {
     auto theme = read(local_theme);
     if (theme.is_err()) return Err(theme.unwrap_err());

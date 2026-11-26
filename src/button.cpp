@@ -2,6 +2,8 @@ module vui.material3;
 import :button;
 import :button_surface;
 import :theme;
+import vui.material3.tokens.button;
+import vui.material3.tokens.foundation;
 
 using namespace rstd::prelude;
 using namespace rstd::literals;
@@ -9,17 +11,39 @@ using namespace vui::compose;
 using rstd::swap;
 
 namespace vui::material3 {
+using namespace tokens;
 namespace {
 struct SizeTokens {
-    Scalar height, padding, vertical, icon, spacing, outline, square, pressed;
-    ButtonTypography typography;
+    Scalar height, leading, trailing, vertical, icon, spacing, outline;
+    ShapeRole normal, square, pressed;
+    TypographyRole typography;
 };
 constexpr SizeTokens sizes[]{
-    {32, 12, 6, 20, 4, 1, 12, 8, {14, 20, .1, 500}},
-    {40, 16, 10, 20, 8, 1, 12, 8, {14, 20, .1, 500}},
-    {56, 24, 16, 24, 8, 1, 16, 12, {16, 24, .15, 500}},
-    {96, 48, 32, 32, 12, 2, 28, 16, {24, 32, 0, 400}},
-    {136, 64, 48, 40, 16, 3, 28, 16, {32, 40, 0, 400}},
+    [] {
+        using namespace ButtonXSmallTokens;
+        return SizeTokens{ContainerHeight, LeadingSpace, TrailingSpace, 6, IconSize,
+            IconLabelSpace, OutlinedOutlineWidth, ContainerShapeRound, ContainerShapeSquare, PressedContainerShape, LabelText};
+    }(),
+    [] {
+        using namespace ButtonSmallTokens;
+        return SizeTokens{ContainerHeight, LeadingSpace, TrailingSpace, 10, IconSize,
+            IconLabelSpace, OutlinedOutlineWidth, ContainerShapeRound, ContainerShapeSquare, PressedContainerShape, LabelText};
+    }(),
+    [] {
+        using namespace ButtonMediumTokens;
+        return SizeTokens{ContainerHeight, LeadingSpace, TrailingSpace, 16, IconSize,
+            IconLabelSpace, OutlinedOutlineWidth, ContainerShapeRound, ContainerShapeSquare, PressedContainerShape, LabelText};
+    }(),
+    [] {
+        using namespace ButtonLargeTokens;
+        return SizeTokens{ContainerHeight, LeadingSpace, TrailingSpace, 32, IconSize,
+            IconLabelSpace, OutlinedOutlineWidth, ContainerShapeRound, ContainerShapeSquare, PressedContainerShape, LabelText};
+    }(),
+    [] {
+        using namespace ButtonXLargeTokens;
+        return SizeTokens{ContainerHeight, LeadingSpace, TrailingSpace, 48, IconSize,
+            IconLabelSpace, OutlinedOutlineWidth, ContainerShapeRound, ContainerShapeSquare, PressedContainerShape, LabelText};
+    }(),
 };
 
 constexpr Color transparent{0, 0, 0, 0};
@@ -30,10 +54,16 @@ auto with_alpha(Color color, float alpha) -> Color {
         color.b / color.a * alpha, alpha};
 }
 
+auto default_button_theme() -> const Theme & {
+    static const auto theme = light_theme();
+    return theme;
+}
+
 struct ResolvedButton {
     ButtonStyle style;
     ButtonShapes shapes;
     ButtonContentScope content;
+    MotionScheme motion;
     Scalar line_height;
 };
 
@@ -42,37 +72,42 @@ auto resolve(const ButtonOptions &options, bool leading = false, bool trailing =
     const auto size = options.size ? *options.size : ButtonSize::Small;
     if (unsigned(size) > unsigned(ButtonSize::ExtraLarge))
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    const auto metrics = button_metrics(size, leading, trailing, options.precision_pointer);
+    auto theme = current_theme();
+    const auto has_theme = theme.is_ok();
+    if (!has_theme) {
+        auto error = theme.unwrap_err();
+        if (!options.style || error.stage != ComposeStage::Evaluation) return Err(rstd::move(error));
+    }
+    const auto &active_theme = has_theme ? *theme : default_button_theme();
+    const auto metrics = button_metrics(active_theme, size, leading, trailing, options.precision_pointer);
     ButtonStyle style;
-    bool default_style = options.style.is_none();
+    const bool default_style = options.style.is_none();
     if (default_style) {
-        auto theme = current_theme();
-        if (theme.is_err()) return Err(theme.unwrap_err());
-        style = button_style(*theme, options.variant);
+        style = button_style(active_theme, options.variant);
         style.container_height = metrics.height;
         if (options.size || options.shapes) {
             style.content_padding = metrics.padding;
             style.outline_width = metrics.outline_width;
         } else if (options.variant == ButtonVariant::Text) {
-            if (leading) style.content_padding.right = 16;
-            if (trailing) style.content_padding.left = 16;
+            if (leading) style.content_padding.right = MeasurementTokens::Space200;
+            if (trailing) style.content_padding.left = MeasurementTokens::Space200;
         } else {
-            if (leading) style.content_padding.left = 16;
-            if (trailing) style.content_padding.right = 16;
+            if (leading) style.content_padding.left = MeasurementTokens::Space200;
+            if (trailing) style.content_padding.right = MeasurementTokens::Space200;
         }
     } else {
         style = *options.style;
     }
     if (options.right_to_left) swap(style.content_padding.left, style.content_padding.right);
 
-    const auto normal = default_style && style.radius == Theme{}.button_radius
-        ? ButtonShape{} : ButtonShape::rounded(style.radius);
+    const auto normal = default_style && style.radius == ButtonStyle{}.radius
+        ? metrics.shapes.normal : ButtonShape::rounded(style.radius);
     auto shapes = options.shapes ? *options.shapes : ButtonShapes{normal, normal};
     auto text_style = options.label_format ? *options.label_format : metrics.typography.format();
     if (options.right_to_left) text_style.direction = TextDirection::RightToLeft;
     const auto color = options.enabled ? style.content : style.disabled_content;
-    const auto icon_size = options.size || options.shapes ? metrics.icon_size : Scalar(18);
-    return Ok(ResolvedButton{style, shapes, {color, text_style, icon_size, metrics.icon_spacing},
+    const auto icon_size = options.size || options.shapes ? metrics.icon_size : BaselineButtonTokens::IconSize;
+    return Ok(ResolvedButton{style, shapes, {color, text_style, icon_size, metrics.icon_spacing}, active_theme.motion,
         options.label_format ? 0 : metrics.typography.line_height});
 }
 
@@ -89,97 +124,124 @@ auto icon(const ButtonSlot &slot, const ButtonContentScope &scope) -> Element {
 }
 } // namespace
 
-auto ButtonShape::resolve(Rect bounds) const -> Shape {
-    if (kind == ShapeKind::RoundedRectangle && full_round) return Shape::capsule(bounds);
-    return Shape{bounds, kind == ShapeKind::RoundedRectangle ? radii : CornerRadii{}, kind}.normalized();
-}
-
-auto ButtonTypography::format() const -> TextFormat {
-    return TextFormatBuilder{}.size(size).character_spacing(tracking).bold(weight >= 500).build();
-}
-
-auto button_metrics(ButtonSize size, bool leading_icon, bool trailing_icon, bool precision_pointer)
-    -> ButtonMetrics {
+auto button_metrics(const Theme &theme, ButtonSize size, bool leading_icon, bool trailing_icon,
+                    bool precision_pointer) -> ButtonMetrics {
     const auto index = unsigned(size);
-    auto token = sizes[index < 5 ? index : unsigned(ButtonSize::Small)];
-    auto leading = token.padding, trailing = token.padding;
+    auto token = sizes[index < unsigned(ButtonSize::ExtraLarge) + 1 ? index : unsigned(ButtonSize::Small)];
+    auto leading = token.leading, trailing = token.trailing;
     if (size == ButtonSize::Small && precision_pointer) {
         token.height = 36;
         token.vertical = 8;
-        if (leading_icon) leading = 12;
-        if (trailing_icon) trailing = 12;
+        if (leading_icon) leading = MeasurementTokens::Space150;
+        if (trailing_icon) trailing = MeasurementTokens::Space150;
     }
     return {token.height, token.icon, token.spacing, token.outline, {leading, token.vertical, trailing, token.vertical},
-            token.typography, ButtonShape::rounded(token.square), {{}, ButtonShape::rounded(token.pressed)}};
+            theme.typography.get(token.typography), theme.shapes.get(token.square),
+            {theme.shapes.get(token.normal), theme.shapes.get(token.pressed)}};
 }
 
-auto button_metrics_for(Scalar height, bool leading_icon, bool trailing_icon, bool precision_pointer)
+auto button_metrics(ButtonSize size, bool leading_icon, bool trailing_icon, bool precision_pointer) -> ButtonMetrics {
+    return button_metrics(default_button_theme(), size, leading_icon, trailing_icon, precision_pointer);
+}
+
+auto button_metrics_for(const Theme &theme, Scalar height, bool leading_icon, bool trailing_icon, bool precision_pointer)
     -> ButtonMetrics {
     auto size = ButtonSize::ExtraSmall;
     for (unsigned i = 1; i < 5; ++i) {
         const auto candidate = ButtonSize(i);
-        if (height < button_metrics(candidate, false, false, precision_pointer).height) break;
+        if (height < button_metrics(theme, candidate, false, false, precision_pointer).height) break;
         size = candidate;
     }
-    return button_metrics(size, leading_icon, trailing_icon, precision_pointer);
+    return button_metrics(theme, size, leading_icon, trailing_icon, precision_pointer);
+}
+
+auto button_metrics_for(Scalar height, bool leading_icon, bool trailing_icon, bool precision_pointer)
+    -> ButtonMetrics {
+    return button_metrics_for(default_button_theme(), height, leading_icon, trailing_icon, precision_pointer);
+}
+
+auto button_shapes_for(const Theme &theme, Scalar height, bool precision_pointer) -> ButtonShapes {
+    for (unsigned i = 0; i < 4; ++i) {
+        auto current = button_metrics(theme, ButtonSize(i), false, false, precision_pointer);
+        auto next = button_metrics(theme, ButtonSize(i + 1), false, false, precision_pointer);
+        if (height <= (current.height + next.height) / 2) return current.shapes;
+    }
+    return button_metrics(theme, ButtonSize::ExtraLarge).shapes;
 }
 
 auto button_shapes_for(Scalar height, bool precision_pointer) -> ButtonShapes {
-    for (unsigned i = 0; i < 4; ++i) {
-        auto current = button_metrics(ButtonSize(i), false, false, precision_pointer);
-        auto next = button_metrics(ButtonSize(i + 1), false, false, precision_pointer);
-        if (height <= (current.height + next.height) / 2) return current.shapes;
-    }
-    return button_metrics(ButtonSize::ExtraLarge).shapes;
+    return button_shapes_for(default_button_theme(), height, precision_pointer);
 }
 
 auto outlined_button_border(const Theme &theme, bool enabled, ButtonSize size) -> ButtonBorder {
-    const auto color = theme.colors.outline_variant;
-    return {enabled ? color : with_alpha(color, .10f), button_metrics(size).outline_width};
+    using namespace OutlinedButtonTokens;
+    const auto color = enabled ? theme.colors.get(OutlineColor)
+                               : with_alpha(theme.colors.get(DisabledOutlineColor), DisabledContainerOpacity);
+    return {color, button_metrics(theme, size).outline_width};
 }
 
 auto button_style(const Theme &theme, ButtonVariant variant) -> ButtonStyle {
     const auto &colors = theme.colors;
-    ButtonStyle result{
-        .container = colors.primary,
-        .content = colors.on_primary,
+    ButtonStyle style{
+        .container = transparent,
         .outline = transparent,
         .focus = colors.secondary,
-        .disabled_container = with_alpha(colors.on_surface, .10f),
-        .disabled_content = with_alpha(colors.on_surface_variant, .38f),
+        .disabled_container = transparent,
         .radius = theme.button_radius,
-        .elevation = {.hovered = 1},
+        .content_padding = {BaselineButtonTokens::LeadingSpace, MeasurementTokens::Space100,
+                            BaselineButtonTokens::TrailingSpace, MeasurementTokens::Space100},
+        .container_height = BaselineButtonTokens::ContainerHeight,
         .focus_inner = Some(Color(colors.on_secondary)),
     };
+    auto content = [&](ColorRole normal, ColorRole disabled, float alpha) {
+        style.content = colors.get(normal);
+        style.disabled_content = with_alpha(colors.get(disabled), alpha);
+    };
+    auto container = [&](ColorRole normal, ColorRole disabled, float alpha, ButtonElevation elevation) {
+        style.container = colors.get(normal);
+        style.disabled_container = with_alpha(colors.get(disabled), alpha);
+        style.elevation = elevation;
+    };
     switch (variant) {
-    case ButtonVariant::Filled:
-        break;
-    case ButtonVariant::Outlined:
-        result.container = result.disabled_container = transparent;
-        result.content = colors.on_surface_variant;
-        result.outline = outlined_button_border(theme).color;
-        result.disabled_outline = Some(outlined_button_border(theme, false).color);
-        result.elevation = {};
-        break;
-    case ButtonVariant::FilledTonal:
-        result.container = colors.secondary_container;
-        result.content = colors.on_secondary_container;
-        result.disabled_container = with_alpha(colors.on_surface, .12f);
-        result.disabled_content = with_alpha(colors.on_surface, .38f);
-        break;
-    case ButtonVariant::Text:
-        result.container = result.disabled_container = transparent;
-        result.content = colors.primary;
-        result.content_padding.left = result.content_padding.right = 12;
-        result.elevation = {};
-        break;
-    case ButtonVariant::Elevated:
-        result.container = colors.surface_container_low;
-        result.content = colors.primary;
-        result.elevation = {.normal = 1, .pressed = 1, .focused = 1, .hovered = 3};
+    case ButtonVariant::Filled: {
+        using namespace FilledButtonTokens;
+        container(ContainerColor, DisabledContainerColor, DisabledContainerOpacity,
+            {ContainerElevation, PressedContainerElevation, FocusedContainerElevation, HoveredContainerElevation,
+             DisabledContainerElevation});
+        content(LabelTextColor, DisabledLabelTextColor, DisabledLabelTextOpacity);
         break;
     }
-    return result;
+    case ButtonVariant::Outlined: {
+        using namespace OutlinedButtonTokens;
+        content(LabelTextColor, DisabledLabelTextColor, DisabledLabelTextOpacity);
+        style.outline = outlined_button_border(theme).color;
+        style.disabled_outline = Some(outlined_button_border(theme, false).color);
+        break;
+    }
+    case ButtonVariant::FilledTonal: {
+        using namespace FilledTonalButtonTokens;
+        // Preserve the AndroidX FilledTonalButton defaults that override the generated tokens.
+        container(ContainerColor, DisabledContainerColor, .12f,
+            {ContainerElevation, PressedContainerElevation, FocusedContainerElevation, HoveredContainerElevation, 0});
+        content(LabelTextColor, ColorRole::OnSurface, DisabledLabelTextOpacity);
+        break;
+    }
+    case ButtonVariant::Text: {
+        using namespace TextButtonTokens;
+        content(LabelTextColor, DisabledLabelTextColor, DisabledLabelTextOpacity);
+        style.content_padding.left = style.content_padding.right = MeasurementTokens::Space150;
+        break;
+    }
+    case ButtonVariant::Elevated: {
+        using namespace ElevatedButtonTokens;
+        container(ContainerColor, DisabledContainerColor, DisabledContainerOpacity,
+            {ContainerElevation, PressedContainerElevation, FocusedContainerElevation, HoveredContainerElevation,
+             DisabledContainerElevation});
+        content(LabelTextColor, DisabledLabelTextColor, DisabledLabelTextOpacity);
+        break;
+    }
+    }
+    return style;
 }
 
 auto button(Element content, ClickAction clicked, ButtonOptions options, source_location source)
@@ -187,7 +249,7 @@ auto button(Element content, ClickAction clicked, ButtonOptions options, source_
     auto resolved = resolve(options);
     if (resolved.is_err()) return Err(resolved.unwrap_err());
     return Ok(button_surface(rstd::move(content), rstd::move(clicked),
-        resolved->style, resolved->shapes, options, source));
+        resolved->style, resolved->shapes, resolved->motion, options, source));
 }
 
 auto button(ButtonContent content, ClickAction clicked, ButtonOptions options, source_location source)
@@ -195,7 +257,7 @@ auto button(ButtonContent content, ClickAction clicked, ButtonOptions options, s
     auto resolved = resolve(options);
     if (resolved.is_err()) return Err(resolved.unwrap_err());
     return Ok(button_surface(content(resolved->content.color), rstd::move(clicked),
-        resolved->style, resolved->shapes, options, source));
+        resolved->style, resolved->shapes, resolved->motion, options, source));
 }
 
 auto button(ref<str> label, ClickAction clicked, ButtonOptions options, source_location source)
@@ -218,7 +280,7 @@ auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options, sourc
         .key(compose::Key{options.right_to_left ? "leading"_str : "trailing"_str}));
     auto arranged = row(rstd::move(content)).style(NodeStyleBuilder{}.gap(resolved->content.icon_spacing)
         .vertical(Alignment::Center).horizontal(Alignment::Center).hit_self(false).build());
-    auto result = button_surface(rstd::move(arranged), rstd::move(clicked), resolved->style, resolved->shapes, options, source);
+    auto result = button_surface(rstd::move(arranged), rstd::move(clicked), resolved->style, resolved->shapes, resolved->motion, options, source);
     auto semantics = Button::default_semantics();
     semantics.label = String::make(slots.label);
     return Ok(with_semantics(rstd::move(result), rstd::move(semantics)));

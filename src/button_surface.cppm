@@ -5,6 +5,6 @@ using namespace rstd::prelude;
 using vui::compose::Element;
 
 namespace vui::material3 {
-auto button_surface(Element content, ClickAction clicked, ButtonStyle style, ButtonShapes shapes,
+auto button_surface(Element content, ClickAction clicked, ButtonStyle style, ButtonShapes shapes, MotionScheme motion,
                     const ButtonOptions &options, source_location source) -> Element;
 }

@@ -1,130 +1,107 @@
 module vui.material3.color;
+import vui.material3.tokens.foundation;
 
 using namespace rstd::prelude;
 using rstd::cmp::min;
 
 namespace vui::material3 {
+using namespace tokens;
 namespace {
-auto rgb(Index hex) -> Color {
-    return Color::from_srgba8(hex >> 16, (hex >> 8) & 0xff, hex & 0xff).unwrap();
+auto argb(Index hex) -> Color {
+    return Color::from_srgba8((hex >> 16) & 0xff, (hex >> 8) & 0xff, hex & 0xff, hex >> 24).unwrap();
+}
+constexpr auto color_member(ColorRole role) -> Color ColorScheme::* {
+    switch (role) {
+    case ColorRole::Primary: return &ColorScheme::primary;
+    case ColorRole::OnPrimary: return &ColorScheme::on_primary;
+    case ColorRole::PrimaryContainer: return &ColorScheme::primary_container;
+    case ColorRole::OnPrimaryContainer: return &ColorScheme::on_primary_container;
+    case ColorRole::InversePrimary: return &ColorScheme::inverse_primary;
+    case ColorRole::Secondary: return &ColorScheme::secondary;
+    case ColorRole::OnSecondary: return &ColorScheme::on_secondary;
+    case ColorRole::SecondaryContainer: return &ColorScheme::secondary_container;
+    case ColorRole::OnSecondaryContainer: return &ColorScheme::on_secondary_container;
+    case ColorRole::Tertiary: return &ColorScheme::tertiary;
+    case ColorRole::OnTertiary: return &ColorScheme::on_tertiary;
+    case ColorRole::TertiaryContainer: return &ColorScheme::tertiary_container;
+    case ColorRole::OnTertiaryContainer: return &ColorScheme::on_tertiary_container;
+    case ColorRole::Background: return &ColorScheme::background;
+    case ColorRole::OnBackground: return &ColorScheme::on_background;
+    case ColorRole::Surface: return &ColorScheme::surface;
+    case ColorRole::OnSurface: return &ColorScheme::on_surface;
+    case ColorRole::SurfaceVariant: return &ColorScheme::surface_variant;
+    case ColorRole::OnSurfaceVariant: return &ColorScheme::on_surface_variant;
+    case ColorRole::SurfaceTint: return &ColorScheme::surface_tint;
+    case ColorRole::InverseSurface: return &ColorScheme::inverse_surface;
+    case ColorRole::InverseOnSurface: return &ColorScheme::inverse_on_surface;
+    case ColorRole::Error: return &ColorScheme::error;
+    case ColorRole::OnError: return &ColorScheme::on_error;
+    case ColorRole::ErrorContainer: return &ColorScheme::error_container;
+    case ColorRole::OnErrorContainer: return &ColorScheme::on_error_container;
+    case ColorRole::Outline: return &ColorScheme::outline;
+    case ColorRole::OutlineVariant: return &ColorScheme::outline_variant;
+    case ColorRole::Scrim: return &ColorScheme::scrim;
+    case ColorRole::SurfaceBright: return &ColorScheme::surface_bright;
+    case ColorRole::SurfaceDim: return &ColorScheme::surface_dim;
+    case ColorRole::SurfaceContainer: return &ColorScheme::surface_container;
+    case ColorRole::SurfaceContainerHigh: return &ColorScheme::surface_container_high;
+    case ColorRole::SurfaceContainerHighest: return &ColorScheme::surface_container_highest;
+    case ColorRole::SurfaceContainerLow: return &ColorScheme::surface_container_low;
+    case ColorRole::SurfaceContainerLowest: return &ColorScheme::surface_container_lowest;
+    case ColorRole::PrimaryFixed: return &ColorScheme::primary_fixed;
+    case ColorRole::PrimaryFixedDim: return &ColorScheme::primary_fixed_dim;
+    case ColorRole::OnPrimaryFixed: return &ColorScheme::on_primary_fixed;
+    case ColorRole::OnPrimaryFixedVariant: return &ColorScheme::on_primary_fixed_variant;
+    case ColorRole::SecondaryFixed: return &ColorScheme::secondary_fixed;
+    case ColorRole::SecondaryFixedDim: return &ColorScheme::secondary_fixed_dim;
+    case ColorRole::OnSecondaryFixed: return &ColorScheme::on_secondary_fixed;
+    case ColorRole::OnSecondaryFixedVariant: return &ColorScheme::on_secondary_fixed_variant;
+    case ColorRole::TertiaryFixed: return &ColorScheme::tertiary_fixed;
+    case ColorRole::TertiaryFixedDim: return &ColorScheme::tertiary_fixed_dim;
+    case ColorRole::OnTertiaryFixed: return &ColorScheme::on_tertiary_fixed;
+    case ColorRole::OnTertiaryFixedVariant: return &ColorScheme::on_tertiary_fixed_variant;
+    case ColorRole::Count: break;
+    }
+    return nullptr;
+}
+
+static_assert([] {
+    for (unsigned index = 0; index < unsigned(ColorRole::Count); ++index)
+        if (!color_member(ColorRole(index))) return false;
+    return true;
+}());
+
+auto color_scheme(const Index (&values)[unsigned(ColorRole::Count)]) -> ColorScheme {
+    ColorScheme scheme;
+    for (unsigned index = 0; index < unsigned(ColorRole::Count); ++index) {
+        const auto member = color_member(ColorRole(index));
+        scheme.*member = argb(values[index]);
+    }
+    return scheme;
 }
 } // namespace
 
-// Baseline role values from AndroidX ColorLightTokens and ColorDarkTokens.
+auto ColorScheme::get(ColorRole role) const -> Color {
+    const auto member = color_member(role);
+    return member ? this->*member : Color{0, 0, 0, 0};
+}
+
 auto light_color_scheme() -> ColorScheme {
-    static const ColorScheme colors{
-        .primary = rgb(0x6750A4),
-        .on_primary = rgb(0xFFFFFF),
-        .primary_container = rgb(0xEADDFF),
-        .on_primary_container = rgb(0x21005D),
-        .inverse_primary = rgb(0xD0BCFF),
-        .secondary = rgb(0x625B71),
-        .on_secondary = rgb(0xFFFFFF),
-        .secondary_container = rgb(0xE8DEF8),
-        .on_secondary_container = rgb(0x1D192B),
-        .tertiary = rgb(0x7D5260),
-        .on_tertiary = rgb(0xFFFFFF),
-        .tertiary_container = rgb(0xFFD8E4),
-        .on_tertiary_container = rgb(0x31111D),
-        .background = rgb(0xFEF7FF),
-        .on_background = rgb(0x1D1B20),
-        .surface = rgb(0xFEF7FF),
-        .on_surface = rgb(0x1D1B20),
-        .surface_variant = rgb(0xE7E0EC),
-        .on_surface_variant = rgb(0x49454F),
-        .surface_tint = rgb(0x6750A4),
-        .inverse_surface = rgb(0x322F35),
-        .inverse_on_surface = rgb(0xF5EFF7),
-        .error = rgb(0xB3261E),
-        .on_error = rgb(0xFFFFFF),
-        .error_container = rgb(0xF9DEDC),
-        .on_error_container = rgb(0x410E0B),
-        .outline = rgb(0x79747E),
-        .outline_variant = rgb(0xCAC4D0),
-        .scrim = rgb(0x000000),
-        .surface_bright = rgb(0xFEF7FF),
-        .surface_dim = rgb(0xDED8E1),
-        .surface_container = rgb(0xF3EDF7),
-        .surface_container_high = rgb(0xECE6F0),
-        .surface_container_highest = rgb(0xE6E0E9),
-        .surface_container_low = rgb(0xF7F2FA),
-        .surface_container_lowest = rgb(0xFFFFFF),
-        .primary_fixed = rgb(0xEADDFF),
-        .primary_fixed_dim = rgb(0xD0BCFF),
-        .on_primary_fixed = rgb(0x21005D),
-        .on_primary_fixed_variant = rgb(0x4F378B),
-        .secondary_fixed = rgb(0xE8DEF8),
-        .secondary_fixed_dim = rgb(0xCCC2DC),
-        .on_secondary_fixed = rgb(0x1D192B),
-        .on_secondary_fixed_variant = rgb(0x4A4458),
-        .tertiary_fixed = rgb(0xFFD8E4),
-        .tertiary_fixed_dim = rgb(0xEFB8C8),
-        .on_tertiary_fixed = rgb(0x31111D),
-        .on_tertiary_fixed_variant = rgb(0x633B48),
-    };
+    static const auto colors = color_scheme(ColorLightTokens::ByRole);
     return colors;
 }
 
 auto dark_color_scheme() -> ColorScheme {
-    static const ColorScheme colors{
-        .primary = rgb(0xD0BCFF),
-        .on_primary = rgb(0x381E72),
-        .primary_container = rgb(0x4F378B),
-        .on_primary_container = rgb(0xEADDFF),
-        .inverse_primary = rgb(0x6750A4),
-        .secondary = rgb(0xCCC2DC),
-        .on_secondary = rgb(0x332D41),
-        .secondary_container = rgb(0x4A4458),
-        .on_secondary_container = rgb(0xE8DEF8),
-        .tertiary = rgb(0xEFB8C8),
-        .on_tertiary = rgb(0x492532),
-        .tertiary_container = rgb(0x633B48),
-        .on_tertiary_container = rgb(0xFFD8E4),
-        .background = rgb(0x141218),
-        .on_background = rgb(0xE6E0E9),
-        .surface = rgb(0x141218),
-        .on_surface = rgb(0xE6E0E9),
-        .surface_variant = rgb(0x49454F),
-        .on_surface_variant = rgb(0xCAC4D0),
-        .surface_tint = rgb(0xD0BCFF),
-        .inverse_surface = rgb(0xE6E0E9),
-        .inverse_on_surface = rgb(0x322F35),
-        .error = rgb(0xF2B8B5),
-        .on_error = rgb(0x601410),
-        .error_container = rgb(0x8C1D18),
-        .on_error_container = rgb(0xF9DEDC),
-        .outline = rgb(0x938F99),
-        .outline_variant = rgb(0x49454F),
-        .scrim = rgb(0x000000),
-        .surface_bright = rgb(0x3B383E),
-        .surface_dim = rgb(0x141218),
-        .surface_container = rgb(0x211F26),
-        .surface_container_high = rgb(0x2B2930),
-        .surface_container_highest = rgb(0x36343B),
-        .surface_container_low = rgb(0x1D1B20),
-        .surface_container_lowest = rgb(0x0F0D13),
-        .primary_fixed = rgb(0xEADDFF),
-        .primary_fixed_dim = rgb(0xD0BCFF),
-        .on_primary_fixed = rgb(0x21005D),
-        .on_primary_fixed_variant = rgb(0x4F378B),
-        .secondary_fixed = rgb(0xE8DEF8),
-        .secondary_fixed_dim = rgb(0xCCC2DC),
-        .on_secondary_fixed = rgb(0x1D192B),
-        .on_secondary_fixed_variant = rgb(0x4A4458),
-        .tertiary_fixed = rgb(0xFFD8E4),
-        .tertiary_fixed_dim = rgb(0xEFB8C8),
-        .on_tertiary_fixed = rgb(0x31111D),
-        .on_tertiary_fixed_variant = rgb(0x633B48),
-    };
+    static const auto colors = color_scheme(ColorDarkTokens::ByRole);
     return colors;
 }
 
 auto expressive_light_color_scheme() -> ColorScheme {
     auto colors = light_color_scheme();
-    colors.on_primary_container = rgb(0x4F378B);
-    colors.on_secondary_container = rgb(0x4A4458);
-    colors.on_tertiary_container = rgb(0x633B48);
-    colors.on_error_container = rgb(0x8C1D18);
+    colors.on_primary_container = argb(PaletteTokens::Primary30);
+    colors.on_secondary_container = argb(PaletteTokens::Secondary30);
+    colors.on_tertiary_container = argb(PaletteTokens::Tertiary30);
+    colors.on_error_container = argb(PaletteTokens::Error30);
     return colors;
 }
 

@@ -1,5 +1,6 @@
 export module vui.material3.color;
 export import vui;
+export import vui.material3.tokens.roles;
 
 using namespace rstd::prelude;
 
@@ -61,6 +62,8 @@ struct ColorScheme {
     Color tertiary_fixed_dim;
     Color on_tertiary_fixed;
     Color on_tertiary_fixed_variant;
+
+    auto get(ColorRole role) const -> Color;
 
     friend auto operator==(const ColorScheme &, const ColorScheme &) -> bool = default;
 };

@@ -1,6 +1,7 @@
 module vui.material3;
 import :slider;
 import :theme;
+import vui.material3.tokens.slider;
 
 using namespace rstd::prelude;
 using namespace rstd::literals;
@@ -39,7 +40,7 @@ struct TrackPaint {
         const auto size = paint.size();
         const Rect track{0, 0, size.width, size.height};
         auto &canvas = paint.canvas();
-        canvas.fill(Shape::capsule(track), style.inactive);
+        canvas.fill(style.inactive_shape.resolve(track), style.inactive);
         if (status.ratio <= 0) return Ok(empty{});
         auto active = track;
         if (input.axis == SliderAxis::Horizontal) {
@@ -49,8 +50,28 @@ struct TrackPaint {
             active.height *= status.ratio;
             if (input.reversed) active.y = track.height - active.height;
         }
-        canvas.fill(Shape::capsule(active), style.active);
+        canvas.fill(style.active_shape.resolve(active), style.active);
         return Ok(empty{});
+    }
+};
+
+struct ThumbPaint {
+    using State = ThumbPaint;
+    ShapeSpec shape;
+    Color color;
+
+    auto create() const -> State { return *this; }
+    void update(State &state, BehaviorContext &context) const {
+        if (state.shape != shape || state.color != color) {
+            state = *this;
+            context.document().invalidate_paint(context.target()).unwrap();
+        }
+    }
+    auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
+        auto &paint = context.paint();
+        auto size = paint.size();
+        paint.canvas().fill(shape.resolve({0, 0, size.width, size.height}), color);
+        return context.draw_content();
     }
 };
 
@@ -83,7 +104,11 @@ struct SliderFocus {
 
 auto slider_style(const Theme &theme) -> SliderStyle {
     const auto &colors = theme.colors;
-    return {colors.primary, colors.secondary_container, colors.primary, colors.outline};
+    using namespace tokens::SliderTokens;
+    return {.active = colors.get(ActiveTrackColor), .inactive = colors.get(InactiveTrackColor),
+            .thumb = colors.get(HandleColor), .focus = colors.outline,
+            .active_shape = theme.shapes.get(ActiveTrackShape), .inactive_shape = theme.shapes.get(InactiveTrackShape),
+            .thumb_shape = theme.shapes.get(HandleShape)};
 }
 
 auto slider(ref<str> label, Scalar value, ValueAction changed, SliderOptions options, source_location source)
@@ -98,8 +123,8 @@ auto slider(ref<str> label, Scalar value, ValueAction changed, SliderOptions opt
             .height(vertical ? style.length : style.thickness).build())
         .behavior(compose::Key{"material3-slider-track"_str}, TrackPaint{reference, style, options.input});
     auto thumb = options.slots.thumb ? options.slots.thumb.unwrap() : native(LayoutKind::Leaf)
-        .style(NodeStyleBuilder{}.width(style.thumb_size).height(style.thumb_size)
-            .radius(style.thumb_size / 2).background(style.thumb).build());
+        .style(NodeStyleBuilder{}.width(style.thumb_size).height(style.thumb_size).build())
+        .behavior(compose::Key{"material3-slider-thumb"_str}, ThumbPaint{style.thumb_shape, style.thumb});
     return Ok(compose::slider(move(track), move(thumb), value, move(changed), options.input, label, source)
         .style(NodeStyleBuilder{}.min_height(vertical ? 0 : 48).min_width(vertical ? 48 : 0).build())
         .behavior(compose::Key{"material3-slider-focus"_str}, SliderFocus{style.focus})
