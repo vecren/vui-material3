@@ -1,16 +1,11 @@
 export module vui.material3:theme;
+export import vui.material3.color;
 export import vui.compose;
 
 using vui::compose::ComposeResult;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-struct ColorScheme {
-    Color surface, on_surface, primary, on_primary, outline, track;
-
-    friend auto operator==(const ColorScheme &, const ColorScheme &) -> bool = default;
-};
-
 struct Theme {
     ColorScheme colors;
     Scalar button_radius{24};

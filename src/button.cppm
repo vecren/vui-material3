@@ -7,11 +7,14 @@ using vui::compose::ComposeResult;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-enum class ButtonVariant { Filled, Outlined };
+enum class ButtonVariant { Filled, Outlined, FilledTonal, Text };
 
 struct ButtonStyle {
     Color container, content, outline, focus, disabled_container, disabled_content;
     Scalar radius{24};
+    Insets content_padding{24, 8, 24, 8};
+    Scalar outline_width{1};
+    Option<Color> disabled_outline;
 
     friend auto operator==(const ButtonStyle &, const ButtonStyle &) -> bool = default;
 };
@@ -23,9 +26,12 @@ struct ButtonOptions {
 };
 
 using ClickAction = Action<void()>;
+using ButtonContent = Action<Element(Color)>;
 
 auto button_style(const Theme &theme, ButtonVariant variant = ButtonVariant::Filled) -> ButtonStyle;
 auto button(Element content, ClickAction clicked, ButtonOptions options = {},
+            source_location source = source_location::current()) -> ComposeResult<Element>;
+auto button(ButtonContent content, ClickAction clicked, ButtonOptions options = {},
             source_location source = source_location::current()) -> ComposeResult<Element>;
 auto button(ref<str> label, ClickAction clicked, ButtonOptions options = {},
             source_location source = source_location::current()) -> ComposeResult<Element>;

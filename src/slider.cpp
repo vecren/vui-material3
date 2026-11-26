@@ -83,7 +83,7 @@ struct SliderFocus {
 
 auto slider_style(const Theme &theme) -> SliderStyle {
     const auto &colors = theme.colors;
-    return {colors.primary, colors.track, colors.primary, colors.outline};
+    return {colors.primary, colors.secondary_container, colors.primary, colors.outline};
 }
 
 auto slider(ref<str> label, Scalar value, ValueAction changed, SliderOptions options, source_location source)
