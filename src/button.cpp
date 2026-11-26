@@ -1,25 +1,28 @@
 module vui.material3;
 import :button;
+import :button_surface;
 import :theme;
 
 using namespace rstd::prelude;
 using namespace rstd::literals;
 using namespace vui::compose;
-using rstd::move;
-using rstd::cmp::max;
-using rstd::cmp::min;
-using rstd::rc::Weak;
+using rstd::swap;
 
 namespace vui::material3 {
 namespace {
-constexpr Color transparent{0, 0, 0, 0};
-constexpr Scalar minimum_width = 58;
-constexpr Scalar minimum_container_height = 40;
-constexpr Scalar minimum_interactive_height = 48;
+struct SizeTokens {
+    Scalar height, padding, vertical, icon, spacing, outline, square, pressed;
+    ButtonTypography typography;
+};
+constexpr SizeTokens sizes[]{
+    {32, 12, 6, 20, 4, 1, 12, 8, {14, 20, .1, 500}},
+    {40, 16, 10, 20, 8, 1, 12, 8, {14, 20, .1, 500}},
+    {56, 24, 16, 24, 8, 1, 16, 12, {16, 24, .15, 500}},
+    {96, 48, 32, 32, 12, 2, 28, 16, {24, 32, 0, 400}},
+    {136, 64, 48, 40, 16, 3, 28, 16, {32, 40, 0, 400}},
+};
 
-auto opacity(Color color, float amount) -> Color {
-    return color.modulate({amount, amount, amount, amount});
-}
+constexpr Color transparent{0, 0, 0, 0};
 
 auto with_alpha(Color color, float alpha) -> Color {
     if (color.a == 0) return {0, 0, 0, alpha};
@@ -27,92 +30,112 @@ auto with_alpha(Color color, float alpha) -> Color {
         color.b / color.a * alpha, alpha};
 }
 
-struct ButtonSurface {
-    using State = ButtonSurface;
+struct ResolvedButton {
     ButtonStyle style;
-    UiDocument *document{};
-    Rect container;
-
-    auto create() const -> State { return *this; }
-    void update(State &state, BehaviorContext &) const { state.style = style; }
-    auto attach(State &state, BehaviorContext &context, Weak<State>) const -> EffectLease {
-        state.document = &context.document();
-        return {};
-    }
-    auto measure(ModifierMeasureContext &context, LayoutConstraints constraints) -> Result<Size, UiError> {
-        const auto &padding = style.content_padding;
-        const auto horizontal = padding.left + padding.right;
-        const auto vertical = padding.top + padding.bottom;
-        auto inset = [](Option<Scalar> limit, Scalar amount) -> Option<Scalar> {
-            return limit ? Some(max(Scalar{}, *limit - amount)) : None();
-        };
-        auto content = context.measure_content({
-            inset(constraints.max_width, horizontal), inset(constraints.max_height, vertical),
-        });
-        if (content.is_err()) return Err(content.unwrap_err());
-        const auto width = max(max(minimum_width, constraints.min_width), content->width + horizontal);
-        const auto height = max(max(minimum_interactive_height, constraints.min_height), content->height + vertical);
-        return Ok(Size{min(width, constraints.max_width.unwrap_or(width)),
-            min(height, constraints.max_height.unwrap_or(height))});
-    }
-    auto arrange(ModifierArrangeContext &context, Size size) -> Result<empty, UiError> {
-        const auto &padding = style.content_padding;
-        const auto desired = context.desired_content();
-        const auto height = min(size.height, max(minimum_container_height, desired.height + padding.top + padding.bottom));
-        container = {0, (size.height - height) / 2, size.width, height};
-        const Rect slot{min(padding.left, size.width), container.y + min(padding.top, height),
-            max(Scalar{}, size.width - padding.left - padding.right),
-            max(Scalar{}, height - padding.top - padding.bottom)};
-        return context.place_content({slot, {slot.width, slot.height}, {}});
-    }
-    auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
-        auto &paint = context.paint();
-        auto status = document ? Button::status(*document, paint.id()) : None<ButtonStatus>();
-        const auto shape = Shape::rounded_rect(container, paint.style().radius);
-        const auto enabled = paint.style().enabled;
-        auto &canvas = paint.canvas();
-        const auto &levels = style.elevation;
-        const auto elevation = !enabled ? levels.disabled
-            : status && status->pressed ? levels.pressed
-            : status && status->hovered ? levels.hovered
-            : status && status->focused ? levels.focused
-            : levels.normal;
-        if (elevation > 0)
-            canvas.shadow(shape, {.color = style.shadow_color, .offset = {0, elevation}, .sigma = .75 * elevation});
-        const auto background = enabled ? style.container : style.disabled_container;
-        if (background.a > 0) canvas.fill(shape, background);
-        if (enabled && status) {
-            if (status->pressed) canvas.fill(shape, opacity(style.content, .12f));
-            else if (status->hovered) canvas.fill(shape, opacity(style.content, .08f));
-        }
-        canvas.save();
-        canvas.clip(shape);
-        auto painted = context.draw_content();
-        canvas.restore();
-        if (painted.is_err()) return painted;
-        const auto outline = enabled ? style.outline : style.disabled_outline.unwrap_or(opacity(style.outline, .10f));
-        if (outline.a > 0) canvas.border(shape, style.outline_width, outline);
-        if (enabled && status && status->focused) canvas.border(shape, 2, style.focus);
-        return Ok(empty{});
-    }
+    ButtonShapes shapes;
+    ButtonContentScope content;
+    Scalar line_height;
 };
 
-auto make_button(Element content, ClickAction clicked, const ButtonStyle &style, bool enabled,
-                 source_location source) -> Element {
-    auto centered = stack({move(content)})
-        .style(NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center)
-            .hit_self(false).build());
-    return pressable(move(centered), move(clicked), {}, source)
-        .style(NodeStyleBuilder{}.radius(style.radius).enabled(enabled).build())
-        .behavior(compose::Key{"material3-button-surface"_str}, ButtonSurface{style});
+auto resolve(const ButtonOptions &options, bool leading = false, bool trailing = false)
+    -> ComposeResult<ResolvedButton> {
+    const auto size = options.size ? *options.size : ButtonSize::Small;
+    if (unsigned(size) > unsigned(ButtonSize::ExtraLarge))
+        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+    const auto metrics = button_metrics(size, leading, trailing, options.precision_pointer);
+    ButtonStyle style;
+    bool default_style = options.style.is_none();
+    if (default_style) {
+        auto theme = current_theme();
+        if (theme.is_err()) return Err(theme.unwrap_err());
+        style = button_style(*theme, options.variant);
+        style.container_height = metrics.height;
+        if (options.size || options.shapes) {
+            style.content_padding = metrics.padding;
+            style.outline_width = metrics.outline_width;
+        } else if (options.variant == ButtonVariant::Text) {
+            if (leading) style.content_padding.right = 16;
+            if (trailing) style.content_padding.left = 16;
+        } else {
+            if (leading) style.content_padding.left = 16;
+            if (trailing) style.content_padding.right = 16;
+        }
+    } else {
+        style = *options.style;
+    }
+    if (options.right_to_left) swap(style.content_padding.left, style.content_padding.right);
+
+    const auto normal = default_style && style.radius == Theme{}.button_radius
+        ? ButtonShape{} : ButtonShape::rounded(style.radius);
+    auto shapes = options.shapes ? *options.shapes : ButtonShapes{normal, normal};
+    auto text_style = options.label_format ? *options.label_format : metrics.typography.format();
+    if (options.right_to_left) text_style.direction = TextDirection::RightToLeft;
+    const auto color = options.enabled ? style.content : style.disabled_content;
+    const auto icon_size = options.size || options.shapes ? metrics.icon_size : Scalar(18);
+    return Ok(ResolvedButton{style, shapes, {color, text_style, icon_size, metrics.icon_spacing},
+        options.label_format ? 0 : metrics.typography.line_height});
 }
 
-auto resolve_style(const ButtonOptions &options) -> ComposeResult<ButtonStyle> {
-    if (options.style) return Ok(ButtonStyle(*options.style));
-    auto theme = current_theme();
-    if (theme.is_err()) return Err(theme.unwrap_err());
-    return Ok(button_style(*theme, options.variant));
+auto button_label(ref<str> label, const ResolvedButton &button) -> Element {
+    return text(label).format(button.content.text_style).color(button.content.color)
+        .style(NodeStyleBuilder{}.min_height(button.line_height).horizontal(Alignment::Center)
+            .vertical(Alignment::Center).hit_test_visible(false).build());
 }
+
+auto icon(const ButtonSlot &slot, const ButtonContentScope &scope) -> Element {
+    return stack({slot(scope)})
+        .style(NodeStyleBuilder{}.width(scope.icon_size).height(scope.icon_size)
+            .vertical(Alignment::Center).hit_self(false).build());
+}
+} // namespace
+
+auto ButtonShape::resolve(Rect bounds) const -> Shape {
+    if (kind == ShapeKind::RoundedRectangle && full_round) return Shape::capsule(bounds);
+    return Shape{bounds, kind == ShapeKind::RoundedRectangle ? radii : CornerRadii{}, kind}.normalized();
+}
+
+auto ButtonTypography::format() const -> TextFormat {
+    return TextFormatBuilder{}.size(size).character_spacing(tracking).bold(weight >= 500).build();
+}
+
+auto button_metrics(ButtonSize size, bool leading_icon, bool trailing_icon, bool precision_pointer)
+    -> ButtonMetrics {
+    const auto index = unsigned(size);
+    auto token = sizes[index < 5 ? index : unsigned(ButtonSize::Small)];
+    auto leading = token.padding, trailing = token.padding;
+    if (size == ButtonSize::Small && precision_pointer) {
+        token.height = 36;
+        token.vertical = 8;
+        if (leading_icon) leading = 12;
+        if (trailing_icon) trailing = 12;
+    }
+    return {token.height, token.icon, token.spacing, token.outline, {leading, token.vertical, trailing, token.vertical},
+            token.typography, ButtonShape::rounded(token.square), {{}, ButtonShape::rounded(token.pressed)}};
+}
+
+auto button_metrics_for(Scalar height, bool leading_icon, bool trailing_icon, bool precision_pointer)
+    -> ButtonMetrics {
+    auto size = ButtonSize::ExtraSmall;
+    for (unsigned i = 1; i < 5; ++i) {
+        const auto candidate = ButtonSize(i);
+        if (height < button_metrics(candidate, false, false, precision_pointer).height) break;
+        size = candidate;
+    }
+    return button_metrics(size, leading_icon, trailing_icon, precision_pointer);
+}
+
+auto button_shapes_for(Scalar height, bool precision_pointer) -> ButtonShapes {
+    for (unsigned i = 0; i < 4; ++i) {
+        auto current = button_metrics(ButtonSize(i), false, false, precision_pointer);
+        auto next = button_metrics(ButtonSize(i + 1), false, false, precision_pointer);
+        if (height <= (current.height + next.height) / 2) return current.shapes;
+    }
+    return button_metrics(ButtonSize::ExtraLarge).shapes;
+}
+
+auto outlined_button_border(const Theme &theme, bool enabled, ButtonSize size) -> ButtonBorder {
+    const auto color = theme.colors.outline_variant;
+    return {enabled ? color : with_alpha(color, .10f), button_metrics(size).outline_width};
 }
 
 auto button_style(const Theme &theme, ButtonVariant variant) -> ButtonStyle {
@@ -121,10 +144,12 @@ auto button_style(const Theme &theme, ButtonVariant variant) -> ButtonStyle {
         .container = colors.primary,
         .content = colors.on_primary,
         .outline = transparent,
-        .focus = colors.on_primary,
+        .focus = colors.secondary,
         .disabled_container = with_alpha(colors.on_surface, .10f),
         .disabled_content = with_alpha(colors.on_surface_variant, .38f),
         .radius = theme.button_radius,
+        .elevation = {.hovered = 1},
+        .focus_inner = Some(Color(colors.on_secondary)),
     };
     switch (variant) {
     case ButtonVariant::Filled:
@@ -132,24 +157,25 @@ auto button_style(const Theme &theme, ButtonVariant variant) -> ButtonStyle {
     case ButtonVariant::Outlined:
         result.container = result.disabled_container = transparent;
         result.content = colors.on_surface_variant;
-        result.focus = colors.primary;
-        result.outline = colors.outline_variant;
-        result.disabled_outline = Some(with_alpha(colors.outline_variant, .10f));
+        result.outline = outlined_button_border(theme).color;
+        result.disabled_outline = Some(outlined_button_border(theme, false).color);
+        result.elevation = {};
         break;
     case ButtonVariant::FilledTonal:
         result.container = colors.secondary_container;
-        result.content = result.focus = colors.on_secondary_container;
+        result.content = colors.on_secondary_container;
         result.disabled_container = with_alpha(colors.on_surface, .12f);
         result.disabled_content = with_alpha(colors.on_surface, .38f);
         break;
     case ButtonVariant::Text:
         result.container = result.disabled_container = transparent;
-        result.content = result.focus = colors.primary;
+        result.content = colors.primary;
         result.content_padding.left = result.content_padding.right = 12;
+        result.elevation = {};
         break;
     case ButtonVariant::Elevated:
         result.container = colors.surface_container_low;
-        result.content = result.focus = colors.primary;
+        result.content = colors.primary;
         result.elevation = {.normal = 1, .pressed = 1, .focused = 1, .hovered = 3};
         break;
     }
@@ -158,31 +184,43 @@ auto button_style(const Theme &theme, ButtonVariant variant) -> ButtonStyle {
 
 auto button(Element content, ClickAction clicked, ButtonOptions options, source_location source)
     -> ComposeResult<Element> {
-    auto style = resolve_style(options);
-    if (style.is_err()) return Err(style.unwrap_err());
-    return Ok(make_button(move(content), move(clicked), *style, options.enabled, source));
+    auto resolved = resolve(options);
+    if (resolved.is_err()) return Err(resolved.unwrap_err());
+    return Ok(button_surface(rstd::move(content), rstd::move(clicked),
+        resolved->style, resolved->shapes, options, source));
 }
 
 auto button(ButtonContent content, ClickAction clicked, ButtonOptions options, source_location source)
     -> ComposeResult<Element> {
-    auto style = resolve_style(options);
-    if (style.is_err()) return Err(style.unwrap_err());
-    const auto color = options.enabled ? style->content : style->disabled_content;
-    return Ok(make_button(content(color), move(clicked), *style, options.enabled, source));
+    auto resolved = resolve(options);
+    if (resolved.is_err()) return Err(resolved.unwrap_err());
+    return Ok(button_surface(content(resolved->content.color), rstd::move(clicked),
+        resolved->style, resolved->shapes, options, source));
 }
 
 auto button(ref<str> label, ClickAction clicked, ButtonOptions options, source_location source)
     -> ComposeResult<Element> {
-    auto style = resolve_style(options);
-    if (style.is_err()) return Err(style.unwrap_err());
-    auto content = text(label)
-        .format(TextFormatBuilder{}.size(14).bold(true).character_spacing(.1).build())
-        .color(options.enabled ? style->content : style->disabled_content)
-        .style(NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center)
-            .hit_test_visible(false).build());
-    auto result = make_button(move(content), move(clicked), *style, options.enabled, source);
+    return button(ButtonSlots{label}, rstd::move(clicked), rstd::move(options), source);
+}
+
+auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options, source_location source)
+    -> ComposeResult<Element> {
+    auto resolved = resolve(options, slots.leading.is_some(), slots.trailing.is_some());
+    if (resolved.is_err()) return Err(resolved.unwrap_err());
+    auto label = slots.content ? (*slots.content)(resolved->content) : button_label(slots.label, *resolved);
+    auto &first = options.right_to_left ? slots.trailing : slots.leading;
+    auto &last = options.right_to_left ? slots.leading : slots.trailing;
+    Vec<Element> content;
+    if (first) content.push(icon(*first, resolved->content)
+        .key(compose::Key{options.right_to_left ? "trailing"_str : "leading"_str}));
+    content.push(rstd::move(label).key(compose::Key{"label"_str}));
+    if (last) content.push(icon(*last, resolved->content)
+        .key(compose::Key{options.right_to_left ? "leading"_str : "trailing"_str}));
+    auto arranged = row(rstd::move(content)).style(NodeStyleBuilder{}.gap(resolved->content.icon_spacing)
+        .vertical(Alignment::Center).horizontal(Alignment::Center).hit_self(false).build());
+    auto result = button_surface(rstd::move(arranged), rstd::move(clicked), resolved->style, resolved->shapes, options, source);
     auto semantics = Button::default_semantics();
-    semantics.label = String::make(label);
-    return Ok(with_semantics(move(result), move(semantics)));
+    semantics.label = String::make(slots.label);
+    return Ok(with_semantics(rstd::move(result), rstd::move(semantics)));
 }
-}
+} // namespace vui::material3
