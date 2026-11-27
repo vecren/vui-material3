@@ -1,4 +1,7 @@
 module = "vui.material3.showcase:icons"
 namespace = "showcase::symbols"
-icons = ["arrow_back", "arrow_forward", "chevron_right", "favorite", "home", "search", "settings"]
+icons = [
+    "add", "arrow_back", "arrow_forward", "check", "chevron_right", "dark_mode",
+    "expand_more", "favorite", "home", "light_mode", "search", "settings",
+]
 animated_fill = ["favorite"]

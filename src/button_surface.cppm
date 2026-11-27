@@ -5,6 +5,18 @@ using namespace rstd::prelude;
 using vui::compose::Element;
 
 namespace vui::material3 {
+auto state_layer_color(Color background, Color content, float opacity) -> Color;
+auto button_content(ButtonSlots slots, const ButtonContentScope &scope, bool right_to_left) -> Element;
+
+struct ButtonWidthReveal {
+    Scalar fraction{1};
+    Alignment alignment{Alignment::End};
+
+    auto operator==(const ButtonWidthReveal &) const -> bool = default;
+};
+
 auto button_surface(Element content, ClickAction clicked, ButtonStyle style, ButtonShapes shapes, MotionScheme motion,
-                    const ButtonOptions &options, source_location source) -> Element;
+                    const ButtonOptions &options, source_location source, bool animate_configuration = true,
+                    Option<Scalar> resting_z_index = {}, Option<ButtonWidthReveal> width_reveal = {},
+                    Alignment content_alignment = Alignment::Center) -> Element;
 }

@@ -13,76 +13,123 @@ using namespace rstd::literals;
 
 namespace showcase {
 namespace {
-struct ButtonArtwork {
-    using State = ButtonArtwork;
-    ColorScheme colors;
+struct Card {
+    Page page;
+    ref<str> label;
+    Color background, accent, on_accent;
+};
+
+struct CardArtwork {
+    using State = CardArtwork;
+    Page page;
+    Color accent, on_accent;
 
     auto create() const -> State { return *this; }
     void update(State &state, BehaviorContext &context) const {
-        if (state.colors == colors) return;
-        state.colors = colors;
+        if (state.page == page && state.accent == accent && state.on_accent == on_accent) return;
+        state = *this;
         context.document().invalidate_paint(context.target()).unwrap();
     }
+
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         rstd_try(context.draw_content());
         auto &paint = context.paint();
-        auto size = paint.size();
+        const auto size = paint.size();
         auto &canvas = paint.canvas();
-        const Scalar unit = rstd::cmp::min(size.width / 180, size.height / 112);
+        const auto unit = rstd::cmp::min(size.width / 180, size.height / 112);
         canvas.save();
         canvas.transform({unit, 0, 0, unit, (size.width - 180 * unit) / 2, (size.height - 112 * unit) / 2});
-        canvas.border(Shape::capsule({65, 57, 94, 32}), 1.5, colors.primary);
-        canvas.fill(Shape::capsule({21, 23, 112, 40}), colors.primary);
-        const auto search = draw_symbol(canvas, symbols::search(), {34, 35}, 16, colors.on_primary);
-        canvas.fill(Shape::capsule({56, 41, 53, 4}), colors.on_primary);
-        canvas.fill(Shape::capsule({89, 71, 46, 4}), colors.primary);
+        auto drawn = draw_buttons(canvas);
         canvas.restore();
-        return search;
+        return drawn;
+    }
+
+    auto draw_buttons(Canvas &canvas) const -> Result<empty, UiError> {
+        switch (page) {
+        case Page::Button:
+            canvas.border(Shape::capsule({65, 57, 94, 32}), 1.5, accent);
+            canvas.fill(Shape::capsule({21, 23, 112, 40}), accent);
+            canvas.fill(Shape::capsule({56, 41, 53, 4}), on_accent);
+            canvas.fill(Shape::capsule({89, 71, 46, 4}), accent);
+            return draw_symbol(canvas, symbols::search(), {34, 35}, 16, on_accent);
+        case Page::SplitButtons:
+            canvas.fill(Shape::rounded_rect({19, 34, 97, 44}, {22, 8, 8, 22}), accent);
+            canvas.fill(Shape::rounded_rect({119, 34, 42, 44}, {8, 22, 22, 8}), accent);
+            canvas.fill(Shape::capsule({41, 54, 52, 4}), on_accent);
+            return draw_symbol(canvas, symbols::expand_more(), {128, 44}, 24, on_accent);
+        case Page::SegmentedButtons:
+            canvas.border(Shape::capsule({15, 36, 150, 40}), 1.5, accent);
+            canvas.fill(Shape::rounded_rect({65, 36, 50, 40}, 0), accent);
+            canvas.fill(Shape::capsule({33, 54, 19, 4}), accent);
+            canvas.fill(Shape::capsule({128, 54, 19, 4}), accent);
+            return draw_symbol(canvas, symbols::check(), {79, 45}, 22, on_accent);
+        case Page::FloatingActionButtons:
+            canvas.border(Shape::rounded_rect({73, 54, 85, 38}, 12), 1.5, accent);
+            canvas.fill(Shape::rounded_rect({22, 20, 59, 59}, 18), accent);
+            canvas.fill(Shape::capsule({111, 71, 30, 4}), accent);
+            rstd_try(draw_symbol(canvas, symbols::add(), {86, 64}, 18, accent));
+            return draw_symbol(canvas, symbols::add(), {37, 35}, 29, on_accent);
+        case Page::Components:
+            break;
+        }
+        return Ok(empty{});
     }
 };
 
-auto button_card(const Theme &theme, Scalar width, ClickAction open) -> ComposeResult<Element> {
-    const auto &colors = theme.colors;
+auto component_card(const Theme &theme, Scalar width, Card card, ClickAction open) -> ComposeResult<Element> {
+    constexpr Scalar padding = 12;
+    constexpr Scalar artwork_height = 126;
+    constexpr Scalar caption_height = 42;
+    constexpr Scalar gap = 8;
+    const auto content_width = width - 2 * padding;
     auto art = native(LayoutKind::Leaf)
-        .style(NodeStyleBuilder{}.width(width - 24).height(126).radius(17)
-            .background(colors.primary_container).hit_test_visible(false).build())
-        .behavior(compose::Key{"button-artwork"_str}, ButtonArtwork{colors});
-    auto next = rstd_try(symbol(symbols::chevron_right(), 18, colors.on_surface_variant),
-        Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue))));
-    auto caption = stack({
-        label("Button"_str, theme, TypographyRole::TitleLarge),
-        stack({rstd::move(next)})
-            .style(NodeStyleBuilder{}.horizontal(Alignment::End).vertical(Alignment::Center).hit_self(false).build()),
-    }).style(NodeStyleBuilder{}.width(width - 24).height(34).padding(4).hit_self(false).build());
-    auto card_content = column({rstd::move(art), rstd::move(caption)}).gap(8);
+        .style(NodeStyleBuilder{}.width(content_width).height(artwork_height).radius(17)
+            .background(card.background).hit_test_visible(false).build())
+        .behavior(compose::Key{"card-artwork"_str}, CardArtwork{card.page, card.accent, card.on_accent});
+    const auto title_role = content_width < 180 ? TypographyRole::TitleSmall : TypographyRole::TitleMedium;
+    auto caption = stack({center_in_row(label(card.label, theme, title_role))})
+        .style(NodeStyleBuilder{}.width(content_width).height(caption_height).hit_self(false).build());
+    auto content = column({rstd::move(art), rstd::move(caption)}).gap(gap);
     auto style = button_style(theme);
-    style.container = colors.surface_container_lowest;
-    style.content = colors.on_surface;
+    style.container = theme.colors.surface_container_lowest;
+    style.content = theme.colors.on_surface;
     style.radius = 24;
-    style.content_padding = {12, 12, 12, 12};
-    style.container_height = 192;
-    style.elevation = {};
-    auto card = rstd_try(button(rstd::move(card_content), rstd::move(open), {
+    style.content_padding = {padding, padding, padding, padding};
+    style.container_height = artwork_height + gap + caption_height + 2 * padding;
+    auto entry = rstd_try(button(rstd::move(content), rstd::move(open), {
         .style = Some(style),
         .indication = {.focus = ButtonFocusIndication::InsetRing},
     }));
     auto semantics = Button::default_semantics();
-    semantics.label = String::make("Button"_str);
+    semantics.label = String::make(card.label);
     semantics.merge_descendants = true;
-    return Ok(with_semantics(rstd::move(card), rstd::move(semantics)));
+    return Ok(with_semantics(rstd::move(entry), rstd::move(semantics)).key(compose::Key{Serial(card.page)}));
 }
 } // namespace
 } // namespace showcase
 
 export namespace showcase {
-auto home(const Theme &theme, Scalar width, ClickAction open) -> ComposeResult<Element> {
-    auto card = rstd_try(button_card(theme, rstd::cmp::min(width, Scalar(294)), rstd::move(open)));
+auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> ComposeResult<Element> {
+    const auto &colors = theme.colors;
+    const Card entries[]{
+        {Page::Button, "Button"_str, colors.primary_container, colors.primary, colors.on_primary},
+        {Page::SplitButtons, "Split button"_str, colors.secondary_container, colors.secondary, colors.on_secondary},
+        {Page::SegmentedButtons, "Segmented buttons"_str, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
+        {Page::FloatingActionButtons, "FAB"_str, colors.primary_container, colors.primary, colors.on_primary},
+    };
+    constexpr Scalar gap = 12;
+    const auto card_width = (width - gap) / 2;
+    Vec<Element> cards;
+    for (const auto &entry : entries)
+        cards.push(rstd_try(component_card(theme, card_width, entry,
+            ClickAction{[open, page = entry.page] { open(page); }})));
+    auto grid = column({
+        row({rstd::move(cards[usize(0)]), rstd::move(cards[usize(1)])}).gap(gap),
+        row({rstd::move(cards[usize(2)]), rstd::move(cards[usize(3)])}).gap(gap),
+    }).gap(gap);
     return Ok(column({
         label("Components"_str, theme, width >= 450 ? TypographyRole::DisplayMedium : TypographyRole::HeadlineLarge),
-        column({
-            label("Actions"_str, theme, TypographyRole::TitleMedium, theme.colors.on_surface_variant),
-            rstd::move(card),
-        }).gap(10),
-    }).gap(24));
+        rstd::move(grid),
+    }).gap(22));
 }
 } // namespace showcase

@@ -1,6 +1,12 @@
 export module vui.material3;
 export import :theme;
 export import :button;
+export import :button_group;
+export import :floating_action_button;
+export import :icon_button;
+export import :segmented_button;
+export import :split_button;
+export import :toggle_button;
 export import :slider;
 export import :symbols;
 export import :vector_icons;

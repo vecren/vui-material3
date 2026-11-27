@@ -112,8 +112,8 @@ auto resolve(const ButtonOptions &options, bool leading = false, bool trailing =
     return Ok(ResolvedButton{style, shapes, {color, text_style, icon_size, metrics.icon_spacing}, active_theme.motion});
 }
 
-auto button_label(ref<str> label, const ResolvedButton &button) -> Element {
-    return text(label).format(button.content.text_style).color(button.content.color)
+auto button_label(ref<str> label, const ButtonContentScope &scope) -> Element {
+    return text(label).format(scope.text_style).color(scope.color)
         .style(NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center)
             .hit_test_visible(false).build());
 }
@@ -249,14 +249,14 @@ auto button(Element content, ClickAction clicked, ButtonOptions options, source_
     -> ComposeResult<Element> {
     const auto resolved = rstd_try(resolve(options));
     return Ok(button_surface(rstd::move(content), rstd::move(clicked),
-        resolved.style, resolved.shapes, resolved.motion, options, source));
+        resolved.style, resolved.shapes, resolved.motion, options, source, false));
 }
 
 auto button(ButtonContent content, ClickAction clicked, ButtonOptions options, source_location source)
     -> ComposeResult<Element> {
     const auto resolved = rstd_try(resolve(options));
     return Ok(button_surface(content(resolved.content.color), rstd::move(clicked),
-        resolved.style, resolved.shapes, resolved.motion, options, source));
+        resolved.style, resolved.shapes, resolved.motion, options, source, false));
 }
 
 auto button(ref<str> label, ClickAction clicked, ButtonOptions options, source_location source)
@@ -264,24 +264,27 @@ auto button(ref<str> label, ClickAction clicked, ButtonOptions options, source_l
     return button(ButtonSlots{label}, rstd::move(clicked), rstd::move(options), source);
 }
 
+auto button_content(ButtonSlots slots, const ButtonContentScope &scope, bool right_to_left) -> Element {
+    auto label = slots.content ? (*slots.content)(scope) : button_label(slots.label, scope);
+    auto &first = right_to_left ? slots.trailing : slots.leading;
+    auto &last = right_to_left ? slots.leading : slots.trailing;
+    Vec<Element> content;
+    if (first) content.push(icon(*first, scope)
+        .key(compose::Key{right_to_left ? "trailing"_str : "leading"_str}));
+    content.push(rstd::move(label).key(compose::Key{"label"_str}));
+    if (last) content.push(icon(*last, scope)
+        .key(compose::Key{right_to_left ? "leading"_str : "trailing"_str}));
+    return row(rstd::move(content)).style(NodeStyleBuilder{}.gap(scope.icon_spacing)
+        .vertical(Alignment::Center).horizontal(Alignment::Center).hit_self(false).build());
+}
+
 auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options, source_location source)
     -> ComposeResult<Element> {
     const auto resolved = rstd_try(resolve(options, slots.leading.is_some(), slots.trailing.is_some()));
-    auto label = slots.content ? (*slots.content)(resolved.content) : button_label(slots.label, resolved);
-    auto &first = options.right_to_left ? slots.trailing : slots.leading;
-    auto &last = options.right_to_left ? slots.leading : slots.trailing;
-    Vec<Element> content;
-    if (first) content.push(icon(*first, resolved.content)
-        .key(compose::Key{options.right_to_left ? "trailing"_str : "leading"_str}));
-    content.push(rstd::move(label).key(compose::Key{"label"_str}));
-    if (last) content.push(icon(*last, resolved.content)
-        .key(compose::Key{options.right_to_left ? "leading"_str : "trailing"_str}));
-    auto arranged = row(rstd::move(content)).style(NodeStyleBuilder{}.gap(resolved.content.icon_spacing)
-        .vertical(Alignment::Center).horizontal(Alignment::Center).hit_self(false).build());
-    auto result = button_surface(rstd::move(arranged), rstd::move(clicked),
-        resolved.style, resolved.shapes, resolved.motion, options, source);
     auto semantics = Button::default_semantics();
     semantics.label = String::make(slots.label);
+    auto result = button_surface(button_content(rstd::move(slots), resolved.content, options.right_to_left),
+        rstd::move(clicked), resolved.style, resolved.shapes, resolved.motion, options, source, false);
     return Ok(with_semantics(rstd::move(result), rstd::move(semantics)));
 }
 } // namespace vui::material3

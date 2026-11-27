@@ -15,6 +15,7 @@ using ButtonShape = ShapeSpec;
 struct ButtonShapes {
     ButtonShape normal;
     ButtonShape pressed{ButtonShape::rounded(8)};
+    Option<ButtonShape> hovered{};
     friend auto operator==(const ButtonShapes &, const ButtonShapes &) -> bool = default;
 };
 
