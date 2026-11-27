@@ -33,21 +33,21 @@ struct ButtonArtwork {
         canvas.transform({unit, 0, 0, unit, (size.width - 180 * unit) / 2, (size.height - 112 * unit) / 2});
         canvas.border(Shape::capsule({65, 57, 94, 32}), 1.5, colors.primary);
         canvas.fill(Shape::capsule({21, 23, 112, 40}), colors.primary);
-        canvas.fill(Shape::circle({42, 43}, 4), colors.on_primary);
+        const auto search = draw_symbol(canvas, symbols::search(), {34, 35}, 16, colors.on_primary);
         canvas.fill(Shape::capsule({56, 41, 53, 4}), colors.on_primary);
         canvas.fill(Shape::capsule({89, 71, 46, 4}), colors.primary);
         canvas.restore();
-        return Ok(empty{});
+        return search;
     }
 };
 
-auto button_card(const MaterialSymbols &font, const Theme &theme, Scalar width, ClickAction open) -> ComposeResult<Element> {
+auto button_card(const Theme &theme, Scalar width, ClickAction open) -> ComposeResult<Element> {
     const auto &colors = theme.colors;
     auto art = native(LayoutKind::Leaf)
         .style(NodeStyleBuilder{}.width(width - 24).height(126).radius(17)
             .background(colors.primary_container).hit_test_visible(false).build())
         .behavior(compose::Key{"button-artwork"_str}, ButtonArtwork{colors});
-    auto next = rstd_try(vui::material3::symbol(font, symbols::chevron_right, 18, colors.on_surface_variant),
+    auto next = rstd_try(symbol(symbols::chevron_right(), 18, colors.on_surface_variant),
         Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue))));
     auto caption = stack({
         label("Button"_str, theme, TypographyRole::TitleLarge),
@@ -75,8 +75,8 @@ auto button_card(const MaterialSymbols &font, const Theme &theme, Scalar width, 
 } // namespace showcase
 
 export namespace showcase {
-auto home(const MaterialSymbols &font, const Theme &theme, Scalar width, ClickAction open) -> ComposeResult<Element> {
-    auto card = rstd_try(button_card(font, theme, rstd::cmp::min(width, Scalar(294)), rstd::move(open)));
+auto home(const Theme &theme, Scalar width, ClickAction open) -> ComposeResult<Element> {
+    auto card = rstd_try(button_card(theme, rstd::cmp::min(width, Scalar(294)), rstd::move(open)));
     return Ok(column({
         label("Components"_str, theme, width >= 450 ? TypographyRole::DisplayMedium : TypographyRole::HeadlineLarge),
         column({

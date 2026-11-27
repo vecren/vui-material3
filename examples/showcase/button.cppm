@@ -91,17 +91,17 @@ auto sizes_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_s
     return Ok(panel(column({rstd::move(small), rstd::move(large)}).gap(8), theme, width, padding));
 }
 
-auto slots_panel(const MaterialSymbols &font, const Theme &theme, Scalar width, Scalar padding, OnSample on_sample) -> ComposeResult<Element> {
+auto slots_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_sample) -> ComposeResult<Element> {
     auto leading = rstd_try(button(ButtonSlots{
-        .label = "Add item"_str,
-        .leading = Some(ButtonSlot{[font](const ButtonContentScope &scope) {
-            return vui::material3::symbol(font, symbols::add, scope.icon_size, scope.color).unwrap();
+        .label = "Search"_str,
+        .leading = Some(ButtonSlot{[](const ButtonContentScope &scope) {
+            return symbol(symbols::search(), scope.icon_size, scope.color).unwrap();
         }}),
-    }, sample_action(on_sample, "Add item"_str)));
+    }, sample_action(on_sample, "Search"_str)));
     auto trailing = rstd_try(button(ButtonSlots{
         .label = "Continue"_str,
-        .trailing = Some(ButtonSlot{[font](const ButtonContentScope &scope) {
-            return vui::material3::symbol(font, symbols::arrow_forward, scope.icon_size, scope.color).unwrap();
+        .trailing = Some(ButtonSlot{[](const ButtonContentScope &scope) {
+            return symbol(symbols::arrow_forward(), scope.icon_size, scope.color).unwrap();
         }}),
     }, sample_action(on_sample, "Continue"_str), {.variant = ButtonVariant::Outlined}));
     auto custom = rstd_try(button(ButtonSlots{
@@ -120,14 +120,14 @@ auto slots_panel(const MaterialSymbols &font, const Theme &theme, Scalar width, 
 } // namespace showcase
 
 export namespace showcase {
-auto button_page(const MaterialSymbols &font, const Theme &theme, Scalar width, unsigned clicks, ref<str> last_click,
+auto button_page(const Theme &theme, Scalar width, unsigned clicks, ref<str> last_click,
                  IconModes mode, OnSample on_sample, ClickAction favorite, ClickAction swap_icon)
     -> ComposeResult<Element> {
     const Scalar padding = width >= 460 ? 20 : 12;
     auto variants = rstd_try(variants_panel(theme, width, padding, on_sample));
     auto sizes = rstd_try(sizes_panel(theme, width, padding, on_sample));
-    auto slots = rstd_try(slots_panel(font, theme, width, padding, on_sample));
-    auto icons = rstd_try(icons_panel(font, theme, width, padding, mode, rstd::move(favorite), rstd::move(swap_icon)));
+    auto slots = rstd_try(slots_panel(theme, width, padding, on_sample));
+    auto icons = rstd_try(icons_panel(theme, width, padding, mode, rstd::move(favorite), rstd::move(swap_icon)));
     auto count = clicks == 0 ? String::make("No clicks yet"_str) : format("{} ({})", last_click, clicks);
     auto status = stack({label(count.as_str(), theme, TypographyRole::LabelMedium, theme.colors.on_surface_variant)})
         .style(NodeStyleBuilder{}.horizontal(Alignment::End).vertical(Alignment::Center).hit_self(false).build());

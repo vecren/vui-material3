@@ -28,19 +28,8 @@ namespace {
 constexpr Size initial_size{820, 760};
 constexpr Scalar toolbar_height = 68;
 
-auto load_symbols() -> Result<MaterialSymbols, TextError> {
-    auto font = rstd_try(MaterialSymbols::create(symbols::font_bytes()));
-    rstd_try(font.preload_fill(symbols::favorite, animated_icon_size));
-    rstd_try(font.preload(symbols::home, animated_icon_size));
-    rstd_try(font.preload(symbols::settings, animated_icon_size));
-    for (auto codepoint : {symbols::arrow_back, symbols::chevron_right, symbols::arrow_forward, symbols::add})
-        rstd_try(font.preload(codepoint, 18));
-    return Ok(rstd::move(font));
-}
-
 struct Showcase {
     Composition &composition;
-    MaterialSymbols symbols_font;
     Page page{Page::Components};
     Size size{initial_size};
     bool dark{};
@@ -63,8 +52,8 @@ struct Showcase {
         if (page == Page::Button) {
             auto back = rstd_try(vui::material3::button(ButtonSlots{
                 .label = "Components"_str,
-                .leading = Some(ButtonSlot{[this](const ButtonContentScope &scope) {
-                    return vui::material3::symbol(symbols_font, symbols::arrow_back, scope.icon_size, scope.color).unwrap();
+                .leading = Some(ButtonSlot{[](const ButtonContentScope &scope) {
+                    return symbol(symbols::arrow_back(), scope.icon_size, scope.color).unwrap();
                 }}),
             }, ClickAction{[this] { navigate(Page::Components); }},
                 {.variant = ButtonVariant::Text, .indication = {.focus = ButtonFocusIndication::InsetRing}}));
@@ -84,8 +73,8 @@ struct Showcase {
         const auto width = min(Scalar(740), max(Scalar(264), size.width - 2 * margin));
         auto bar = rstd_try(toolbar(theme, width));
         auto page_body = page == Page::Components
-            ? home(symbols_font, theme, width, ClickAction{[this] { navigate(Page::Button); }})
-            : button_page(symbols_font, theme, width, clicks, last_click, icon_modes, Action<void(ref<str>)>{[this](ref<str> name) {
+            ? home(theme, width, ClickAction{[this] { navigate(Page::Button); }})
+            : button_page(theme, width, clicks, last_click, icon_modes, Action<void(ref<str>)>{[this](ref<str> name) {
                 last_click = name;
                 ++clicks;
                 composition.invalidate();
@@ -129,32 +118,39 @@ struct IconFrames {
         float opacity;
     };
 
-    Vec<Serial> fill_instances;
+    Path favorite_outline = symbols::favorite().path().unwrap();
+    Path favorite_filled = symbols::favorite().path(1).unwrap();
+    Path search_path = symbols::search().path().unwrap();
+    Path home_path = symbols::home().path().unwrap();
+    Path settings_path = symbols::settings().path().unwrap();
+    Vec<Path> fill_paths;
     Option<IconDraw> favorite;
-    bool fixed_fill_box{true}, crossfade{}, switched{};
+    Option<Color> favorite_color;
+    bool fixed_fill_box{true}, crossfade{}, switched{}, filled{}, search{}, recolored{};
 
     void observe(const UiFrame &view) {
         Option<IconDraw> home, settings;
         auto plan = view.plan();
         for (Index pass{}; usize(pass) < plan.pass_count(); ++pass) {
             for (const auto &draw : plan.draws(pass)) {
-                if (!draw.is_Text()) continue;
-                const auto &text = draw.as_Text();
-                if (text.layout.glyphs().len() != usize(1)) continue;
-                auto chars = text.layout.text()->chars();
-                auto code = chars.next();
-                if (!code) continue;
-                const IconDraw icon{text.node, text.transform, text.color.a};
-                if (code->to_primitive() == symbols::favorite) {
-                    if (favorite) fixed_fill_box &= favorite->node == icon.node && favorite->box == icon.box;
-                    else favorite = Some(IconDraw(icon));
-                    const auto &glyph = text.layout.glyphs()[usize()];
-                    const auto font = text.layout.fonts()[usize(glyph.font)].id();
+                if (!draw.is_Path()) continue;
+                const auto &path = draw.as_Path();
+                const auto commands = path.path.commands();
+                const IconDraw icon{path.node, path.transform, path.color.a};
+                if (!favorite && commands == favorite_outline.commands()) {
+                    favorite = Some(IconDraw(icon));
+                    favorite_color = Some(Color(path.color));
+                }
+                if (favorite && favorite->node == icon.node) {
+                    fixed_fill_box &= favorite->box == icon.box;
+                    recolored |= path.color != *favorite_color;
+                    filled |= commands == favorite_filled.commands();
                     bool known{};
-                    for (auto instance : fill_instances) known |= instance == font;
-                    if (!known) fill_instances.push(Serial(font));
-                } else if (code->to_primitive() == symbols::home) home = Some(IconDraw(icon));
-                else if (code->to_primitive() == symbols::settings) settings = Some(IconDraw(icon));
+                    for (const auto &previous : fill_paths) known |= previous.commands() == commands;
+                    if (!known) fill_paths.push(Path(path.path));
+                } else if (commands == home_path.commands()) home = Some(IconDraw(icon));
+                else if (commands == settings_path.commands()) settings = Some(IconDraw(icon));
+                else if (commands == search_path.commands()) search = true;
             }
         }
         if (home && settings) {
@@ -165,9 +161,52 @@ struct IconFrames {
     }
 
     auto passed() const -> bool {
-        return fixed_fill_box && fill_instances.len() >= usize(3) && crossfade && switched;
+        return fixed_fill_box && fill_paths.len() >= usize(3) && crossfade && switched && filled && search && recolored;
     }
 };
+
+auto verify_icon_pixels() -> bool {
+    constexpr SurfaceInfo surface{{128, 32}, 1, 1};
+    constexpr Color white{1, 1, 1, 1};
+    DisplayListRecorder canvas;
+    if (draw_symbol(canvas, symbols::search(), {4, 4}, 24, white).is_err()) return false;
+    const auto heart = symbols::favorite();
+    for (Index i{}; i < 3; ++i)
+        if (draw_symbol(canvas, heart, {Scalar(36 + 32 * i), 4}, 24, white, Scalar(i) / 2).is_err())
+            return false;
+    auto content = rstd::move(canvas).finish();
+    if (content.is_err()) return false;
+    RenderScene scene(1);
+    TransactionBuilder edit({1, 0, 1, 1});
+    const RenderId root{1, 0, 1};
+    edit.create(root, {}, rstd::move(content).unwrap());
+    edit.root(Some(RenderId(root)));
+    if (scene.apply(rstd::move(edit).finish()).is_err()) return false;
+    auto plan = FramePlanner{}.build(scene, surface, 1);
+    gpu::Renderer renderer;
+    if (plan.is_err() || renderer.initialize().is_err() ||
+        renderer.prepare(rstd::move(plan).unwrap()).is_err() || renderer.submit().is_err() || renderer.wait().is_err())
+        return false;
+    auto pixels = renderer.readback();
+    if (pixels.is_err() || pixels->width != 128 || pixels->height != 32) return false;
+    auto alpha = [&](Index x, Index y) { return unsigned(pixels->rgba[usize((y * pixels->width + x) * 4 + 3)]); };
+    unsigned coverage[3]{};
+    bool antialias{};
+    for (Index i{}; i < 3; ++i) {
+        for (Index y = 4; y < 28; ++y) {
+            for (Index x = 36 + 32 * i; x < 60 + 32 * i; ++x) {
+                const auto value = alpha(x, y);
+                coverage[i] += value;
+                antialias |= value > 0 && value < 255;
+            }
+        }
+    }
+    const auto hole = alpha(13, 13), rim = alpha(13, 8);
+    println("Showcase path pixels search hole={} rim={} heart={}/{}/{} aa={}",
+        hole, rim, coverage[0], coverage[1], coverage[2], antialias);
+    return hole == 0 && rim == 255 && coverage[0] > 0 &&
+        coverage[0] < coverage[1] && coverage[1] < coverage[2] && antialias;
+}
 } // namespace
 
 extern "C++" int main(int argc, char **argv) {
@@ -175,6 +214,10 @@ extern "C++" int main(int argc, char **argv) {
     if (argc != 1 && !smoke) {
         eprintln("usage: showcase [--smoke]");
         return 2;
+    }
+    if (smoke && !verify_icon_pixels()) {
+        eprintln("Showcase vector icon pixels failed validation");
+        return 1;
     }
 
     Application app;
@@ -193,12 +236,7 @@ extern "C++" int main(int argc, char **argv) {
     auto root = ui.create<Stack>().unwrap();
     ui.mount(root).unwrap();
     auto composition = Composition::create(session, root).unwrap();
-    auto icons = load_symbols();
-    if (icons.is_err()) {
-        eprintln("could not load Material Symbols error={}", unsigned(icons.unwrap_err()));
-        return 1;
-    }
-    Showcase showcase{composition, icons.unwrap()};
+    Showcase showcase{composition};
     composition.set_content([&](CompositionContext &) -> ComposeResult<Element> {
         return Ok(showcase.content());
     }).unwrap();
@@ -258,8 +296,9 @@ extern "C++" int main(int argc, char **argv) {
         return 1;
     }
     if (smoke) {
-        println("Showcase fill instances={} fixed box={} crossfade={} final icon={}", icon_frames.fill_instances.len(),
-            icon_frames.fixed_fill_box, icon_frames.crossfade, icon_frames.switched);
+        println("Showcase fill paths={} fixed box={} crossfade={} final icon={} filled={} search={} recolored={}",
+            icon_frames.fill_paths.len(), icon_frames.fixed_fill_box, icon_frames.crossfade, icon_frames.switched,
+            icon_frames.filled, icon_frames.search, icon_frames.recolored);
     }
     return smoke && !smoke_passed ? 1 : 0;
 }

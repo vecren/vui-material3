@@ -25,8 +25,8 @@ constexpr Scalar animated_icon_size = 24;
 namespace showcase {
 namespace {
 struct IconPose {
-    MaterialSymbols font;
-    Index first, second;
+    VectorIcon first;
+    Option<VectorIcon> second;
     Color color;
     SpringSpec spec;
     bool selected;
@@ -69,18 +69,17 @@ struct IconMotionState {
         const Point origin{(size.width - extent) / 2, (size.height - extent) / 2};
         auto &canvas = paint.canvas();
         const auto amount = min(Scalar(1), max(Scalar(0), value(sampled).value));
-        if (pose.first == pose.second) {
-            rstd_try(pose.font.draw(canvas, pose.first, origin, extent, pose.color, amount),
-                Err(UiError::TextLayoutFailed));
+        if (!pose.second) {
+            rstd_try(draw_symbol(canvas, pose.first, origin, extent, pose.color, amount));
         } else {
             const auto incoming = float(amount);
             const auto outgoing = 1 - incoming;
             if (outgoing > 0)
-                rstd_try(pose.font.draw(canvas, pose.first, origin, extent,
-                    pose.color.modulate({outgoing, outgoing, outgoing, outgoing})), Err(UiError::TextLayoutFailed));
+                rstd_try(draw_symbol(canvas, pose.first, origin, extent,
+                    pose.color.modulate({outgoing, outgoing, outgoing, outgoing})));
             if (incoming > 0)
-                rstd_try(pose.font.draw(canvas, pose.second, origin, extent,
-                    pose.color.modulate({incoming, incoming, incoming, incoming})), Err(UiError::TextLayoutFailed));
+                rstd_try(draw_symbol(canvas, *pose.second, origin, extent,
+                    pose.color.modulate({incoming, incoming, incoming, incoming})));
         }
         return Ok(empty{});
     }
@@ -125,30 +124,30 @@ struct IconMotion {
     }
 };
 
-auto animated_icon(const MaterialSymbols &font, Index first, Index second, Color color, SpringSpec spec, bool selected)
+auto animated_icon(VectorIcon first, Option<VectorIcon> second, Color color, SpringSpec spec, bool selected)
     -> Element {
     return native(LayoutKind::Leaf)
         .style(NodeStyleBuilder{}.width(animated_icon_size).height(animated_icon_size)
             .horizontal(Alignment::Center).vertical(Alignment::Center).hit_test_visible(false).build())
-        .behavior(compose::Key{"symbol-motion"_str}, IconMotion{{font, first, second, color, spec, selected}});
+        .behavior(compose::Key{"symbol-motion"_str}, IconMotion{{first, second, color, spec, selected}});
 }
 } // namespace
 } // namespace showcase
 
 export namespace showcase {
-auto icons_panel(const MaterialSymbols &font, const Theme &theme, Scalar width, Scalar padding,
+auto icons_panel(const Theme &theme, Scalar width, Scalar padding,
                  IconModes mode, ClickAction toggle_favorite, ClickAction switch_icon) -> ComposeResult<Element> {
     const auto spring = theme.motion.default_effects;
     auto favorite = rstd_try(vui::material3::button(ButtonSlots{
         .label = "Favorite"_str,
-        .leading = Some(ButtonSlot{[font, spring, filled = mode.favorite](const ButtonContentScope &scope) {
-            return animated_icon(font, symbols::favorite, symbols::favorite, scope.color, spring, filled);
+        .leading = Some(ButtonSlot{[spring, filled = mode.favorite](const ButtonContentScope &scope) {
+            return animated_icon(symbols::favorite(), None(), scope.color, spring, filled);
         }}),
     }, rstd::move(toggle_favorite), {.size = Some(ButtonSize::Medium)}));
     auto swap = rstd_try(vui::material3::button(ButtonSlots{
         .label = "Switch icon"_str,
-        .leading = Some(ButtonSlot{[font, spring, alternate = mode.alternate](const ButtonContentScope &scope) {
-            return animated_icon(font, symbols::home, symbols::settings, scope.color, spring, alternate);
+        .leading = Some(ButtonSlot{[spring, alternate = mode.alternate](const ButtonContentScope &scope) {
+            return animated_icon(symbols::home(), Some(symbols::settings()), scope.color, spring, alternate);
         }}),
     }, rstd::move(switch_icon), {.variant = ButtonVariant::FilledTonal, .size = Some(ButtonSize::Medium)}));
     auto content = width - padding * 2 >= 350
