@@ -10,6 +10,7 @@ import :fab_buttons;
 import :icons;
 import :icon_motion;
 import :icon_toggle_buttons;
+import :popup_pages;
 import :split_segmented_buttons;
 import :chrome;
 import vui.host;
@@ -47,6 +48,7 @@ struct Showcase {
     SplitButtonDemo split_buttons;
     SegmentedButtonDemo segmented_buttons;
     ButtonGroupDemo groups;
+    PopupDemo popups;
     NodeRef page_scroll;
     unsigned icon_clicks{};
     unsigned clicks{};
@@ -55,6 +57,9 @@ struct Showcase {
     void navigate(Page next) {
         if (page == next) return;
         page = next;
+        popups.close();
+        popups.edit_anchor = NodeRef{};
+        popups.palette_anchor = NodeRef{};
         page_scroll = NodeRef{};
         composition.invalidate();
     }
@@ -116,6 +121,10 @@ struct Showcase {
             return segmented_buttons_page(theme, width, segmented_buttons, invalidate);
         case Page::FloatingActionButtons:
             return fab_buttons_page(theme, width);
+        case Page::Dialog:
+            return popups.dialog_page(theme, width, invalidate);
+        case Page::Menu:
+            return popups.menu_page(theme, width, size.height, invalidate);
         }
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     }
@@ -143,8 +152,10 @@ struct Showcase {
         else
             sections.push(rstd_try(toolbar(theme, width, rstd::move(back))).key(compose::Key{"navigation"_str}));
         sections.push(rstd::move(scroll));
-        return Ok(column(rstd::move(sections)).style(NodeStyleBuilder{}.width(size.width).height(size.height)
-            .background(theme.colors.surface).build()));
+        auto surface = column(rstd::move(sections)).style(NodeStyleBuilder{}.width(size.width).height(size.height)
+            .background(theme.colors.surface).build());
+        auto overlays = rstd_try(popups.overlays(theme, ClickAction{[this] { composition.invalidate(); }}));
+        return Ok(window_popup_host(rstd::move(surface), rstd::move(overlays)));
     }
 
     auto content() -> Element {
@@ -359,6 +370,8 @@ extern "C++" int main(int argc, char **argv) {
         "Segmented buttons"_str, "Week"_str, "Include archived"_str, "Components"_str,
         "FAB"_str, "Create note"_str, "Collapse extended FAB"_str, "Expand extended FAB"_str,
         "FAB menu"_str, "New document"_str, "Components"_str,
+        "Dialog"_str, "Remove favorite"_str, "Remove from favorites"_str, "Keyboard shortcuts"_str, "Done"_str,
+        "Components"_str, "Menu"_str, "Edit menu"_str, "Find in document"_str, "Components"_str,
     };
     constexpr unsigned smoke_action_count = sizeof(smoke_actions) / sizeof(smoke_actions[0]);
     unsigned smoke_step{};
@@ -439,6 +452,8 @@ extern "C++" int main(int argc, char **argv) {
                 }
                 if (action == "New document"_str)
                     rstd_try(expect_button(session, "FAB menu"_str, true, Some(true)));
+                if (action == "Find in document"_str)
+                    rstd_try(expect_button(session, "Undo"_str, false));
                 auto performed = session.semantics().perform(*target, SemanticsAction::Activate);
                 if (performed.is_err()) {
                     const auto error = performed.unwrap_err();
@@ -467,7 +482,9 @@ extern "C++" int main(int argc, char **argv) {
                     showcase.icon_clicks == 1 && showcase.icon_buttons.icon_checked == 1 && showcase.icon_buttons.checked == 1 &&
                     showcase.split_buttons.exported_pdf && !showcase.split_buttons.export_expanded &&
                     showcase.segmented_buttons.selected == 1 && showcase.segmented_buttons.archived &&
-                    showcase.groups.selected == 1 && showcase.groups.last_action == "Download"_str;
+                    showcase.groups.selected == 1 && showcase.groups.last_action == "Download"_str &&
+                    showcase.popups.favorite_removed && showcase.popups.shortcuts_closed &&
+                    showcase.popups.edit_action == "Find in document"_str;
                 app.request_close();
             }
             return Ok(empty{});

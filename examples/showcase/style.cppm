@@ -8,7 +8,7 @@ using namespace rstd::literals;
 using namespace vui::material3;
 
 export namespace showcase {
-enum class Page { Components, Button, SplitButtons, SegmentedButtons, FloatingActionButtons };
+enum class Page { Components, Button, SplitButtons, SegmentedButtons, FloatingActionButtons, Dialog, Menu };
 
 auto label(ref<str> value, const Theme &theme, TypographyRole role, Color color) -> Element {
     const auto style = theme.typography.get(role);

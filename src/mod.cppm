@@ -1,7 +1,9 @@
 export module vui.material3;
 export import :theme;
+export import :alert_dialog;
 export import :button;
 export import :button_group;
+export import :dropdown_menu;
 export import :floating_action_button;
 export import :icon_button;
 export import :segmented_button;

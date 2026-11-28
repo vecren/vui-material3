@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :button_group;
 import :button_surface;
+import :dropdown_menu;
 import :icon_button;
 import :toggle_button;
 import vui.material3.tokens.components;
@@ -36,30 +37,6 @@ struct ItemContent {
     }
 };
 
-struct OverflowMenuSurface {
-    using State = OverflowMenuSurface;
-    ShapeSpec shape;
-    Color color;
-
-    auto create() const -> State { return *this; }
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
-        if (shape != state.shape || color != state.color)
-            rstd_try(context.document().invalidate_paint(context.target()),
-                Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        state = *this;
-        return Ok(empty{});
-    }
-    auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
-        constexpr auto elevation = MenuTokens::ContainerElevation;
-        auto &paint = context.paint();
-        const auto size = paint.size();
-        const auto outline = shape.resolve({0, 0, size.width, size.height});
-        paint.canvas().shadow(outline, {.color = {0, 0, 0, .24f}, .offset = {0, elevation}, .sigma = .75 * elevation});
-        paint.canvas().fill(outline, color);
-        return context.draw_content();
-    }
-};
-
 constexpr auto overflow_icon = [](const ButtonContentScope &scope) -> Element {
     const auto diameter = scope.icon_size / 6;
     const auto dot = native(LayoutKind::Leaf).style(NodeStyleBuilder{}.width(diameter).height(diameter)
@@ -67,32 +44,6 @@ constexpr auto overflow_icon = [](const ButtonContentScope &scope) -> Element {
     return column({dot, dot, dot}).style(NodeStyleBuilder{}.gap(scope.icon_size / 8)
         .horizontal(Alignment::Center).vertical(Alignment::Center).hit_test_visible(false).build());
 };
-
-auto overflow_item(ButtonSlots slots, ClickAction clicked, bool enabled, Option<bool> checked = {})
-    -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
-    auto style = button_style(theme, ButtonVariant::Text);
-    style.content = theme.colors.on_surface;
-    style.disabled_content = style.content;
-    style.disabled_content.a *= .38f;
-    style.content_padding = {12, 0, 12, 0};
-    style.container_height = 48;
-    style.minimum_width = menu_min_width;
-    const auto shape = ButtonShape::rounded(0);
-    const ButtonContentScope scope{enabled ? style.content : style.disabled_content,
-        theme.typography.get(TypographyRole::BodyLarge).format(), 24, 8};
-    auto semantics = Button::default_semantics();
-    semantics.label = String::make(slots.label);
-    if (checked) {
-        semantics.role = SemanticsRole::Checkbox;
-        semantics.checked = checked;
-    }
-    auto item = button_surface(button_content(rstd::move(slots), scope, false), rstd::move(clicked),
-        style, {shape, shape}, theme.motion, {.enabled = enabled}, source_location::current(),
-        false, {}, {}, Alignment::Start)
-        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).enabled(enabled).build());
-    return Ok(with_semantics(rstd::move(item), rstd::move(semantics)));
-}
 
 auto item_label_format(const Theme &theme) -> TextFormat {
     auto format = button_metrics(theme, ButtonSize::Small).typography.format();
@@ -516,11 +467,9 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> Co
     const auto edge = min(available, max(menu_min_width, row_width));
     const auto extent = min(edge, menu_max_width);
     const auto menu_edge = options.right_to_left ? Alignment::Start : Alignment::End;
-    auto menu = column(rstd::move(entries)).style(NodeStyleBuilder{}.padding(4).horizontal(menu_edge).build())
-        .behavior(compose::Key{"overflow-menu-surface"_str},
-            OverflowMenuSurface{theme.shapes.get(MenuTokens::ContainerShape),
-                theme.colors.get(MenuTokens::ContainerColor)});
-    auto anchored = stack({rstd::move(menu)}).style(NodeStyleBuilder{}.width(extent).hit_self(false).build());
+    auto menu = rstd_try(dropdown_menu_content(rstd::move(entries), {.right_to_left = options.right_to_left}));
+    auto aligned = stack({rstd::move(menu)}).style(NodeStyleBuilder{}.horizontal(menu_edge).hit_self(false).build());
+    auto anchored = stack({rstd::move(aligned)}).style(NodeStyleBuilder{}.width(extent).hit_self(false).build());
     compose::PopupOptions popup_options;
     popup_options.backdrop = {0, 0, 0, 0};
     auto row_height = overflow_width;
@@ -555,7 +504,8 @@ auto button_group_item(compose::Key key, ButtonSlots slots, ClickAction clicked,
                 .interaction_source = Some(ButtonInteractionSource(scope.interactions)), .right_to_left = scope.right_to_left});
         }},
         ButtonGroupMenuSlot{[content, clicked, enabled = options.enabled](ClickAction dismiss) {
-            return overflow_item(content->read(), ClickAction{[clicked, dismiss] { clicked(); dismiss(); }}, enabled);
+            return dropdown_menu_item(content->read(), ClickAction{[clicked, dismiss] { clicked(); dismiss(); }},
+                {.enabled = enabled});
         }},
         options};
 }
@@ -579,10 +529,10 @@ auto button_group_item(compose::Key key, ButtonSlots slots, bool checked, Action
                 .interaction_source = Some(ButtonInteractionSource(scope.interactions)), .right_to_left = scope.right_to_left});
         }},
         ButtonGroupMenuSlot{[content, checked, changed, enabled = options.enabled](ClickAction dismiss) {
-            return overflow_item(content->read(), ClickAction{[checked, changed, dismiss] {
+            return dropdown_menu_item(content->read(), ClickAction{[checked, changed, dismiss] {
                 changed(!checked);
                 dismiss();
-            }}, enabled, Some(bool(checked)));
+            }}, {.enabled = enabled, .checked = Some(bool(checked))});
         }},
         options};
 }
