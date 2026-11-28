@@ -16,6 +16,7 @@ import :styles_page;
 import :elevation_page;
 import :typography_page;
 import :shape_page;
+import :motion_page;
 import :indicators_page;
 import :sliders_page;
 import :chrome;
@@ -66,6 +67,7 @@ constexpr auto parent_page(Page page) -> Page {
     case Page::Elevation:
     case Page::Typography:
     case Page::Shape:
+    case Page::Motion:
         return Page::Styles;
     default:
         return Page::Components;
@@ -87,6 +89,7 @@ struct Showcase {
     PopupDemo popups;
     ColorDemo color_demo;
     ShapeDemo shape_demo;
+    MotionDemo motion_demo;
     IndicatorsDemo indicators_demo;
     SlidersDemo sliders_demo;
     NodeRef page_scroll;
@@ -97,6 +100,7 @@ struct Showcase {
     void navigate(Page next) {
         if (page == next) return;
         if (page == Page::Shape) shape_demo.leave();
+        if (page == Page::Motion) motion_demo.leave();
         page = next;
         popups.close();
         popups.edit_anchor = NodeRef{};
@@ -191,7 +195,8 @@ struct Showcase {
             return styles_page(theme, width, ClickAction{[this] { navigate(Page::Color); }},
                 ClickAction{[this] { navigate(Page::Elevation); }},
                 ClickAction{[this] { navigate(Page::Typography); }},
-                ClickAction{[this] { navigate(Page::Shape); }});
+                ClickAction{[this] { navigate(Page::Shape); }},
+                ClickAction{[this] { navigate(Page::Motion); }});
         case Page::Color:
             return color_demo.screen(theme, width, dark, invalidate);
         case Page::Elevation:
@@ -200,6 +205,8 @@ struct Showcase {
             return Ok(typography_page(theme, width));
         case Page::Shape:
             return shape_demo.screen(theme, width, invalidate);
+        case Page::Motion:
+            return motion_demo.screen(theme, width, invalidate);
         }
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     }
@@ -465,7 +472,10 @@ extern "C++" int main(int argc, char **argv) {
         "Slider"_str, "Components"_str,
         "Styles"_str, "Color"_str, "Blue"_str, "Tonal Spot"_str, "Vibrant"_str,
         "Light mode"_str, "Dark mode"_str, "Styles"_str, "Elevation"_str, "Styles"_str,
-        "Typography"_str, "Styles"_str, "Shape"_str, "Styles"_str, "Components"_str,
+        "Typography"_str, "Styles"_str, "Shape"_str, "Styles"_str, "Motion"_str, "Emphasized decelerate"_str,
+        "Extra long 4"_str, "Play preview"_str, "Move springs"_str,
+        "Reverse springs"_str, "Swap content"_str, "Fade through"_str, "Swap content"_str,
+        "Shared axis"_str, "Y axis"_str, "Swap content"_str, "Styles"_str, "Components"_str,
     };
     constexpr unsigned smoke_action_count = sizeof(smoke_actions) / sizeof(smoke_actions[0]);
     unsigned smoke_step{};
@@ -506,7 +516,9 @@ extern "C++" int main(int argc, char **argv) {
                 return Ok(empty{});
             if (observe_icon_frames)
                 icon_frames.observe(*view);
-            if (animating) {
+            const bool reverse_springs = showcase.page == Page::Motion && smoke_step < smoke_action_count &&
+                smoke_actions[smoke_step] == "Reverse springs"_str && showcase.motion_demo.spring_in_flight();
+            if (animating && !reverse_springs) {
                 app.request_redraw();
                 return Ok(empty{});
             }
@@ -583,7 +595,8 @@ extern "C++" int main(int argc, char **argv) {
                     showcase.groups.selected == 1 && showcase.groups.last_action == "Download"_str &&
                     showcase.popups.favorite_removed && showcase.popups.shortcuts_closed &&
                     showcase.popups.edit_action == "Find in document"_str &&
-                    showcase.color_demo.seed == usize(1) && showcase.color_demo.variant == usize(2);
+                    showcase.color_demo.seed == usize(1) && showcase.color_demo.variant == usize(2) &&
+                    showcase.motion_demo.passed();
                 app.request_close();
             }
             return Ok(empty{});

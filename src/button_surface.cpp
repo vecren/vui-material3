@@ -72,28 +72,14 @@ struct Tween {
     }
 };
 
-struct SpringTransition {
-    Spring spring;
-    Serial since{};
+auto shape_progress(const SpringTransition &motion, Serial time) -> Scalar {
+    return min(Scalar(1), max(Scalar(0), motion.sample(time).value));
+}
 
-    auto sample(Serial time) const -> ScalarMotion {
-        if (time <= since) return spring.initial;
-        if (spring.settled(spring.initial)) return {spring.target};
-        auto value = spring.sample(time - since);
-        return spring.settled(value) ? ScalarMotion{spring.target} : value;
-    }
-    auto running(Serial time) const -> bool { return !spring.settled(sample(time)); }
-    auto value(Serial time) const -> Scalar { return min(Scalar(1), max(Scalar(0), sample(time).value)); }
-
-    void set(Scalar target, Serial time, SpringSpec spec, bool snap) {
-        auto next = spec.make({}, target);
-        if (spring.target == target && !snap && spring.stiffness == next.stiffness &&
-            spring.damping == next.damping) return;
-        next.initial = snap ? ScalarMotion{target} : sample(time);
-        spring = next;
-        since = time;
-    }
-};
+void retarget_shape(SpringTransition &motion, Scalar target, Serial time, SpringSpec spec, bool snap) {
+    if (snap) motion.snap(target, time);
+    else motion.retarget(target, time, spec);
+}
 
 using Kind = ButtonInteractionKind;
 
@@ -259,17 +245,16 @@ struct ButtonSurfaceState {
         const bool snap_shape = snap || !rounded_shapes(shapes);
         const bool changes_on_press = shapes.normal != shapes.pressed ||
             (shapes.hovered && *shapes.hovered != shapes.pressed);
-        press_shape.set(config.enabled && pressed ? 1 : 0, time, config.motion.default_effects,
-                        snap_shape || !changes_on_press);
+        retarget_shape(press_shape, config.enabled && pressed ? 1 : 0, time, config.motion.default_effects,
+                       snap_shape || !changes_on_press);
         if (shapes.hovered)
-            hover_shape.set(config.enabled && config.indication.hover && hovered ? 1 : 0, time,
-                            config.motion.default_effects, snap_shape || shapes.normal == *shapes.hovered);
+            retarget_shape(hover_shape, config.enabled && config.indication.hover && hovered ? 1 : 0, time,
+                           config.motion.default_effects, snap_shape || shapes.normal == *shapes.hovered);
         else
-            hover_shape = {};
+            hover_shape.snap(0, time);
         auto show_ring = config.enabled && config.indication.focus == ButtonFocusIndication::InsetRing;
-        focus_ring.set(show_ring && focused ? 1 : 0, time,
-            focused ? config.motion.fast_spatial : config.motion.fast_effects,
-            snap || !show_ring);
+        retarget_shape(focus_ring, show_ring && focused ? 1 : 0, time,
+                       focused ? config.motion.fast_spatial : config.motion.fast_effects, snap || !show_ring);
         repaint();
         wake();
     }
@@ -343,8 +328,8 @@ struct ButtonSurfaceState {
             const bool interpolate = animate && current.kind == ShapeKind::RoundedRectangle &&
                 rounded_shapes(options.shapes);
             previous_radii = current.radii;
-            shape_change.set(interpolate ? 0 : 1, time, options.motion.fast_spatial, true);
-            if (interpolate) shape_change.set(1, time, options.motion.fast_spatial, false);
+            shape_change.snap(interpolate ? 0 : 1, time);
+            if (interpolate) shape_change.retarget(1, time, options.motion.fast_spatial);
         }
         if (before.container != after.container || before.outline != after.outline || enabling || disabling) {
             previous_fill = fill_color();
@@ -431,22 +416,22 @@ struct ButtonSurfaceState {
         const auto &shapes = config.shapes;
         const auto normal = shapes.normal.resolve(container, config.right_to_left);
         if (!rounded_shapes(shapes)) {
-            if (press_shape.spring.target > 0) return shapes.pressed.resolve(container, config.right_to_left);
-            if (shapes.hovered && hover_shape.spring.target > 0)
+            if (press_shape.target() > 0) return shapes.pressed.resolve(container, config.right_to_left);
+            if (shapes.hovered && hover_shape.target() > 0)
                 return shapes.hovered->resolve(container, config.right_to_left);
             return normal;
         }
         auto radii = normal.radii;
-        if (const auto hover = shapes.hovered ? hover_shape.value(time) : 0; hover > 0)
+        if (const auto hover = shapes.hovered ? shape_progress(hover_shape, time) : 0; hover > 0)
             radii = mix_radii(radii, shapes.hovered->resolve(container, config.right_to_left).radii, hover);
-        if (const auto press = press_shape.value(time); press > 0)
+        if (const auto press = shape_progress(press_shape, time); press > 0)
             radii = mix_radii(radii, shapes.pressed.resolve(container, config.right_to_left).radii, press);
         return Shape::rounded_rect(container, radii);
     }
     auto outline() const -> Shape {
         auto target = target_outline();
         if (shape_change.running(time))
-            return Shape::rounded_rect(container, mix_radii(previous_radii, target.radii, shape_change.value(time)));
+            return Shape::rounded_rect(container, mix_radii(previous_radii, target.radii, shape_progress(shape_change, time)));
         return target;
     }
     auto fill_color() const -> Color {
@@ -476,7 +461,7 @@ struct ButtonSurfaceState {
         canvas.clip(silhouette);
         auto painted = config.content_frame ? Result<empty, UiError>(Ok(empty{})) : context.draw_content();
         if (config.enabled) {
-            if (auto weight = focus_ring.value(time); weight > 0) {
+            if (auto weight = shape_progress(focus_ring, time); weight > 0) {
                 if (style.focus_inner) canvas.border(silhouette.inset(weight), 3 * weight, *style.focus_inner);
                 canvas.border(silhouette, 2 * weight, style.focus);
             }

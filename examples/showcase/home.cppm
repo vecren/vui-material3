@@ -105,6 +105,7 @@ struct CardArtwork {
         case Page::Elevation:
         case Page::Typography:
         case Page::Shape:
+        case Page::Motion:
             break;
         }
         return Ok(empty{});

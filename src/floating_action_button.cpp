@@ -18,26 +18,20 @@ using rstd::rc::Weak;
 namespace vui::material3 {
 struct FabMotionState {
     compose::State<Scalar> progress;
-    Spring spring;
+    SpringTransition spring;
     MotionRegistration binding;
-    Serial sampled{}, started{};
+    Serial sampled{};
     Scalar published;
-
-    auto current(Serial now) const -> ScalarMotion {
-        return now <= started ? spring.initial : spring.sample(now - started);
-    }
 
     auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
         sampled = max(sampled, context.now_ns());
-        const auto value = current(sampled);
-        const bool finished = spring.settled(value);
-        const auto amount = finished ? spring.target : min(Scalar(1), max(Scalar(0), value.value));
+        const auto amount = min(Scalar(1), max(Scalar(0), spring.sample(sampled).value));
         if (amount != published) {
             if (progress.set(amount).is_err())
                 return Err(MotionError::Unavailable);
             published = amount;
         }
-        if (finished)
+        if (!spring.running(sampled))
             return Ok(MotionStatus::Idle);
         constexpr Serial interval = 8'333'333;
         rstd_try(context.request_tick(sampled <= ~Serial{} - interval ? sampled + interval : ~Serial{}));
@@ -81,22 +75,6 @@ struct FabRevealState {
     }
 };
 
-struct FabMenuSpring {
-    Spring spring;
-    Serial started{};
-
-    auto value(Serial time) const -> ScalarMotion {
-        const auto current = time <= started ? spring.initial : spring.sample(time - started);
-        return spring.settled(current) ? ScalarMotion{spring.target} : current;
-    }
-
-    void retarget(Scalar target, SpringSpec spec, Serial time) {
-        if (target == spring.target) return;
-        spring = spec.make(value(time), target);
-        started = time;
-    }
-};
-
 template <class Items>
 auto menu_item_index(const Items &items, const Option<compose::Key> &key, usize index) -> Option<usize> {
     if (index < items.len() && items[index].key == key)
@@ -121,7 +99,7 @@ struct FabMenuItemFrame {
 
 struct FabMenuItemMotion {
     Option<compose::Key> key;
-    FabMenuSpring width, alpha;
+    SpringTransition width, alpha;
 };
 
 struct FabMenuMotionState {
@@ -129,7 +107,7 @@ struct FabMenuMotionState {
     rstd::rc::Rc<Vec<Element>> items;
     Vec<FabMenuItemMotion> motion;
     MotionScheme scheme;
-    FabMenuSpring count;
+    SpringTransition count;
     MotionRegistration binding;
     Serial time{};
     bool opened{};
@@ -141,27 +119,26 @@ struct FabMenuMotionState {
             if (auto old = menu_item_index(motion, key, i))
                 updated.push({copy_menu_key(key), motion[*old].width, motion[*old].alpha});
             else
-                updated.push({copy_menu_key(key), {scheme.fast_spatial.make({initial}, initial)},
-                                                 {scheme.fast_effects.make({initial}, initial)}});
+                updated.push({copy_menu_key(key), SpringTransition(initial), SpringTransition(initial)});
         }
         motion = rstd::move(updated);
     }
 
     auto publish() -> Result<bool, MotionError> {
         if (!opened) return Ok(false);
-        const auto current = count.value(time);
+        const auto current = count.sample(time);
         const auto length = motion.len().to_primitive();
         const auto visible = usize(static_cast<Index>(min(Scalar(1), max(Scalar(0), current.value)) * Scalar(length) + .5));
-        bool running = !count.spring.settled(current);
+        bool running = count.running(time);
         Vec<FabMenuItemFrame> next;
         for (usize i; i < motion.len(); ++i) {
             auto &item = motion[i];
             const Scalar target = i + visible >= motion.len() ? 1 : 0;
-            item.width.retarget(target, scheme.fast_spatial, time);
-            item.alpha.retarget(target, scheme.fast_effects, time);
-            const auto width = item.width.value(time);
-            const auto alpha = item.alpha.value(time);
-            running |= !item.width.spring.settled(width) || !item.alpha.spring.settled(alpha);
+            item.width.retarget(target, time, scheme.fast_spatial);
+            item.alpha.retarget(target, time, scheme.fast_effects);
+            const auto width = item.width.sample(time);
+            const auto alpha = item.alpha.sample(time);
+            running |= item.width.running(time) || item.alpha.running(time);
             next.push({copy_menu_key(item.key), max(Scalar(0), width.value), min(Scalar(1), max(Scalar(0), alpha.value))});
         }
         if (frame.set(rstd::move(next)).is_err())
@@ -216,7 +193,7 @@ struct FabMotion {
     SpringSpec spring;
     Scalar target;
 
-    auto create() const -> State { return {.progress = progress, .spring = spring.make({target}, target),
+    auto create() const -> State { return {.progress = progress, .spring = SpringTransition(target),
                                           .published = target}; }
 
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
@@ -228,11 +205,10 @@ struct FabMotion {
     }
 
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
-        if (state.spring.target == target)
-            return Ok(empty{});
         const auto time = max(state.sampled, context.document().animation_sample_time().unwrap_or(state.sampled));
-        state.spring = spring.make(state.current(time), target);
-        state.started = state.sampled = time;
+        if (!state.spring.retarget(target, time, spring) || !state.spring.running(time))
+            return Ok(empty{});
+        state.sampled = time;
         rstd_try(context.session().motion().request(state.binding.id),
                  Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
         return Ok(empty{});
@@ -268,7 +244,7 @@ struct FabMenuMotion {
 
     auto create() const -> State {
         const Scalar target = expanded ? 1 : 0;
-        State state{frame, items, {}, scheme, {scheme.slow_effects.make({target}, target)}, {}, 0, expanded};
+        State state{frame, items, {}, scheme, SpringTransition(target), {}, 0, expanded};
         state.reconcile(*items, target);
         return state;
     }
@@ -285,7 +261,7 @@ struct FabMenuMotion {
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
         const Scalar target = expanded ? 1 : 0;
         const bool changed = state.items.get() != items.get();
-        if (!changed && state.count.spring.target == target) return Ok(empty{});
+        if (!changed && state.count.target() == target && state.scheme == scheme) return Ok(empty{});
         state.scheme = scheme;
         if (changed) {
             state.reconcile(*items, 0);
@@ -294,7 +270,7 @@ struct FabMenuMotion {
         const bool first_open = expanded && !state.opened;
         state.opened |= expanded;
         state.time = max(state.time, context.document().animation_sample_time().unwrap_or(state.time));
-        state.count.retarget(target, scheme.slow_effects, state.time);
+        state.count.retarget(target, state.time, scheme.slow_effects);
         if (first_open)
             rstd_try(state.publish(), Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
         if (state.opened)

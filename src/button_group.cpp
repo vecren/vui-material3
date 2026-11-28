@@ -128,8 +128,8 @@ struct GroupMotion {
     Vec<Binding> interactions;
     Vec<Scalar> from, to;
     Option<usize> pressed;
-    Spring progress;
-    Serial started{}, time{};
+    SpringTransition progress;
+    Serial time{};
 
     explicit GroupMotion(Rc<GroupGeometry> config) : geometry(rstd::move(config)) { reset(); }
 
@@ -142,12 +142,11 @@ struct GroupMotion {
             to.push(0);
         }
         pressed = None();
-        progress = geometry->motion.make({1}, 1);
+        progress.snap(1, time);
     }
 
     auto position() const -> Scalar {
-        const auto current = time > started ? progress.sample(time - started) : progress.initial;
-        return progress.settled(current) ? 1 : min(Scalar(1), max(Scalar(0), current.value));
+        return min(Scalar(1), max(Scalar(0), progress.sample(time).value));
     }
 
     auto width(usize index) const -> Scalar {
@@ -178,8 +177,8 @@ struct GroupMotion {
             to[i] = left_loss + right_loss;
         }
         pressed = target;
-        started = time;
-        progress = geometry->motion.make({0}, 1);
+        progress.snap(0, time);
+        progress.retarget(1, time, geometry->motion);
         (void)document->invalidate_layout(node);
         (void)session.motion().request(registration.id);
     }
@@ -187,7 +186,7 @@ struct GroupMotion {
     auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
         time = max(time, context.now_ns());
         rstd_try(document->invalidate_layout(node), Err(MotionError::Unavailable));
-        if (position() == 1 && progress.settled(progress.sample(time - started)))
+        if (!progress.running(time))
             return Ok(MotionStatus::Idle);
         constexpr Serial interval = 8'333'333;
         rstd_try(context.request_tick(min(time, ~Serial{} - interval) + interval));

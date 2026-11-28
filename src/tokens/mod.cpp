@@ -88,26 +88,6 @@ void Typography::set(TypographyRole role, TypographyStyle style) {
     if (unsigned(role) < unsigned(TypographyRole::Count)) styles_[unsigned(role)] = style;
 }
 
-auto CubicBezier::sample(Scalar progress) const -> Scalar {
-    if (progress <= 0 || progress >= 1) return progress;
-    auto at = [](Scalar time, Scalar first, Scalar second) {
-        const auto complement = 1 - time;
-        return 3 * complement * complement * time * first
-            + 3 * complement * time * time * second + time * time * time;
-    };
-    Scalar low{}, high{1};
-    for (unsigned i{}; i < 16; ++i) {
-        const auto time = (low + high) / 2;
-        if (at(time, x1, x2) < progress) low = time;
-        else high = time;
-    }
-    return at((low + high) / 2, y1, y2);
-}
-
-auto SpringSpec::make(ScalarMotion initial, Scalar target) const -> Spring {
-    return {initial, target, stiffness, 2 * damping_ratio * __builtin_sqrt(stiffness)};
-}
-
 auto MotionScheme::get(MotionRole role) const -> SpringSpec {
     using enum MotionRole;
     switch (role) {

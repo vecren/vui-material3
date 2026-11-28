@@ -62,17 +62,8 @@ class Typography {
     friend auto operator==(const Typography &, const Typography &) -> bool = default;
 };
 
-struct CubicBezier {
-    Scalar x1, y1, x2, y2;
-    auto sample(Scalar progress) const -> Scalar;
-    friend auto operator==(const CubicBezier &, const CubicBezier &) -> bool = default;
-};
-
-struct SpringSpec {
-    Scalar stiffness, damping_ratio;
-    auto make(ScalarMotion initial, Scalar target) const -> Spring;
-    friend auto operator==(const SpringSpec &, const SpringSpec &) -> bool = default;
-};
+using vui::CubicBezier;
+using vui::SpringSpec;
 
 struct MotionScheme {
     SpringSpec default_effects, default_spatial, fast_effects, fast_spatial, slow_effects, slow_spatial;

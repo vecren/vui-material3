@@ -7,6 +7,7 @@ export import :dropdown_menu;
 export import :floating_action_button;
 export import :icon_button;
 export import :loading_indicator;
+export import :motion;
 export import :navigation_bar;
 export import :progress_indicator;
 export import :segmented_button;
