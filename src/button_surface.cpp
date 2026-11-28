@@ -163,10 +163,11 @@ struct SurfaceOptions {
     bool enabled, right_to_left, animate_configuration;
     Option<Scalar> resting_z_index;
     Option<ButtonWidthReveal> width_reveal;
+    Option<Size> content_frame;
 
     auto copy() const -> SurfaceOptions {
         return {style, shapes, motion, source ? Some(ButtonInteractionSource(*source)) : None<ButtonInteractionSource>(),
-                indication, enabled, right_to_left, animate_configuration, resting_z_index, width_reveal};
+                indication, enabled, right_to_left, animate_configuration, resting_z_index, width_reveal, content_frame};
     }
 };
 
@@ -327,14 +328,15 @@ struct ButtonSurfaceState {
             config.right_to_left == options.right_to_left &&
             config.animate_configuration == options.animate_configuration &&
             config.resting_z_index == options.resting_z_index &&
-            config.width_reveal == options.width_reveal) return Ok(empty{});
+            config.width_reveal == options.width_reveal && config.content_frame == options.content_frame)
+            return Ok(empty{});
         time = now();
         const auto &before = config.style;
         const auto &after = options.style;
         const bool layout_changed = before.minimum_width != after.minimum_width ||
             before.minimum_interactive_size != after.minimum_interactive_size ||
             before.container_height != after.container_height || before.content_padding != after.content_padding ||
-            config.width_reveal != options.width_reveal;
+            config.width_reveal != options.width_reveal || config.content_frame != options.content_frame;
         const bool animate = options.animate_configuration && config.enabled && options.enabled;
         if (config.shapes != options.shapes || config.right_to_left != options.right_to_left) {
             const auto current = outline();
@@ -404,18 +406,25 @@ struct ButtonSurfaceState {
             // Subtracting padding from an exact fit can round below the measured extent.
             return extent == measured + inset ? measured : max(Scalar{}, extent - inset);
         };
-        container = {(size.width - width) / 2, (size.height - height) / 2, width, height};
+        const Rect body{(size.width - width) / 2, (size.height - height) / 2, width, height};
+        container = body;
         if (config.width_reveal) {
             const auto full_width = max(style.minimum_width, desired.width + horizontal);
             const auto spare = width - full_width;
             const auto alignment = config.width_reveal->alignment;
             const auto x = alignment == Alignment::End ? spare : alignment == Alignment::Center ? spare / 2 : 0;
-            const Rect slot{container.x + x + padding.left, container.y + min(padding.top, height),
+            const Rect slot{body.x + x + padding.left, body.y + min(padding.top, height),
                 full_width - horizontal, content_extent(height, vertical, desired.height)};
             return context.place_content({slot, {slot.width, slot.height}, {}});
         }
-        const Rect slot{container.x + min(padding.left, width), container.y + min(padding.top, height),
+        const Rect slot{body.x + min(padding.left, width), body.y + min(padding.top, height),
             content_extent(width, horizontal, desired.width), content_extent(height, vertical, desired.height)};
+        if (config.content_frame) {
+            const auto block_height = min(desired.height, slot.height);
+            const auto frame_width = min(config.content_frame->width, slot.width);
+            container = {slot.x + (slot.width - frame_width) / 2, slot.y + (slot.height - block_height) / 2,
+                frame_width, min(config.content_frame->height, block_height)};
+        }
         return context.place_content({slot, {slot.width, slot.height}, {}});
     }
     auto target_outline() const -> Shape {
@@ -462,9 +471,10 @@ struct ButtonSurfaceState {
         if (config.enabled)
             background = state_layer_color(background, style.content, float(layer.value(time)));
         if (background.a > 0) canvas.fill(silhouette, background);
+        if (config.content_frame) rstd_try(context.draw_content());
         canvas.save();
         canvas.clip(silhouette);
-        auto painted = context.draw_content();
+        auto painted = config.content_frame ? Result<empty, UiError>(Ok(empty{})) : context.draw_content();
         if (config.enabled) {
             if (auto weight = focus_ring.value(time); weight > 0) {
                 if (style.focus_inner) canvas.border(silhouette.inset(weight), 3 * weight, *style.focus_inner);
@@ -558,7 +568,7 @@ auto ButtonInteractionSource::emit(UiDocument &document, const ButtonInteraction
 auto button_surface(Element content, ClickAction clicked, ButtonStyle style, ButtonShapes shapes, MotionScheme motion,
                     const ButtonOptions &options, source_location source, bool animate_configuration,
                     Option<Scalar> resting_z_index, Option<ButtonWidthReveal> width_reveal,
-                    Alignment content_alignment) -> Element {
+                    Alignment content_alignment, Option<Size> content_frame) -> Element {
     auto interactions = options.interaction_source ? Some(ButtonInteractionSource(*options.interaction_source))
                                                     : None<ButtonInteractionSource>();
     auto aligned = stack({rstd::move(content)})
@@ -567,6 +577,7 @@ auto button_surface(Element content, ClickAction clicked, ButtonStyle style, But
         .style(NodeStyleBuilder{}.enabled(options.enabled).build())
         .behavior(compose::Key{"material3-button-surface"_str},
             ButtonSurface{{style, shapes, motion, rstd::move(interactions), options.indication,
-                           options.enabled, options.right_to_left, animate_configuration, resting_z_index, width_reveal}});
+                           options.enabled, options.right_to_left, animate_configuration, resting_z_index, width_reveal,
+                           content_frame}});
 }
 } // namespace vui::material3

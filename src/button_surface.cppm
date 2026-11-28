@@ -18,5 +18,5 @@ struct ButtonWidthReveal {
 auto button_surface(Element content, ClickAction clicked, ButtonStyle style, ButtonShapes shapes, MotionScheme motion,
                     const ButtonOptions &options, source_location source, bool animate_configuration = true,
                     Option<Scalar> resting_z_index = {}, Option<ButtonWidthReveal> width_reveal = {},
-                    Alignment content_alignment = Alignment::Center) -> Element;
+                    Alignment content_alignment = Alignment::Center, Option<Size> content_frame = {}) -> Element;
 }

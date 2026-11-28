@@ -6,6 +6,7 @@ export import :button_group;
 export import :dropdown_menu;
 export import :floating_action_button;
 export import :icon_button;
+export import :navigation_bar;
 export import :segmented_button;
 export import :split_button;
 export import :toggle_button;
