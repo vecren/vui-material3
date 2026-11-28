@@ -4,6 +4,7 @@ module;
 export module vui.material3.showcase:styles_page;
 import :style;
 import :icons;
+import :elevation_page;
 
 using namespace vui;
 using namespace vui::compose;
@@ -174,26 +175,38 @@ auto board(const Theme &theme, const ColorScheme &colors, Scalar width) -> Eleme
     return column({rows(rstd::move(accent_tiles), accents_columns), rows(rstd::move(fixed_tiles), fixed_columns),
                    neutral_samples(theme, colors, width, compact)}).gap(14);
 }
-}
-}
-
-export namespace showcase {
-auto styles_page(const Theme &theme, Scalar width, ClickAction open_color) -> ComposeResult<Element> {
-    const auto card_width = min(width, Scalar(330));
-    const auto tile = cell_width(card_width - 32, 3);
-    auto art = row({block(theme.colors.primary, tile, 56), block(theme.colors.secondary, tile, 56),
-                    block(theme.colors.tertiary, tile, 56)}).gap(gap);
-    auto face = column({rstd::move(art), label("Color"_str, theme, TypographyRole::TitleMedium)}).gap(12);
+auto style_entry(const Theme &theme, ref<str> title, Element art, Scalar width, ClickAction open)
+    -> ComposeResult<Element> {
+    auto face = column({rstd::move(art), label(title, theme, TypographyRole::TitleMedium)}).gap(12);
     auto style = button_style(theme);
     style.container = theme.colors.surface_container_lowest;
     style.content = theme.colors.on_surface;
     style.radius = 24;
     style.content_padding = {16, 16, 16, 16};
-    style.minimum_width = card_width;
-    auto card = rstd_try(button(ButtonSlots{.label = "Color"_str,
+    style.minimum_width = width;
+    return button(ButtonSlots{.label = title,
         .content = Some(ButtonSlot{[face](const ButtonContentScope &) { return face; }})},
-        rstd::move(open_color), {.style = Some(style)}));
-    return Ok(column({label("Styles"_str, theme, TypographyRole::DisplayMedium), rstd::move(card)}).gap(22));
+        rstd::move(open), {.style = Some(style)});
+}
+}
+}
+
+export namespace showcase {
+auto styles_page(const Theme &theme, Scalar width, ClickAction open_color, ClickAction open_elevation)
+    -> ComposeResult<Element> {
+    constexpr Scalar spacing = 12;
+    const auto wide = width >= 540;
+    const auto card_width = min(wide ? (width - spacing) / 2 : width, Scalar(330));
+    const auto artwork_width = card_width - 32;
+    const auto tile = cell_width(artwork_width, 3);
+    auto colors = row({block(theme.colors.primary, tile, 56), block(theme.colors.secondary, tile, 56),
+                       block(theme.colors.tertiary, tile, 56)}).gap(gap);
+    auto color = rstd_try(style_entry(theme, "Color"_str, rstd::move(colors), card_width, rstd::move(open_color)));
+    auto elevation = rstd_try(style_entry(theme, "Elevation"_str, elevation_artwork(theme, artwork_width),
+        card_width, rstd::move(open_elevation)));
+    auto cards = native(wide ? LayoutKind::Row : LayoutKind::Column,
+        elements({rstd::move(color), rstd::move(elevation)})).gap(spacing);
+    return Ok(column({label("Styles"_str, theme, TypographyRole::DisplayMedium), rstd::move(cards)}).gap(22));
 }
 
 struct ColorDemo {

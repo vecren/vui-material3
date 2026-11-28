@@ -13,6 +13,7 @@ import :icon_toggle_buttons;
 import :popup_pages;
 import :split_segmented_buttons;
 import :styles_page;
+import :elevation_page;
 import :chrome;
 import vui.host;
 import vui.material3.tokens.foundation;
@@ -56,7 +57,7 @@ constexpr auto is_top_level(Page page) -> bool {
 }
 
 constexpr auto parent_page(Page page) -> Page {
-    return page == Page::Color ? Page::Styles : Page::Components;
+    return page == Page::Color || page == Page::Elevation ? Page::Styles : Page::Components;
 }
 
 struct Showcase {
@@ -167,9 +168,12 @@ struct Showcase {
         case Page::Menu:
             return popups.menu_page(theme, width, size.height, invalidate);
         case Page::Styles:
-            return styles_page(theme, width, ClickAction{[this] { navigate(Page::Color); }});
+            return styles_page(theme, width, ClickAction{[this] { navigate(Page::Color); }},
+                ClickAction{[this] { navigate(Page::Elevation); }});
         case Page::Color:
             return color_demo.screen(theme, width, dark, invalidate);
+        case Page::Elevation:
+            return Ok(elevation_page(theme, width));
         }
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     }
@@ -428,7 +432,7 @@ extern "C++" int main(int argc, char **argv) {
         "Dialog"_str, "Remove favorite"_str, "Remove from favorites"_str, "Keyboard shortcuts"_str, "Done"_str,
         "Components"_str, "Menu"_str, "Edit menu"_str, "Find in document"_str, "Components"_str,
         "Styles"_str, "Color"_str, "Blue"_str, "Tonal Spot"_str, "Vibrant"_str,
-        "Light mode"_str, "Dark mode"_str, "Styles"_str, "Components"_str,
+        "Light mode"_str, "Dark mode"_str, "Styles"_str, "Elevation"_str, "Styles"_str, "Components"_str,
     };
     constexpr unsigned smoke_action_count = sizeof(smoke_actions) / sizeof(smoke_actions[0]);
     unsigned smoke_step{};
