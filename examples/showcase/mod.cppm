@@ -14,6 +14,7 @@ import :popup_pages;
 import :split_segmented_buttons;
 import :styles_page;
 import :elevation_page;
+import :typography_page;
 import :chrome;
 import vui.host;
 import vui.material3.tokens.foundation;
@@ -57,7 +58,14 @@ constexpr auto is_top_level(Page page) -> bool {
 }
 
 constexpr auto parent_page(Page page) -> Page {
-    return page == Page::Color || page == Page::Elevation ? Page::Styles : Page::Components;
+    switch (page) {
+    case Page::Color:
+    case Page::Elevation:
+    case Page::Typography:
+        return Page::Styles;
+    default:
+        return Page::Components;
+    }
 }
 
 struct Showcase {
@@ -169,11 +177,14 @@ struct Showcase {
             return popups.menu_page(theme, width, size.height, invalidate);
         case Page::Styles:
             return styles_page(theme, width, ClickAction{[this] { navigate(Page::Color); }},
-                ClickAction{[this] { navigate(Page::Elevation); }});
+                ClickAction{[this] { navigate(Page::Elevation); }},
+                ClickAction{[this] { navigate(Page::Typography); }});
         case Page::Color:
             return color_demo.screen(theme, width, dark, invalidate);
         case Page::Elevation:
             return Ok(elevation_page(theme, width));
+        case Page::Typography:
+            return Ok(typography_page(theme, width));
         }
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     }
@@ -432,7 +443,8 @@ extern "C++" int main(int argc, char **argv) {
         "Dialog"_str, "Remove favorite"_str, "Remove from favorites"_str, "Keyboard shortcuts"_str, "Done"_str,
         "Components"_str, "Menu"_str, "Edit menu"_str, "Find in document"_str, "Components"_str,
         "Styles"_str, "Color"_str, "Blue"_str, "Tonal Spot"_str, "Vibrant"_str,
-        "Light mode"_str, "Dark mode"_str, "Styles"_str, "Elevation"_str, "Styles"_str, "Components"_str,
+        "Light mode"_str, "Dark mode"_str, "Styles"_str, "Elevation"_str, "Styles"_str,
+        "Typography"_str, "Styles"_str, "Components"_str,
     };
     constexpr unsigned smoke_action_count = sizeof(smoke_actions) / sizeof(smoke_actions[0]);
     unsigned smoke_step{};

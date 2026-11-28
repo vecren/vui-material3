@@ -5,6 +5,7 @@ export module vui.material3.showcase:styles_page;
 import :style;
 import :icons;
 import :elevation_page;
+import :typography_page;
 
 using namespace vui;
 using namespace vui::compose;
@@ -110,17 +111,17 @@ auto cell_width(Scalar width, unsigned columns) -> Scalar {
     return (width - gap * (columns - 1)) / columns;
 }
 
-auto rows(Vec<Element> tiles, unsigned columns) -> Element {
+auto rows(Vec<Element> tiles, unsigned columns, Scalar spacing = gap) -> Element {
     Vec<Element> lines, line;
     for (auto &tile : tiles) {
         line.push(rstd::move(tile));
         if (line.len() == usize(columns)) {
-            lines.push(row(rstd::move(line)).gap(gap));
+            lines.push(row(rstd::move(line)).gap(spacing));
             line = Vec<Element>{};
         }
     }
-    if (!line.is_empty()) lines.push(row(rstd::move(line)).gap(gap));
-    return column(rstd::move(lines)).gap(gap);
+    if (!line.is_empty()) lines.push(row(rstd::move(line)).gap(spacing));
+    return column(rstd::move(lines)).gap(spacing);
 }
 
 auto samples(const Theme &theme, const ColorScheme &colors, slice<Swatch> items, Scalar width, unsigned columns,
@@ -192,11 +193,12 @@ auto style_entry(const Theme &theme, ref<str> title, Element art, Scalar width, 
 }
 
 export namespace showcase {
-auto styles_page(const Theme &theme, Scalar width, ClickAction open_color, ClickAction open_elevation)
+auto styles_page(const Theme &theme, Scalar width, ClickAction open_color, ClickAction open_elevation,
+                 ClickAction open_typography)
     -> ComposeResult<Element> {
     constexpr Scalar spacing = 12;
-    const auto wide = width >= 540;
-    const auto card_width = min(wide ? (width - spacing) / 2 : width, Scalar(330));
+    const unsigned columns = width >= 660 ? 3 : width >= 540 ? 2 : 1;
+    const auto card_width = min((width - spacing * (columns - 1)) / columns, Scalar(330));
     const auto artwork_width = card_width - 32;
     const auto tile = cell_width(artwork_width, 3);
     auto colors = row({block(theme.colors.primary, tile, 56), block(theme.colors.secondary, tile, 56),
@@ -204,8 +206,9 @@ auto styles_page(const Theme &theme, Scalar width, ClickAction open_color, Click
     auto color = rstd_try(style_entry(theme, "Color"_str, rstd::move(colors), card_width, rstd::move(open_color)));
     auto elevation = rstd_try(style_entry(theme, "Elevation"_str, elevation_artwork(theme, artwork_width),
         card_width, rstd::move(open_elevation)));
-    auto cards = native(wide ? LayoutKind::Row : LayoutKind::Column,
-        elements({rstd::move(color), rstd::move(elevation)})).gap(spacing);
+    auto typography = rstd_try(style_entry(theme, "Typography"_str, typography_artwork(theme, artwork_width),
+        card_width, rstd::move(open_typography)));
+    auto cards = rows(elements({rstd::move(color), rstd::move(elevation), rstd::move(typography)}), columns, spacing);
     return Ok(column({label("Styles"_str, theme, TypographyRole::DisplayMedium), rstd::move(cards)}).gap(22));
 }
 
