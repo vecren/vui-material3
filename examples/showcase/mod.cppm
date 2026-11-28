@@ -15,6 +15,7 @@ import :split_segmented_buttons;
 import :styles_page;
 import :elevation_page;
 import :typography_page;
+import :shape_page;
 import :chrome;
 import vui.host;
 import vui.material3.tokens.foundation;
@@ -62,6 +63,7 @@ constexpr auto parent_page(Page page) -> Page {
     case Page::Color:
     case Page::Elevation:
     case Page::Typography:
+    case Page::Shape:
         return Page::Styles;
     default:
         return Page::Components;
@@ -82,6 +84,7 @@ struct Showcase {
     ButtonGroupDemo groups;
     PopupDemo popups;
     ColorDemo color_demo;
+    ShapeDemo shape_demo;
     NodeRef page_scroll;
     unsigned icon_clicks{};
     unsigned clicks{};
@@ -89,6 +92,7 @@ struct Showcase {
 
     void navigate(Page next) {
         if (page == next) return;
+        if (page == Page::Shape) shape_demo.leave();
         page = next;
         popups.close();
         popups.edit_anchor = NodeRef{};
@@ -178,13 +182,16 @@ struct Showcase {
         case Page::Styles:
             return styles_page(theme, width, ClickAction{[this] { navigate(Page::Color); }},
                 ClickAction{[this] { navigate(Page::Elevation); }},
-                ClickAction{[this] { navigate(Page::Typography); }});
+                ClickAction{[this] { navigate(Page::Typography); }},
+                ClickAction{[this] { navigate(Page::Shape); }});
         case Page::Color:
             return color_demo.screen(theme, width, dark, invalidate);
         case Page::Elevation:
             return Ok(elevation_page(theme, width));
         case Page::Typography:
             return Ok(typography_page(theme, width));
+        case Page::Shape:
+            return shape_demo.screen(theme, width, invalidate);
         }
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     }
@@ -225,6 +232,9 @@ struct Showcase {
         if (page == Page::Color && color_demo.menu_open)
             overlays.push(rstd_try(color_demo.overlay(ClickAction{[this] { composition.invalidate(); }}))
                 .key(compose::Key{"color-scheme"_str}));
+        if (page == Page::Shape && shape_demo.menu_open())
+            overlays.push(rstd_try(shape_demo.overlay(ClickAction{[this] { composition.invalidate(); }}))
+                .key(compose::Key{"shape-selection"_str}));
         return Ok(window_popup_host(rstd::move(surface), rstd::move(overlays)));
     }
 
@@ -444,7 +454,7 @@ extern "C++" int main(int argc, char **argv) {
         "Components"_str, "Menu"_str, "Edit menu"_str, "Find in document"_str, "Components"_str,
         "Styles"_str, "Color"_str, "Blue"_str, "Tonal Spot"_str, "Vibrant"_str,
         "Light mode"_str, "Dark mode"_str, "Styles"_str, "Elevation"_str, "Styles"_str,
-        "Typography"_str, "Styles"_str, "Components"_str,
+        "Typography"_str, "Styles"_str, "Shape"_str, "Styles"_str, "Components"_str,
     };
     constexpr unsigned smoke_action_count = sizeof(smoke_actions) / sizeof(smoke_actions[0]);
     unsigned smoke_step{};

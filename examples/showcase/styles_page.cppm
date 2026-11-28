@@ -6,6 +6,7 @@ import :style;
 import :icons;
 import :elevation_page;
 import :typography_page;
+import :shape_page;
 
 using namespace vui;
 using namespace vui::compose;
@@ -194,10 +195,10 @@ auto style_entry(const Theme &theme, ref<str> title, Element art, Scalar width, 
 
 export namespace showcase {
 auto styles_page(const Theme &theme, Scalar width, ClickAction open_color, ClickAction open_elevation,
-                 ClickAction open_typography)
+                 ClickAction open_typography, ClickAction open_shape)
     -> ComposeResult<Element> {
     constexpr Scalar spacing = 12;
-    const unsigned columns = width >= 660 ? 3 : width >= 540 ? 2 : 1;
+    const unsigned columns = width >= 700 ? 4 : width >= 540 ? 2 : 1;
     const auto card_width = min((width - spacing * (columns - 1)) / columns, Scalar(330));
     const auto artwork_width = card_width - 32;
     const auto tile = cell_width(artwork_width, 3);
@@ -208,7 +209,10 @@ auto styles_page(const Theme &theme, Scalar width, ClickAction open_color, Click
         card_width, rstd::move(open_elevation)));
     auto typography = rstd_try(style_entry(theme, "Typography"_str, typography_artwork(theme, artwork_width),
         card_width, rstd::move(open_typography)));
-    auto cards = rows(elements({rstd::move(color), rstd::move(elevation), rstd::move(typography)}), columns, spacing);
+    auto shape_art = rstd_try(shape_artwork(theme, artwork_width));
+    auto shape = rstd_try(style_entry(theme, "Shape"_str, rstd::move(shape_art), card_width, rstd::move(open_shape)));
+    auto cards = rows(elements({rstd::move(color), rstd::move(elevation), rstd::move(typography), rstd::move(shape)}),
+        columns, spacing);
     return Ok(column({label("Styles"_str, theme, TypographyRole::DisplayMedium), rstd::move(cards)}).gap(22));
 }
 

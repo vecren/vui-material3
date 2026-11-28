@@ -88,6 +88,7 @@ struct CardArtwork {
         case Page::Color:
         case Page::Elevation:
         case Page::Typography:
+        case Page::Shape:
             break;
         }
         return Ok(empty{});
