@@ -17,6 +17,7 @@ import :elevation_page;
 import :typography_page;
 import :shape_page;
 import :indicators_page;
+import :sliders_page;
 import :chrome;
 import vui.host;
 import vui.material3.tokens.foundation;
@@ -87,6 +88,7 @@ struct Showcase {
     ColorDemo color_demo;
     ShapeDemo shape_demo;
     IndicatorsDemo indicators_demo;
+    SlidersDemo sliders_demo;
     NodeRef page_scroll;
     unsigned icon_clicks{};
     unsigned clicks{};
@@ -183,6 +185,8 @@ struct Showcase {
             return popups.menu_page(theme, width, size.height, invalidate);
         case Page::Indicators:
             return indicators_demo.screen(theme, width, invalidate);
+        case Page::Slider:
+            return sliders_demo.screen(theme, width, invalidate);
         case Page::Styles:
             return styles_page(theme, width, ClickAction{[this] { navigate(Page::Color); }},
                 ClickAction{[this] { navigate(Page::Elevation); }},
@@ -458,6 +462,7 @@ extern "C++" int main(int argc, char **argv) {
         "Dialog"_str, "Remove favorite"_str, "Remove from favorites"_str, "Keyboard shortcuts"_str, "Done"_str,
         "Components"_str, "Menu"_str, "Edit menu"_str, "Find in document"_str, "Components"_str,
         "Loading & Progress"_str, "Components"_str,
+        "Slider"_str, "Components"_str,
         "Styles"_str, "Color"_str, "Blue"_str, "Tonal Spot"_str, "Vibrant"_str,
         "Light mode"_str, "Dark mode"_str, "Styles"_str, "Elevation"_str, "Styles"_str,
         "Typography"_str, "Styles"_str, "Shape"_str, "Styles"_str, "Components"_str,
