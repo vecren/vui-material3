@@ -62,12 +62,22 @@ struct ColorScheme {
     Color tertiary_fixed_dim;
     Color on_tertiary_fixed;
     Color on_tertiary_fixed_variant;
+    Color shadow;
 
     auto get(ColorRole role) const -> Color;
 
     friend auto operator==(const ColorScheme &, const ColorScheme &) -> bool = default;
 };
 
+enum class ColorSchemeVariant { TonalSpot, Neutral, Vibrant, Expressive, Monochrome, Rainbow, FruitSalad };
+
+struct SeedColorSchemeOptions {
+    ColorSchemeVariant variant{ColorSchemeVariant::TonalSpot};
+    bool dark{};
+};
+
+// Resolves the standard-contrast palette from an opaque sRGB seed.
+auto color_scheme_from_seed(Color seed, SeedColorSchemeOptions options = {}) -> Result<ColorScheme, UiError>;
 auto light_color_scheme() -> ColorScheme;
 auto dark_color_scheme() -> ColorScheme;
 auto expressive_light_color_scheme() -> ColorScheme;

@@ -12,6 +12,7 @@ import :icon_motion;
 import :icon_toggle_buttons;
 import :popup_pages;
 import :split_segmented_buttons;
+import :styles_page;
 import :chrome;
 import vui.host;
 import vui.material3.tokens.foundation;
@@ -35,6 +36,28 @@ using vectext::SystemTextService;
 namespace {
 constexpr Size initial_size{820, 760};
 constexpr Scalar toolbar_height = 68;
+constexpr Scalar medium_window_width = 600;
+
+struct Destination {
+    Page page;
+    ref<str> label;
+    VectorIcon (*icon)();
+};
+
+constexpr Destination destinations[]{
+    {Page::Components, "Components"_str, symbols::home},
+    {Page::Styles, "Styles"_str, symbols::settings},
+};
+
+constexpr auto is_top_level(Page page) -> bool {
+    for (const auto &destination : destinations)
+        if (destination.page == page) return true;
+    return false;
+}
+
+constexpr auto parent_page(Page page) -> Page {
+    return page == Page::Color ? Page::Styles : Page::Components;
+}
 
 struct Showcase {
     Composition &composition;
@@ -49,6 +72,7 @@ struct Showcase {
     SegmentedButtonDemo segmented_buttons;
     ButtonGroupDemo groups;
     PopupDemo popups;
+    ColorDemo color_demo;
     NodeRef page_scroll;
     unsigned icon_clicks{};
     unsigned clicks{};
@@ -60,6 +84,7 @@ struct Showcase {
         popups.close();
         popups.edit_anchor = NodeRef{};
         popups.palette_anchor = NodeRef{};
+        color_demo.leave();
         page_scroll = NodeRef{};
         composition.invalidate();
     }
@@ -68,10 +93,26 @@ struct Showcase {
         return ClickAction{[this] { dark = !dark; composition.invalidate(); }};
     }
 
-    auto toolbar(const Theme &theme, Scalar width, Option<ClickAction> back) -> ComposeResult<Element> {
+    auto bottom_bar() -> ComposeResult<Element> {
+        Vec<Element> items;
+        for (const auto &destination : destinations) {
+            const bool selected = page == destination.page;
+            auto item = rstd_try(navigation_bar_item(destination.label,
+                ButtonSlot{[icon = destination.icon(), selected](const ButtonContentScope &style) {
+                    return symbol(icon, style.icon_size, style.color, selected ? 1 : 0).unwrap();
+                }}, selected, ClickAction{[this, next = destination.page] { navigate(next); }}));
+            items.push(rstd::move(item).key(compose::Key{Serial(destination.page)}));
+        }
+        const auto arrangement = size.width < medium_window_width ? NavigationBarArrangement::EqualWeight
+                                                                   : NavigationBarArrangement::Centered;
+        return navigation_bar(rstd::move(items), {.arrangement = arrangement});
+    }
+
+    auto toolbar(const Theme &theme, Scalar width, Option<ClickAction> back, ref<str> back_label)
+        -> ComposeResult<Element> {
         Vec<Element> children;
         if (back)
-            children.push(center_in_row(rstd_try(back_button(theme, rstd::move(back).unwrap()))));
+            children.push(center_in_row(rstd_try(back_button(theme, back_label, rstd::move(back).unwrap()))));
         else if (!client_decorated)
             children.push(center_in_row(label("Material 3"_str, theme, TypographyRole::TitleMedium)));
         auto mode = rstd_try(theme_button(theme, dark, toggle_theme()));
@@ -125,6 +166,10 @@ struct Showcase {
             return popups.dialog_page(theme, width, invalidate);
         case Page::Menu:
             return popups.menu_page(theme, width, size.height, invalidate);
+        case Page::Styles:
+            return styles_page(theme, width, ClickAction{[this] { navigate(Page::Color); }});
+        case Page::Color:
+            return color_demo.screen(theme, width, dark, invalidate);
         }
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     }
@@ -138,23 +183,33 @@ struct Showcase {
             .style(NodeStyleBuilder{}.width(width).horizontal(Alignment::Center).hit_self(false).build())})
             .style(NodeStyleBuilder{}.width(size.width).padding(margin).hit_self(false).build());
         const bool show_window_bar = client_decorated && window_bar.visible();
-        const auto reserved = show_window_bar ? WindowBar::height : toolbar_height;
+        const auto top_level = is_top_level(page);
+        const auto top_height = show_window_bar ? WindowBar::height : toolbar_height;
+        const auto bottom_height = top_level ? navigation_bar_height() : Scalar(0);
         auto scroll = scroll_view(rstd::move(content), {.motion = {.enabled = true}})
-            .style(NodeStyleBuilder{}.width(size.width).height(max(Scalar(0), size.height - reserved)).build())
+            .style(NodeStyleBuilder{}.width(size.width).height(max(Scalar(0), size.height - top_height - bottom_height))
+                .build())
             .reference(page_scroll)
             .key(compose::Key{Serial(page)});
         Vec<Element> sections;
-        auto back = page == Page::Components ? None<ClickAction>()
-            : Some(ClickAction{[this] { navigate(Page::Components); }});
+        const auto parent = parent_page(page);
+        const auto back_label = parent == Page::Styles ? "Styles"_str : "Components"_str;
+        auto back = top_level ? None<ClickAction>()
+            : Some(ClickAction{[this, parent] { navigate(parent); }});
         if (show_window_bar)
-            sections.push(rstd_try(window_bar.view(theme, size.width, dark, toggle_theme(), rstd::move(back)))
+            sections.push(rstd_try(window_bar.view(theme, size.width, dark, toggle_theme(), rstd::move(back), back_label))
                 .key(compose::Key{"window-bar"_str}));
         else
-            sections.push(rstd_try(toolbar(theme, width, rstd::move(back))).key(compose::Key{"navigation"_str}));
+            sections.push(rstd_try(toolbar(theme, width, rstd::move(back), back_label)).key(compose::Key{"navigation"_str}));
         sections.push(rstd::move(scroll));
+        if (top_level)
+            sections.push(rstd_try(bottom_bar()).key(compose::Key{"bottom-bar"_str}));
         auto surface = column(rstd::move(sections)).style(NodeStyleBuilder{}.width(size.width).height(size.height)
             .background(theme.colors.surface).build());
         auto overlays = rstd_try(popups.overlays(theme, ClickAction{[this] { composition.invalidate(); }}));
+        if (page == Page::Color && color_demo.menu_open)
+            overlays.push(rstd_try(color_demo.overlay(ClickAction{[this] { composition.invalidate(); }}))
+                .key(compose::Key{"color-scheme"_str}));
         return Ok(window_popup_host(rstd::move(surface), rstd::move(overlays)));
     }
 
@@ -355,7 +410,7 @@ extern "C++" int main(int argc, char **argv) {
     }).unwrap();
     session.input().set_navigation([&](EventRouter &router, const InputEvent &event) {
         if (event.type == EventType::KeyDown && event.key == vui::Key::Escape && !event.repeat) {
-            if (showcase.page != Page::Components) showcase.navigate(Page::Components);
+            if (showcase.page != Page::Components) showcase.navigate(parent_page(showcase.page));
             else app.request_close();
         } else {
             TabNavigation{}(router, event);
@@ -372,6 +427,8 @@ extern "C++" int main(int argc, char **argv) {
         "FAB menu"_str, "New document"_str, "Components"_str,
         "Dialog"_str, "Remove favorite"_str, "Remove from favorites"_str, "Keyboard shortcuts"_str, "Done"_str,
         "Components"_str, "Menu"_str, "Edit menu"_str, "Find in document"_str, "Components"_str,
+        "Styles"_str, "Color"_str, "Blue"_str, "Tonal Spot"_str, "Vibrant"_str,
+        "Light mode"_str, "Dark mode"_str, "Styles"_str, "Components"_str,
     };
     constexpr unsigned smoke_action_count = sizeof(smoke_actions) / sizeof(smoke_actions[0]);
     unsigned smoke_step{};
@@ -454,6 +511,10 @@ extern "C++" int main(int argc, char **argv) {
                     rstd_try(expect_button(session, "FAB menu"_str, true, Some(true)));
                 if (action == "Find in document"_str)
                     rstd_try(expect_button(session, "Undo"_str, false));
+                if (action == "Styles"_str && showcase.page == Page::Components)
+                    rstd_try(expect_button(session, "Components"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
+                if (showcase.page == Page::Styles)
+                    rstd_try(expect_button(session, "Styles"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
                 auto performed = session.semantics().perform(*target, SemanticsAction::Activate);
                 if (performed.is_err()) {
                     const auto error = performed.unwrap_err();
@@ -484,7 +545,8 @@ extern "C++" int main(int argc, char **argv) {
                     showcase.segmented_buttons.selected == 1 && showcase.segmented_buttons.archived &&
                     showcase.groups.selected == 1 && showcase.groups.last_action == "Download"_str &&
                     showcase.popups.favorite_removed && showcase.popups.shortcuts_closed &&
-                    showcase.popups.edit_action == "Find in document"_str;
+                    showcase.popups.edit_action == "Find in document"_str &&
+                    showcase.color_demo.seed == usize(1) && showcase.color_demo.variant == usize(2);
                 app.request_close();
             }
             return Ok(empty{});

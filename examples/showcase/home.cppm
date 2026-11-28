@@ -84,6 +84,8 @@ struct CardArtwork {
             canvas.fill(Shape::capsule({74, 84, 28, 3}), on_accent);
             return draw_symbol(canvas, symbols::expand_more(), {64, 19}, 16, on_accent);
         case Page::Components:
+        case Page::Styles:
+        case Page::Color:
             break;
         }
         return Ok(empty{});

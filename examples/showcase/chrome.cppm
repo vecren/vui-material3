@@ -108,8 +108,8 @@ auto theme_button(const Theme &theme, bool dark, ClickAction toggle, bool compac
                            dark ? symbols::light_mode() : symbols::dark_mode(), rstd::move(toggle), compact);
 }
 
-auto back_button(const Theme &theme, ClickAction back, bool compact = false) -> ComposeResult<Element> {
-    return navigation_icon(theme, "Components"_str, symbols::arrow_back(), rstd::move(back), compact);
+auto back_button(const Theme &theme, ref<str> destination, ClickAction back, bool compact = false) -> ComposeResult<Element> {
+    return navigation_icon(theme, destination, symbols::arrow_back(), rstd::move(back), compact);
 }
 
 class WindowBar {
@@ -140,7 +140,8 @@ class WindowBar {
 
     auto visible() const -> bool { return !fullscreen_; }
 
-    auto view(const Theme &theme, Scalar width, bool dark, ClickAction toggle_theme, Option<ClickAction> back)
+    auto view(const Theme &theme, Scalar width, bool dark, ClickAction toggle_theme, Option<ClickAction> back,
+              ref<str> back_label)
         -> ComposeResult<Element> {
         auto mode = rstd_try(theme_button(theme, dark, rstd::move(toggle_theme), true));
         auto minimize =
@@ -162,7 +163,7 @@ class WindowBar {
         Vec<Element> leading;
         const auto back_visible = back.is_some();
         if (back_visible)
-            leading.push(rstd_try(back_button(theme, rstd::move(back).unwrap(), true)));
+            leading.push(rstd_try(back_button(theme, back_label, rstd::move(back).unwrap(), true)));
         auto back_region = stack(rstd::move(leading))
             .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_self(false).build())
             .reference(back_);
