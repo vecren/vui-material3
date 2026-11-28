@@ -102,9 +102,7 @@ struct Showcase {
         if (page == Page::Shape) shape_demo.leave();
         if (page == Page::Motion) motion_demo.leave();
         page = next;
-        popups.close();
-        popups.edit_anchor = NodeRef{};
-        popups.palette_anchor = NodeRef{};
+        popups.leave();
         color_demo.leave();
         page_scroll = NodeRef{};
         composition.invalidate();
@@ -186,7 +184,7 @@ struct Showcase {
         case Page::Dialog:
             return popups.dialog_page(theme, width, invalidate);
         case Page::Menu:
-            return popups.menu_page(theme, width, size.height, invalidate);
+            return popups.menu_page(theme, width, invalidate);
         case Page::Indicators:
             return indicators_demo.screen(theme, width, invalidate);
         case Page::Slider:
@@ -243,7 +241,8 @@ struct Showcase {
             sections.push(rstd_try(bottom_bar()).key(compose::Key{"bottom-bar"_str}));
         auto surface = column(rstd::move(sections)).style(NodeStyleBuilder{}.width(size.width).height(size.height)
             .background(theme.colors.surface).build());
-        auto overlays = rstd_try(popups.overlays(theme, ClickAction{[this] { composition.invalidate(); }}));
+        auto overlays = rstd_try(popups.overlays(theme, ClickAction{[this] { composition.invalidate(); }},
+            page == Page::Menu));
         if (page == Page::Color && color_demo.menu_open)
             overlays.push(rstd_try(color_demo.overlay(ClickAction{[this] { composition.invalidate(); }}))
                 .key(compose::Key{"color-scheme"_str}));
@@ -467,7 +466,9 @@ extern "C++" int main(int argc, char **argv) {
         "FAB"_str, "Create note"_str, "Collapse extended FAB"_str, "Expand extended FAB"_str,
         "FAB menu"_str, "New document"_str, "Components"_str,
         "Dialog"_str, "Remove favorite"_str, "Remove from favorites"_str, "Keyboard shortcuts"_str, "Done"_str,
-        "Components"_str, "Menu"_str, "Edit menu"_str, "Find in document"_str, "Components"_str,
+        "Components"_str, "Menu"_str, "View options"_str, "Compact"_str, "Show status bar"_str, "Apply view"_str,
+        "Edit menu"_str, "Find in document"_str, "Document actions"_str, "Duplicate"_str,
+        "Sort files"_str, "Last edited"_str, "Components"_str,
         "Loading & Progress"_str, "Components"_str,
         "Slider"_str, "Components"_str,
         "Styles"_str, "Color"_str, "Blue"_str, "Tonal Spot"_str, "Vibrant"_str,
@@ -558,8 +559,24 @@ extern "C++" int main(int argc, char **argv) {
                 }
                 if (action == "New document"_str)
                     rstd_try(expect_button(session, "FAB menu"_str, true, Some(true)));
+                if (showcase.page == Page::Menu && action == "Compact"_str) {
+                    rstd_try(expect_button(session, "Comfortable"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
+                    rstd_try(expect_button(session, action, true, Some(false), Some(SemanticsRole::RadioButton)));
+                }
+                if (action == "Show status bar"_str) {
+                    rstd_try(expect_button(session, "Compact"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
+                    rstd_try(expect_button(session, action, true, Some(false), Some(SemanticsRole::Checkbox)));
+                }
+                if (action == "Apply view"_str)
+                    rstd_try(expect_button(session, "Show status bar"_str, true, Some(true), Some(SemanticsRole::Checkbox)));
                 if (action == "Find in document"_str)
                     rstd_try(expect_button(session, "Undo"_str, false));
+                if (showcase.page == Page::Menu && action == "Duplicate"_str)
+                    rstd_try(expect_button(session, "Delete"_str, false));
+                if (showcase.page == Page::Menu && action == "Last edited"_str) {
+                    rstd_try(expect_button(session, "Name"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
+                    rstd_try(expect_button(session, action, true, Some(false), Some(SemanticsRole::RadioButton)));
+                }
                 if (action == "Styles"_str && showcase.page == Page::Components)
                     rstd_try(expect_button(session, "Components"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
                 if (showcase.page == Page::Styles)
@@ -595,6 +612,8 @@ extern "C++" int main(int argc, char **argv) {
                     showcase.groups.selected == 1 && showcase.groups.last_action == "Download"_str &&
                     showcase.popups.favorite_removed && showcase.popups.shortcuts_closed &&
                     showcase.popups.edit_action == "Find in document"_str &&
+                    showcase.popups.applied_layout == Some(Index(1)) && showcase.popups.show_status_bar &&
+                    showcase.popups.command_action == "Document duplicated"_str && showcase.popups.sort_order == 1 &&
                     showcase.color_demo.seed == usize(1) && showcase.color_demo.variant == usize(2) &&
                     showcase.motion_demo.passed();
                 app.request_close();

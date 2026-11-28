@@ -348,14 +348,14 @@ class ShapeDemo {
         const auto close = ClickAction{[this, invalidate] { open_ = None(); invalidate(); }};
         Vec<Element> items;
         for (const auto &entry : material_shapes()) {
-            auto item = rstd_try(dropdown_menu_item({.label = entry.name}, ClickAction{[this, from, close, id = entry.id] {
+            auto item = rstd_try(legacy_dropdown_menu_item({.label = entry.name}, ClickAction{[this, from, close, id = entry.id] {
                 (from ? from_ : to_) = id;
                 pair_.get()->set_playing(false);
                 close();
             }}, {.checked = Some((from ? from_ : to_) == entry.id)}));
             items.push(rstd::move(item).key(compose::Key{Serial(entry.id)}));
         }
-        return dropdown_menu(from ? from_anchor_ : to_anchor_, rstd::move(items),
+        return legacy_dropdown_menu(from ? from_anchor_ : to_anchor_, rstd::move(items),
             Action<void(PopupCloseReason)>{[close](PopupCloseReason) { close(); }}, {.max_height = Some(Scalar(336))});
     }
 

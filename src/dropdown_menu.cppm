@@ -1,5 +1,6 @@
 export module vui.material3:dropdown_menu;
 import :button;
+import :dropdown_menu_motion;
 
 using namespace rstd::prelude;
 using vui::compose::Action;
@@ -13,6 +14,44 @@ struct DropdownMenuOptions {
     bool right_to_left{}, align_end{};
     EscapePolicy escape{EscapePolicy::RequestClose};
     OutsidePressPolicy outside_press{OutsidePressPolicy::RequestClose};
+    Option<Scalar> max_height;
+};
+
+struct MenuPosition {
+    Index index{}, count{1};
+};
+
+enum class MenuColorStyle { Standard, Vibrant };
+
+struct DropdownMenuGroupOptions {
+    MenuPosition position;
+    Option<ShapeSpec> shape, inactive_shape;
+    Option<Color> container_color;
+    Option<Scalar> shadow_elevation;
+    Option<ButtonBorder> border;
+    MenuColorStyle colors{MenuColorStyle::Standard};
+};
+
+struct DropdownMenuItemSlots {
+    ref<str> label;
+    Option<ButtonSlot> leading, trailing, content;
+    Option<ref<str>> supporting_text, trailing_text;
+    Option<ButtonSlot> selected_leading;
+};
+
+struct DropdownMenuItemOptions {
+    bool enabled{true}, right_to_left{};
+    Option<bool> checked, selected;
+    MenuPosition position;
+    Option<ShapeSpec> shape, selected_shape;
+    MenuColorStyle colors{MenuColorStyle::Standard};
+};
+
+struct LegacyDropdownMenuOptions {
+    Point offset;
+    bool right_to_left{}, align_end{};
+    EscapePolicy escape{EscapePolicy::RequestClose};
+    OutsidePressPolicy outside_press{OutsidePressPolicy::RequestClose};
     Option<ShapeSpec> shape;
     Option<Color> container_color;
     Option<Scalar> shadow_elevation;
@@ -20,19 +59,33 @@ struct DropdownMenuOptions {
     Option<Scalar> max_height;
 };
 
-struct DropdownMenuItemOptions {
+struct LegacyDropdownMenuItemOptions {
     bool enabled{true}, right_to_left{};
     Option<bool> checked;
 };
 
-auto dropdown_menu(NodeRef anchor, Vec<Element> items, Action<void(PopupCloseReason)> on_dismiss_request,
+// Keep the element in its popup host while expanded is false so the exit animation can finish.
+auto dropdown_menu(bool expanded, NodeRef anchor, Vec<Element> groups, Action<void(PopupCloseReason)> on_dismiss_request,
                    DropdownMenuOptions options = {}, source_location source = source_location::current())
     -> ComposeResult<Element>;
-auto dropdown_menu_item(ButtonSlots slots, ClickAction clicked, DropdownMenuItemOptions options = {},
+auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options = {},
+                         source_location source = source_location::current())
+    -> ComposeResult<Element>;
+auto dropdown_menu_item(DropdownMenuItemSlots slots, ClickAction clicked, DropdownMenuItemOptions options = {},
                         source_location source = source_location::current()) -> ComposeResult<Element>;
+auto dropdown_menu_group_label(ref<str> label, MenuColorStyle colors = MenuColorStyle::Standard,
+                               bool right_to_left = false, source_location source = source_location::current())
+    -> ComposeResult<Element>;
+auto dropdown_menu_divider(source_location source = source_location::current()) -> ComposeResult<Element>;
+
+auto legacy_dropdown_menu(NodeRef anchor, Vec<Element> items, Action<void(PopupCloseReason)> on_dismiss_request,
+                          LegacyDropdownMenuOptions options = {}, source_location source = source_location::current())
+    -> ComposeResult<Element>;
+auto legacy_dropdown_menu_item(ButtonSlots slots, ClickAction clicked, LegacyDropdownMenuItemOptions options = {},
+                               source_location source = source_location::current()) -> ComposeResult<Element>;
 }
 
 namespace vui::material3 {
-auto dropdown_menu_content(Vec<Element> items, DropdownMenuOptions options = {},
-                           source_location source = source_location::current()) -> ComposeResult<Element>;
+auto legacy_dropdown_menu_content(Vec<Element> items, LegacyDropdownMenuOptions options = {},
+                                  source_location source = source_location::current()) -> ComposeResult<Element>;
 }

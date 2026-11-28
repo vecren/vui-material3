@@ -274,12 +274,13 @@ struct ColorDemo {
         const auto close = ClickAction{[this, invalidate] { menu_open = false; invalidate(); }};
         Vec<Element> items;
         for (usize index{}; index < usize(sizeof(variants) / sizeof(Variant)); ++index) {
-            auto entry = rstd_try(dropdown_menu_item({.label = variants[index.to_primitive()].label},
+            auto entry = rstd_try(legacy_dropdown_menu_item({.label = variants[index.to_primitive()].label},
                 ClickAction{[this, close, index] { variant = index; close(); }},
                 {.checked = Some(bool(index == variant))}));
             items.push(rstd::move(entry).key(compose::Key{Serial(index.to_primitive())}));
         }
-        return dropdown_menu(anchor, rstd::move(items), Action<void(PopupCloseReason)>{[close](PopupCloseReason) { close(); }});
+        return legacy_dropdown_menu(anchor, rstd::move(items),
+            Action<void(PopupCloseReason)>{[close](PopupCloseReason) { close(); }});
     }
 };
 }

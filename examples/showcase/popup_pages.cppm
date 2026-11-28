@@ -10,13 +10,14 @@ using namespace vui::compose;
 using namespace vui::material3;
 using namespace rstd::prelude;
 using namespace rstd::literals;
-using rstd::cmp::max;
-using rstd::cmp::min;
 
 namespace showcase {
 namespace {
 enum class DialogExample { None, RemoveFavorite, Shortcuts };
-enum class MenuExample { None, Edit, Palette };
+enum class MenuExample { None, View, Edit, Commands, Sort };
+
+constexpr ref<str> view_layouts[]{"Comfortable"_str, "Compact"_str, "Expanded"_str};
+constexpr ref<str> sort_orders[]{"Name"_str, "Last edited"_str, "File size"_str};
 
 auto dialog_label(ref<str> value) -> DialogSlot {
     return DialogSlot{[value](const DialogContentStyle &style) {
@@ -31,6 +32,7 @@ auto action_icon(VectorIcon icon) -> ButtonSlot {
         return symbol(icon, style.icon_size, style.color).unwrap();
     }};
 }
+
 }
 }
 
@@ -38,14 +40,24 @@ export namespace showcase {
 struct PopupDemo {
     DialogExample dialog{};
     MenuExample menu{};
-    NodeRef edit_anchor, palette_anchor;
+    NodeRef view_anchor, edit_anchor, commands_anchor, sort_anchor;
     bool favorite_removed{}, shortcuts_closed{};
-    ref<str> edit_action{""_str};
-    ref<str> palette_color{"Lavender"_str};
+    Index view_layout{}, sort_order{};
+    bool show_toolbar{true}, show_status_bar{};
+    Option<Index> applied_layout;
+    ref<str> edit_action{""_str}, command_action{""_str};
 
     void close() {
         dialog = DialogExample::None;
         menu = MenuExample::None;
+    }
+
+    void leave() {
+        close();
+        view_anchor = NodeRef{};
+        edit_anchor = NodeRef{};
+        commands_anchor = NodeRef{};
+        sort_anchor = NodeRef{};
     }
 
     auto dialog_page(const Theme &theme, Scalar width, ClickAction invalidate) -> ComposeResult<Element> {
@@ -70,38 +82,138 @@ struct PopupDemo {
         return Ok(column(rstd::move(sections)).gap(16));
     }
 
-    auto menu_page(const Theme &theme, Scalar width, Scalar window_height, ClickAction invalidate)
-        -> ComposeResult<Element> {
+    auto menu_page(const Theme &theme, Scalar width, ClickAction invalidate) -> ComposeResult<Element> {
         auto open = [this, invalidate](MenuExample example) {
             return ClickAction{[this, invalidate, example] {
                 menu = example;
                 invalidate();
             }};
         };
+        auto view = rstd_try(button(ButtonSlots{.label = "View options"_str,
+            .trailing = Some(action_icon(symbols::expand_more()))}, open(MenuExample::View))).reference(view_anchor);
         auto edit = rstd_try(button(ButtonSlots{.label = "Edit menu"_str,
-            .trailing = Some(action_icon(symbols::expand_more()))}, open(MenuExample::Edit))).reference(edit_anchor);
-        auto colors = rstd_try(button(ButtonSlots{.label = "Choose color"_str,
-            .trailing = Some(action_icon(symbols::expand_more()))}, open(MenuExample::Palette),
-            {.variant = ButtonVariant::FilledTonal})).reference(palette_anchor);
-        auto edge = stack({
-            label(palette_color, theme, TypographyRole::TitleLarge),
-            stack({rstd::move(colors)}).style(NodeStyleBuilder{}.horizontal(Alignment::End)
-                .vertical(Alignment::End).hit_self(false).build()),
-        }).style(NodeStyleBuilder{}.width(width - 32).height(min(Scalar(440), max(Scalar(104), window_height - 338)))
-            .hit_self(false).build());
+            .trailing = Some(action_icon(symbols::expand_more()))}, open(MenuExample::Edit),
+            {.variant = ButtonVariant::FilledTonal})).reference(edit_anchor);
+        auto commands = rstd_try(button(ButtonSlots{.label = "Document actions"_str,
+            .trailing = Some(action_icon(symbols::expand_more()))}, open(MenuExample::Commands)))
+            .reference(commands_anchor);
+        auto sort = rstd_try(button(ButtonSlots{.label = "Sort files"_str,
+            .trailing = Some(action_icon(symbols::expand_more()))}, open(MenuExample::Sort),
+            {.variant = ButtonVariant::FilledTonal})).reference(sort_anchor);
         Vec<Element> sections;
         sections.push(label("Menu"_str, theme, TypographyRole::DisplaySmall));
-        sections.push(label("Document"_str, theme, TypographyRole::TitleMedium));
-        sections.push(panel(rstd::move(edit), theme, width, 16));
+        constexpr Scalar gap = 16;
+        const bool wide = width >= 480;
+        const auto sample_width = wide ? (width - gap) / 2 : width;
+        auto expressive_parts = elements({label("Expressive"_str, theme, TypographyRole::TitleMedium),
+            panel(rstd::move(view), theme, sample_width, 16)});
+        auto legacy_parts = elements({label("Legacy"_str, theme, TypographyRole::TitleMedium),
+            panel(rstd::move(edit), theme, sample_width, 16)});
+        if (applied_layout)
+            expressive_parts.push(label(view_layouts[*applied_layout], theme, TypographyRole::BodyMedium,
+                theme.colors.on_surface_variant));
         if (!edit_action.is_empty())
-            sections.push(label(edit_action, theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant)
-                .key(compose::Key{"edit-action"_str}));
-        sections.push(label("Color palette"_str, theme, TypographyRole::TitleMedium));
-        sections.push(panel(rstd::move(edge), theme, width, 16).key(compose::Key{"palette-panel"_str}));
+            legacy_parts.push(label(edit_action, theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant));
+        auto divider_parts = elements({label("With divider"_str, theme, TypographyRole::TitleMedium),
+            panel(rstd::move(commands), theme, sample_width, 16)});
+        if (!command_action.is_empty())
+            divider_parts.push(label(command_action, theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant));
+        auto vibrant_parts = elements({label("Vibrant"_str, theme, TypographyRole::TitleMedium),
+            panel(rstd::move(sort), theme, sample_width, 16),
+            label(sort_orders[sort_order], theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant)});
+        auto pair = [wide](Vec<Element> first, Vec<Element> second) {
+            auto cards = elements({column(rstd::move(first)).gap(8), column(rstd::move(second)).gap(8)});
+            return wide ? row(rstd::move(cards)).gap(gap) : column(rstd::move(cards)).gap(gap);
+        };
+        sections.push(pair(rstd::move(expressive_parts), rstd::move(legacy_parts)).key(compose::Key{"menu-variants"_str}));
+        sections.push(pair(rstd::move(divider_parts), rstd::move(vibrant_parts)).key(compose::Key{"menu-layouts"_str}));
         return Ok(column(rstd::move(sections)).gap(16));
     }
 
-    auto overlays(const Theme &theme, ClickAction invalidate) -> ComposeResult<Vec<Element>> {
+    auto view_options(ClickAction invalidate, Action<void(PopupCloseReason)> dismiss_requested) -> ComposeResult<Element> {
+        constexpr Index group_count = 2;
+        constexpr Index layout_count = sizeof(view_layouts) / sizeof(view_layouts[0]);
+        Vec<Element> layout_items;
+        layout_items.push(rstd_try(dropdown_menu_group_label("Layout"_str)).key(compose::Key{"layout-label"_str}));
+        for (Index i{}; i < layout_count; ++i) {
+            const auto selected = view_layout == i;
+            const auto name = view_layouts[i];
+            auto item = rstd_try(dropdown_menu_item({.label = name, .selected_leading = Some(action_icon(symbols::check()))},
+                ClickAction{[this, invalidate, i] {
+                    view_layout = i;
+                    invalidate();
+                }}, {.selected = Some(bool(selected)), .position = {i, layout_count}}));
+            layout_items.push(rstd::move(item).key(compose::Key{name}));
+        }
+        auto layout = rstd_try(dropdown_menu_group(rstd::move(layout_items), {.position = {0, group_count}}));
+
+        constexpr Index display_count = 3;
+        auto toolbar = rstd_try(dropdown_menu_item({.label = "Show toolbar"_str}, ClickAction{[this, invalidate] {
+            show_toolbar = !show_toolbar;
+            invalidate();
+        }}, {.checked = Some(bool(show_toolbar)), .position = {0, display_count}}));
+        auto status = rstd_try(dropdown_menu_item({.label = "Show status bar"_str}, ClickAction{[this, invalidate] {
+            show_status_bar = !show_status_bar;
+            invalidate();
+        }}, {.checked = Some(bool(show_status_bar)), .position = {1, display_count}}));
+        auto apply = rstd_try(dropdown_menu_item({.label = "Apply view"_str}, ClickAction{[this, invalidate] {
+            applied_layout = Some(Index(view_layout));
+            menu = MenuExample::None;
+            invalidate();
+        }}, {.position = {2, display_count}}));
+        auto display_label = rstd_try(dropdown_menu_group_label("Display"_str));
+        auto display = rstd_try(dropdown_menu_group(
+            elements({rstd::move(display_label).key(compose::Key{"display-label"_str}),
+                rstd::move(toolbar), rstd::move(status), rstd::move(apply)}), {.position = {1, group_count}}));
+        return dropdown_menu(menu == MenuExample::View, view_anchor,
+            elements({rstd::move(layout).key(compose::Key{"layout-group"_str}),
+                rstd::move(display).key(compose::Key{"display-group"_str})}),
+            rstd::move(dismiss_requested), {.max_height = Some(Scalar(360))});
+    }
+
+    auto document_commands(ClickAction invalidate, Action<void(PopupCloseReason)> dismiss_requested)
+        -> ComposeResult<Element> {
+        auto perform = [this, invalidate](ref<str> feedback) {
+            return ClickAction{[this, invalidate, feedback] {
+                command_action = feedback;
+                close();
+                invalidate();
+            }};
+        };
+        auto find = rstd_try(dropdown_menu_item({.label = "Find"_str, .leading = Some(action_icon(symbols::search())),
+            .trailing_text = Some("Ctrl+F"_str)}, perform("Find opened"_str), {.position = {0, 3}}));
+        auto duplicate = rstd_try(dropdown_menu_item({.label = "Duplicate"_str,
+            .leading = Some(action_icon(symbols::add())), .supporting_text = Some("Keep the original"_str),
+            .trailing_text = Some("Ctrl+D"_str)}, perform("Document duplicated"_str), {.position = {1, 3}}));
+        auto divider = rstd_try(dropdown_menu_divider());
+        auto remove = rstd_try(dropdown_menu_item({.label = "Delete"_str}, ClickAction{[] {}},
+            {.enabled = false, .position = {2, 3}}));
+        auto group = rstd_try(dropdown_menu_group(elements({rstd::move(find), rstd::move(duplicate),
+            rstd::move(divider), rstd::move(remove)})));
+        return dropdown_menu(menu == MenuExample::Commands, commands_anchor, elements({rstd::move(group)}),
+            rstd::move(dismiss_requested));
+    }
+
+    auto sort_menu(ClickAction invalidate, Action<void(PopupCloseReason)> dismiss_requested) -> ComposeResult<Element> {
+        constexpr auto colors = MenuColorStyle::Vibrant;
+        constexpr Index count = sizeof(sort_orders) / sizeof(sort_orders[0]);
+        auto heading = rstd_try(dropdown_menu_group_label("Sort by"_str, colors));
+        auto items = elements({rstd::move(heading)});
+        for (Index i{}; i < count; ++i) {
+            auto item = rstd_try(dropdown_menu_item({.label = sort_orders[i],
+                .selected_leading = Some(action_icon(symbols::check()))}, ClickAction{[this, invalidate, i] {
+                    sort_order = i;
+                    close();
+                    invalidate();
+                }}, {.selected = Some(sort_order == i), .position = {i, count}, .colors = colors}));
+            items.push(rstd::move(item).key(compose::Key{sort_orders[i]}));
+        }
+        auto group = rstd_try(dropdown_menu_group(rstd::move(items), {.colors = colors}));
+        return dropdown_menu(menu == MenuExample::Sort, sort_anchor, elements({rstd::move(group)}),
+            rstd::move(dismiss_requested));
+    }
+
+    auto overlays(const Theme &theme, ClickAction invalidate, bool show_menus) -> ComposeResult<Vec<Element>> {
         Vec<Element> result;
         const auto dismiss = ClickAction{[this, invalidate] { close(); invalidate(); }};
         const auto dismiss_requested = Action<void(PopupCloseReason)>{[dismiss](PopupCloseReason) { dismiss(); }};
@@ -135,38 +247,26 @@ struct PopupDemo {
             result.push(rstd_try(basic_alert_dialog(rstd::move(content), dismiss_requested))
                 .key(compose::Key{"shortcuts-dialog"_str}));
         }
+        if (show_menus) {
+            auto view = rstd_try(view_options(invalidate, dismiss_requested));
+            auto commands = rstd_try(document_commands(invalidate, dismiss_requested));
+            auto sort = rstd_try(sort_menu(invalidate, dismiss_requested));
+            result.push(rstd::move(view).key(compose::Key{"view-options-menu"_str}));
+            result.push(rstd::move(commands).key(compose::Key{"document-actions-menu"_str}));
+            result.push(rstd::move(sort).key(compose::Key{"sort-files-menu"_str}));
+        }
         if (menu == MenuExample::Edit) {
-            auto find = rstd_try(dropdown_menu_item({.label = "Find in document"_str,
+            auto find = rstd_try(legacy_dropdown_menu_item({.label = "Find in document"_str,
                 .leading = Some(action_icon(symbols::search()))}, ClickAction{[this, dismiss] {
                     edit_action = "Find in document"_str;
                     dismiss();
                 }}));
-            auto duplicate = rstd_try(dropdown_menu_item({.label = "Duplicate document"_str},
+            auto duplicate = rstd_try(legacy_dropdown_menu_item({.label = "Duplicate document"_str},
                 ClickAction{[this, dismiss] { edit_action = "Duplicated document"_str; dismiss(); }}));
-            auto undo = rstd_try(dropdown_menu_item({.label = "Undo"_str}, ClickAction{[] {}}, {.enabled = false}));
-            result.push(rstd_try(dropdown_menu(edit_anchor,
+            auto undo = rstd_try(legacy_dropdown_menu_item({.label = "Undo"_str}, ClickAction{[] {}}, {.enabled = false}));
+            result.push(rstd_try(legacy_dropdown_menu(edit_anchor,
                 elements({rstd::move(find), rstd::move(duplicate), rstd::move(undo)}), dismiss_requested))
                 .key(compose::Key{"edit-menu"_str}));
-        }
-        if (menu == MenuExample::Palette) {
-            constexpr ref<str> names[]{
-                "Lavender"_str, "Iris"_str, "Plum"_str, "Cobalt"_str, "Sky"_str, "Teal"_str, "Mint"_str,
-                "Fir"_str, "Lime"_str, "Moss"_str, "Gold"_str, "Amber"_str, "Peach"_str, "Coral"_str,
-                "Rose"_str, "Crimson"_str, "Clay"_str, "Slate"_str, "Charcoal"_str,
-            };
-            Vec<Element> items;
-            for (const auto name : names) {
-                const auto selected = palette_color == name;
-                auto icon = selected ? Some(action_icon(symbols::check())) : None<ButtonSlot>();
-                items.push(rstd_try(dropdown_menu_item({.label = name, .trailing = rstd::move(icon)},
-                    ClickAction{[this, dismiss, name] {
-                        palette_color = name;
-                        dismiss();
-                    }}, {.checked = Some(bool(selected))})).key(compose::Key{name}));
-            }
-            result.push(rstd_try(dropdown_menu(palette_anchor, rstd::move(items), dismiss_requested,
-                {.align_end = true, .max_height = Some(Scalar(336))}))
-                .key(compose::Key{"palette-menu"_str}));
         }
         return Ok(rstd::move(result));
     }

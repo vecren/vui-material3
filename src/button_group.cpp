@@ -466,7 +466,7 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> Co
     const auto edge = min(available, max(menu_min_width, row_width));
     const auto extent = min(edge, menu_max_width);
     const auto menu_edge = options.right_to_left ? Alignment::Start : Alignment::End;
-    auto menu = rstd_try(dropdown_menu_content(rstd::move(entries), {.right_to_left = options.right_to_left}));
+    auto menu = rstd_try(legacy_dropdown_menu_content(rstd::move(entries), {.right_to_left = options.right_to_left}));
     auto aligned = stack({rstd::move(menu)}).style(NodeStyleBuilder{}.horizontal(menu_edge).hit_self(false).build());
     auto anchored = stack({rstd::move(aligned)}).style(NodeStyleBuilder{}.width(extent).hit_self(false).build());
     compose::PopupOptions popup_options;
@@ -503,7 +503,7 @@ auto button_group_item(compose::Key key, ButtonSlots slots, ClickAction clicked,
                 .interaction_source = Some(ButtonInteractionSource(scope.interactions)), .right_to_left = scope.right_to_left});
         }},
         ButtonGroupMenuSlot{[content, clicked, enabled = options.enabled](ClickAction dismiss) {
-            return dropdown_menu_item(content->read(), ClickAction{[clicked, dismiss] { clicked(); dismiss(); }},
+            return legacy_dropdown_menu_item(content->read(), ClickAction{[clicked, dismiss] { clicked(); dismiss(); }},
                 {.enabled = enabled});
         }},
         options};
@@ -528,7 +528,7 @@ auto button_group_item(compose::Key key, ButtonSlots slots, bool checked, Action
                 .interaction_source = Some(ButtonInteractionSource(scope.interactions)), .right_to_left = scope.right_to_left});
         }},
         ButtonGroupMenuSlot{[content, checked, changed, enabled = options.enabled](ClickAction dismiss) {
-            return dropdown_menu_item(content->read(), ClickAction{[checked, changed, dismiss] {
+            return legacy_dropdown_menu_item(content->read(), ClickAction{[checked, changed, dismiss] {
                 changed(!checked);
                 dismiss();
             }}, {.enabled = enabled, .checked = Some(bool(checked))});
