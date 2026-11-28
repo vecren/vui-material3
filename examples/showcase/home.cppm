@@ -83,6 +83,16 @@ struct CardArtwork {
             canvas.fill(Shape::capsule({74, 71, 58, 3}), on_accent);
             canvas.fill(Shape::capsule({74, 84, 28, 3}), on_accent);
             return draw_symbol(canvas, symbols::expand_more(), {64, 19}, 16, on_accent);
+        case Page::Indicators:
+            canvas.fill(Shape::circle({90, 38}, 31), accent);
+            canvas.save();
+            canvas.transform({40, 0, 0, 40, 70, 18});
+            canvas.fill_path(material_shape(MaterialShape::SoftBurst).path().unwrap(), on_accent);
+            canvas.restore();
+            canvas.fill(Shape::capsule({30, 87, 76, 8}), accent);
+            canvas.fill(Shape::capsule({112, 87, 26, 8}), on_accent);
+            canvas.fill(Shape::circle({146, 91}, 4), accent);
+            break;
         case Page::Components:
         case Page::Styles:
         case Page::Color:
@@ -137,6 +147,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> ComposeR
         {Page::FloatingActionButtons, "FAB"_str, colors.primary_container, colors.primary, colors.on_primary},
         {Page::Dialog, "Dialog"_str, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::Menu, "Menu"_str, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
+        {Page::Indicators, "Loading & Progress"_str, colors.primary_container, colors.primary, colors.on_primary},
     };
     constexpr Scalar gap = 12;
     const auto card_width = (width - gap) / 2;
