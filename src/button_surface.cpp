@@ -573,7 +573,7 @@ auto button_surface(Element content, ClickAction clicked, ButtonStyle style, But
                                                     : None<ButtonInteractionSource>();
     auto aligned = stack({rstd::move(content)})
         .style(NodeStyleBuilder{}.horizontal(content_alignment).vertical(Alignment::Center).hit_self(false).build());
-    return pressable(rstd::move(aligned), rstd::move(clicked), {}, source)
+    return pressable(rstd::move(aligned), rstd::move(clicked), {.focus_on_press = false}, source)
         .style(NodeStyleBuilder{}.enabled(options.enabled).build())
         .behavior(compose::Key{"material3-button-surface"_str},
             ButtonSurface{{style, shapes, motion, rstd::move(interactions), options.indication,

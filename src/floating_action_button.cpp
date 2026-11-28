@@ -505,22 +505,12 @@ auto inside(const InputSnapshot &snapshot, UiId target, const NodeRef &root) -> 
     return false;
 }
 
-auto first_focusable(const InputSnapshot &snapshot, const NodeRef &root, Option<UiId> skip = {}) -> Option<UiId> {
-    auto start = root.id();
-    if (start.is_err()) return {};
-    Vec<UiId> remaining;
-    remaining.push(start.unwrap());
-    while (!remaining.is_empty()) {
-        const auto *visual = snapshot.get(remaining.pop().unwrap());
-        if (!visual || !visual->enabled || !visual->properties.visible)
-            continue;
-        if (visual->focusable && (!skip || visual->id != *skip))
-            return Some(UiId(visual->id));
-        for (auto count = visual->children.len(); count != usize();) {
-            --count;
-            remaining.push(UiId(visual->children[count]));
-        }
-    }
+auto first_focusable(const EventRouter &input, const InputSnapshot &snapshot, const NodeRef &root) -> Option<UiId> {
+    const auto id = root.id();
+    if (id.is_err()) return {};
+    for (const auto candidate : input.focus_candidates())
+        if (input_descendant(snapshot, *id, candidate))
+            return Some(UiId(candidate));
     return {};
 }
 
@@ -538,7 +528,7 @@ struct FabMenuKeys {
             const auto snapshot = state.input->snapshot();
             const auto focused = state.input->focused();
             if (snapshot && focused && inside(*snapshot, *focused, state.items)) {
-                auto first = first_focusable(*snapshot, trigger);
+                auto first = first_focusable(*state.input, *snapshot, trigger);
                 if (first)
                     (void)state.input->request_focus(first);
             }
@@ -569,8 +559,7 @@ struct FabMenuKeys {
         const auto snapshot = input->snapshot();
         if (!snapshot || !inside(*snapshot, input_event.target, trigger))
             return;
-        auto items_id = items.id();
-        auto first = first_focusable(*snapshot, items, items_id ? Some(items_id.unwrap()) : None<UiId>());
+        auto first = first_focusable(*input, *snapshot, items);
         if (first && input->request_focus(first).is_ok()) {
             event.prevent_default();
             event.stop_propagation();
