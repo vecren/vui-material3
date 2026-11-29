@@ -15,8 +15,18 @@ struct ButtonWidthReveal {
     auto operator==(const ButtonWidthReveal &) const -> bool = default;
 };
 
+struct ButtonContentFrame {
+    Option<Scalar> width, height;
+    Alignment vertical_content_alignment{Alignment::Center};
+    // When set, selection drives the container fill apart from the interaction shape.
+    Option<bool> selected;
+
+    auto operator==(const ButtonContentFrame &) const -> bool = default;
+};
+
 auto button_surface(Element content, ClickAction clicked, ButtonStyle style, ButtonShapes shapes, MotionScheme motion,
                     const ButtonOptions &options, source_location source, bool animate_configuration = true,
                     Option<Scalar> resting_z_index = {}, Option<ButtonWidthReveal> width_reveal = {},
-                    Alignment content_alignment = Alignment::Center, Option<Size> content_frame = {}) -> Element;
+                    Alignment content_alignment = Alignment::Center, Option<ButtonContentFrame> content_frame = {})
+    -> Element;
 }

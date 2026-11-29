@@ -37,10 +37,30 @@ constexpr PathCommand close_path[]{
     {PathVerb::Line, {5, 20}},  {PathVerb::Line, {4, 19}},  {PathVerb::Line, {11, 12}}, {PathVerb::Line, {4, 5}},
     {PathVerb::Close},
 };
+constexpr PathCommand menu_path[]{
+    {PathVerb::Move, {3, 5}}, {PathVerb::Line, {21, 5}}, {PathVerb::Line, {21, 7}},
+    {PathVerb::Line, {3, 7}}, {PathVerb::Close},
+    {PathVerb::Move, {3, 11}}, {PathVerb::Line, {21, 11}}, {PathVerb::Line, {21, 13}},
+    {PathVerb::Line, {3, 13}}, {PathVerb::Close},
+    {PathVerb::Move, {3, 17}}, {PathVerb::Line, {21, 17}}, {PathVerb::Line, {21, 19}},
+    {PathVerb::Line, {3, 19}}, {PathVerb::Close},
+};
+constexpr PathCommand menu_open_path[]{
+    {PathVerb::Move, {3, 6}}, {PathVerb::Line, {16, 6}}, {PathVerb::Line, {16, 8}},
+    {PathVerb::Line, {3, 8}}, {PathVerb::Close},
+    {PathVerb::Move, {3, 11}}, {PathVerb::Line, {13, 11}}, {PathVerb::Line, {13, 13}},
+    {PathVerb::Line, {3, 13}}, {PathVerb::Close},
+    {PathVerb::Move, {3, 16}}, {PathVerb::Line, {16, 16}}, {PathVerb::Line, {16, 18}},
+    {PathVerb::Line, {3, 18}}, {PathVerb::Close},
+    {PathVerb::Move, {19.6, 17}}, {PathVerb::Line, {14.6, 12}}, {PathVerb::Line, {19.6, 7}},
+    {PathVerb::Line, {21, 8.4}}, {PathVerb::Line, {17.4, 12}}, {PathVerb::Line, {21, 15.6}}, {PathVerb::Close},
+};
 constexpr IconPathSegment minimize_icon[]{{0, slice<PathCommand>::from_array(minimize_path), {}}};
 constexpr IconPathSegment maximize_icon[]{{0, slice<PathCommand>::from_array(maximize_path), {}}};
 constexpr IconPathSegment restore_icon[]{{0, slice<PathCommand>::from_array(restore_path), {}}};
 constexpr IconPathSegment close_icon[]{{0, slice<PathCommand>::from_array(close_path), {}}};
+constexpr IconPathSegment menu_icon[]{{0, slice<PathCommand>::from_array(menu_path), {}}};
+constexpr IconPathSegment menu_open_icon[]{{0, slice<PathCommand>::from_array(menu_open_path), {}}};
 constexpr Scalar chrome_control_height = 24;
 
 auto chrome_button_style(const Theme &theme) -> vui::material3::ButtonStyle {
@@ -112,9 +132,23 @@ auto back_button(const Theme &theme, ref<str> destination, ClickAction back, boo
     return navigation_icon(theme, destination, symbols::arrow_back(), rstd::move(back), compact);
 }
 
+auto drawer_button(const Theme &theme, ClickAction action, bool close = false, bool compact = false)
+    -> ComposeResult<Element> {
+    auto path = close ? slice<IconPathSegment>::from_array(close_icon) : slice<IconPathSegment>::from_array(menu_icon);
+    return navigation_icon(theme, close ? "Close navigation drawer"_str : "Open navigation drawer"_str,
+                           VectorIcon{path}, rstd::move(action), compact);
+}
+
+auto rail_menu_button(const Theme &theme, bool expanded, ClickAction action) -> ComposeResult<Element> {
+    const auto path = expanded ? slice<IconPathSegment>::from_array(menu_open_icon)
+                               : slice<IconPathSegment>::from_array(menu_icon);
+    return navigation_icon(theme, expanded ? "Collapse navigation rail"_str : "Expand navigation rail"_str,
+                           VectorIcon{path}, rstd::move(action), false);
+}
+
 class WindowBar {
     Application &app_;
-    NodeRef bar_, back_, buttons_, maximize_;
+    NodeRef bar_, leading_, buttons_, maximize_;
     Option<bool> maximized_;
     bool fullscreen_{};
     Serial generation_{}, layout_revision_{};
@@ -129,7 +163,7 @@ class WindowBar {
         const bool changed = maximized_ != maximized || fullscreen_ != fullscreen;
         if (fullscreen_ && !fullscreen) {
             bar_ = NodeRef{};
-            back_ = NodeRef{};
+            leading_ = NodeRef{};
             buttons_ = NodeRef{};
             maximize_ = NodeRef{};
         }
@@ -140,8 +174,8 @@ class WindowBar {
 
     auto visible() const -> bool { return !fullscreen_; }
 
-    auto view(const Theme &theme, Scalar width, bool dark, ClickAction toggle_theme, Option<ClickAction> back,
-              ref<str> back_label)
+    auto view(const Theme &theme, Scalar width, bool dark, ClickAction toggle_theme, Option<ClickAction> open_drawer,
+              Option<ClickAction> back, ref<str> back_label)
         -> ComposeResult<Element> {
         auto mode = rstd_try(theme_button(theme, dark, rstd::move(toggle_theme), true));
         auto minimize =
@@ -161,15 +195,16 @@ class WindowBar {
                            .gap(3)
                            .reference(buttons_);
         Vec<Element> leading;
-        const auto back_visible = back.is_some();
-        if (back_visible)
+        if (back)
             leading.push(rstd_try(back_button(theme, back_label, rstd::move(back).unwrap(), true)));
-        auto back_region = stack(rstd::move(leading))
+        if (open_drawer)
+            leading.push(rstd_try(drawer_button(theme, rstd::move(open_drawer).unwrap(), false, true)));
+        auto leading_region = row(rstd::move(leading)).gap(3)
             .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_self(false).build())
-            .reference(back_);
-        auto title = row({rstd::move(back_region), center_in_row(label("Vui Material 3"_str, theme,
+            .reference(leading_);
+        auto title = row({rstd::move(leading_region), center_in_row(label("Vui Material 3"_str, theme,
                                                                       TypographyRole::TitleSmall))})
-            .gap(back_visible ? 4 : 0);
+            .gap(4);
         auto content = stack({
             stack({rstd::move(title)})
                 .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_self(false).build()),
@@ -196,14 +231,14 @@ class WindowBar {
         Vec<WindowChromeRegion> regions;
         if (visible()) {
             auto title = bounds(*snapshot, bar_);
-            auto back = bounds(*snapshot, back_);
+            auto leading = bounds(*snapshot, leading_);
             auto buttons = bounds(*snapshot, buttons_);
             auto max_button = bounds(*snapshot, maximize_);
-            if (!title || !back || !buttons || !max_button)
+            if (!title || !leading || !buttons || !max_button)
                 return Err(UiError::InvalidId);
             regions.push({*title, WindowChromeRole::Drag});
-            if (back->width > 0 && back->height > 0)
-                regions.push({*back, WindowChromeRole::Client});
+            if (leading->width > 0 && leading->height > 0)
+                regions.push({*leading, WindowChromeRole::Client});
             regions.push({*buttons, WindowChromeRole::Client});
             if (maximized_)
                 regions.push({*max_button, WindowChromeRole::Maximize});

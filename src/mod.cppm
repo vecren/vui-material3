@@ -10,6 +10,8 @@ export import :icon_button;
 export import :loading_indicator;
 export import :motion;
 export import :navigation_bar;
+export import :navigation_drawer;
+export import :navigation_rail;
 export import :progress_indicator;
 export import :selection_control;
 export import :segmented_button;

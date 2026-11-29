@@ -24,6 +24,7 @@ import :chips_page;
 import :selection_page;
 import :chrome;
 import vui.host;
+import vui.material3.tokens.components;
 import vui.material3.tokens.foundation;
 import vectext;
 
@@ -46,6 +47,59 @@ namespace {
 constexpr Size initial_size{820, 760};
 constexpr Scalar toolbar_height = 68;
 constexpr Scalar medium_window_width = 600;
+constexpr Scalar expanded_window_width = 840;
+constexpr Scalar showcase_rail_width = tokens::NavigationRailCollapsedTokens::ContainerWidth;
+constexpr Scalar showcase_expanded_rail_width = tokens::NavigationRailExpandedTokens::ContainerWidthMinimum;
+
+enum class NavigationLayout { Compact, ModalRail, InlineRail };
+
+constexpr auto navigation_layout(Scalar width) -> NavigationLayout {
+    if (width < medium_window_width) return NavigationLayout::Compact;
+    return width < expanded_window_width ? NavigationLayout::ModalRail : NavigationLayout::InlineRail;
+}
+
+struct NavigationViewport {
+    bool rail, bar;
+
+    auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
+        const auto scroll = usize(rail ? 1 : 0);
+        Size side, bottom;
+        if (bar) {
+            bottom = rstd_try(context.measure_child(scroll + usize(1), {limits.max_width, limits.max_height}));
+            if (limits.max_height) limits.max_height = Some(max(Scalar(0), *limits.max_height - bottom.height));
+        }
+        if (rail) side = rstd_try(context.measure_child(usize(0), {limits.max_width, limits.max_height}));
+        const auto remaining = limits.max_width ? Some(max(Scalar(0), *limits.max_width - side.width)) : None<Scalar>();
+        const auto body = rstd_try(context.measure_child(scroll, {remaining, limits.max_height}));
+        return Ok(Size{max(side.width + body.width, bottom.width), max(side.height, body.height) + bottom.height});
+    }
+
+    auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
+        const auto scroll = usize(rail ? 1 : 0);
+        if (bar) {
+            const auto footer = scroll + usize(1);
+            const auto desired = rstd_try(context.desired_child(footer));
+            const auto height = min(size.height, desired.height);
+            size.height -= height;
+            rstd_try(context.arrange_child(footer, {0, size.height, size.width, height}));
+        }
+        Scalar leading{};
+        if (rail) {
+            const auto desired = rstd_try(context.desired_child(usize(0)));
+            leading = min(size.width, desired.width);
+            rstd_try(context.arrange_child(usize(0), {0, 0, leading, size.height}));
+        }
+        return context.arrange_child(scroll, {leading, 0, size.width - leading, size.height});
+    }
+
+    auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
+        const auto node = previous ? context.edit().existing(*previous)
+                                   : context.edit().create(LayoutKind::Custom, style);
+        context.style(node, style);
+        context.edit().layout(node, *this);
+        return Ok(node);
+    }
+};
 
 struct Destination {
     Page page;
@@ -57,6 +111,12 @@ constexpr Destination destinations[]{
     {Page::Components, "Components"_str, symbols::home},
     {Page::Styles, "Styles"_str, symbols::settings},
 };
+
+auto destination_icon(const Destination &destination, bool selected) -> ButtonSlot {
+    return ButtonSlot{[icon = destination.icon(), selected](const ButtonContentScope &style) {
+        return symbol(icon, style.icon_size, style.color, selected ? 1 : 0).unwrap();
+    }};
+}
 
 constexpr auto is_top_level(Page page) -> bool {
     for (const auto &destination : destinations)
@@ -83,7 +143,7 @@ struct Showcase {
     bool client_decorated;
     Page page{Page::Components};
     Size size{initial_size};
-    bool dark{};
+    bool dark{}, drawer_open{}, rail_expanded{};
     IconModes icon_modes;
     IconToggleButtonsState icon_buttons;
     SplitButtonDemo split_buttons;
@@ -98,12 +158,36 @@ struct Showcase {
     SwitchDemo switch_demo;
     ChipsDemo chips_demo;
     SelectionDemo selection_demo;
-    NodeRef page_scroll;
+    NodeRef page_scroll, drawer_viewport, drawer_first_item;
     unsigned icon_clicks{};
     unsigned clicks{};
     ref<str> last_click{""_str};
 
+    void set_drawer_open(bool open) {
+        if (drawer_open == open) return;
+        if (open) drawer_first_item = NodeRef{};
+        drawer_open = open;
+        composition.invalidate();
+    }
+
+    void set_rail_expanded(bool expanded) {
+        if (rail_expanded == expanded) return;
+        rail_expanded = expanded;
+        composition.invalidate();
+    }
+
+    void resize(Size next) {
+        if (navigation_layout(size.width) != navigation_layout(next.width)) {
+            rail_expanded = false;
+            drawer_open = false;
+        }
+        size = next;
+        composition.invalidate();
+    }
+
     void navigate(Page next) {
+        if (drawer_open) set_drawer_open(false);
+        if (navigation_layout(size.width) == NavigationLayout::ModalRail) set_rail_expanded(false);
         if (page == next) return;
         if (page == Page::Shape) shape_demo.leave();
         if (page == Page::Motion) motion_demo.leave();
@@ -118,28 +202,82 @@ struct Showcase {
         return ClickAction{[this] { dark = !dark; composition.invalidate(); }};
     }
 
+    auto open_drawer() -> ClickAction {
+        return ClickAction{[this] { set_drawer_open(true); }};
+    }
+
+    auto top_level_page() const -> Page { return is_top_level(page) ? page : parent_page(page); }
+
+    auto top_height() const -> Scalar {
+        return client_decorated && window_bar.visible() ? WindowBar::height : toolbar_height;
+    }
+
+    auto select_destination(Page destination) -> ClickAction {
+        return ClickAction{[this, destination] { navigate(destination); }};
+    }
+
     auto bottom_bar() -> ComposeResult<Element> {
         Vec<Element> items;
         for (const auto &destination : destinations) {
             const bool selected = page == destination.page;
-            auto item = rstd_try(navigation_bar_item(destination.label,
-                ButtonSlot{[icon = destination.icon(), selected](const ButtonContentScope &style) {
-                    return symbol(icon, style.icon_size, style.color, selected ? 1 : 0).unwrap();
-                }}, selected, ClickAction{[this, next = destination.page] { navigate(next); }}));
+            auto item = rstd_try(short_navigation_bar_item(destination.label, destination_icon(destination, selected),
+                selected, select_destination(destination.page)));
             items.push(rstd::move(item).key(compose::Key{Serial(destination.page)}));
         }
-        const auto arrangement = size.width < medium_window_width ? NavigationBarArrangement::EqualWeight
-                                                                   : NavigationBarArrangement::Centered;
-        return navigation_bar(rstd::move(items), {.arrangement = arrangement});
+        return short_navigation_bar(rstd::move(items));
     }
 
-    auto toolbar(const Theme &theme, Scalar width, Option<ClickAction> back, ref<str> back_label)
+    auto side_rail(const Theme &theme, bool expanded, bool modal, Scalar top) -> ComposeResult<Element> {
+        Vec<Element> items;
+        const auto position = expanded ? NavigationItemIconPosition::Start : NavigationItemIconPosition::Top;
+        for (const auto &destination : destinations) {
+            const bool selected = top_level_page() == destination.page;
+            auto item = rstd_try(wide_navigation_rail_item(destination.label, destination_icon(destination, selected),
+                selected, select_destination(destination.page), {.icon_position = position}));
+            items.push(rstd::move(item).key(compose::Key{Serial(destination.page)}));
+        }
+        auto menu = rstd_try(rail_menu_button(theme, expanded, ClickAction{[this, expanded] {
+            set_rail_expanded(!expanded);
+        }}));
+        auto leading = native(LayoutKind::Leaf).style(NodeStyleBuilder{}.width((showcase_rail_width - 48) / 2)
+            .hit_test_visible(false).build());
+        auto header = row({rstd::move(leading), rstd::move(menu)});
+        return wide_navigation_rail(rstd::move(items), expanded, {.header = Some(rstd::move(header)),
+            .expanded_width = Some(Scalar(showcase_expanded_rail_width)), .top_padding = top, .modal = modal});
+    }
+
+    auto drawer(const Theme &theme) -> ComposeResult<Element> {
+        auto close = ClickAction{[this] { set_drawer_open(false); }};
+        Vec<Element> items;
+        auto title = rstd_try(navigation_drawer_headline("Vui Material 3"_str));
+        auto close_button = stack({rstd_try(drawer_button(theme, close, true))}).style(NodeStyleBuilder{}
+            .horizontal(Alignment::End).vertical(Alignment::Center).hit_self(false).build());
+        items.push(stack({rstd::move(title), rstd::move(close_button)}).style(NodeStyleBuilder{}
+            .horizontal(Alignment::Stretch).min_height(56).hit_self(false).build()));
+        for (const auto &destination : destinations) {
+            const bool selected = top_level_page() == destination.page;
+            auto item = rstd_try(navigation_drawer_item(destination.label, selected, select_destination(destination.page),
+                {.icon = Some(destination_icon(destination, selected))}));
+            if (destination.page == destinations[0].page) item = rstd::move(item).reference(drawer_first_item);
+            items.push(rstd::move(item).key(compose::Key{Serial(destination.page)}));
+        }
+        auto sheet = rstd_try(navigation_drawer_sheet(rstd::move(items)));
+        return modal_navigation_drawer(rstd::move(sheet), drawer_open, drawer_viewport, rstd::move(close),
+            {.initial_focus = Some(NodeRef(drawer_first_item))});
+    }
+
+    auto toolbar(const Theme &theme, Scalar width, bool show_drawer, Option<ClickAction> back, ref<str> back_label)
         -> ComposeResult<Element> {
         Vec<Element> children;
-        if (back)
-            children.push(center_in_row(rstd_try(back_button(theme, back_label, rstd::move(back).unwrap()))));
-        else if (!client_decorated)
-            children.push(center_in_row(label("Material 3"_str, theme, TypographyRole::TitleMedium)));
+        Vec<Element> leading;
+        const auto has_back = back.is_some();
+        if (has_back)
+            leading.push(center_in_row(rstd_try(back_button(theme, back_label, rstd::move(back).unwrap()))));
+        if (show_drawer) leading.push(center_in_row(rstd_try(drawer_button(theme, open_drawer()))));
+        if (!has_back && !client_decorated)
+            leading.push(center_in_row(label("Material 3"_str, theme, TypographyRole::TitleMedium)));
+        children.push(row(rstd::move(leading)).gap(4)
+            .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_self(false).build()));
         auto mode = rstd_try(theme_button(theme, dark, toggle_theme()));
         children.push(stack({rstd::move(mode)}).style(NodeStyleBuilder{}.horizontal(Alignment::End)
             .vertical(Alignment::Center).hit_self(false).build()));
@@ -225,19 +363,24 @@ struct Showcase {
 
     auto screen() -> ComposeResult<Element> {
         auto theme = rstd_try(current_theme());
-        const Scalar margin = size.width < 560 ? 18 : 28;
-        const auto width = min(Scalar(740), max(Scalar(264), size.width - 2 * margin));
-        auto body = rstd_try(page_content(theme, width));
-        auto content = stack({stack({rstd::move(body)})
-            .style(NodeStyleBuilder{}.width(width).horizontal(Alignment::Center).hit_self(false).build())})
-            .style(NodeStyleBuilder{}.width(size.width).padding(margin).hit_self(false).build());
+        const auto navigation = navigation_layout(size.width);
+        const bool show_rail = navigation != NavigationLayout::Compact;
+        auto content = with_constraints(compose::Key{"page-width"_str},
+            [this, theme](CompositionContext &, LayoutConstraints limits) -> ComposeResult<Element> {
+                const auto viewport_width = limits.max_width.unwrap_or(Scalar(size.width));
+                const Scalar margin = viewport_width < 560 ? 18 : 28;
+                const auto width = min(Scalar(740), max(Scalar(264), viewport_width - 2 * margin));
+                auto body = rstd_try(page_content(theme, width));
+                return Ok(stack({stack({rstd::move(body)})
+                    .style(NodeStyleBuilder{}.width(width).horizontal(Alignment::Center).hit_self(false).build())})
+                    .style(NodeStyleBuilder{}.width(viewport_width).padding(margin).hit_self(false).build()));
+            });
         const bool show_window_bar = client_decorated && window_bar.visible();
         const auto top_level = is_top_level(page);
-        const auto top_height = show_window_bar ? WindowBar::height : toolbar_height;
-        const auto bottom_height = top_level ? navigation_bar_height() : Scalar(0);
+        const bool show_bottom_bar = top_level && !show_rail;
+        const auto viewport_height = max(Scalar(0), size.height - top_height());
         auto scroll = scroll_view(rstd::move(content), {.motion = {.enabled = true}})
-            .style(NodeStyleBuilder{}.width(size.width).height(max(Scalar(0), size.height - top_height - bottom_height))
-                .build())
+            .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).build())
             .reference(page_scroll)
             .key(compose::Key{Serial(page)});
         Vec<Element> sections;
@@ -246,15 +389,26 @@ struct Showcase {
         auto back = top_level ? None<ClickAction>()
             : Some(ClickAction{[this, parent] { navigate(parent); }});
         if (show_window_bar)
-            sections.push(rstd_try(window_bar.view(theme, size.width, dark, toggle_theme(), rstd::move(back), back_label))
+            sections.push(rstd_try(window_bar.view(theme, size.width, dark, toggle_theme(),
+                show_rail ? None<ClickAction>() : Some(open_drawer()),
+                rstd::move(back), back_label))
                 .key(compose::Key{"window-bar"_str}));
         else
-            sections.push(rstd_try(toolbar(theme, width, rstd::move(back), back_label)).key(compose::Key{"navigation"_str}));
-        sections.push(rstd::move(scroll));
-        if (top_level)
-            sections.push(rstd_try(bottom_bar()).key(compose::Key{"bottom-bar"_str}));
+            sections.push(rstd_try(toolbar(theme, size.width - (size.width < 560 ? 36 : 56), !show_rail,
+                rstd::move(back), back_label))
+                .key(compose::Key{"navigation"_str}));
+        Vec<Element> viewport_children;
+        constexpr auto rail_top = tokens::NavigationRailCollapsedTokens::TopSpace;
+        if (show_rail)
+            viewport_children.push(rstd_try(side_rail(theme, navigation == NavigationLayout::InlineRail && rail_expanded,
+                false, max(Scalar(0), rail_top - top_height()))).key(compose::Key{"navigation-rail"_str}));
+        viewport_children.push(rstd::move(scroll));
+        if (show_bottom_bar)
+            viewport_children.push(rstd_try(bottom_bar()).key(compose::Key{"bottom-bar"_str}));
+        sections.push(element(NavigationViewport{show_rail, show_bottom_bar}, rstd::move(viewport_children))
+            .style(NodeStyleBuilder{}.width(size.width).height(viewport_height).hit_self(false).build()));
         auto surface = column(rstd::move(sections)).style(NodeStyleBuilder{}.width(size.width).height(size.height)
-            .background(theme.colors.surface).build());
+            .background(theme.colors.surface).build()).reference(drawer_viewport);
         auto overlays = rstd_try(popups.overlays(theme, ClickAction{[this] { composition.invalidate(); }},
             page == Page::Menu));
         if (page == Page::Color && color_demo.menu_open)
@@ -263,6 +417,11 @@ struct Showcase {
         if (page == Page::Shape && shape_demo.menu_open())
             overlays.push(rstd_try(shape_demo.overlay(ClickAction{[this] { composition.invalidate(); }}))
                 .key(compose::Key{"shape-selection"_str}));
+        overlays.push(rstd_try(drawer(theme)).key(compose::Key{"navigation-drawer"_str}));
+        auto modal = rstd_try(side_rail(theme, true, true, rail_top));
+        overlays.push(rstd_try(modal_wide_navigation_rail(rstd::move(modal),
+            navigation == NavigationLayout::ModalRail && rail_expanded, drawer_viewport,
+            ClickAction{[this] { set_rail_expanded(false); }})).key(compose::Key{"modal-navigation-rail"_str}));
         return Ok(window_popup_host(rstd::move(surface), rstd::move(overlays)));
     }
 
@@ -464,7 +623,9 @@ extern "C++" int main(int argc, char **argv) {
     }).unwrap();
     session.input().set_navigation([&](EventRouter &router, const InputEvent &event) {
         if (event.type == EventType::KeyDown && event.key == vui::Key::Escape && !event.repeat) {
-            if (showcase.page != Page::Components) showcase.navigate(parent_page(showcase.page));
+            if (showcase.drawer_open) showcase.set_drawer_open(false);
+            else if (showcase.rail_expanded) showcase.set_rail_expanded(false);
+            else if (showcase.page != Page::Components) showcase.navigate(parent_page(showcase.page));
             else app.request_close();
         } else {
             TabNavigation{}(router, event);
@@ -472,6 +633,8 @@ extern "C++" int main(int argc, char **argv) {
     });
 
     const ref<str> smoke_actions[]{
+        "Expand navigation rail"_str, "Styles"_str, "Expand navigation rail"_str, "Collapse navigation rail"_str,
+        "Components"_str,
         "Button"_str, "Favorite"_str, "Switch icon"_str, "Filled"_str, "Dark mode"_str,
         "Search icons"_str, "Toggle favorites"_str, "Large, disabled"_str, "Toggle filter"_str,
         "List"_str, "More actions"_str, "Download"_str, "Components"_str,
@@ -497,10 +660,16 @@ extern "C++" int main(int argc, char **argv) {
         "Extra long 4"_str, "Play preview"_str, "Move springs"_str,
         "Reverse springs"_str, "Swap content"_str, "Fade through"_str, "Swap content"_str,
         "Shared axis"_str, "Y axis"_str, "Swap content"_str, "Styles"_str, "Components"_str,
+        "Expand navigation rail"_str, "Styles"_str, "Collapse navigation rail"_str, "Components"_str,
+        "Open navigation drawer"_str, "Styles"_str, "Open navigation drawer"_str, "Close navigation drawer"_str,
+        "Components"_str,
     };
     constexpr unsigned smoke_action_count = sizeof(smoke_actions) / sizeof(smoke_actions[0]);
+    constexpr unsigned compact_navigation_start = smoke_action_count - 5;
+    constexpr unsigned inline_navigation_start = compact_navigation_start - 4;
     unsigned smoke_step{};
     bool smoke_passed{}, animating{}, smoke_scroll_wrapped{}, observe_icon_frames{true};
+    Option<UiId> resize_scroll;
     Serial surface_generation{}, last_action_revision{};
     auto action_started = rstd::time::Instant::now();
     IconFrames icon_frames;
@@ -511,8 +680,7 @@ extern "C++" int main(int argc, char **argv) {
             if (!frameless && showcase.window_bar.update())
                 composition.invalidate();
             if (size.width > 0 && size.height > 0 && size != showcase.size) {
-                showcase.size = size;
-                composition.invalidate();
+                showcase.resize(size);
             }
             return ui.set_layout(root, LayoutStyleBuilder{}.width(size.width).height(size.height).build());
         },
@@ -546,12 +714,64 @@ extern "C++" int main(int argc, char **argv) {
             if (view->identity().ui_revision <= last_action_revision)
                 return Ok(empty{});
             if (smoke_step < smoke_action_count) {
+                const auto mode = navigation_layout(showcase.size.width);
+                const bool resize_inline = smoke_step == inline_navigation_start && mode != NavigationLayout::InlineRail;
+                const bool resize_compact = smoke_step == compact_navigation_start && mode != NavigationLayout::Compact;
+                if (resize_inline || resize_compact) {
+                    if (!resize_scroll) {
+                        resize_scroll = Some(rstd_try(showcase.page_scroll.id(), Err(UiError::InvalidId)));
+                        rstd_try(app.resize(resize_inline ? 1000 : 520, Index(initial_size.height)),
+                            Err(UiError::InvalidValue));
+                    } else if (action_started.elapsed().as_millis().to_primitive() >= 2000) {
+                        eprintln("Showcase did not resize for navigation action {}", smoke_step + 1);
+                        return Err(UiError::InvalidValue);
+                    }
+                    app.request_redraw();
+                    return Ok(empty{});
+                }
+                if (resize_scroll) {
+                    const auto scroll = rstd_try(showcase.page_scroll.id(), Err(UiError::InvalidId));
+                    if (scroll != *resize_scroll) {
+                        eprintln("Showcase replaced the scroll node during navigation resize");
+                        return Err(UiError::InvalidId);
+                    }
+                    resize_scroll = None();
+                }
+                if (smoke_step == 0 || smoke_step == inline_navigation_start || smoke_step == compact_navigation_start) {
+                    const auto selected = find_button(session, "Components"_str, true, Some(true),
+                        Some(SemanticsRole::RadioButton));
+                    const auto tree = session.semantics().snapshot();
+                    const auto *destination = selected ? tree.get(*selected) : nullptr;
+                    const auto scroll = rstd_try(showcase.page_scroll.id(), Err(UiError::InvalidId));
+                    const auto metrics = rstd_try(ScrollView::metrics(ui, scroll));
+                    const auto positioned = destination && (mode != NavigationLayout::Compact
+                        ? destination->bounds.x + destination->bounds.width <= showcase_rail_width
+                        : destination->bounds.y >= showcase.top_height() + metrics.viewport.height - .01);
+                    if (!positioned) {
+                        eprintln("Showcase navigation destination is outside its rail or bottom bar");
+                        return Err(UiError::InvalidValue);
+                    }
+                }
                 const auto action = smoke_actions[smoke_step];
+                if (action == "Styles"_str && showcase.rail_expanded && mode == NavigationLayout::InlineRail) {
+                    const auto scroll = rstd_try(showcase.page_scroll.id(), Err(UiError::InvalidId));
+                    const auto metrics = rstd_try(ScrollView::metrics(ui, scroll));
+                    if (__builtin_fabs(metrics.viewport.width - (showcase.size.width - showcase_expanded_rail_width)) > 1)
+                        return Err(UiError::InvalidValue);
+                }
+                if (action == "Styles"_str && showcase.rail_expanded && mode == NavigationLayout::ModalRail &&
+                    find_button(session, showcase.dark ? "Light mode"_str : "Dark mode"_str))
+                    return Err(UiError::InvalidValue);
                 if (action == "Search icons"_str)
                     observe_icon_frames = false;
                 const bool disabled_sample = action == "Large, disabled"_str || action == "Disabled on"_str ||
                     action == "Unavailable option"_str || action == "Unavailable mode"_str;
-                const auto target = find_button(session, action, !disabled_sample);
+                const auto back = !is_top_level(showcase.page) && !showcase.drawer_open &&
+                    !(mode == NavigationLayout::ModalRail && showcase.rail_expanded) &&
+                    ((action == "Components"_str && parent_page(showcase.page) == Page::Components) ||
+                     (action == "Styles"_str && parent_page(showcase.page) == Page::Styles));
+                const auto target = find_button(session, action, !disabled_sample, {},
+                    back ? Some(SemanticsRole::Button) : None<SemanticsRole>());
                 if (!target) {
                     if (action_started.elapsed().as_millis().to_primitive() < 2000) {
                         const auto viewport = rstd_try(showcase.page_scroll.id(), Err(UiError::InvalidId));
@@ -637,7 +857,9 @@ extern "C++" int main(int argc, char **argv) {
                 println("Showcase action {}/{} {}", smoke_step, smoke_action_count, action);
                 app.request_redraw();
             } else {
-                smoke_passed = showcase.page == Page::Components && showcase.dark && showcase.clicks == 1 &&
+                smoke_passed = showcase.page == Page::Components && !showcase.drawer_open && !showcase.rail_expanded &&
+                    showcase.dark &&
+                    showcase.clicks == 1 &&
                     showcase.icon_modes.favorite && showcase.icon_modes.alternate && icon_frames.passed() &&
                     showcase.icon_clicks == 1 && showcase.icon_buttons.icon_checked == 1 && showcase.icon_buttons.checked == 1 &&
                     showcase.split_buttons.exported_pdf && !showcase.split_buttons.export_expanded &&
