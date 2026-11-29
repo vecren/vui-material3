@@ -147,7 +147,6 @@ struct SlidersDemo {
             slider_sample(theme, "Value label"_str, legacy_width, rstd::move(value_slider), 28),
         })).gap(spacing);
         return Ok(column({
-            label("Slider"_str, theme, TypographyRole::DisplayMedium),
             column({
                 label("Expressive"_str, theme, TypographyRole::TitleLarge),
                 rstd::move(variants),

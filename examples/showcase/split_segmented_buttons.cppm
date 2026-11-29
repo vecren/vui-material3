@@ -89,7 +89,6 @@ auto split_buttons_page(const Theme &theme, Scalar width, SplitButtonDemo &demo,
     auto action = rstd_try(split_section(theme, width, padding, demo, invalidate));
     auto variants = rstd_try(split_variants(theme, width, padding, demo, rstd::move(invalidate)));
     return Ok(column({
-        label("Split button"_str, theme, width >= 450 ? TypographyRole::DisplayMedium : TypographyRole::HeadlineLarge),
         column({label("Action and options"_str, theme, TypographyRole::TitleLarge), rstd::move(action)}).gap(10),
         column({label("Variants"_str, theme, TypographyRole::TitleLarge), rstd::move(variants)}).gap(10),
     }).gap(22));
@@ -127,7 +126,6 @@ auto segmented_buttons_page(const Theme &theme, Scalar width, SegmentedButtonDem
             invalidate();
         }}));
     return Ok(column({
-        label("Segmented buttons"_str, theme, width >= 450 ? TypographyRole::DisplayMedium : TypographyRole::HeadlineLarge),
         column({label("Single selection"_str, theme, TypographyRole::TitleLarge),
                 panel(rstd::move(single_row), theme, width, padding)}).gap(10),
         column({label("Multiple selection"_str, theme, TypographyRole::TitleLarge),

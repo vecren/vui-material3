@@ -356,7 +356,6 @@ class MotionDemo {
         auto timing = rstd_try(timing::panel_content(theme, width, preview_->timing, rstd::move(wake),
             rstd::move(invalidate)));
         return Ok(column({
-            label("Motion"_str, theme, width >= 450 ? TypographyRole::DisplayMedium : TypographyRole::HeadlineLarge),
             column({label("Easing and duration"_str, theme, TypographyRole::TitleLarge), rstd::move(timing)}).gap(10),
             column({label("Springs"_str, theme, TypographyRole::TitleLarge), rstd::move(springs)}).gap(10),
             column({label("Transitions"_str, theme, TypographyRole::TitleLarge), rstd::move(transitions)}).gap(10),

@@ -128,8 +128,6 @@ struct IndicatorsDemo {
         auto wavy = rstd_try(progress_examples(theme, width, progress, animate, true));
         auto title = [&](ref<str> name) { return label(name, theme, TypographyRole::TitleLarge); };
         return Ok(column({
-            label("Loading & Progress"_str, theme,
-                width >= 512 ? TypographyRole::DisplayMedium : TypographyRole::HeadlineLarge),
             rstd::move(controls),
             column({title("Loading indicator"_str), rstd::move(loading)}).gap(10),
             column({title("Progress indicators"_str), rstd::move(flat), rstd::move(wavy)}).gap(10),

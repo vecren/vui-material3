@@ -205,19 +205,18 @@ auto styles_page(const Theme &theme, Scalar width, ClickAction open_color, Click
     const auto tile = cell_width(artwork_width, 3);
     auto colors = row({block(theme.colors.primary, tile, 56), block(theme.colors.secondary, tile, 56),
                        block(theme.colors.tertiary, tile, 56)}).gap(gap);
-    auto color = rstd_try(style_entry(theme, "Color"_str, rstd::move(colors), card_width, rstd::move(open_color)));
-    auto elevation = rstd_try(style_entry(theme, "Elevation"_str, elevation_artwork(theme, artwork_width),
+    auto color = rstd_try(style_entry(theme, page_title(Page::Color), rstd::move(colors), card_width, rstd::move(open_color)));
+    auto elevation = rstd_try(style_entry(theme, page_title(Page::Elevation), elevation_artwork(theme, artwork_width),
         card_width, rstd::move(open_elevation)));
-    auto typography = rstd_try(style_entry(theme, "Typography"_str, typography_artwork(theme, artwork_width),
+    auto typography = rstd_try(style_entry(theme, page_title(Page::Typography), typography_artwork(theme, artwork_width),
         card_width, rstd::move(open_typography)));
     auto shape_art = rstd_try(shape_artwork(theme, artwork_width));
-    auto shape = rstd_try(style_entry(theme, "Shape"_str, rstd::move(shape_art), card_width, rstd::move(open_shape)));
-    auto motion = rstd_try(style_entry(theme, "Motion"_str, motion_artwork(theme, artwork_width),
+    auto shape = rstd_try(style_entry(theme, page_title(Page::Shape), rstd::move(shape_art), card_width, rstd::move(open_shape)));
+    auto motion = rstd_try(style_entry(theme, page_title(Page::Motion), motion_artwork(theme, artwork_width),
         card_width, rstd::move(open_motion)));
-    auto cards = rows(elements({rstd::move(color), rstd::move(elevation), rstd::move(typography), rstd::move(shape),
+    return Ok(rows(elements({rstd::move(color), rstd::move(elevation), rstd::move(typography), rstd::move(shape),
         rstd::move(motion)}),
-        columns, spacing);
-    return Ok(column({label("Styles"_str, theme, TypographyRole::DisplayMedium), rstd::move(cards)}).gap(22));
+        columns, spacing));
 }
 
 struct ColorDemo {
@@ -266,8 +265,7 @@ struct ColorDemo {
             .gap(4).key(compose::Key{"scheme"_str});
         auto controls = native(width < 540 ? LayoutKind::Column : LayoutKind::Row,
             elements({rstd::move(seed_group), rstd::move(picker)})).gap(20);
-        return Ok(column({label("Color"_str, theme, TypographyRole::DisplayMedium), rstd::move(controls),
-            board(theme, preview->colors, width)}).gap(16));
+        return Ok(column({rstd::move(controls), board(theme, preview->colors, width)}).gap(16));
     }
 
     auto overlay(ClickAction invalidate) -> ComposeResult<Element> {

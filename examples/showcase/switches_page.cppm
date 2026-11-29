@@ -57,7 +57,6 @@ struct SwitchDemo {
         auto rtl = rstd_try(sample("Right-to-left"_str, mirrored, {.right_to_left = true}));
 
         return Ok(column({
-            label("Switch"_str, theme, TypographyRole::DisplaySmall),
             label("Standard"_str, theme, TypographyRole::TitleMedium),
             panel(column({rstd::move(wifi_row), rstd::move(bluetooth_row)}), theme, width, padding),
             label("Thumb icon"_str, theme, TypographyRole::TitleMedium),

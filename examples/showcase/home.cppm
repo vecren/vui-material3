@@ -15,8 +15,8 @@ namespace showcase {
 namespace {
 struct Card {
     Page page;
-    ref<str> label;
     Color background, accent, on_accent;
+    ref<str> short_title{};
 };
 
 struct CardArtwork {
@@ -125,6 +125,11 @@ struct CardArtwork {
             canvas.border(Shape::circle({121, 55}, 17), 2, accent);
             canvas.fill(Shape::circle({121, 55}, 9), accent);
             break;
+        case Page::TopAppBar:
+            canvas.fill(Shape::rounded_rect({19, 25, 142, 62}, 12), accent);
+            canvas.fill(Shape::capsule({35, 64, 63, 6}), on_accent);
+            rstd_try(draw_symbol(canvas, symbols::arrow_back(), {32, 33}, 16, on_accent));
+            return draw_symbol(canvas, symbols::search(), {130, 33}, 16, on_accent);
         case Page::Components:
         case Page::Styles:
         case Page::Color:
@@ -149,7 +154,8 @@ auto component_card(const Theme &theme, Scalar width, Card card, ClickAction ope
             .background(card.background).hit_test_visible(false).build())
         .behavior(compose::Key{"card-artwork"_str}, CardArtwork{card.page, card.accent, card.on_accent});
     const auto title_role = content_width < 180 ? TypographyRole::TitleSmall : TypographyRole::TitleMedium;
-    auto caption = stack({center_in_row(label(card.label, theme, title_role))})
+    const auto title = card.short_title.is_empty() ? page_title(card.page) : card.short_title;
+    auto caption = stack({center_in_row(label(title, theme, title_role))})
         .style(NodeStyleBuilder{}.width(content_width).height(caption_height).hit_self(false).build());
     auto content = column({rstd::move(art), rstd::move(caption)}).gap(gap);
     auto style = button_style(theme);
@@ -163,7 +169,7 @@ auto component_card(const Theme &theme, Scalar width, Card card, ClickAction ope
         .indication = {.focus = ButtonFocusIndication::InsetRing},
     }));
     auto semantics = Button::default_semantics();
-    semantics.label = String::make(card.label);
+    semantics.label = String::make(title);
     semantics.merge_descendants = true;
     return Ok(with_semantics(rstd::move(entry), rstd::move(semantics)).key(compose::Key{Serial(card.page)}));
 }
@@ -174,18 +180,19 @@ export namespace showcase {
 auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> ComposeResult<Element> {
     const auto &colors = theme.colors;
     const Card entries[]{
-        {Page::Button, "Button"_str, colors.primary_container, colors.primary, colors.on_primary},
-        {Page::SplitButtons, "Split button"_str, colors.secondary_container, colors.secondary, colors.on_secondary},
-        {Page::SegmentedButtons, "Segmented buttons"_str, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
-        {Page::FloatingActionButtons, "FAB"_str, colors.primary_container, colors.primary, colors.on_primary},
-        {Page::Dialog, "Dialog"_str, colors.secondary_container, colors.secondary, colors.on_secondary},
-        {Page::Menu, "Menu"_str, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
-        {Page::Indicators, "Loading & Progress"_str, colors.primary_container, colors.primary, colors.on_primary},
-        {Page::Slider, "Slider"_str, colors.secondary_container, colors.secondary, colors.on_secondary},
-        {Page::Switch, "Switch"_str, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
-        {Page::Chips, "Chips"_str, colors.secondary_container, colors.secondary, colors.on_secondary},
-        {Page::Checkbox, "Checkbox"_str, colors.primary_container, colors.primary, colors.on_primary},
-        {Page::RadioButton, "Radio button"_str, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
+        {Page::Button, colors.primary_container, colors.primary, colors.on_primary},
+        {Page::SplitButtons, colors.secondary_container, colors.secondary, colors.on_secondary},
+        {Page::SegmentedButtons, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
+        {Page::FloatingActionButtons, colors.primary_container, colors.primary, colors.on_primary, "FAB"_str},
+        {Page::Dialog, colors.secondary_container, colors.secondary, colors.on_secondary},
+        {Page::Menu, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
+        {Page::Indicators, colors.primary_container, colors.primary, colors.on_primary},
+        {Page::Slider, colors.secondary_container, colors.secondary, colors.on_secondary},
+        {Page::Switch, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
+        {Page::Chips, colors.secondary_container, colors.secondary, colors.on_secondary},
+        {Page::Checkbox, colors.primary_container, colors.primary, colors.on_primary},
+        {Page::RadioButton, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
+        {Page::TopAppBar, colors.secondary_container, colors.secondary, colors.on_secondary},
     };
     constexpr Scalar gap = 12;
     const auto card_width = (width - gap) / 2;
@@ -200,10 +207,6 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> ComposeR
         }
     }
     if (!cards.is_empty()) rows.push(row(rstd::move(cards)).gap(gap));
-    auto grid = column(rstd::move(rows)).gap(gap);
-    return Ok(column({
-        label("Components"_str, theme, width >= 450 ? TypographyRole::DisplayMedium : TypographyRole::HeadlineLarge),
-        rstd::move(grid),
-    }).gap(22));
+    return Ok(column(rstd::move(rows)).gap(gap));
 }
 } // namespace showcase

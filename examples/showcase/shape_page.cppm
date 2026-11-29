@@ -366,7 +366,6 @@ class ShapeDemo {
             return column({label(title, theme, TypographyRole::TitleLarge), rstd::move(content)}).gap(10);
         };
         return Ok(column({
-            label("Shape"_str, theme, TypographyRole::DisplayMedium),
             section("Morph"_str, rstd::move(pair)),
             section("Expressive shapes"_str, shape_grid(theme, width, presets_.as_slice(), true)),
             section("Component corners"_str, shape_grid(theme, width, {}, false)),

@@ -109,7 +109,6 @@ auto typography_page(const Theme &theme, Scalar width) -> Element {
             elements({rstd::move(baseline), rstd::move(expressive)})).gap(paired ? gap : 4));
     }
     return column({
-        label("Typography"_str, theme, DisplayMedium),
         label("Size / line height · weight"_str, theme, BodyMedium, theme.colors.on_surface_variant),
         column(rstd::move(rows)).gap(gap),
     }).gap(12);

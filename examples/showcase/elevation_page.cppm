@@ -138,7 +138,6 @@ auto elevation_page(const Theme &theme, Scalar width) -> Element {
         samples(theme, slice<Sample>::from_array(corners), width, wide ? 6 : columns),
     }).gap(10);
     return column({
-        label("Elevation"_str, theme, TypographyRole::DisplayMedium),
         rstd::move(elevations),
         rstd::move(shapes),
     }).gap(20);

@@ -71,7 +71,6 @@ struct PopupDemo {
         auto basic = rstd_try(button("Keyboard shortcuts"_str, open(DialogExample::Shortcuts),
             {.variant = ButtonVariant::FilledTonal}));
         Vec<Element> sections;
-        sections.push(label("Dialog"_str, theme, TypographyRole::DisplaySmall));
         sections.push(label("Alert dialog"_str, theme, TypographyRole::TitleMedium));
         sections.push(panel(rstd::move(alert), theme, width, 16));
         if (favorite_removed)
@@ -101,7 +100,6 @@ struct PopupDemo {
             .trailing = Some(action_icon(symbols::expand_more()))}, open(MenuExample::Sort),
             {.variant = ButtonVariant::FilledTonal})).reference(sort_anchor);
         Vec<Element> sections;
-        sections.push(label("Menu"_str, theme, TypographyRole::DisplaySmall));
         constexpr Scalar gap = 16;
         const bool wide = width >= 480;
         const auto sample_width = wide ? (width - gap) / 2 : width;

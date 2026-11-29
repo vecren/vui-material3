@@ -19,6 +19,8 @@ export import :shapes;
 export import :split_button;
 export import :switch_control;
 export import :toggle_button;
+export import :top_app_bar;
+export import :top_app_bar_scroll;
 export import :slider;
 export import :symbols;
 export import :vector_icons;

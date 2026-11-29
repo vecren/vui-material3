@@ -134,7 +134,6 @@ auto button_page(const Theme &theme, Scalar width, unsigned clicks, ref<str> las
     auto heading = stack({label("Variants"_str, theme, TypographyRole::TitleLarge), rstd::move(status)})
         .style(NodeStyleBuilder{}.width(width).hit_self(false).build());
     return Ok(column({
-        label("Button"_str, theme, width >= 450 ? TypographyRole::DisplayMedium : TypographyRole::HeadlineLarge),
         column({label("Icon motion"_str, theme, TypographyRole::TitleLarge), rstd::move(icons)}).gap(10),
         column({rstd::move(heading), rstd::move(variants)}).gap(10),
         column({label("Expressive sizes"_str, theme, TypographyRole::TitleLarge), rstd::move(sizes)}).gap(10),

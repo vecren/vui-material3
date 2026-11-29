@@ -132,52 +132,63 @@ auto back_button(const Theme &theme, ref<str> destination, ClickAction back, boo
     return navigation_icon(theme, destination, symbols::arrow_back(), rstd::move(back), compact);
 }
 
-auto drawer_button(const Theme &theme, ClickAction action, bool close = false, bool compact = false)
+auto navigation_menu_button(const Theme &theme, ref<str> label, bool expanded, ClickAction action)
     -> ComposeResult<Element> {
-    auto path = close ? slice<IconPathSegment>::from_array(close_icon) : slice<IconPathSegment>::from_array(menu_icon);
-    return navigation_icon(theme, close ? "Close navigation drawer"_str : "Open navigation drawer"_str,
-                           VectorIcon{path}, rstd::move(action), compact);
-}
-
-auto rail_menu_button(const Theme &theme, bool expanded, ClickAction action) -> ComposeResult<Element> {
     const auto path = expanded ? slice<IconPathSegment>::from_array(menu_open_icon)
                                : slice<IconPathSegment>::from_array(menu_icon);
-    return navigation_icon(theme, expanded ? "Collapse navigation rail"_str : "Expand navigation rail"_str,
-                           VectorIcon{path}, rstd::move(action), false);
+    return navigation_icon(theme, label, VectorIcon{path}, rstd::move(action), false);
 }
+
+auto center_navigation_control(Element control, Scalar width) -> Element {
+    auto centered = stack({rstd::move(control)}).style(NodeStyleBuilder{}.horizontal(Alignment::Center)
+        .vertical(Alignment::Center).hit_self(false).build());
+    return stack({rstd::move(centered)}).style(NodeStyleBuilder{}.width(width).hit_self(false).build());
+}
+
+struct CaptionSlots {
+    Option<Element> title, actions;
+};
 
 class WindowBar {
     Application &app_;
     NodeRef bar_, leading_, buttons_, maximize_;
     Option<bool> maximized_;
-    bool fullscreen_{};
+    bool fullscreen_{}, client_{true}, merged_{}, chrome_enabled_{};
     Serial generation_{}, layout_revision_{};
+
+    void reset_references() {
+        bar_ = NodeRef{};
+        leading_ = NodeRef{};
+        buttons_ = NodeRef{};
+        maximize_ = NodeRef{};
+    }
 
   public:
     static constexpr Scalar height = 33;
+    static constexpr Scalar app_bar_inset = 8;
     explicit WindowBar(Application &app) : app_(app) {}
 
     auto update() -> bool {
         const auto maximized = app_.window().maximized();
         const auto fullscreen = app_.window().mode() == Some(WindowMode::Fullscreen);
-        const bool changed = maximized_ != maximized || fullscreen_ != fullscreen;
-        if (fullscreen_ && !fullscreen) {
-            bar_ = NodeRef{};
-            leading_ = NodeRef{};
-            buttons_ = NodeRef{};
-            maximize_ = NodeRef{};
-        }
+        const auto client = app_.window().decoration().unwrap_or(WindowDecoration::Client) == WindowDecoration::Client;
+        const bool changed = maximized_ != maximized || fullscreen_ != fullscreen || client_ != client;
+        if (!visible() && client && !fullscreen) reset_references();
         maximized_ = maximized;
         fullscreen_ = fullscreen;
+        client_ = client;
         return changed;
     }
 
-    auto visible() const -> bool { return !fullscreen_; }
+    auto visible() const -> bool { return client_ && !fullscreen_; }
 
-    auto view(const Theme &theme, Scalar width, bool dark, ClickAction toggle_theme, Option<ClickAction> open_drawer,
-              Option<ClickAction> back, ref<str> back_label)
+    auto view(const Theme &theme, Scalar width, Option<TopAppBarSlots> app_bar = {}, Scalar overlap = 0,
+              Scalar navigation_width = 0, CaptionSlots caption = {})
         -> ComposeResult<Element> {
-        auto mode = rstd_try(theme_button(theme, dark, rstd::move(toggle_theme), true));
+        if (merged_ != bool(app_bar)) {
+            reset_references();
+            merged_ = bool(app_bar);
+        }
         auto minimize =
             rstd_try(window_button(theme, "Minimize window"_str, slice<IconPathSegment>::from_array(minimize_icon),
                                    ClickAction{[this] { (void)app_.window().minimize(); }}));
@@ -190,54 +201,71 @@ class WindowBar {
             maximized_.is_some()));
         auto close = rstd_try(window_button(theme, "Close window"_str, slice<IconPathSegment>::from_array(close_icon),
                                             ClickAction{[this] { app_.request_close(); }}));
-        auto actions = row({rstd::move(mode), rstd::move(minimize), rstd::move(maximize).reference(maximize_),
-                            rstd::move(close)})
-                           .gap(3)
-                           .reference(buttons_);
-        Vec<Element> leading;
-        if (back)
-            leading.push(rstd_try(back_button(theme, back_label, rstd::move(back).unwrap(), true)));
-        if (open_drawer)
-            leading.push(rstd_try(drawer_button(theme, rstd::move(open_drawer).unwrap(), false, true)));
-        auto leading_region = row(rstd::move(leading)).gap(3)
-            .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_self(false).build())
-            .reference(leading_);
-        auto title = row({rstd::move(leading_region), center_in_row(label("Vui Material 3"_str, theme,
-                                                                      TypographyRole::TitleSmall))})
-            .gap(4);
+        auto actions = row({rstd::move(minimize), rstd::move(maximize).reference(maximize_), rstd::move(close)}).gap(3);
+        if (app_bar) {
+            auto slots = rstd::move(app_bar).unwrap();
+            if (slots.navigation) {
+                auto leading = rstd::move(slots.navigation).unwrap();
+                slots.navigation = Some(ButtonSlot{[control = rstd::move(leading), region = leading_, navigation_width]
+                    (const ButtonContentScope &scope) {
+                        auto button = control(scope).reference(region);
+                        return navigation_width > 0 ? center_navigation_control(rstd::move(button), navigation_width)
+                                                    : rstd::move(button);
+                    }});
+            }
+            auto client_actions = rstd::move(slots.actions);
+            slots.actions = Some(ButtonSlot{[client_actions = rstd::move(client_actions), actions = rstd::move(actions),
+                region = buttons_](const ButtonContentScope &scope) {
+                    Vec<Element> controls;
+                    if (client_actions) controls.push((*client_actions)(scope));
+                    controls.push(Element(actions));
+                    return row(rstd::move(controls)).gap(3).reference(region);
+                }});
+            auto bar = rstd_try(top_app_bar(rstd::move(slots), {.insets = {app_bar_inset, 0, app_bar_inset, 0},
+                .collapsed_height = Some(Scalar(height)), .overlap_fraction = overlap}));
+            return Ok(stack({rstd::move(bar)}).style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).height(height)
+                .hit_self(false).build()).reference(bar_));
+        }
+        auto title = caption.title ? rstd::move(caption.title).unwrap()
+                                   : label("Vui Material 3"_str, theme, TypographyRole::TitleSmall);
+        Vec<Element> controls;
+        if (caption.actions) controls.push(rstd::move(caption.actions).unwrap());
+        controls.push(rstd::move(actions).key(compose::Key{"native-window-actions"_str}));
         auto content = stack({
-            stack({rstd::move(title)})
-                .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_self(false).build()),
-            stack({rstd::move(actions)})
+            center_in_row(rstd::move(title)),
+            stack({row(rstd::move(controls)).gap(3).reference(buttons_)})
                 .style(NodeStyleBuilder{}.horizontal(Alignment::End).vertical(Alignment::Center).hit_self(false).build()),
         }).style(NodeStyleBuilder{}
                      .width(width - 24)
-                     .height(chrome_control_height + 1)
+                     .height(height)
                      .horizontal(Alignment::Center)
-                     .vertical(Alignment::End)
                      .hit_self(false)
                      .build());
         return Ok(stack({rstd::move(content)})
-                      .style(NodeStyleBuilder{}.width(width).height(height).hit_self(false).build())
+                      .style(NodeStyleBuilder{}.width(width).height(height)
+                          .background(top_app_bar_container_color(theme.colors, overlap))
+                          .clip({true, {0, 0, width, height}, 0}).hit_self(false).build())
                       .reference(bar_));
     }
 
-    auto publish(Serial generation) -> Result<empty, UiError> {
+    auto publish(Serial generation, bool covered = false) -> Result<empty, UiError> {
         auto snapshot = app_.session().input().snapshot();
         if (!snapshot || !app_.window().configured())
             return Ok(empty{});
-        if (generation_ == generation && layout_revision_ == snapshot->layout_revision())
+        const bool chrome_enabled = visible() && !covered;
+        if (generation_ == generation && layout_revision_ == snapshot->layout_revision() &&
+            chrome_enabled_ == chrome_enabled)
             return Ok(empty{});
         Vec<WindowChromeRegion> regions;
-        if (visible()) {
+        if (chrome_enabled) {
             auto title = bounds(*snapshot, bar_);
             auto leading = bounds(*snapshot, leading_);
             auto buttons = bounds(*snapshot, buttons_);
             auto max_button = bounds(*snapshot, maximize_);
-            if (!title || !leading || !buttons || !max_button)
+            if (!title || !buttons || !max_button)
                 return Err(UiError::InvalidId);
             regions.push({*title, WindowChromeRole::Drag});
-            if (leading->width > 0 && leading->height > 0)
+            if (leading && leading->width > 0 && leading->height > 0)
                 regions.push({*leading, WindowChromeRole::Client});
             regions.push({*buttons, WindowChromeRole::Client});
             if (maximized_)
@@ -248,6 +276,7 @@ class WindowBar {
             return Err(UiError::InvalidValue);
         generation_ = generation;
         layout_revision_ = snapshot->layout_revision();
+        chrome_enabled_ = chrome_enabled;
         return Ok(empty{});
     }
 };

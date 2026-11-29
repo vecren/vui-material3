@@ -128,8 +128,6 @@ auto fab_buttons_page(const Theme &theme, Scalar width) -> ComposeResult<Element
             auto menu_demo = rstd_try(menu_panel(theme, width, padding, menu_open,
                 Action<void(bool)>{[menu](bool value) { menu.set(value).unwrap(); }}, clicked));
             Vec<Element> sections;
-            sections.push(label("Floating action buttons"_str, theme,
-                width >= 450 ? TypographyRole::DisplayMedium : TypographyRole::HeadlineLarge));
             sections.push(column({label("Sizes"_str, theme, TypographyRole::TitleLarge), rstd::move(examples)}).gap(10));
             sections.push(column({label("Extended"_str, theme, TypographyRole::TitleLarge), rstd::move(extended)}).gap(10));
             sections.push(column({label("Menu"_str, theme, TypographyRole::TitleLarge), rstd::move(menu_demo)}).gap(10));

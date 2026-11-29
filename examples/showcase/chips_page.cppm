@@ -148,7 +148,6 @@ struct ChipsDemo {
         auto nearby = rstd_try(suggestion_chip({.label = "Near me"_str}, record("Near me"_str)));
         auto week = rstd_try(elevated_suggestion_chip({.label = "This week"_str}, record("This week"_str)));
         auto sections = elements({
-            label("Chips"_str, theme, TypographyRole::DisplaySmall),
             label("Assist"_str, theme, TypographyRole::TitleMedium),
             chip_panel(elements({rstd::move(calendar), rstd::move(reminder), rstd::move(sync)}), theme, width),
             label("Filter"_str, theme, TypographyRole::TitleMedium),

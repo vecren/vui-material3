@@ -93,7 +93,6 @@ struct SelectionDemo {
                 invalidate();
             }}, theme, row_width);
         return Ok(column({
-            label("Checkbox"_str, theme, TypographyRole::DisplaySmall),
             label("States"_str, theme, TypographyRole::TitleMedium),
             panel(column({selection_row("Remember device"_str, rstd::move(device), theme, row_width),
                 selection_row("Unavailable option"_str, rstd::move(disabled), theme, row_width, false),
@@ -123,7 +122,6 @@ struct SelectionDemo {
         auto disabled = rstd_try(radio_button(names[3], false, ClickAction{[] {}}, {.enabled = false}));
         options.push(selection_row(names[3], rstd::move(disabled), theme, row_width, false).key(compose::Key{names[3]}));
         return Ok(column({
-            label("Radio button"_str, theme, TypographyRole::DisplaySmall),
             label("Preview quality"_str, theme, TypographyRole::TitleMedium),
             panel(radio_group(column(rstd::move(options)), 4), theme, width, panel_padding),
         }).gap(10));
