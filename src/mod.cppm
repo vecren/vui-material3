@@ -11,6 +11,7 @@ export import :loading_indicator;
 export import :motion;
 export import :navigation_bar;
 export import :progress_indicator;
+export import :selection_control;
 export import :segmented_button;
 export import :shapes;
 export import :split_button;

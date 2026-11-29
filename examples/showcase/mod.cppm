@@ -21,6 +21,7 @@ import :indicators_page;
 import :sliders_page;
 import :switches_page;
 import :chips_page;
+import :selection_page;
 import :chrome;
 import vui.host;
 import vui.material3.tokens.foundation;
@@ -96,6 +97,7 @@ struct Showcase {
     SlidersDemo sliders_demo;
     SwitchDemo switch_demo;
     ChipsDemo chips_demo;
+    SelectionDemo selection_demo;
     NodeRef page_scroll;
     unsigned icon_clicks{};
     unsigned clicks{};
@@ -197,6 +199,10 @@ struct Showcase {
             return switch_demo.screen(theme, width, invalidate);
         case Page::Chips:
             return chips_demo.screen(theme, width, invalidate);
+        case Page::Checkbox:
+            return selection_demo.checkbox_page(theme, width, invalidate);
+        case Page::RadioButton:
+            return selection_demo.radio_page(theme, width, invalidate);
         case Page::Styles:
             return styles_page(theme, width, ClickAction{[this] { navigate(Page::Color); }},
                 ClickAction{[this] { navigate(Page::Elevation); }},
@@ -482,6 +488,9 @@ extern "C++" int main(int argc, char **argv) {
         "Switch"_str, "Wi-Fi"_str, "Bluetooth"_str, "Notifications"_str, "Disabled on"_str,
         "Data saver"_str, "Right-to-left"_str, "Components"_str,
         "Chips"_str, "Open calendar"_str, "Outdoor"_str, "Remove Lin"_str, "Near me"_str, "Components"_str,
+        "Checkbox"_str, "Remember device"_str, "Select all"_str, "Photos"_str, "Include metadata"_str,
+        "Unavailable option"_str, "Components"_str,
+        "Radio button"_str, "Balanced"_str, "Unavailable mode"_str, "Components"_str,
         "Styles"_str, "Color"_str, "Blue"_str, "Tonal Spot"_str, "Vibrant"_str,
         "Light mode"_str, "Dark mode"_str, "Styles"_str, "Elevation"_str, "Styles"_str,
         "Typography"_str, "Styles"_str, "Shape"_str, "Styles"_str, "Motion"_str, "Emphasized decelerate"_str,
@@ -540,7 +549,8 @@ extern "C++" int main(int argc, char **argv) {
                 const auto action = smoke_actions[smoke_step];
                 if (action == "Search icons"_str)
                     observe_icon_frames = false;
-                const bool disabled_sample = action == "Large, disabled"_str || action == "Disabled on"_str;
+                const bool disabled_sample = action == "Large, disabled"_str || action == "Disabled on"_str ||
+                    action == "Unavailable option"_str || action == "Unavailable mode"_str;
                 const auto target = find_button(session, action, !disabled_sample);
                 if (!target) {
                     if (action_started.elapsed().as_millis().to_primitive() < 2000) {
@@ -586,6 +596,14 @@ extern "C++" int main(int argc, char **argv) {
                     rstd_try(expect_button(session, "Wi-Fi"_str, true, Some(true), Some(SemanticsRole::Switch)));
                     rstd_try(expect_button(session, "Bluetooth"_str, true, Some(false), Some(SemanticsRole::Switch)));
                 }
+                if (showcase.page == Page::Checkbox && action == "Select all"_str) {
+                    const auto semantics = session.semantics().snapshot();
+                    const auto *node = semantics.get(*target);
+                    if (!node || !node->properties.indeterminate || node->properties.checked)
+                        return Err(UiError::InvalidValue);
+                }
+                if (showcase.page == Page::RadioButton && action == "Balanced"_str)
+                    rstd_try(expect_button(session, "Fast"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
                 if (showcase.page == Page::Menu && action == "Duplicate"_str)
                     rstd_try(expect_button(session, "Delete"_str, false));
                 if (showcase.page == Page::Menu && action == "Last edited"_str) {
@@ -632,6 +650,7 @@ extern "C++" int main(int argc, char **argv) {
                     !showcase.switch_demo.wifi && showcase.switch_demo.bluetooth && !showcase.switch_demo.notifications &&
                     !showcase.switch_demo.data_saver && showcase.switch_demo.mirrored &&
                     showcase.chips_demo.passed() &&
+                    showcase.selection_demo.passed() &&
                     showcase.color_demo.seed == usize(1) && showcase.color_demo.variant == usize(2) &&
                     showcase.motion_demo.passed();
                 app.request_close();

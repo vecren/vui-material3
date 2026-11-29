@@ -114,6 +114,17 @@ struct CardArtwork {
             canvas.fill(Shape::circle({60, 75}, 7), accent);
             canvas.fill(Shape::capsule({74, 73, 45, 4}), accent);
             return draw_symbol(canvas, symbols::check(), {27, 30}, 18, on_accent);
+        case Page::Checkbox:
+            canvas.border(Shape::rounded_rect({30, 42, 26, 26}, 3), 2, accent);
+            canvas.fill(Shape::rounded_rect({77, 42, 26, 26}, 3), accent);
+            canvas.fill(Shape::rounded_rect({124, 42, 26, 26}, 3), accent);
+            canvas.fill(Shape::capsule({131, 54, 12, 2}), on_accent);
+            return draw_symbol(canvas, symbols::check(), {80, 45}, 20, on_accent);
+        case Page::RadioButton:
+            canvas.border(Shape::circle({59, 55}, 17), 2, accent);
+            canvas.border(Shape::circle({121, 55}, 17), 2, accent);
+            canvas.fill(Shape::circle({121, 55}, 9), accent);
+            break;
         case Page::Components:
         case Page::Styles:
         case Page::Color:
@@ -173,6 +184,8 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> ComposeR
         {Page::Slider, "Slider"_str, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::Switch, "Switch"_str, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::Chips, "Chips"_str, colors.secondary_container, colors.secondary, colors.on_secondary},
+        {Page::Checkbox, "Checkbox"_str, colors.primary_container, colors.primary, colors.on_primary},
+        {Page::RadioButton, "Radio button"_str, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
     };
     constexpr Scalar gap = 12;
     const auto card_width = (width - gap) / 2;
