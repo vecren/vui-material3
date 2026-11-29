@@ -26,6 +26,15 @@ auto bar_slot(Element content) -> Option<ButtonSlot> {
     return Some(ButtonSlot{[content = rstd::move(content)](const ButtonContentScope &) { return content; }});
 }
 
+[[vui::compose]]
+auto reading_queue_action() -> ComposeResult<Element> {
+    auto saved = rstd_try(compose::state(false));
+    const auto checked = rstd_try(compose::read(saved.value())).value();
+    return icon_toggle_button("Save reading queue"_Str, icon_content(symbols::favorite()), checked,
+        Action<void(bool)>{[saved](bool value) { saved.set(value).unwrap(); }},
+        {.variant = IconButtonVariant::FilledTonal});
+}
+
 auto preview(ref<str> caption, Element content, const Theme &theme, Scalar width, Scalar height) -> Element {
     constexpr Scalar radius = 16;
     const auto inner_width = width - 2 * preview_padding;
@@ -42,7 +51,7 @@ auto pair_samples(Element first, Element second, bool paired) -> Element {
 }
 
 auto search_entry(ref<str> query, const ButtonContentScope &scope, ClickAction open) -> Element {
-    auto format = scope.text_style;
+    auto format = scope.text_style.view();
     format.max_lines = 1;
     format.overflow = TextOverflow::Ellipsis;
     auto hint = text(query->is_empty() ? "Search books"_str : query).color(scope.color).format(format);
@@ -127,32 +136,29 @@ auto books(const Theme &theme) -> Element {
 export namespace showcase {
 struct AppBarsDemo {
   private:
-    bool favorite_only_{}, queue_saved_{}, search_open_{}, search_opened_{};
+    bool favorite_only_{}, search_open_{}, search_opened_{};
     String query_;
     NodeRef scroll_view_;
     TopAppBarScrollState scroll_state_;
 
     auto small_bar(ClickAction invalidate) -> ComposeResult<Element> {
-        auto home = rstd_try(icon_button("Show library"_str, icon_content(symbols::home()), ClickAction{[this, invalidate] {
+        auto home = rstd_try(icon_button("Show library"_Str, icon_content(symbols::home()), ClickAction{[this, invalidate] {
             favorite_only_ = false;
             invalidate();
         }}));
-        auto favorites = rstd_try(icon_button("Show favorites"_str, icon_content(symbols::favorite()),
+        auto favorites = rstd_try(icon_button("Show favorites"_Str, icon_content(symbols::favorite()),
             ClickAction{[this, invalidate] {
                 favorite_only_ = true;
                 invalidate();
             }}));
-        return top_app_bar({.title = favorite_only_ ? "Favorites"_str : "Library"_str,
+        return top_app_bar({.title = favorite_only_ ? "Favorites"_Str : "Library"_Str,
             .navigation = bar_slot(rstd::move(home)), .actions = bar_slot(rstd::move(favorites))});
     }
 
-    auto centered_bar(ClickAction invalidate) -> ComposeResult<Element> {
-        auto save = rstd_try(icon_toggle_button("Save reading queue"_str, icon_content(symbols::favorite()), queue_saved_,
-            Action<void(bool)>{[this, invalidate](bool checked) {
-                queue_saved_ = checked;
-                invalidate();
-            }}, {.variant = IconButtonVariant::FilledTonal}));
-        return top_app_bar({.title = "Reading queue"_str, .actions = bar_slot(rstd::move(save))},
+    auto centered_bar() -> ComposeResult<Element> {
+        return top_app_bar({.title = "Reading queue"_Str, .actions = Some(ButtonSlot{[](const ButtonContentScope &) {
+            return reading_queue_action();
+        }})},
             {.alignment = TopAppBarAlignment::Center});
     }
 
@@ -164,8 +170,8 @@ struct AppBarsDemo {
                 search_opened_ = true;
                 invalidate();
             }};
-            return top_app_bar({.search_content = Some(ButtonSlot{[this, open](const ButtonContentScope &scope) {
-                return search_entry(query_.as_str(), scope, open);
+            return top_app_bar({.search_content = Some(ButtonSlot{[query = query_.clone(), open](const ButtonContentScope &scope) {
+                return search_entry(query.as_str(), scope, open);
             }})}, options);
         }
 
@@ -177,7 +183,7 @@ struct AppBarsDemo {
             query_ = String::make(query);
             close();
         }};
-        auto back = rstd_try(icon_button("Close search"_str, icon_content(symbols::arrow_back()), close));
+        auto back = rstd_try(icon_button("Close search"_Str, icon_content(symbols::arrow_back()), close));
         const auto &colors = theme.colors;
         options.search_container_color = Some(Color(colors.primary_fixed));
         auto format = theme.typography.get(TypographyRole::BodyLarge).format();
@@ -197,7 +203,7 @@ struct AppBarsDemo {
             .collapse_fraction = progress.collapsed_fraction, .overlap_fraction = progress.overlap_fraction};
         const auto expanded = top_app_bar_expanded_height(options, true);
         const auto distance = expanded - top_app_bar_collapsed_height(options);
-        auto bar = rstd_try(top_app_bar({.title = "Recent books"_str, .subtitle = "Library history"_str}, options));
+        auto bar = rstd_try(top_app_bar({.title = "Recent books"_Str, .subtitle = "Library history"_Str}, options));
         auto viewport = scroll_view(books(theme), {.motion = {.enabled = true}})
             .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch)
                 .height(height - expanded + distance * progress.collapsed_fraction).build())
@@ -223,16 +229,16 @@ struct AppBarsDemo {
         const bool paired = width >= 592;
         const auto sample_width = paired ? (width - sample_gap) / 2 : width;
         auto small = rstd_try(small_bar(invalidate));
-        auto centered = rstd_try(centered_bar(invalidate));
+        auto centered = rstd_try(centered_bar());
         auto search = rstd_try(search_bar(theme, invalidate));
         auto scrolling = rstd_try(scrolling_sample(theme, width, invalidate));
         const TopAppBarOptions search_options{.variant = TopAppBarVariant::Search};
         const TopAppBarOptions large_options{.variant = TopAppBarVariant::LargeFlexible};
         const TopAppBarOptions medium_baseline{.variant = TopAppBarVariant::Medium};
         const TopAppBarOptions large_baseline{.variant = TopAppBarVariant::Large};
-        auto large = rstd_try(top_app_bar({.title = "Reading lists"_str, .subtitle = "Organize books by topic"_str}, large_options));
-        auto medium_classic = rstd_try(top_app_bar({.title = "Authors"_str}, medium_baseline));
-        auto large_classic = rstd_try(top_app_bar({.title = "Collections"_str}, large_baseline));
+        auto large = rstd_try(top_app_bar({.title = "Reading lists"_Str, .subtitle = "Organize books by topic"_Str}, large_options));
+        auto medium_classic = rstd_try(top_app_bar({.title = "Authors"_Str}, medium_baseline));
+        auto large_classic = rstd_try(top_app_bar({.title = "Collections"_Str}, large_baseline));
         const auto small_height = top_app_bar_collapsed_height();
         return Ok(column({
             pair_samples(preview("Small"_str, rstd::move(small), theme, sample_width, small_height),

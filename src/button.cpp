@@ -105,7 +105,7 @@ auto resolve(const ButtonOptions &options, bool leading = false, bool trailing =
     const auto normal = default_style && style.radius == ButtonStyle{}.radius
         ? metrics.shapes.normal : ButtonShape::rounded(style.radius);
     auto shapes = options.shapes ? *options.shapes : ButtonShapes{normal, normal};
-    auto text_style = options.label_format ? *options.label_format : metrics.typography.format();
+    auto text_style = options.label_format ? options.label_format->view() : metrics.typography.format();
     if (options.right_to_left) text_style.direction = TextDirection::RightToLeft;
     const auto color = options.enabled ? style.content : style.disabled_content;
     const auto icon_size = options.size || options.shapes ? metrics.icon_size : BaselineButtonTokens::IconSize;
@@ -113,13 +113,13 @@ auto resolve(const ButtonOptions &options, bool leading = false, bool trailing =
 }
 
 auto button_label(ref<str> label, const ButtonContentScope &scope) -> Element {
-    return text(label).format(scope.text_style).color(scope.color)
+    return text(label).format(scope.text_style.view()).color(scope.color)
         .style(NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center)
             .hit_test_visible(false).build());
 }
 
 auto icon(const ButtonSlot &slot, const ButtonContentScope &scope) -> Element {
-    return stack({slot(scope)})
+    return stack({slot.compose(compose::Key{"icon"_str}, scope)})
         .style(NodeStyleBuilder{}.width(scope.icon_size).height(scope.icon_size)
             .vertical(Alignment::Center).hit_self(false).build());
 }
@@ -255,17 +255,19 @@ auto button(Element content, ClickAction clicked, ButtonOptions options, source_
 auto button(ButtonContent content, ClickAction clicked, ButtonOptions options, source_location source)
     -> ComposeResult<Element> {
     const auto resolved = rstd_try(resolve(options));
-    return Ok(button_surface(content(resolved.content.color), rstd::move(clicked),
+    auto face = content.compose(compose::Key{"content"_str}, resolved.content.color);
+    return Ok(button_surface(rstd::move(face), rstd::move(clicked),
         resolved.style, resolved.shapes, resolved.motion, options, source, false));
 }
 
-auto button(ref<str> label, ClickAction clicked, ButtonOptions options, source_location source)
+auto button(String label, ClickAction clicked, ButtonOptions options, source_location source)
     -> ComposeResult<Element> {
-    return button(ButtonSlots{label}, rstd::move(clicked), rstd::move(options), source);
+    return button(ButtonSlots{rstd::move(label)}, rstd::move(clicked), rstd::move(options), source);
 }
 
 auto button_content(ButtonSlots slots, const ButtonContentScope &scope, bool right_to_left) -> Element {
-    auto label = slots.content ? (*slots.content)(scope) : button_label(slots.label, scope);
+    auto label = slots.content ? row({slots.content->compose(compose::Key{"content"_str}, scope)})
+        .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_self(false).build()) : button_label(slots.label, scope);
     auto &first = right_to_left ? slots.trailing : slots.leading;
     auto &last = right_to_left ? slots.leading : slots.trailing;
     Vec<Element> content;

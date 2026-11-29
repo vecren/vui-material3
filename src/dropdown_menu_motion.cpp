@@ -134,44 +134,36 @@ struct AnimateMenu {
     }
 };
 
-struct AnimatedDropdownMenu {};
 } // namespace
 
 auto animate_dropdown_menu(bool expanded, Element menu, compose::PopupOptions options,
-                           Action<void(PopupCloseReason)> on_dismiss_request, source_location source) -> Element {
-    const auto filename = rstd::ffi::CStr::from_ptr(source.file_name()).to_str().unwrap();
-    const auto key = rstd::format("dropdown-menu:{}:{}:{}", filename, source.line(), source.column());
-    return component<AnimatedDropdownMenu>(compose::Key{key.as_str()},
-        [expanded, menu = rstd::move(menu), options = rstd::move(options), on_dismiss_request]
-        (CompositionContext &context) -> ComposeResult<Element> {
-            auto retained = rstd_try(context.state<bool>(compose::Key{"retained"_str}, false));
-            const auto shown = rstd_try(context.read(retained.value())).value();
-            if (!expanded && !shown)
-                return Ok(native(LayoutKind::Leaf)
-                    .style(NodeStyleBuilder{}.visible(false).hit_test_visible(false).build()));
-            if (expanded && !shown)
-                context.on_commit([retained](CommittedContext &) { return retained.set(true); });
+                           Action<void(PopupCloseReason)> on_dismiss_request) -> ComposeResult<Element> {
+    auto retained = rstd_try(compose::state(false));
+    const auto shown = rstd_try(compose::read(retained.value())).value();
+    if (!expanded && !shown)
+        return Ok(native(LayoutKind::Leaf)
+            .style(NodeStyleBuilder{}.visible(false).hit_test_visible(false).build()));
+    if (expanded && !shown)
+        rstd_try(compose::on_commit([retained](CommittedContext &) { return retained.set(true); }));
 
-            auto theme = rstd_try(current_theme());
-            auto visual = rstd_try(context.node(compose::Key{"menu-visual"_str}));
-            auto placement = rstd_try(context.remember<Rc<Point>>(compose::Key{"menu-pivot"_str},
-                []() -> ComposeResult<Rc<Point>> { return Ok(make_rc<Point>()); }));
-            auto pivot = rstd_try(placement.get())->clone();
-            auto placed = options;
-            placed.placement->position = Action<Point(Rect, Rect, Size)>{
-                [position = options.placement->position, pivot = pivot.clone()](Rect bounds, Rect area, Size size) mutable {
-                    const auto result = position(bounds, area, size);
-                    *pivot.get() = menu_pivot(bounds, area, size, result);
-                    return result;
-                }};
-            auto content = stack({menu}).style(NodeStyleBuilder{}.hit_self(false).opacity(0)
-                .transform({closed_scale, 0, 0, closed_scale, 0, 0}).build()).reference(visual);
-            auto animated = stack({rstd::move(content)}).style(NodeStyleBuilder{}.hit_self(false).enabled(expanded).build())
-                .behavior(compose::Key{"menu-reveal"_str}, AnimateMenu{retained, rstd::move(pivot), theme.motion,
-                    expanded, rstd::move(visual)});
-            return Ok(popup(rstd::move(animated), [expanded, on_dismiss_request](PopupCloseReason reason) {
-                if (expanded) on_dismiss_request(reason);
-            }, rstd::move(placed)));
-        }, source);
+    auto theme = rstd_try(current_theme());
+    auto visual = rstd_try(compose::node());
+    auto placement = rstd_try(compose::remember<Rc<Point>>([] { return make_rc<Point>(); }));
+    auto pivot = rstd_try(placement.get())->clone();
+    auto placed = options;
+    placed.placement->position = Action<Point(Rect, Rect, Size)>{
+        [position = options.placement->position, pivot = pivot.clone()](Rect bounds, Rect area, Size size) mutable {
+            const auto result = position(bounds, area, size);
+            *pivot.get() = menu_pivot(bounds, area, size, result);
+            return result;
+        }};
+    auto content = stack({menu}).style(NodeStyleBuilder{}.hit_self(false).opacity(0)
+        .transform({closed_scale, 0, 0, closed_scale, 0, 0}).build()).reference(visual);
+    auto animated = stack({rstd::move(content)}).style(NodeStyleBuilder{}.hit_self(false).enabled(expanded).build())
+        .behavior(compose::Key{"menu-reveal"_str}, AnimateMenu{retained, rstd::move(pivot), theme.motion,
+            expanded, rstd::move(visual)});
+    return Ok(popup(rstd::move(animated), [expanded, on_dismiss_request](PopupCloseReason reason) {
+        if (expanded) on_dismiss_request(reason);
+    }, rstd::move(placed)));
 }
 } // namespace vui::material3

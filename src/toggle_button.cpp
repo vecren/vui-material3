@@ -96,7 +96,7 @@ auto toggle_button(ButtonSlots slots, bool checked, Action<void(bool)> on_change
     auto style = override_style ? *override_style : toggle_style(active, options.variant, checked, metrics);
     const auto shapes = options.shapes ? *options.shapes : toggle_button_shapes(active, options.size);
     const auto target = checked ? shapes.checked : shapes.normal;
-    auto format = options.label_format ? *options.label_format : metrics.typography.format();
+    auto format = options.label_format ? options.label_format->view() : metrics.typography.format();
     if (options.right_to_left) {
         swap(style.content_padding.left, style.content_padding.right);
         format.direction = TextDirection::RightToLeft;
@@ -115,8 +115,8 @@ auto toggle_button(ButtonSlots slots, bool checked, Action<void(bool)> on_change
     return Ok(with_semantics(rstd::move(element), rstd::move(semantics)));
 }
 
-auto toggle_button(ref<str> label, bool checked, Action<void(bool)> on_change, ToggleButtonOptions options,
+auto toggle_button(String label, bool checked, Action<void(bool)> on_change, ToggleButtonOptions options,
                    source_location source) -> ComposeResult<Element> {
-    return toggle_button(ButtonSlots{label}, checked, rstd::move(on_change), rstd::move(options), source);
+    return toggle_button(ButtonSlots{rstd::move(label)}, checked, rstd::move(on_change), rstd::move(options), source);
 }
 } // namespace vui::material3

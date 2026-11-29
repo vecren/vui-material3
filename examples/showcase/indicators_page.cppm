@@ -26,13 +26,10 @@ auto specimen(const Theme &theme, Element content, Scalar width) -> Element {
 auto loading_samples(const Theme &theme, Scalar width, Option<Scalar> progress, bool animate)
     -> ComposeResult<Element> {
     const auto cell = (width - 2 * panel_padding - specimen_gap) / 2;
-    LoadingIndicatorOptions options;
-    options.progress = progress;
-    options.animate = animate;
-    options.label = progress ? "Determinate loading"_str : "Indeterminate loading"_str;
-    auto uncontained = rstd_try(loading_indicator(options));
-    options.label = progress ? "Determinate contained loading"_str : "Indeterminate contained loading"_str;
-    auto contained = rstd_try(contained_loading_indicator(options));
+    auto uncontained = rstd_try(loading_indicator({.progress = progress, .animate = animate,
+        .label = progress ? "Determinate loading"_Str : "Indeterminate loading"_Str}));
+    auto contained = rstd_try(contained_loading_indicator({.progress = progress, .animate = animate,
+        .label = progress ? "Determinate contained loading"_Str : "Indeterminate contained loading"_Str}));
     auto plain = column({
         specimen(theme, rstd::move(uncontained), cell),
         label("Uncontained"_str, theme, TypographyRole::LabelMedium),
@@ -61,21 +58,17 @@ auto progress_row(const Theme &theme, Scalar width, Option<Scalar> progress, boo
     -> ComposeResult<Element> {
     constexpr Scalar circular_width = 68;
     const auto linear_width = width - circular_width - specimen_gap;
-    ProgressIndicatorOptions options;
-    options.progress = progress;
-    options.animate = animate;
-    options.extent = Some(Scalar(linear_width - 24));
-    if (wavy)
-        options.label = progress ? "Determinate wavy linear progress"_str : "Indeterminate wavy linear progress"_str;
-    else
-        options.label = progress ? "Determinate linear progress"_str : "Indeterminate linear progress"_str;
-    auto linear = rstd_try(wavy ? linear_wavy_progress_indicator(options) : linear_progress_indicator(options));
-    options.extent = None();
-    if (wavy)
-        options.label = progress ? "Determinate wavy circular progress"_str : "Indeterminate wavy circular progress"_str;
-    else
-        options.label = progress ? "Determinate circular progress"_str : "Indeterminate circular progress"_str;
-    auto circular = rstd_try(wavy ? circular_wavy_progress_indicator(options) : circular_progress_indicator(options));
+    auto linear_options = ProgressIndicatorOptions{.progress = progress, .extent = Some(Scalar(linear_width - 24)),
+        .animate = animate, .label = wavy
+            ? progress ? "Determinate wavy linear progress"_Str : "Indeterminate wavy linear progress"_Str
+            : progress ? "Determinate linear progress"_Str : "Indeterminate linear progress"_Str};
+    auto circular_options = ProgressIndicatorOptions{.progress = progress, .animate = animate, .label = wavy
+        ? progress ? "Determinate wavy circular progress"_Str : "Indeterminate wavy circular progress"_Str
+        : progress ? "Determinate circular progress"_Str : "Indeterminate circular progress"_Str};
+    auto linear = rstd_try(wavy ? linear_wavy_progress_indicator(rstd::move(linear_options))
+                               : linear_progress_indicator(rstd::move(linear_options)));
+    auto circular = rstd_try(wavy ? circular_wavy_progress_indicator(rstd::move(circular_options))
+                                 : circular_progress_indicator(rstd::move(circular_options)));
     auto tiles = row({specimen(theme, rstd::move(linear), linear_width),
         specimen(theme, rstd::move(circular), circular_width)}).gap(specimen_gap);
     return Ok(column({
@@ -106,12 +99,12 @@ struct IndicatorsDemo {
         const auto body = width - 2 * panel_padding;
         auto track = slider_style(theme);
         track.length = body - track.thumb_size;
-        auto slider = rstd_try(vui::material3::slider("Sample progress"_str, progress,
+        auto slider = rstd_try(vui::material3::slider("Sample progress"_Str, progress,
             ValueAction{[this, invalidate](Scalar value) {
                 progress = value;
                 invalidate();
             }}, {.style = Some(track)}));
-        auto pause = rstd_try(button(animate ? "Pause motion"_str : "Resume motion"_str,
+        auto pause = rstd_try(button(animate ? "Pause motion"_Str : "Resume motion"_Str,
             ClickAction{[this, invalidate] {
                 animate = !animate;
                 invalidate();

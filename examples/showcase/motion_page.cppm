@@ -228,7 +228,7 @@ auto spring_panel(const Theme &theme, Scalar width, const Rc<MotionPreview> &pre
     };
     auto titles = column({track_label("Standard"_str), track_label("Expressive"_str)})
         .style(NodeStyleBuilder{}.width(label_column).hit_self(false).build());
-    auto move = rstd_try(button(preview->spring_end ? "Reverse springs"_str : "Move springs"_str,
+    auto move = rstd_try(button(preview->spring_end ? "Reverse springs"_Str : "Move springs"_Str,
         ClickAction{[preview = preview.clone(), invalidate]() mutable { preview.get()->move_springs(); invalidate(); }}));
     return Ok(panel(column({row({rstd::move(titles), rstd::move(rails)}), rstd::move(move)}).gap(4), theme, width, pad));
 }
@@ -258,7 +258,7 @@ auto motion_choice(const Rc<MotionPreview> &preview, slice<SegmentedButtonItem> 
     Option<compose::Key> selected;
     for (const auto &item : items)
         if (item.selected) selected = Some(compose::Key(item.key));
-    return single_choice_segmented_button_row(items, Action<void(compose::Key)>{
+    return single_choice_segmented_button_row(Vec<SegmentedButtonItem>::from(items), Action<void(compose::Key)>{
         [preview = preview.clone(), first, invalidate, selected = rstd::move(selected)](compose::Key key) mutable {
             if (selected && key == *selected) return;
             for (Index i{}; i < 3; ++i) {
@@ -279,14 +279,14 @@ auto transitions_panel(const Theme &theme, Scalar width, Rc<MotionPreview> &prev
     const auto kind = preview->kind;
     const bool shared = kind >= MotionTransition::SharedAxisX;
     SegmentedButtonItem patterns[]{
-        {compose::Key{0}, "Fade"_str, kind == MotionTransition::Fade},
-        {compose::Key{1}, "Fade through"_str, kind == MotionTransition::FadeThrough},
-        {compose::Key{2}, "Shared axis"_str, shared},
+        {compose::Key{0}, "Fade"_Str, kind == MotionTransition::Fade},
+        {compose::Key{1}, "Fade through"_Str, kind == MotionTransition::FadeThrough},
+        {compose::Key{2}, "Shared axis"_Str, shared},
     };
     if (available < 350) {
         auto short_label = [](ref<str> name) {
-            return ButtonSlot{[name](const ButtonContentScope &scope) {
-                return text(name).format(scope.text_style).color(scope.color)
+            return ButtonSlot{[name = String::make(name)](const ButtonContentScope &scope) {
+                return text(name.as_str()).format(scope.text_style.view()).color(scope.color)
                     .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_test_visible(false).build());
             }};
         };
@@ -301,22 +301,22 @@ auto transitions_panel(const Theme &theme, Scalar width, Rc<MotionPreview> &prev
         NodeStyleBuilder{}.width(available).height(stage_height).radius(16)
             .background(theme.colors.surface_container).clip({true, {0, 0, available, stage_height}, 16})
             .hit_test_visible(false).build());
-    auto play = rstd_try(button("Swap content"_str, ClickAction{[preview = preview.clone(), invalidate]() mutable {
+    auto play = rstd_try(button("Swap content"_Str, ClickAction{[preview = preview.clone(), invalidate]() mutable {
         preview.get()->swap();
         invalidate();
     }}));
     auto style = slider_style(theme);
     style.length = available - style.thumb_size;
-    auto scrub = rstd_try(vui::material3::slider("Transition progress"_str, preview->progress,
+    auto scrub = rstd_try(vui::material3::slider("Transition progress"_Str, preview->progress,
         ValueAction{[preview = preview.clone()](Scalar value) mutable { preview.get()->scrub(value); }},
         {.style = Some(style), .reference = Some(NodeRef(preview->slider))}));
     Vec<Element> selectors;
     selectors.push(rstd::move(choices).key(compose::Key{"transition-kind"_str}));
     if (shared) {
         const SegmentedButtonItem axes[]{
-            {compose::Key{0}, "X axis"_str, kind == MotionTransition::SharedAxisX},
-            {compose::Key{1}, "Y axis"_str, kind == MotionTransition::SharedAxisY},
-            {compose::Key{2}, "Z axis"_str, kind == MotionTransition::SharedAxisZ},
+            {compose::Key{0}, "X axis"_Str, kind == MotionTransition::SharedAxisX},
+            {compose::Key{1}, "Y axis"_Str, kind == MotionTransition::SharedAxisY},
+            {compose::Key{2}, "Z axis"_Str, kind == MotionTransition::SharedAxisZ},
         };
         selectors.push(rstd_try(motion_choice(preview, slice<SegmentedButtonItem>::from_array(axes),
             MotionTransition::SharedAxisX, invalidate)).key(compose::Key{"transition-axis"_str}));

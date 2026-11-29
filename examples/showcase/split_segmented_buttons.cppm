@@ -28,7 +28,7 @@ namespace {
 auto action_choice(ref<str> name, ref<str> options_label, bool &expanded, SplitButtonDemo &demo,
                    ClickAction invalidate, SplitButtonOptions options, Option<SplitButtonTrailingSlot> trailing = {})
     -> ComposeResult<Element> {
-    return split_button({{name}, options_label, rstd::move(trailing)}, ClickAction{[&demo, invalidate] {
+    return split_button({{String::make(name)}, String::make(options_label), rstd::move(trailing)}, ClickAction{[&demo, invalidate] {
         ++demo.clicks;
         invalidate();
     }}, expanded, Action<void(bool)>{[&expanded, invalidate](bool next) {
@@ -44,12 +44,12 @@ auto split_section(const Theme &theme, Scalar width, Scalar padding, SplitButton
     Vec<Element> content;
     content.push(rstd::move(export_button));
     if (demo.export_expanded) {
-        auto pdf = rstd_try(button("Export as PDF"_str, ClickAction{[&demo, invalidate] {
+        auto pdf = rstd_try(button("Export as PDF"_Str, ClickAction{[&demo, invalidate] {
             demo.exported_pdf = true;
             demo.export_expanded = false;
             invalidate();
         }}, {.variant = ButtonVariant::Text}));
-        auto csv = rstd_try(button("Export as CSV"_str, ClickAction{[&demo, invalidate] {
+        auto csv = rstd_try(button("Export as CSV"_Str, ClickAction{[&demo, invalidate] {
             demo.exported_pdf = false;
             demo.export_expanded = false;
             invalidate();
@@ -98,28 +98,28 @@ auto segmented_buttons_page(const Theme &theme, Scalar width, SegmentedButtonDem
     -> ComposeResult<Element> {
     const Scalar padding = width >= 460 ? 20 : 12;
     const SegmentedButtonItem single[]{
-        {compose::Key{0}, "Day"_str, demo.selected == 0},
-        {compose::Key{1}, "Week"_str, demo.selected == 1},
-        {compose::Key{2}, "Month"_str, demo.selected == 2, false},
+        {compose::Key{0}, "Day"_Str, demo.selected == 0},
+        {compose::Key{1}, "Week"_Str, demo.selected == 1},
+        {compose::Key{2}, "Month"_Str, demo.selected == 2, false},
     };
-    auto single_row = rstd_try(single_choice_segmented_button_row(slice<SegmentedButtonItem>::from_array(single),
+    auto single_row = rstd_try(single_choice_segmented_button_row(Vec<SegmentedButtonItem>::from(slice<SegmentedButtonItem>::from_array(single)),
         Action<void(compose::Key)>{[&demo, invalidate](compose::Key key) {
             for (Index i{}; i < 3; ++i)
                 if (key == compose::Key{i}) demo.selected = i;
             invalidate();
         }}));
     const SegmentedButtonItem multi[]{
-        {.key = compose::Key{"compact"_str}, .label = "Compact"_str, .selected = demo.compact,
+        {.key = compose::Key{"compact"_str}, .label = "Compact"_Str, .selected = demo.compact,
          .selected_icon = Some(ButtonSlot{[](const ButtonContentScope &scope) {
              return symbol(symbols::home(), scope.icon_size, scope.color).unwrap();
          }})},
-        {.key = compose::Key{"archived"_str}, .label = "Include archived"_str, .selected = demo.archived,
+        {.key = compose::Key{"archived"_str}, .label = "Include archived"_Str, .selected = demo.archived,
          .content = Some(ButtonSlot{[](const ButtonContentScope &scope) {
-             return text("Archived"_str).format(scope.text_style).color(scope.color)
+             return text("Archived"_str).format(scope.text_style.view()).color(scope.color)
                  .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_test_visible(false).build());
          }})},
     };
-    auto multi_row = rstd_try(multi_choice_segmented_button_row(slice<SegmentedButtonItem>::from_array(multi),
+    auto multi_row = rstd_try(multi_choice_segmented_button_row(Vec<SegmentedButtonItem>::from(slice<SegmentedButtonItem>::from_array(multi)),
         Action<void(compose::Key, bool)>{[&demo, invalidate](compose::Key key, bool enabled) {
             if (key == compose::Key{"compact"_str}) demo.compact = enabled;
             else if (key == compose::Key{"archived"_str}) demo.archived = enabled;

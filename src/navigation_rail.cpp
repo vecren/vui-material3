@@ -235,8 +235,6 @@ struct WideRailLayout {
     }
 };
 
-struct WideRailComponent {};
-
 struct HorizontalRailItemLayout {
     bool right_to_left;
 
@@ -356,7 +354,7 @@ auto navigation_rail(Vec<Element> items, NavigationRailOptions options, source_l
     return Ok(with_semantics(rstd::move(rail), rstd::move(semantics)));
 }
 
-auto navigation_rail_item(ref<str> label, ButtonSlot icon, bool selected, ClickAction activated,
+auto navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
                           NavigationRailItemOptions options, source_location source) -> ComposeResult<Element> {
     const auto theme = rstd_try(current_theme());
     const auto &colors = theme.colors;
@@ -374,14 +372,14 @@ auto navigation_rail_item(ref<str> label, ButtonSlot icon, bool selected, ClickA
     const auto indicator_height = has_label ? ActiveIndicatorHeight : ActiveIndicatorWidth;
     const auto centered = NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center)
         .hit_test_visible(false).build();
-    auto glyph = stack({icon({icon_color, format, IconSize, IconLabelSpace})})
+    auto glyph = stack({icon.compose(compose::Key{"icon"_str}, {icon_color, format, IconSize, IconLabelSpace})})
         .style(NodeStyleBuilder(centered).width(IconSize).height(IconSize).build());
     Vec<Element> content;
     content.push(stack({rstd::move(glyph)})
         .style(NodeStyleBuilder(centered).width(ActiveIndicatorWidth).height(indicator_height).build()));
     if (show_label) {
         const ButtonContentScope scope{label_color, format, IconSize, IconLabelSpace};
-        auto caption = options.label_content ? (*options.label_content)(scope)
+        auto caption = options.label_content ? options.label_content->compose(compose::Key{"label"_str}, scope)
                                              : text(label).format(format).color(label_color);
         content.push(stack({rstd::move(caption)}).style(centered));
     }
@@ -429,30 +427,18 @@ auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailO
     if (has_header)
         items.insert(usize(), stack({rstd::move(*options.header)})
             .style(NodeStyleBuilder{}.hit_self(false).build()).key(compose::Key{"wide-navigation-rail-header"_str}));
-    const auto children = rstd::rc::make_rc<Vec<Element>>(rstd::move(items));
-    const auto filename = rstd::ffi::CStr::from_ptr(source.file_name()).to_str().unwrap();
-    const auto key = rstd::format("wide-navigation-rail:{}:{}:{}", filename, source.line(), source.column());
-    return Ok(component<WideRailComponent>(compose::Key{key.as_str()},
-        [children, expanded, insets = options.insets, top_padding = options.top_padding,
-            fixed_width = options.expanded_width, shape, color, motion, arrangement = options.arrangement,
-            has_header, right_to_left = options.right_to_left, destinations, source](CompositionContext &context) -> ComposeResult<Element> {
-        const auto state = rstd_try(context.remember<Rc<WideRailSize>>(compose::Key{"wide-navigation-rail-size"_str},
-            []() -> ComposeResult<Rc<WideRailSize>> { return Ok(rstd::rc::make_rc<WideRailSize>()); }));
-        auto frame = rstd_try(state.get())->clone();
-        Vec<Element> mounted;
-        mounted.reserve(children->len());
-        for (const auto &child : *children) mounted.push(Element(child));
-        auto rail = element(WideRailLayout{frame.clone(), insets, top_padding, fixed_width, shape, motion,
-                arrangement, has_header, expanded, right_to_left}, rstd::move(mounted), source)
-            .style(NodeStyleBuilder{}.background(color).vertical(Alignment::Stretch).hit_self(false).build())
-            .behavior(compose::Key{"wide-navigation-rail-motion"_str}, WideRailMotion{rstd::move(frame)});
-        SemanticsProperties semantics;
-        semantics.collection = Some(SemanticsCollection{Some(Index(destinations)), Some(Index(1)), false});
-        return Ok(with_semantics(rstd::move(rail), rstd::move(semantics)));
-    }, source));
+    const auto state = rstd_try(compose::remember<Rc<WideRailSize>>([] { return rstd::rc::make_rc<WideRailSize>(); }));
+    auto frame = rstd_try(state.get())->clone();
+    auto rail = element(WideRailLayout{frame.clone(), options.insets, options.top_padding, options.expanded_width,
+            shape, motion, options.arrangement, has_header, expanded, options.right_to_left}, rstd::move(items), source)
+        .style(NodeStyleBuilder{}.background(color).vertical(Alignment::Stretch).hit_self(false).build())
+        .behavior(compose::Key{"wide-navigation-rail-motion"_str}, WideRailMotion{rstd::move(frame)});
+    SemanticsProperties semantics;
+    semantics.collection = Some(SemanticsCollection{Some(Index(destinations)), Some(Index(1)), false});
+    return Ok(with_semantics(rstd::move(rail), rstd::move(semantics)));
 }
 
-auto wide_navigation_rail_item(ref<str> label, ButtonSlot icon, bool selected, ClickAction activated,
+auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
                                WideNavigationRailItemOptions options, source_location source) -> ComposeResult<Element> {
     if (unsigned(options.icon_position) > unsigned(NavigationItemIconPosition::Start))
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
@@ -472,7 +458,7 @@ auto wide_navigation_rail_item(ref<str> label, ButtonSlot icon, bool selected, C
     const auto gap = horizontal ? Horizontal::IconLabelSpace : IconLabelSpace;
     const auto centered = NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center)
         .hit_test_visible(false).build();
-    auto glyph = stack({icon({icon_color, format, IconSize, gap})})
+    auto glyph = stack({icon.compose(compose::Key{"icon"_str}, {icon_color, format, IconSize, gap})})
         .style(NodeStyleBuilder(centered).width(IconSize).height(IconSize).build());
 
     auto style = button_style(theme, ButtonVariant::Text);
@@ -498,7 +484,8 @@ auto wide_navigation_rail_item(ref<str> label, ButtonSlot icon, bool selected, C
     }
     if (has_label) {
         const ButtonContentScope scope{label_color, format, IconSize, gap};
-        auto caption = options.label_content ? (*options.label_content)(scope) : text(label).format(format).color(label_color);
+        auto caption = options.label_content ? options.label_content->compose(compose::Key{"label"_str}, scope)
+                                             : text(label).format(format).color(label_color);
         children.push(stack({rstd::move(caption)}).style(centered));
     }
     auto face = horizontal ? element(HorizontalRailItemLayout{options.right_to_left}, rstd::move(children)).style(centered)
@@ -520,5 +507,11 @@ auto modal_wide_navigation_rail(Element sheet, bool expanded, NodeRef viewport, 
                                 ModalNavigationDrawerOptions options, source_location source) -> ComposeResult<Element> {
     return modal_navigation_drawer(rstd::move(sheet), expanded, rstd::move(viewport), rstd::move(dismiss),
                                    rstd::move(options), source);
+}
+
+auto modal_wide_navigation_rail(Content sheet, bool expanded, NodeRef viewport, ClickAction dismiss,
+                                ModalNavigationDrawerOptions options, source_location source) -> ComposeResult<Element> {
+    return modal_navigation_drawer(rstd::move(sheet), expanded, rstd::move(viewport), rstd::move(dismiss),
+        rstd::move(options), source);
 }
 }

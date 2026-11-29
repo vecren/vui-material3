@@ -286,7 +286,7 @@ class ShapeDemo {
         const auto id = picker == Picker::From ? from_ : to_;
         auto style = button_style(theme, ButtonVariant::FilledTonal);
         style.minimum_width = width;
-        auto entry = rstd_try(button(ButtonSlots{.label = material_shapes()[usize(unsigned(id))].name,
+        auto entry = rstd_try(button(ButtonSlots{.label = String::make(material_shapes()[usize(unsigned(id))].name),
             .trailing = Some(ButtonSlot{[](const ButtonContentScope &scope) {
                 return symbol(symbols::expand_more(), scope.icon_size, scope.color).unwrap();
             }})}, ClickAction{[this, picker, invalidate] { open_ = Some(Picker(picker)); invalidate(); }},
@@ -313,7 +313,7 @@ class ShapeDemo {
 
         auto track = slider_style(theme);
         track.length = controls_width - track.thumb_size;
-        auto scrub = rstd_try(vui::material3::slider("Morph progress"_str, pair_->progress(),
+        auto scrub = rstd_try(vui::material3::slider("Morph progress"_Str, pair_->progress(),
             ValueAction{[this, invalidate](Scalar value) {
                 auto &preview = *pair_.get();
                 const bool was_playing = preview.playing;
@@ -322,7 +322,7 @@ class ShapeDemo {
                 preview.repaint().unwrap();
                 if (was_playing) invalidate();
             }}, {.style = Some(track), .reference = Some(NodeRef(pair_->slider))}));
-        auto play = rstd_try(button(pair_->playing ? "Pause"_str : "Play"_str, ClickAction{[this, invalidate] {
+        auto play = rstd_try(button(pair_->playing ? "Pause"_Str : "Play"_Str, ClickAction{[this, invalidate] {
             pair_.get()->set_playing(!pair_->playing);
             invalidate();
         }}));
@@ -348,7 +348,7 @@ class ShapeDemo {
         const auto close = ClickAction{[this, invalidate] { open_ = None(); invalidate(); }};
         Vec<Element> items;
         for (const auto &entry : material_shapes()) {
-            auto item = rstd_try(legacy_dropdown_menu_item({.label = entry.name}, ClickAction{[this, from, close, id = entry.id] {
+            auto item = rstd_try(legacy_dropdown_menu_item({.label = String::make(entry.name)}, ClickAction{[this, from, close, id = entry.id] {
                 (from ? from_ : to_) = id;
                 pair_.get()->set_playing(false);
                 close();

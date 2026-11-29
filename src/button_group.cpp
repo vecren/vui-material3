@@ -26,15 +26,9 @@ constexpr Scalar menu_min_width = 112;
 constexpr Scalar menu_max_width = 280;
 
 struct ItemContent {
-    String label;
     ButtonSlots slots;
 
-    auto read() const -> ButtonSlots {
-        auto copy = [](const Option<ButtonSlot> &slot) -> Option<ButtonSlot> {
-            return slot ? Some(ButtonSlot(*slot)) : None<ButtonSlot>();
-        };
-        return {label.as_str(), copy(slots.leading), copy(slots.trailing), copy(slots.content)};
-    }
+    auto read() const -> ButtonSlots { return rstd::as<rstd::clone::Clone>(slots).clone(); }
 };
 
 constexpr auto overflow_icon = [](const ButtonContentScope &scope) -> Element {
@@ -45,7 +39,7 @@ constexpr auto overflow_icon = [](const ButtonContentScope &scope) -> Element {
         .horizontal(Alignment::Center).vertical(Alignment::Center).hit_test_visible(false).build());
 };
 
-auto item_label_format(const Theme &theme) -> TextFormat {
+auto item_label_format(const Theme &theme) -> TextFormatValue {
     auto format = button_metrics(theme, ButtonSize::Small).typography.format();
     format.max_lines = 1;
     format.wrap = TextWrap::None;
@@ -80,7 +74,7 @@ auto group_item_slots(const Rc<ItemContent> &item, bool right_to_left) -> Button
     if (item->slots.content)
         return item->read();
     // The label and icons can extend into the trailing padding. The button still clips to its shape.
-    return {item->label.as_str(), {}, {}, Some(ButtonSlot{[item, right_to_left](const ButtonContentScope &scope) {
+    return {item->slots.label.clone(), {}, {}, Some(ButtonSlot{[item, right_to_left](const ButtonContentScope &scope) {
         auto content = button_content(item->read(), scope, right_to_left);
         return element(GroupLabelLayout{right_to_left}, elements({rstd::move(content)}));
     }})};
@@ -433,8 +427,8 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> Co
         }));
         auto source = *rstd_try(stored.get());
         const auto shape_count = visible ? shown : items.len();
-        auto child = rstd_try(item.content({source,
-            options.connected ? Some(group_shapes(i, shape_count)) : None<ButtonShapes>(), options.right_to_left}));
+        auto child = item.content.compose(compose::Key{"content"_str}, {source,
+            options.connected ? Some(group_shapes(i, shape_count)) : None<ButtonShapes>(), options.right_to_left});
         children.push(item_node(rstd::move(child), item.key, visible));
         const auto extra = visible && weight > 0 ? spare * (item.options.weight / weight) : 0;
         const auto width = base_width(i) + extra;
@@ -445,10 +439,11 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> Co
     }
     auto dismiss = ClickAction{[menu_state] { (void)menu_state.set(false); }};
     auto reveal = ClickAction{[menu_state] { (void)menu_state.set(true); }};
-    auto trigger = options.overflow_indicator ? (*options.overflow_indicator)(rstd::move(reveal))
-        : icon_button("More actions"_str, ButtonSlot{overflow_icon}, rstd::move(reveal),
-            {.variant = IconButtonVariant::Filled});
-    children.push(item_node(rstd_try(rstd::move(trigger)), compose::Key{"button-group-overflow"_str}, hidden));
+    auto trigger = options.overflow_indicator
+        ? options.overflow_indicator->compose(compose::Key{"trigger"_str}, rstd::move(reveal))
+        : rstd_try(icon_button("More actions"_Str, ButtonSlot{overflow_icon}, rstd::move(reveal),
+            {.variant = IconButtonVariant::Filled}));
+    children.push(item_node(rstd::move(trigger), compose::Key{"button-group-overflow"_str}, hidden));
     dimensions.items.push({hidden ? indicator_width : natural_width(items.len()), 0, 0, {}, hidden});
     auto strip = native(LayoutKind::Stack, rstd::move(children))
         .style(NodeStyleBuilder{}.hit_self(false).build())
@@ -461,7 +456,7 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> Co
 
     Vec<Element> entries;
     for (usize i = shown; i < items.len(); ++i)
-        entries.push(rstd_try(items[i].overflow(dismiss)).key(items[i].key));
+        entries.push(items[i].overflow.compose(items[i].key, dismiss));
     const auto row_width = weight > 0 ? available : occupied;
     const auto edge = min(available, max(menu_min_width, row_width));
     const auto extent = min(edge, menu_max_width);
@@ -488,7 +483,7 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> Co
 
 auto button_group_item(compose::Key key, ButtonSlots slots, ClickAction clicked, ButtonGroupItemOptions options)
     -> ButtonGroupItem {
-    auto content = rstd::rc::make_rc<ItemContent>(ItemContent{String::make(slots.label), rstd::move(slots)});
+    auto content = rstd::rc::make_rc<ItemContent>(ItemContent{rstd::move(slots)});
     if (options.compression_limit > BaselineButtonTokens::TrailingSpace)
         options.compression_limit = BaselineButtonTokens::TrailingSpace;
     return {rstd::move(key),
@@ -511,7 +506,7 @@ auto button_group_item(compose::Key key, ButtonSlots slots, ClickAction clicked,
 
 auto button_group_item(compose::Key key, ButtonSlots slots, bool checked, Action<void(bool)> changed,
                        ButtonGroupItemOptions options) -> ButtonGroupItem {
-    auto content = rstd::rc::make_rc<ItemContent>(ItemContent{String::make(slots.label), rstd::move(slots)});
+    auto content = rstd::rc::make_rc<ItemContent>(ItemContent{rstd::move(slots)});
     if (options.compression_limit > BaselineButtonTokens::TrailingSpace)
         options.compression_limit = BaselineButtonTokens::TrailingSpace;
     return {rstd::move(key),

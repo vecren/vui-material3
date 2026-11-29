@@ -26,15 +26,15 @@ auto button_group_examples(const Theme &theme, Scalar width, ButtonGroupDemo &de
         }};
     };
     Vec<ButtonGroupItem> actions;
-    actions.push(button_group_item(compose::Key{1}, {.label = "Edit"_str}, action("Edit"_str)));
-    actions.push(button_group_item(compose::Key{2}, {.label = "Share"_str}, action("Share"_str)));
-    actions.push(button_group_item(compose::Key{3}, {.label = "Duplicate"_str}, action("Duplicate"_str)));
-    actions.push(button_group_item(compose::Key{4}, {.label = "Archive"_str}, action("Archive"_str)));
+    actions.push(button_group_item(compose::Key{1}, {.label = "Edit"_Str}, action("Edit"_str)));
+    actions.push(button_group_item(compose::Key{2}, {.label = "Share"_Str}, action("Share"_str)));
+    actions.push(button_group_item(compose::Key{3}, {.label = "Duplicate"_Str}, action("Duplicate"_str)));
+    actions.push(button_group_item(compose::Key{4}, {.label = "Archive"_Str}, action("Archive"_str)));
     auto standard = rstd_try(button_group(compose::Key{"standard-actions"_str}, rstd::move(actions)));
     constexpr ref<str> modes[]{"Grid"_str, "List"_str, "Tiles"_str};
     Vec<ButtonGroupItem> choices;
     for (unsigned i = 0; i < 3; ++i) {
-        choices.push(button_group_item(compose::Key{Serial(i)}, {.label = modes[i]}, i == demo.selected,
+        choices.push(button_group_item(compose::Key{Serial(i)}, {.label = String::make(modes[i])}, i == demo.selected,
             Action<void(bool)>{[&demo, invalidate, i](bool checked) {
                 if (!checked) return;
                 demo.selected = i;
@@ -44,10 +44,10 @@ auto button_group_examples(const Theme &theme, Scalar width, ButtonGroupDemo &de
     auto connected = rstd_try(button_group(compose::Key{"connected-choices"_str}, rstd::move(choices), {.connected = true}));
 
     Vec<ButtonGroupItem> constrained;
-    constrained.push(button_group_item(compose::Key{1}, {.label = "Copy"_str}, action("Copy"_str)));
-    constrained.push(button_group_item(compose::Key{2}, {.label = "Paste"_str}, action("Paste"_str)));
-    constrained.push(button_group_item(compose::Key{3}, {.label = "Download"_str}, action("Download"_str)));
-    constrained.push(button_group_item(compose::Key{4}, {.label = "Print"_str}, action("Print"_str)));
+    constrained.push(button_group_item(compose::Key{1}, {.label = "Copy"_Str}, action("Copy"_str)));
+    constrained.push(button_group_item(compose::Key{2}, {.label = "Paste"_Str}, action("Paste"_str)));
+    constrained.push(button_group_item(compose::Key{3}, {.label = "Download"_Str}, action("Download"_str)));
+    constrained.push(button_group_item(compose::Key{4}, {.label = "Print"_Str}, action("Print"_str)));
     auto overflow = rstd_try(button_group(compose::Key{"overflow-examples"_str}, rstd::move(constrained)))
         .style(NodeStyleBuilder{}.width(min(Scalar(248), width - 32)).hit_self(false).build());
     return Ok(column({

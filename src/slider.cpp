@@ -319,6 +319,12 @@ auto thumb_element(ThumbPaint thumb) -> Element {
             .height(thumb.vertical ? style.thumb_size : cross).build())
         .behavior(compose::Key{"material3-slider-thumb"_str}, rstd::move(thumb));
 }
+
+template <class Scope>
+auto slider_part(const ContentFor<const Scope &> &slot, const Scope &scope) -> Element {
+    return stack({slot.compose(compose::Key{"content"_str}, scope)})
+        .style(NodeStyleBuilder{}.hit_self(false).build());
+}
 }
 
 auto slider_style(const Theme &theme, SliderVariant variant) -> SliderStyle {
@@ -363,7 +369,7 @@ auto slider_style(const Theme &theme, SliderSize size) -> SliderStyle {
     return style;
 }
 
-auto slider(ref<str> label, Scalar value, ValueAction changed, SliderOptions options, source_location source)
+auto slider(String label, Scalar value, ValueAction changed, SliderOptions options, source_location source)
     -> ComposeResult<Element> {
     const auto theme = rstd_try(current_theme());
     const auto style = disabled_style(options.style.unwrap_or(slider_style(theme, options.variant)), theme,
@@ -376,9 +382,10 @@ auto slider(ref<str> label, Scalar value, ValueAction changed, SliderOptions opt
     auto reference = options.reference.unwrap_or(NodeRef{});
     const bool vertical = options.input.axis == SliderAxis::Vertical;
     const auto mode = options.centered ? TrackMode::Centered : TrackMode::Standard;
-    auto track = options.slots.track ? options.slots.track.unwrap() :
+    auto track = options.slots.track ? slider_part(*options.slots.track,
+            {style, options.input, {options.input.minimum, value}, false, options.centered, options.enabled}) :
         track_element({reference, style, options.input, mode, false, options.slots.thumb.is_some(), rstd::move(icon)});
-    auto thumb = options.slots.thumb ? options.slots.thumb.unwrap() :
+    auto thumb = options.slots.thumb ? slider_part(*options.slots.thumb, {style, options.input, value, options.enabled}) :
         thumb_element({reference, style, options.variant, vertical, false, options.enabled, RangeSliderThumb::End});
     auto control = compose::slider(rstd::move(track), rstd::move(thumb), value, rstd::move(changed),
         options.input, label, source)
@@ -391,7 +398,7 @@ auto slider(ref<str> label, Scalar value, ValueAction changed, SliderOptions opt
     return Ok(rstd::move(control));
 }
 
-auto range_slider(ref<str> label, SliderRange values, RangeValueAction changed, RangeSliderOptions options,
+auto range_slider(String label, SliderRange values, RangeValueAction changed, RangeSliderOptions options,
                   source_location source) -> ComposeResult<Element> {
     const auto theme = rstd_try(current_theme());
     const auto style = disabled_style(options.style.unwrap_or(slider_style(theme)), theme, options.enabled);
@@ -399,13 +406,16 @@ auto range_slider(ref<str> label, SliderRange values, RangeValueAction changed, 
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     auto reference = options.reference.unwrap_or(NodeRef{});
     const bool vertical = options.input.axis == SliderAxis::Vertical;
-    auto track = options.slots.track ? options.slots.track.unwrap() :
+    auto track = options.slots.track ? slider_part(*options.slots.track,
+            {style, options.input, values, true, false, options.enabled}) :
         track_element({reference, style, options.input, TrackMode::Range,
             options.slots.start_thumb.is_some(), options.slots.end_thumb.is_some()});
-    auto start = options.slots.start_thumb ? options.slots.start_thumb.unwrap() :
+    auto start = options.slots.start_thumb ? slider_part(*options.slots.start_thumb,
+            {style, options.input, values.start, options.enabled}) :
         thumb_element({reference, style, SliderVariant::Expressive, vertical, true, options.enabled,
             RangeSliderThumb::Start});
-    auto end = options.slots.end_thumb ? options.slots.end_thumb.unwrap() :
+    auto end = options.slots.end_thumb ? slider_part(*options.slots.end_thumb,
+            {style, options.input, values.end, options.enabled}) :
         thumb_element({reference, style, SliderVariant::Expressive, vertical, true, options.enabled,
             RangeSliderThumb::End});
     return Ok(compose::range_slider(rstd::move(track), rstd::move(start), rstd::move(end), values, rstd::move(changed),

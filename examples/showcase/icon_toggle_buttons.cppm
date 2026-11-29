@@ -49,9 +49,9 @@ auto icon_samples(IconToggleButtonsState state, ToggleSample on_toggle, ClickAct
     for (Index index = 0; index < 4; ++index) {
         const auto &sample = samples[index];
         const bool checked = (state.icon_checked & (1u << index)) != 0;
-        commands.push(rstd_try(icon_button(sample.action, icon_slot(sample.icon()), on_click,
+        commands.push(rstd_try(icon_button(String::make(sample.action), icon_slot(sample.icon()), on_click,
                                          {.variant = sample.variant})));
-        toggles.push(rstd_try(icon_toggle_button(sample.toggle, icon_slot(symbols::favorite(), checked ? 1 : 0), checked,
+        toggles.push(rstd_try(icon_toggle_button(String::make(sample.toggle), icon_slot(symbols::favorite(), checked ? 1 : 0), checked,
             Action<void(bool)>{[index, on_toggle](bool next) { on_toggle(index, next); }}, {.variant = sample.variant})));
     }
     return Ok(column({row(rstd::move(commands)).gap(8), row(rstd::move(toggles)).gap(8)}).gap(8));
@@ -62,9 +62,9 @@ auto animated_icon_samples(const Theme &theme, IconToggleButtonsState state, Tog
     constexpr Index toggle_index = 4;
     const bool checked = (state.icon_checked & (1u << toggle_index)) != 0;
     const auto shapes = icon_button_metrics(theme).shapes;
-    auto search = rstd_try(icon_button("Animated search"_str, icon_slot(symbols::search()), rstd::move(on_click),
+    auto search = rstd_try(icon_button("Animated search"_Str, icon_slot(symbols::search()), rstd::move(on_click),
         {.variant = IconButtonVariant::Filled, .shapes = Some(IconButtonShapes(shapes))}));
-    auto favorite = rstd_try(icon_toggle_button("Animated favorite"_str,
+    auto favorite = rstd_try(icon_toggle_button("Animated favorite"_Str,
         icon_slot(symbols::favorite(), checked ? 1 : 0), checked,
         Action<void(bool)>{[on_toggle](bool value) { on_toggle(toggle_index, value); }},
         {.variant = IconButtonVariant::FilledTonal, .shapes = Some(IconButtonShapes(shapes))}));
@@ -72,18 +72,18 @@ auto animated_icon_samples(const Theme &theme, IconToggleButtonsState state, Tog
 }
 
 auto icon_sizes(Scalar width, ClickAction on_click) -> ComposeResult<Element> {
-    auto xs = rstd_try(icon_button("Extra small, narrow"_str, icon_slot(symbols::search()), on_click,
+    auto xs = rstd_try(icon_button("Extra small, narrow"_Str, icon_slot(symbols::search()), on_click,
                                   {.variant = IconButtonVariant::Filled, .size = ButtonSize::ExtraSmall,
                                    .width = IconButtonWidth::Narrow, .shape = IconButtonShape::Square}));
-    auto sm = rstd_try(icon_button("Small, uniform"_str, icon_slot(symbols::home()), on_click,
+    auto sm = rstd_try(icon_button("Small, uniform"_Str, icon_slot(symbols::home()), on_click,
                                   {.variant = IconButtonVariant::Filled}));
-    auto md = rstd_try(icon_button("Medium, wide"_str, icon_slot(symbols::settings()), on_click,
+    auto md = rstd_try(icon_button("Medium, wide"_Str, icon_slot(symbols::settings()), on_click,
                                   {.variant = IconButtonVariant::FilledTonal, .size = ButtonSize::Medium,
                                    .width = IconButtonWidth::Wide}));
-    auto lg = rstd_try(icon_button("Large, disabled"_str, icon_slot(symbols::home()), on_click,
+    auto lg = rstd_try(icon_button("Large, disabled"_Str, icon_slot(symbols::home()), on_click,
                                   {.variant = IconButtonVariant::Filled, .enabled = false,
                                    .size = ButtonSize::Large, .width = IconButtonWidth::Narrow}));
-    auto xl = rstd_try(icon_button("Extra large, custom slot"_str, ButtonSlot{[](const ButtonContentScope &scope) {
+    auto xl = rstd_try(icon_button("Extra large, custom slot"_Str, ButtonSlot{[](const ButtonContentScope &scope) {
         return row({native(LayoutKind::Leaf).style(NodeStyleBuilder{}.width(scope.icon_size / 3)
                         .height(scope.icon_size / 3).radius(scope.icon_size / 6).background(scope.color).build()),
                     native(LayoutKind::Leaf).style(NodeStyleBuilder{}.width(scope.icon_size / 3)
@@ -113,7 +113,7 @@ auto toggle_samples(Scalar width, IconToggleButtonsState state, ToggleSample on_
         const auto &sample = samples[index];
         const bool checked = (state.checked & (1u << index)) != 0;
         buttons.push(rstd_try(toggle_button(ButtonSlots{
-            .label = sample.label, .leading = Some(icon_slot(symbols::favorite(), checked ? 1 : 0)),
+            .label = String::make(sample.label), .leading = Some(icon_slot(symbols::favorite(), checked ? 1 : 0)),
         }, checked, Action<void(bool)>{[index, on_toggle](bool next) { on_toggle(index, next); }},
             {.variant = sample.variant})));
     }

@@ -21,5 +21,6 @@ auto light_theme() -> Theme;
 auto dark_theme() -> Theme;
 auto expressive_theme() -> Theme;
 auto current_theme() -> ComposeResult<Theme>;
-auto with_theme(Theme theme, Element content) -> Element;
+[[vui::compose]]
+auto with_theme(Theme theme, compose::Content content) -> Element;
 }

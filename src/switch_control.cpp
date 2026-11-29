@@ -345,13 +345,13 @@ auto make_switch(ref<str> label, bool checked, Option<Action<void(bool)>> on_cha
     for (const auto &state : {colors.checked, colors.unchecked, colors.disabled_checked, colors.disabled_unchecked})
         if (!valid(state)) return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     const auto appearance = switch_appearance(colors, options.enabled, checked);
-    auto icon = options.thumb_content ? (*options.thumb_content)({appearance.icon, SelectedIconSize, checked,
-        options.enabled}) : None<Element>();
     const SwitchConfig config{appearance, theme.colors.get(FocusIndicatorColor), theme.colors.on_surface,
         theme.shapes.get(TrackShape), theme.shapes.get(HandleShape), theme.motion, checked, options.enabled,
-        options.right_to_left, icon.is_some()};
+        options.right_to_left, options.thumb_content.is_some()};
     Vec<Element> children;
-    if (icon) children.push(rstd::move(*icon));
+    if (options.thumb_content)
+        children.push(options.thumb_content->compose(compose::Key{"thumb-content"_str},
+            {appearance.icon, SelectedIconSize, checked, options.enabled}));
     auto content = stack(rstd::move(children)).style(NodeStyleBuilder{}.width(SelectedIconSize).height(SelectedIconSize)
         .horizontal(Alignment::Center).vertical(Alignment::Center).hit_test_visible(false).build());
     content = with_semantics(rstd::move(content), {.exclude_subtree = true});
@@ -391,7 +391,7 @@ auto switch_colors(const Theme &theme) -> SwitchColors {
     };
 }
 
-auto switch_control(ref<str> label, bool checked, Action<void(bool)> on_change, SwitchOptions options,
+auto switch_control(String label, bool checked, Action<void(bool)> on_change, SwitchOptions options,
                     source_location source) -> ComposeResult<Element> {
     return make_switch(label, checked, Some(rstd::move(on_change)), rstd::move(options), source);
 }

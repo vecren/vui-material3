@@ -187,7 +187,7 @@ auto style_entry(const Theme &theme, ref<str> title, Element art, Scalar width, 
     style.radius = 24;
     style.content_padding = {16, 16, 16, 16};
     style.minimum_width = width;
-    return button(ButtonSlots{.label = title,
+    return button(ButtonSlots{.label = String::make(title),
         .content = Some(ButtonSlot{[face](const ButtonContentScope &) { return face; }})},
         rstd::move(open), {.style = Some(style)});
 }
@@ -244,7 +244,7 @@ struct ColorDemo {
         }
         Vec<Element> swatches;
         for (usize index{}; index < usize(sizeof(seeds) / sizeof(Seed)); ++index) {
-            auto choice = rstd_try(icon_toggle_button(seeds[index.to_primitive()].label,
+            auto choice = rstd_try(icon_toggle_button(String::make(seeds[index.to_primitive()].label),
                 ButtonSlot{[color = seed_color(index)](const ButtonContentScope &) {
                     return native(LayoutKind::Leaf).style(NodeStyleBuilder{}.width(22).height(22).radius(11)
                         .background(color).hit_test_visible(false).build());
@@ -256,7 +256,7 @@ struct ColorDemo {
         }
         auto seed_group = column({label("Seed"_str, theme, TypographyRole::TitleSmall),
             row(rstd::move(swatches)).gap(4)}).gap(4).key(compose::Key{"seed"_str});
-        auto selector = rstd_try(button(ButtonSlots{.label = variants[variant.to_primitive()].label,
+        auto selector = rstd_try(button(ButtonSlots{.label = String::make(variants[variant.to_primitive()].label),
             .trailing = Some(ButtonSlot{[](const ButtonContentScope &scope) {
                 return symbol(symbols::expand_more(), scope.icon_size, scope.color).unwrap();
             }})}, ClickAction{[this, invalidate] { menu_open = true; invalidate(); }},
@@ -272,7 +272,7 @@ struct ColorDemo {
         const auto close = ClickAction{[this, invalidate] { menu_open = false; invalidate(); }};
         Vec<Element> items;
         for (usize index{}; index < usize(sizeof(variants) / sizeof(Variant)); ++index) {
-            auto entry = rstd_try(legacy_dropdown_menu_item({.label = variants[index.to_primitive()].label},
+            auto entry = rstd_try(legacy_dropdown_menu_item({.label = String::make(variants[index.to_primitive()].label)},
                 ClickAction{[this, close, index] { variant = index; close(); }},
                 {.checked = Some(bool(index == variant))}));
             items.push(rstd::move(entry).key(compose::Key{Serial(index.to_primitive())}));

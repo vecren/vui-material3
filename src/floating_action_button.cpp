@@ -280,18 +280,18 @@ struct FabMenuMotion {
     }
 };
 
-struct AnimatedFab {};
 template <class F>
 auto animate_fab(bool active, SpringSpec spring, F view, source_location source) -> Element {
     const auto target = active ? Scalar(1) : Scalar(0);
-    auto animated = component<AnimatedFab>(compose::Key{"fab-motion"_str},
+    auto content = Content{
         [target, spring, view = rstd::move(view)](CompositionContext &context) -> ComposeResult<Element> {
-            auto progress = rstd_try(context.state<Scalar>(compose::Key{"progress"_str}, target));
-            auto value = rstd_try(context.read(progress.value()));
+            auto progress = rstd_try(compose::state(target));
+            auto value = rstd_try(compose::read(progress.value()));
             auto result = rstd_try(view(context, value.value()));
             return Ok(rstd::move(result).behavior(compose::Key{"fab-progress"_str}, FabMotion{progress, spring, target}));
-        }, source);
-    return stack({rstd::move(animated)}, source).style(NodeStyleBuilder{}.hit_self(false).build());
+        }};
+    return stack({content.compose(compose::Key{"fab-motion"_str}, source)}, source)
+        .style(NodeStyleBuilder{}.hit_self(false).build());
 }
 
 struct FabMetrics {
@@ -431,8 +431,6 @@ struct FabMenuLayout {
 };
 
 const CompositionLocal<StableValue<Option<ButtonWidthReveal>>> fab_menu_width{StableValue{None<ButtonWidthReveal>()}};
-struct FabMenuItem {};
-struct FabMenu {};
 
 auto menu_items(const Vec<Element> &items, const Vec<FabMenuItemFrame> &frame, bool expanded, bool visible,
                 FloatingActionButtonMenuOptions options) -> Element {
@@ -557,7 +555,7 @@ struct FabMenuKeys {
 };
 } // namespace
 
-auto floating_action_button(ref<str> label, ButtonSlot content, ClickAction clicked,
+auto floating_action_button(String label, ButtonSlot content, ClickAction clicked,
                             FloatingActionButtonOptions options, source_location source) -> ComposeResult<Element> {
     if (!valid_options(options))
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
@@ -565,7 +563,8 @@ auto floating_action_button(ref<str> label, ButtonSlot content, ClickAction clic
     const auto metrics = fab_sizes[unsigned(options.size)];
     const auto style = fab_style(theme, options, metrics);
     const auto shape = options.shape ? *options.shape : theme.shapes.get(metrics.shape);
-    return Ok(fab(icon_box(content(scope_for(theme, options, style, metrics)), metrics.icon),
+    auto icon = content.compose(compose::Key{"icon"_str}, scope_for(theme, options, style, metrics));
+    return Ok(fab(icon_box(rstd::move(icon), metrics.icon),
                   label, rstd::move(clicked), style, shape, theme, options, source));
 }
 
@@ -584,7 +583,7 @@ auto extended_floating_action_button(ButtonSlots slots, ClickAction clicked, boo
     const auto shape = options.shape ? *options.shape : theme.shapes.get(metrics.shape);
     const bool has_icon = slots.leading.is_some() || slots.trailing.is_some();
     return Ok(animate_fab(expanded || !has_icon, theme.motion.fast_spatial,
-        [name = String::make(slots.label), leading = rstd::move(slots.leading), trailing = rstd::move(slots.trailing),
+        [name = rstd::move(slots.label), leading = rstd::move(slots.leading), trailing = rstd::move(slots.trailing),
          label_slot = rstd::move(slots.content), clicked, options = rstd::move(options), theme, metrics, base, shape,
          has_icon, source](CompositionContext &, Scalar progress)
             -> ComposeResult<Element> {
@@ -599,22 +598,24 @@ auto extended_floating_action_button(ButtonSlots slots, ClickAction clicked, boo
             const auto &left = options.right_to_left ? trailing : leading;
             const auto &right = options.right_to_left ? leading : trailing;
             Vec<Element> content;
-            if (left) content.push(icon_box((*left)(scope), scope.icon_size).key(compose::Key{"left"_str}));
+            if (left) content.push(icon_box(left->compose(compose::Key{"icon"_str}, scope), scope.icon_size)
+                .key(compose::Key{options.right_to_left ? "trailing"_str : "leading"_str}));
             if (progress > 0) {
-                auto label = label_slot ? (*label_slot)(scope)
-                    : text(name.as_str()).format(scope.text_style).color(scope.color)
+                auto label = label_slot ? label_slot->compose(compose::Key{"content"_str}, scope)
+                    : text(name.as_str()).format(scope.text_style.view()).color(scope.color)
                         .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_test_visible(false).build());
                 const auto origin = options.right_to_left ? Alignment::End : Alignment::Start;
                 auto width = reveal_label(rstd::move(label), progress, origin);
                 content.push(rstd::move(width).key(compose::Key{"label"_str}));
             }
-            if (right) content.push(icon_box((*right)(scope), scope.icon_size).key(compose::Key{"right"_str}));
+            if (right) content.push(icon_box(right->compose(compose::Key{"icon"_str}, scope), scope.icon_size)
+                .key(compose::Key{options.right_to_left ? "leading"_str : "trailing"_str}));
             return Ok(fab(row(rstd::move(content)).gap(metrics.spacing * progress), name.as_str(), clicked, style, shape,
                           theme, options, source));
         }, source));
 }
 
-auto toggle_floating_action_button(ref<str> label, bool checked, Action<void(bool)> changed,
+auto toggle_floating_action_button(String label, bool checked, Action<void(bool)> changed,
                                    ToggleFloatingActionButtonSlot content, ToggleFloatingActionButtonOptions options,
                                    source_location source) -> ComposeResult<Element> {
     auto valid_extent = [](Option<Scalar> extent) { return !extent || (finite(*extent) && *extent >= 0); };
@@ -644,7 +645,8 @@ auto toggle_floating_action_button(ref<str> label, bool checked, Action<void(boo
                 : ShapeSpec::rounded(mix(corners, {end_corner, end_corner, end_corner, end_corner}, progress));
             auto scope = scope_for(theme, options.button, style, metrics);
             scope.icon_size = mix(metrics.icon, end_icon, progress);
-            auto toggle = fab(icon_box(content({scope, progress}), scope.icon_size), name.as_str(),
+            auto icon = content.compose(compose::Key{"icon"_str}, {scope, progress});
+            auto toggle = fab(icon_box(rstd::move(icon), scope.icon_size), name.as_str(),
                 ClickAction{[changed, checked] { changed(!checked); }}, style, outline, theme, options.button, source,
                 Some(bool(checked)), false);
             auto horizontal = options.horizontal;
@@ -678,16 +680,16 @@ auto floating_action_button_menu_item(ButtonSlots slots, ClickAction clicked, Fl
     if (options.right_to_left)
         rstd::swap(style.content_padding.left, style.content_padding.right);
     const auto shape = options.shape ? *options.shape : theme.shapes.get(metrics.shape);
-    auto label = rstd::rc::make_rc<String>(String::make(slots.label));
+    auto label = rstd::rc::make_rc<String>(rstd::move(slots.label));
     auto arranged = button_content(rstd::move(slots), scope_for(theme, button, style, metrics), options.right_to_left);
     auto config = rstd::rc::make_rc<FloatingActionButtonOptions>(rstd::move(button));
-    auto item = component<FabMenuItem>(compose::Key{"fab-menu-item"_str},
-        [label, arranged, clicked, style, shape, theme, config, source](CompositionContext &context)
-            -> ComposeResult<Element> {
-            const auto width = rstd_try(context.read(fab_menu_width)).value().value;
+    auto item = Content{
+        [label, arranged, clicked, style, shape, theme, config, source]() -> ComposeResult<Element> {
+            const auto width = rstd_try(compose::read(fab_menu_width)).value().value;
             return Ok(fab(arranged, label->as_str(), clicked, style, shape, theme, *config, source, {}, true, width));
-        }, source);
-    return Ok(stack({rstd::move(item)}, source).style(NodeStyleBuilder{}.hit_self(false).build()));
+        }};
+    return Ok(stack({item.compose(compose::Key{"fab-menu-item"_str}, source)}, source)
+        .style(NodeStyleBuilder{}.hit_self(false).build()));
 }
 
 auto floating_action_button_menu(Element trigger, bool expanded, ClickAction dismiss, Vec<Element> items,
@@ -698,19 +700,18 @@ auto floating_action_button_menu(Element trigger, bool expanded, ClickAction dis
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     const auto theme = rstd_try(current_theme());
     auto menu = rstd::rc::make_rc<Vec<Element>>(rstd::move(items));
-    auto content = component<FabMenu>(compose::Key{"fab-menu"_str},
-        [expanded, dismiss, trigger, menu, options, scheme = theme.motion, source](CompositionContext &context)
-            -> ComposeResult<Element> {
-            auto state = rstd_try(context.state<Vec<FabMenuItemFrame>>(compose::Key{"frame"_str}, {}));
-            const auto frame = rstd_try(context.read(state.value()));
+    auto content = Content{
+        [expanded, dismiss, trigger, menu, options, scheme = theme.motion, source]() -> ComposeResult<Element> {
+            auto state = rstd_try(compose::state(Vec<FabMenuItemFrame>{}));
+            const auto frame = rstd_try(compose::read(state.value()));
             bool visible{};
             for (const auto &item : frame.value())
                 visible |= item.alpha > 0;
-            auto trigger_ref = rstd_try(context.node(compose::Key{"trigger-ref"_str}));
+            auto trigger_ref = rstd_try(compose::node());
             NodeRef items_ref;
             Vec<Element> children;
             if (!menu->is_empty() && (expanded || !frame.value().is_empty())) {
-                items_ref = rstd_try(context.node(compose::Key{"items-ref"_str}));
+                items_ref = rstd_try(compose::node());
                 auto rows = menu_items(*menu, frame.value(), expanded, visible, options);
                 children.push(with_semantics(rstd::move(rows), {.exclude_subtree = !expanded})
                     .reference(items_ref).key(compose::Key{"items"_str}));
@@ -724,7 +725,8 @@ auto floating_action_button_menu(Element trigger, bool expanded, ClickAction dis
                 .behavior(compose::Key{"fab-menu-motion"_str}, FabMenuMotion{state, menu, scheme, expanded})
                 .behavior(compose::Key{"fab-menu-input"_str},
                           FabMenuKeys{dismiss, trigger_ref, items_ref, expanded, visible}));
-        }, source);
-    return Ok(stack({rstd::move(content)}, source).style(NodeStyleBuilder{}.hit_self(false).build()));
+        }};
+    return Ok(stack({content.compose(compose::Key{"fab-menu"_str}, source)}, source)
+        .style(NodeStyleBuilder{}.hit_self(false).build()));
 }
 } // namespace vui::material3

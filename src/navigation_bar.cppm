@@ -17,28 +17,32 @@ struct NavigationBarOptions {
     NavigationBarArrangement arrangement{NavigationBarArrangement::EqualWeight};
 };
 
-struct NavigationBarItemOptions {
+struct [[pmacro::derive("rstd::Clone")]] NavigationBarItemOptions {
     bool enabled{true}, always_show_label{true};
     Option<ButtonSlot> label_content;
 };
 
-struct ShortNavigationBarItemOptions {
+struct [[pmacro::derive("rstd::Clone")]] ShortNavigationBarItemOptions {
     NavigationItemIconPosition icon_position{NavigationItemIconPosition::Top};
     bool enabled{true}, right_to_left{};
     Option<ButtonSlot> label_content;
 };
 
 auto navigation_bar_height(Insets insets = {}) -> Scalar;
+[[vui::compose]]
 auto navigation_bar(Vec<Element> items, NavigationBarOptions options = {},
                     source_location source = source_location::current()) -> ComposeResult<Element>;
-auto navigation_bar_item(ref<str> label, ButtonSlot icon, bool selected, ClickAction activated,
+[[vui::compose]]
+auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
                          NavigationBarItemOptions options = {},
                          source_location source = source_location::current()) -> ComposeResult<Element>;
 
 auto short_navigation_bar_height(Insets insets = {}) -> Scalar;
+[[vui::compose]]
 auto short_navigation_bar(Vec<Element> items, NavigationBarOptions options = {},
                           source_location source = source_location::current()) -> ComposeResult<Element>;
-auto short_navigation_bar_item(ref<str> label, ButtonSlot icon, bool selected, ClickAction activated,
+[[vui::compose]]
+auto short_navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
                                ShortNavigationBarItemOptions options = {},
                                source_location source = source_location::current()) -> ComposeResult<Element>;
 }

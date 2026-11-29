@@ -6,25 +6,26 @@ import vui.material3.tokens.components;
 
 using namespace rstd::prelude;
 using vui::compose::ComposeResult;
+using vui::compose::Content;
 using vui::compose::Element;
 using vui::compose::NodeRef;
 
 export namespace vui::material3 {
-struct NavigationRailOptions {
+struct [[pmacro::derive("rstd::Clone")]] NavigationRailOptions {
     Insets insets;
     Option<Element> header;
     Option<Color> container_color;
     Option<Scalar> width;
 };
 
-struct NavigationRailItemOptions {
+struct [[pmacro::derive("rstd::Clone")]] NavigationRailItemOptions {
     bool enabled{true}, always_show_label{true};
     Option<ButtonSlot> label_content;
 };
 
 enum class WideNavigationRailArrangement { Top, Center, Bottom };
 
-struct WideNavigationRailOptions {
+struct [[pmacro::derive("rstd::Clone")]] WideNavigationRailOptions {
     // Left and right insets are measured from the logical start and end.
     Insets insets;
     Option<Element> header;
@@ -36,7 +37,7 @@ struct WideNavigationRailOptions {
     WideNavigationRailArrangement arrangement{WideNavigationRailArrangement::Top};
 };
 
-struct WideNavigationRailItemOptions {
+struct [[pmacro::derive("rstd::Clone")]] WideNavigationRailItemOptions {
     NavigationItemIconPosition icon_position{NavigationItemIconPosition::Top};
     bool enabled{true}, right_to_left{};
     Option<ButtonSlot> label_content;
@@ -44,19 +45,28 @@ struct WideNavigationRailItemOptions {
 
 auto navigation_rail_width(Insets insets = {}, Option<Scalar> width = {}) -> Scalar;
 // The rail fills a bounded height and wraps its contents when unbounded.
+[[vui::compose]]
 auto navigation_rail(Vec<Element> items, NavigationRailOptions options = {},
                      source_location source = source_location::current()) -> ComposeResult<Element>;
-auto navigation_rail_item(ref<str> label, ButtonSlot icon, bool selected, ClickAction activated,
+[[vui::compose]]
+auto navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
                           NavigationRailItemOptions options = {},
                           source_location source = source_location::current()) -> ComposeResult<Element>;
 
+[[vui::compose]]
 auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailOptions options = {},
                           source_location source = source_location::current()) -> ComposeResult<Element>;
-auto wide_navigation_rail_item(ref<str> label, ButtonSlot icon, bool selected, ClickAction activated,
+[[vui::compose]]
+auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
                                WideNavigationRailItemOptions options = {},
                                source_location source = source_location::current()) -> ComposeResult<Element>;
 // Pass an expanded rail configured with modal appearance as the sheet.
+[[vui::compose]]
 auto modal_wide_navigation_rail(Element sheet, bool expanded, NodeRef viewport, ClickAction dismiss,
+                                ModalNavigationDrawerOptions options = {},
+                                source_location source = source_location::current()) -> ComposeResult<Element>;
+[[vui::compose]]
+auto modal_wide_navigation_rail(Content sheet, bool expanded, NodeRef viewport, ClickAction dismiss,
                                 ModalNavigationDrawerOptions options = {},
                                 source_location source = source_location::current()) -> ComposeResult<Element>;
 }

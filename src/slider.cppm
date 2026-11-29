@@ -32,12 +32,31 @@ struct SliderTrackIcon {
     Scalar size{24}, padding{10};
 };
 
-struct SliderSlots {
-    Option<Element> track, thumb;
+struct SliderTrackScope {
+    SliderStyle style;
+    vui::SliderOptions input;
+    // Single sliders expose the minimum and current value.
+    SliderRange values;
+    bool range{}, centered{}, enabled{true};
+};
+
+struct SliderThumbScope {
+    SliderStyle style;
+    vui::SliderOptions input;
+    Scalar value;
+    bool enabled{true};
+};
+
+using SliderTrackContent = compose::ContentFor<const SliderTrackScope &>;
+using SliderThumbContent = compose::ContentFor<const SliderThumbScope &>;
+
+struct [[pmacro::derive("rstd::Clone")]] SliderSlots {
+    Option<SliderTrackContent> track;
+    Option<SliderThumbContent> thumb;
     Option<SliderTrackIcon> active_start_icon;
 };
 
-struct SliderOptions {
+struct [[pmacro::derive("rstd::Clone")]] SliderOptions {
     vui::SliderOptions input;
     Option<SliderStyle> style;
     SliderSlots slots;
@@ -48,11 +67,12 @@ struct SliderOptions {
     bool centered{}, enabled{true};
 };
 
-struct RangeSliderSlots {
-    Option<Element> track, start_thumb, end_thumb;
+struct [[pmacro::derive("rstd::Clone")]] RangeSliderSlots {
+    Option<SliderTrackContent> track;
+    Option<SliderThumbContent> start_thumb, end_thumb;
 };
 
-struct RangeSliderOptions {
+struct [[pmacro::derive("rstd::Clone")]] RangeSliderOptions {
     vui::SliderOptions input;
     Option<SliderStyle> style;
     RangeSliderSlots slots;
@@ -65,8 +85,10 @@ using RangeValueAction = Action<void(SliderRange)>;
 
 auto slider_style(const Theme &theme, SliderVariant variant = SliderVariant::Expressive) -> SliderStyle;
 auto slider_style(const Theme &theme, SliderSize size) -> SliderStyle;
-auto slider(ref<str> label, Scalar value, ValueAction changed, SliderOptions options = {},
+[[vui::compose]]
+auto slider(String label, Scalar value, ValueAction changed, SliderOptions options = {},
             source_location source = source_location::current()) -> ComposeResult<Element>;
-auto range_slider(ref<str> label, SliderRange values, RangeValueAction changed, RangeSliderOptions options = {},
+[[vui::compose]]
+auto range_slider(String label, SliderRange values, RangeValueAction changed, RangeSliderOptions options = {},
                   source_location source = source_location::current()) -> ComposeResult<Element>;
 }

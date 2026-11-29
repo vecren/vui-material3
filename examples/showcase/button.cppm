@@ -39,7 +39,7 @@ auto variants_group(const Theme &theme, Scalar width, bool across, bool enabled,
     Vec<Element> examples;
     const auto cell_width = across ? (width - 4 * 8) / 5 : width;
     for (const auto &variant : variants) {
-        auto item = rstd_try(button(variant.label, sample_action(on_sample, variant.label), {
+        auto item = rstd_try(button(String::make(variant.label), sample_action(on_sample, variant.label), {
             .variant = variant.variant, .enabled = enabled,
         }));
         examples.push(center_in_row(rstd::move(item), Some(Scalar(cell_width))));
@@ -69,7 +69,7 @@ struct SizeSample {
 };
 
 auto size_sample(const Theme &theme, SizeSample sample, OnSample on_sample) -> ComposeResult<Element> {
-    auto item = rstd_try(button(sample.label, sample_action(on_sample, sample.label), {
+    auto item = rstd_try(button(String::make(sample.label), sample_action(on_sample, sample.label), {
         .variant = ButtonVariant::FilledTonal,
         .size = Some(sample.size),
         .shapes = Some(button_metrics(theme, sample.size).shapes),
@@ -93,23 +93,23 @@ auto sizes_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_s
 
 auto slots_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_sample) -> ComposeResult<Element> {
     auto leading = rstd_try(button(ButtonSlots{
-        .label = "Search"_str,
+        .label = "Search"_Str,
         .leading = Some(ButtonSlot{[](const ButtonContentScope &scope) {
             return symbol(symbols::search(), scope.icon_size, scope.color).unwrap();
         }}),
     }, sample_action(on_sample, "Search"_str)));
     auto trailing = rstd_try(button(ButtonSlots{
-        .label = "Continue"_str,
+        .label = "Continue"_Str,
         .trailing = Some(ButtonSlot{[](const ButtonContentScope &scope) {
             return symbol(symbols::arrow_forward(), scope.icon_size, scope.color).unwrap();
         }}),
     }, sample_action(on_sample, "Continue"_str), {.variant = ButtonVariant::Outlined}));
     auto custom = rstd_try(button(ButtonSlots{
-        .label = "Accent"_str,
+        .label = "Accent"_Str,
         .content = Some(ButtonSlot{[accent = theme.colors.tertiary](const ButtonContentScope &scope) {
             auto swatch = native(LayoutKind::Leaf).style(NodeStyleBuilder{}.width(12).height(12)
                 .radius(6).background(accent).vertical(Alignment::Center).hit_test_visible(false).build());
-            return row({rstd::move(swatch), text("Accent"_str).format(scope.text_style).color(scope.color)}).gap(scope.icon_spacing);
+            return row({rstd::move(swatch), text("Accent"_str).format(scope.text_style.view()).color(scope.color)}).gap(scope.icon_spacing);
         }}),
     }, sample_action(on_sample, "Accent"_str), {.variant = ButtonVariant::FilledTonal}));
     if (width - padding * 2 >= 370)

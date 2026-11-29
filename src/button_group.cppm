@@ -4,6 +4,7 @@ import vui.material3.tokens.button;
 
 using namespace rstd::prelude;
 using vui::compose::Action;
+using vui::compose::ContentFor;
 using vui::compose::Element;
 using vui::compose::ComposeResult;
 
@@ -21,18 +22,19 @@ struct ButtonGroupItemScope {
     bool right_to_left{};
 };
 
-using ButtonGroupItemSlot = Action<ComposeResult<Element>(const ButtonGroupItemScope &)>;
-using ButtonGroupMenuSlot = Action<ComposeResult<Element>(ClickAction dismiss)>;
-using ButtonGroupOverflowSlot = Action<ComposeResult<Element>(ClickAction open)>;
+using ButtonGroupItemSlot = ContentFor<const ButtonGroupItemScope &>;
+using ButtonGroupMenuSlot = ContentFor<ClickAction>;
+using ButtonGroupOverflowSlot = ContentFor<ClickAction>;
 
 struct ButtonGroupItem {
     compose::Key key;
+    // The group measures and lays out each item as one interactive child.
     ButtonGroupItemSlot content;
     ButtonGroupMenuSlot overflow;
     ButtonGroupItemOptions options;
 };
 
-struct ButtonGroupOptions {
+struct [[pmacro::derive("rstd::Clone")]] ButtonGroupOptions {
     bool connected{}, right_to_left{};
     Option<Scalar> gap;
     Scalar expanded_ratio{.15f};
@@ -43,6 +45,7 @@ auto button_group_item(compose::Key key, ButtonSlots slots, ClickAction clicked,
     -> ButtonGroupItem;
 auto button_group_item(compose::Key key, ButtonSlots slots, bool checked, Action<void(bool)> changed,
                        ButtonGroupItemOptions options = {}) -> ButtonGroupItem;
+[[vui::compose]]
 auto button_group(compose::Key key, Vec<ButtonGroupItem> items, ButtonGroupOptions options = {},
                   source_location source = source_location::current()) -> ComposeResult<Element>;
 }

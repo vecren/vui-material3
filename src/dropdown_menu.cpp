@@ -153,10 +153,10 @@ auto opacity(Color color, float value) -> Color {
     return color.modulate({value, value, value, value});
 }
 
-auto menu_icon(const ButtonSlot &slot, ButtonContentScope scope, Color color, Scalar size) -> Element {
+auto menu_icon(const ButtonSlot &slot, ref<str> key, ButtonContentScope scope, Color color, Scalar size) -> Element {
     scope.color = color;
     scope.icon_size = size;
-    return stack({slot(scope)}).style(NodeStyleBuilder{}.min_width(size).min_height(size)
+    return stack({slot.compose(compose::Key{key}, scope)}).style(NodeStyleBuilder{}.min_width(size).min_height(size)
         .vertical(Alignment::Center).hit_test_visible(false).build());
 }
 
@@ -223,30 +223,28 @@ auto menu_item(DropdownMenuItemSlots slots, ClickAction clicked, MenuItemPresent
         .hit_test_visible(false).build();
     const ButtonContentScope scope{appearance.enabled ? appearance.style.content : appearance.style.disabled_content,
         theme.typography.get(TypographyRole::LabelLarge).format(), appearance.leading_size, appearance.icon_spacing};
-    auto label = slots.content ? (*slots.content)(scope)
-        : text(slots.label).format(scope.text_style).color(scope.color).style(text_style);
-    if (slots.supporting_text) {
-        auto secondary = text(*slots.supporting_text).color(appearance.supporting_color)
-            .format(theme.typography.get(SegmentedMenuTokens::ItemSupportingTextFont).format()).style(text_style);
-        label = column({rstd::move(label), rstd::move(secondary)})
-            .style(NodeStyleBuilder{}.horizontal(label_align).vertical(Alignment::Center).hit_test_visible(false).build());
-    }
+    auto label = slots.content ? slots.content->compose(compose::Key{"label"_str}, scope)
+        : text(slots.label).format(scope.text_style.view()).color(scope.color).style(text_style);
+    auto labels = elements({rstd::move(label)});
+    if (slots.supporting_text)
+        labels.push(text(*slots.supporting_text).color(appearance.supporting_color)
+            .format(theme.typography.get(SegmentedMenuTokens::ItemSupportingTextFont).format()).style(text_style));
     Vec<Element> parts;
-    parts.push(rstd::move(label).key(compose::Key{"label"_str}));
+    parts.push(column(rstd::move(labels)).style(text_style).key(compose::Key{"label"_str}));
     const auto selected = appearance.checked.unwrap_or(appearance.selected.unwrap_or(false));
     const auto &leading = selected && slots.selected_leading ? slots.selected_leading : slots.leading;
     if (leading)
-        parts.push(menu_icon(*leading, scope, appearance.leading_color, appearance.leading_size)
+        parts.push(menu_icon(*leading, "leading"_str, scope, appearance.leading_color, appearance.leading_size)
             .key(compose::Key{"leading"_str}));
     else if (slots.selected_leading)
         parts.push(native(LayoutKind::Leaf).style(NodeStyleBuilder{}.width(appearance.leading_size)
             .hit_test_visible(false).build()).key(compose::Key{"leading"_str}));
     Vec<Element> trailing;
     if (slots.trailing_text)
-        trailing.push(text(*slots.trailing_text).format(scope.text_style).color(appearance.trailing_text_color)
+        trailing.push(text(*slots.trailing_text).format(scope.text_style.view()).color(appearance.trailing_text_color)
             .style(text_style));
     if (slots.trailing)
-        trailing.push(menu_icon(*slots.trailing, scope, appearance.trailing_color, appearance.trailing_size));
+        trailing.push(menu_icon(*slots.trailing, "trailing"_str, scope, appearance.trailing_color, appearance.trailing_size));
     const auto has_trailing = !trailing.is_empty();
     if (has_trailing)
         parts.push(row(rstd::move(trailing)).gap(appearance.icon_spacing)
@@ -451,11 +449,11 @@ auto menu_popup_options(NodeRef anchor, Point offset, bool right_to_left, bool a
     return Ok(rstd::move(popup_options));
 }
 
-auto expressive_dropdown_menu_content(Vec<Element> groups, Option<Scalar> max_height, source_location source)
+auto expressive_dropdown_menu_content(Element groups, Option<Scalar> max_height, source_location source)
     -> ComposeResult<Element> {
     if (max_height && (!finite(*max_height) || *max_height <= 0))
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    auto entries = column(rstd::move(groups), source)
+    auto entries = column({rstd::move(groups)}, source)
         .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false)
             .gap(SegmentedMenuTokens::SegmentedGap).build());
     return Ok(scroll_view(rstd::move(entries),
@@ -475,10 +473,18 @@ auto legacy_dropdown_menu(NodeRef anchor, Vec<Element> items, Action<void(PopupC
 
 auto dropdown_menu(bool expanded, NodeRef anchor, Vec<Element> groups, Action<void(PopupCloseReason)> on_dismiss_request,
                    DropdownMenuOptions options, source_location source) -> ComposeResult<Element> {
+    auto content = fragment(rstd::move(groups), source);
+    return dropdown_menu(expanded, rstd::move(anchor), Content{[content = rstd::move(content)] { return content; }},
+        rstd::move(on_dismiss_request), rstd::move(options), source);
+}
+
+auto dropdown_menu(bool expanded, NodeRef anchor, Content groups, Action<void(PopupCloseReason)> on_dismiss_request,
+                   DropdownMenuOptions options, source_location source) -> ComposeResult<Element> {
     auto placement = rstd_try(menu_popup_options(rstd::move(anchor), options.offset, options.right_to_left,
         options.align_end, options.escape, options.outside_press));
-    auto menu = rstd_try(expressive_dropdown_menu_content(rstd::move(groups), options.max_height, source));
-    return Ok(animate_dropdown_menu(expanded, rstd::move(menu), rstd::move(placement), rstd::move(on_dismiss_request), source));
+    auto menu = rstd_try(expressive_dropdown_menu_content(groups.compose(compose::Key{"groups"_str}),
+        options.max_height, source));
+    return animate_dropdown_menu(expanded, rstd::move(menu), rstd::move(placement), rstd::move(on_dismiss_request));
 }
 
 auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options, source_location source)
@@ -506,7 +512,7 @@ auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options, s
                 theme.motion.fast_spatial}}));
 }
 
-auto dropdown_menu_group_label(ref<str> label, MenuColorStyle colors, bool right_to_left, source_location source)
+auto dropdown_menu_group_label(String label, MenuColorStyle colors, bool right_to_left, source_location source)
     -> ComposeResult<Element> {
     const auto theme = rstd_try(current_theme());
     auto caption = text(label, source).format(theme.typography.get(TypographyRole::LabelLarge).format())
@@ -542,7 +548,7 @@ auto legacy_dropdown_menu_item(ButtonSlots slots, ClickAction clicked, LegacyDro
         : opacity(theme.colors.get(ItemDisabledLeadingIconColor), ItemDisabledLeadingIconOpacity);
     const auto trailing = options.enabled ? theme.colors.get(ItemTrailingIconColor)
         : opacity(theme.colors.get(ItemDisabledTrailingIconColor), ItemDisabledTrailingIconOpacity);
-    return Ok(menu_item({slots.label, rstd::move(slots.leading), rstd::move(slots.trailing), rstd::move(slots.content)},
+    return Ok(menu_item({rstd::move(slots.label), rstd::move(slots.leading), rstd::move(slots.trailing), rstd::move(slots.content)},
         rstd::move(clicked),
         {style, ButtonShape::rounded(0), leading, trailing, {}, {}, ItemLeadingIconSize, ItemTrailingIconSize, item_padding,
             options.enabled, options.right_to_left, options.checked, {}}, theme, source));

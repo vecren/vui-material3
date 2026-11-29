@@ -61,10 +61,10 @@ struct SelectionDemo {
                 invalidate();
             }};
         };
-        auto device = rstd_try(checkbox("Remember device"_str, remember_device, update(remember_device)));
-        auto disabled = rstd_try(checkbox("Unavailable option"_str, true, Action<void(bool)>{[](bool) {}},
+        auto device = rstd_try(checkbox("Remember device"_Str, remember_device, update(remember_device)));
+        auto disabled = rstd_try(checkbox("Unavailable option"_Str, true, Action<void(bool)>{[](bool) {}},
             {.enabled = false}));
-        auto error = rstd_try(checkbox("Required option"_str, error_option, update(error_option), {.error = true}));
+        auto error = rstd_try(checkbox("Required option"_Str, error_option, update(error_option), {.error = true}));
 
         const auto state = file_choices == 0 ? CheckboxState::Unchecked
             : file_choices == 7 ? CheckboxState::Checked : CheckboxState::Indeterminate;
@@ -72,7 +72,7 @@ struct SelectionDemo {
             file_choices = file_choices == 7 ? 0 : 7;
             invalidate();
         }};
-        auto all = rstd_try(tri_state_checkbox("Select all"_str, state, rstd::move(toggle_all)));
+        auto all = rstd_try(tri_state_checkbox("Select all"_Str, state, rstd::move(toggle_all)));
         auto files = elements({selection_row("Select all"_str, rstd::move(all), theme, row_width)});
         constexpr ref<str> file_names[]{"Photos"_str, "Documents"_str, "Videos"_str};
         for (unsigned index{}; index < 3; ++index) {
@@ -82,7 +82,7 @@ struct SelectionDemo {
                 file_choices = checked ? file_choices | bit : file_choices & ~bit;
                 invalidate();
             }};
-            auto control = rstd_try(checkbox(name, bool(file_choices & bit), rstd::move(change)));
+            auto control = rstd_try(checkbox(String::make(name), bool(file_choices & bit), rstd::move(change)));
             files.push(selection_row(name, rstd::move(control), theme, row_width).key(compose::Key{name}));
         }
 
@@ -119,7 +119,7 @@ struct SelectionDemo {
             options.push(selection_action_row(name, rstd::move(mark), SemanticsRole::RadioButton, selected,
                 rstd::move(clicked), theme, row_width).key(compose::Key{name}));
         }
-        auto disabled = rstd_try(radio_button(names[3], false, ClickAction{[] {}}, {.enabled = false}));
+        auto disabled = rstd_try(radio_button(String::make(names[3]), false, ClickAction{[] {}}, {.enabled = false}));
         options.push(selection_row(names[3], rstd::move(disabled), theme, row_width, false).key(compose::Key{names[3]}));
         return Ok(column({
             label("Preview quality"_str, theme, TypographyRole::TitleMedium),

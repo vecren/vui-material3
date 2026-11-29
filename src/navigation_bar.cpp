@@ -242,7 +242,7 @@ auto navigation_bar(Vec<Element> items, NavigationBarOptions options, source_loc
     return make_navigation_bar(rstd::move(items), options, false, source);
 }
 
-auto navigation_bar_item(ref<str> label, ButtonSlot icon, bool selected, ClickAction activated,
+auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
                          NavigationBarItemOptions options, source_location source) -> ComposeResult<Element> {
     const auto theme = rstd_try(current_theme());
     const auto &colors = theme.colors;
@@ -256,15 +256,17 @@ auto navigation_bar_item(ref<str> label, ButtonSlot icon, bool selected, ClickAc
         .hit_test_visible(false).build();
     const ButtonContentScope icon_scope{options.enabled ? icon_color : disabled(colors.get(ItemInactiveIconColor)),
                                        format, ItemIconSize, label_gap};
-    auto glyph = stack({icon(icon_scope)}).style(NodeStyleBuilder{}.width(ItemIconSize).height(ItemIconSize)
-        .horizontal(Alignment::Center).vertical(Alignment::Center).hit_test_visible(false).build());
+    auto glyph = stack({icon.compose(compose::Key{"icon"_str}, icon_scope)})
+        .style(NodeStyleBuilder{}.width(ItemIconSize).height(ItemIconSize)
+            .horizontal(Alignment::Center).vertical(Alignment::Center).hit_test_visible(false).build());
     Vec<Element> content;
     content.push(stack({rstd::move(glyph)})
         .style(NodeStyleBuilder{}.width(ActiveIndicatorWidth).height(ActiveIndicatorHeight)
             .horizontal(Alignment::Center).hit_test_visible(false).build()));
     if (!label.is_empty() && (options.always_show_label || selected)) {
         const auto color = options.enabled ? label_color : disabled(colors.get(ItemInactiveLabelTextColor));
-        auto caption = options.label_content ? (*options.label_content)({color, format, ItemIconSize, label_gap})
+        const ButtonContentScope label_scope{color, format, ItemIconSize, label_gap};
+        auto caption = options.label_content ? options.label_content->compose(compose::Key{"label"_str}, label_scope)
                                              : text(label).format(format).color(color);
         content.push(stack({rstd::move(caption)}).style(centered));
     }
@@ -293,7 +295,7 @@ auto short_navigation_bar(Vec<Element> items, NavigationBarOptions options, sour
     return make_navigation_bar(rstd::move(items), options, true, source);
 }
 
-auto short_navigation_bar_item(ref<str> label, ButtonSlot icon, bool selected, ClickAction activated,
+auto short_navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
                                ShortNavigationBarItemOptions options, source_location source) -> ComposeResult<Element> {
     if (unsigned(options.icon_position) > unsigned(NavigationItemIconPosition::Start))
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
@@ -313,7 +315,7 @@ auto short_navigation_bar_item(ref<str> label, ButtonSlot icon, bool selected, C
     const auto gap = horizontal ? ItemActiveIndicatorIconLabelSpace : label_gap;
     const auto centered = NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center)
         .hit_test_visible(false).build();
-    auto glyph = stack({icon({icon_color, format, ItemIconSize, gap})})
+    auto glyph = stack({icon.compose(compose::Key{"icon"_str}, {icon_color, format, ItemIconSize, gap})})
         .style(NodeStyleBuilder(centered).width(ItemIconSize).height(ItemIconSize).build());
     const auto indicator_height = start_icon ? HorizontalItem::ActiveIndicatorHeight : ActiveIndicatorHeight;
     if (!horizontal)
@@ -322,7 +324,8 @@ auto short_navigation_bar_item(ref<str> label, ButtonSlot icon, bool selected, C
     Vec<Element> parts;
     parts.push(rstd::move(glyph));
     if (has_label) {
-        auto caption = options.label_content ? (*options.label_content)({label_color, format, ItemIconSize, gap})
+        const ButtonContentScope label_scope{label_color, format, ItemIconSize, gap};
+        auto caption = options.label_content ? options.label_content->compose(compose::Key{"label"_str}, label_scope)
                                              : text(label).format(format).color(label_color);
         parts.push(element(ShortNavigationContentLayout{}, elements({rstd::move(caption)})).style(centered));
     }

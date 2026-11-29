@@ -94,12 +94,12 @@ auto decorative(Element element) -> Element {
     return with_semantics(rstd::move(element), {.exclude_subtree = true});
 }
 
-auto chip_icon(const ChipSlot &slot, const ChipContentScope &scope, bool avatar = false) -> Element {
+auto chip_icon(const ChipSlot &slot, compose::Key role, const ChipContentScope &scope, bool avatar = false) -> Element {
     auto size = scope.icon_size;
     auto style = NodeStyleBuilder{}.width(size).height(size).hit_test_visible(false);
     if (avatar) style.clip(Clip{true, Shape::circle({size / 2, size / 2}, size / 2)})
         .opacity(scope.enabled ? 1 : input::DisabledAvatarOpacity);
-    return decorative(stack({slot(scope)}).style(style.build()));
+    return decorative(stack({slot.compose(rstd::move(role), scope)}).style(style.build()));
 }
 
 struct CloseMark {
@@ -199,10 +199,14 @@ auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction 
     const ChipContentScope trailing_scope{active.trailing, format, ChipsTokens::TrailingIconSize, selected, options.enabled};
     const auto leading_size = avatar ? ChipsTokens::AvatarSize : ChipsTokens::LeadingIconSize;
     auto start = leading ? chip_icon(avatar ? *slots.avatar : *slots.leading,
+        compose::Key{avatar ? "avatar"_str : "icon"_str},
         {active.leading, format, leading_size, selected, options.enabled}, avatar) : empty_slot();
-    auto label = slots.content ? (*slots.content)(label_scope) : text(slots.label).format(format).color(active.label)
-        .style(NodeStyleBuilder{}.hit_test_visible(false).build());
-    auto end = slots.trailing ? chip_icon(*slots.trailing, trailing_scope) : dismiss ? close_mark(active.trailing) : empty_slot();
+    auto label = slots.content
+        ? stack({slots.content->compose(compose::Key{"content"_str}, label_scope)})
+            .style(NodeStyleBuilder{}.hit_self(false).build())
+        : text(slots.label).format(format).color(active.label).style(NodeStyleBuilder{}.hit_test_visible(false).build());
+    auto end = slots.trailing ? chip_icon(*slots.trailing, compose::Key{"icon"_str}, trailing_scope)
+        : dismiss ? close_mark(active.trailing) : empty_slot();
     if (dismiss) end = dismiss_button(rstd::move(end), rstd::move(dismiss).unwrap(), theme, active.trailing, options.enabled, source);
     auto content = element(ChipRow{leading_gap, trailing_gap, options.right_to_left},
         elements({rstd::move(start).key(compose::Key{"leading"_str}), rstd::move(label).key(compose::Key{"label"_str}),

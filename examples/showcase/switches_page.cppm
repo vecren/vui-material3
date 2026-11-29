@@ -19,6 +19,15 @@ auto switch_row(ref<str> name, Element control, const Theme &theme, Scalar width
             .vertical(Alignment::Center).hit_self(false).build())})
         .style(NodeStyleBuilder{}.width(width).min_height(48).hit_self(false).build());
 }
+
+auto switch_sample(ref<str> name, bool &state, ClickAction invalidate, const Theme &theme, Scalar width,
+                   SwitchOptions options = {}) -> ComposeResult<Element> {
+    auto control = rstd_try(switch_control(String::make(name), state, Action<void(bool)>{[&state, invalidate](bool value) {
+        state = value;
+        invalidate();
+    }}, rstd::move(options)));
+    return Ok(switch_row(name, rstd::move(control), theme, width).key(compose::Key{name}));
+}
 } // namespace
 }
 
@@ -29,32 +38,25 @@ struct SwitchDemo {
     auto screen(const Theme &theme, Scalar width, ClickAction invalidate) -> ComposeResult<Element> {
         constexpr Scalar padding = 12;
         const auto row_width = width - 2 * padding;
-        auto update = [invalidate](bool &state) {
-            return Action<void(bool)>{[&state, invalidate](bool value) {
-                state = value;
-                invalidate();
-            }};
-        };
-        auto sample = [&](ref<str> name, bool &state, SwitchOptions options = {}) -> ComposeResult<Element> {
-            auto control = rstd_try(switch_control(name, state, update(state), rstd::move(options)));
-            return Ok(switch_row(name, rstd::move(control), theme, row_width).key(compose::Key{name}));
-        };
-        auto check = SwitchThumbContent{[](const SwitchThumbScope &scope) -> Option<Element> {
-            return scope.checked ? Some(symbol(symbols::check(), scope.size, scope.color).unwrap()) : None<Element>();
+        auto check = SwitchThumbContent{[](const SwitchThumbScope &scope) -> ComposeResult<Element> {
+            return Ok(rstd_try(symbol(symbols::check(), scope.size, scope.color),
+                Err(ComposeError(ComposeStage::Evaluation, Some(_e)))));
         }};
-        auto wifi_row = rstd_try(sample("Wi-Fi"_str, wifi));
-        auto bluetooth_row = rstd_try(sample("Bluetooth"_str, bluetooth));
-        auto notification_row = rstd_try(sample("Notifications"_str, notifications,
-            {.thumb_content = Some(SwitchThumbContent(check))}));
-        auto disabled_on = rstd_try(switch_control("Disabled on"_str, true, Action<void(bool)>{[](bool) {}},
+        auto wifi_row = rstd_try(switch_sample("Wi-Fi"_str, wifi, invalidate, theme, row_width));
+        auto bluetooth_row = rstd_try(switch_sample("Bluetooth"_str, bluetooth, invalidate, theme, row_width));
+        auto notification_row = rstd_try(switch_sample("Notifications"_str, notifications, invalidate, theme, row_width,
+            {.thumb_content = notifications ? Some(SwitchThumbContent(check)) : None<SwitchThumbContent>()}));
+        auto disabled_on = rstd_try(switch_control("Disabled on"_Str, true, Action<void(bool)>{[](bool) {}},
             {.enabled = false, .thumb_content = Some(rstd::move(check))}));
-        auto disabled_off = rstd_try(switch_control("Disabled off"_str, false, Action<void(bool)>{[](bool) {}},
+        auto disabled_off = rstd_try(switch_control("Disabled off"_Str, false, Action<void(bool)>{[](bool) {}},
             {.enabled = false}));
         auto colors = switch_colors(theme);
         colors.checked.track = theme.colors.tertiary;
         colors.checked.thumb = theme.colors.on_tertiary;
-        auto custom = rstd_try(sample("Data saver"_str, data_saver, {.colors = Some(colors)}));
-        auto rtl = rstd_try(sample("Right-to-left"_str, mirrored, {.right_to_left = true}));
+        auto custom = rstd_try(switch_sample("Data saver"_str, data_saver, invalidate, theme, row_width,
+            {.colors = Some(colors)}));
+        auto rtl = rstd_try(switch_sample("Right-to-left"_str, mirrored, invalidate, theme, row_width,
+            {.right_to_left = true}));
 
         return Ok(column({
             label("Standard"_str, theme, TypographyRole::TitleMedium),

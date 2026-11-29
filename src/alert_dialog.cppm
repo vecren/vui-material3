@@ -8,7 +8,7 @@ using vui::compose::Element;
 using vui::compose::NodeRef;
 
 export namespace vui::material3 {
-struct DialogOptions {
+struct [[pmacro::derive("rstd::Clone")]] DialogOptions {
     EscapePolicy escape{EscapePolicy::RequestClose};
     OutsidePressPolicy outside_press{OutsidePressPolicy::RequestClose};
     Option<NodeRef> initial_focus;
@@ -22,20 +22,22 @@ struct DialogOptions {
 
 struct DialogContentStyle {
     Color color;
-    TextFormat text;
+    TextFormatValue text;
     Scalar icon_size;
 };
-using DialogSlot = Action<Element(const DialogContentStyle &)>;
+using DialogSlot = compose::ContentFor<const DialogContentStyle &>;
 
-struct AlertDialogSlots {
+struct [[pmacro::derive("rstd::Clone")]] AlertDialogSlots {
     Element confirm;
     Option<Element> dismiss;
     Option<DialogSlot> icon, title, text;
 };
 
+[[vui::compose]]
 auto basic_alert_dialog(Element content, Action<void(PopupCloseReason)> on_dismiss_request,
                         const DialogOptions &options = {}, source_location source = source_location::current())
     -> ComposeResult<Element>;
+[[vui::compose]]
 auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dismiss_request,
                   const DialogOptions &options = {}, source_location source = source_location::current())
     -> ComposeResult<Element>;

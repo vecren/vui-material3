@@ -73,15 +73,15 @@ auto chrome_button_style(const Theme &theme) -> vui::material3::ButtonStyle {
     return style;
 }
 
-auto window_button(const Theme &theme, ref<str> name, slice<IconPathSegment> icon, ClickAction click,
+auto window_button(const Theme &theme, ref<str> name, VectorIcon icon, ClickAction click,
                    bool enabled = true) -> ComposeResult<Element> {
     auto style = chrome_button_style(theme);
     style.content = theme.colors.on_surface_variant;
     return button(
         ButtonSlots{
-            .label = name,
+            .label = String::make(name),
             .content = Some(ButtonSlot{[icon](const ButtonContentScope &scope) {
-                return symbol(VectorIcon{icon}, 16, scope.color).unwrap();
+                return symbol(icon, 16, scope.color).unwrap();
             }}),
         },
         rstd::move(click),
@@ -97,11 +97,11 @@ auto navigation_icon(const Theme &theme, ref<str> name, VectorIcon glyph, ClickA
         return symbol(glyph, compact ? 18 : scope.icon_size, scope.color).unwrap();
     }};
     if (!compact)
-        return icon_button(name, rstd::move(content), rstd::move(click));
+        return icon_button(String::make(name), rstd::move(content), rstd::move(click));
     auto style = chrome_button_style(theme);
     style.content = theme.colors.on_surface_variant;
     style.content_padding = {4, 0, 4, 0};
-    return icon_button(name, rstd::move(content), rstd::move(click),
+    return icon_button(String::make(name), rstd::move(content), rstd::move(click),
                        {.size = ButtonSize::ExtraSmall, .style = Some(style)});
 }
 
@@ -190,16 +190,16 @@ class WindowBar {
             merged_ = bool(app_bar);
         }
         auto minimize =
-            rstd_try(window_button(theme, "Minimize window"_str, slice<IconPathSegment>::from_array(minimize_icon),
+            rstd_try(window_button(theme, "Minimize window"_str, {slice<IconPathSegment>::from_array(minimize_icon)},
                                    ClickAction{[this] { (void)app_.window().minimize(); }}));
         const bool maximized = maximized_.unwrap_or(false);
         auto maximize = rstd_try(window_button(
             theme, maximized ? "Restore window"_str : "Maximize window"_str,
-            maximized ? slice<IconPathSegment>::from_array(restore_icon)
-                      : slice<IconPathSegment>::from_array(maximize_icon),
+            {maximized ? slice<IconPathSegment>::from_array(restore_icon)
+                       : slice<IconPathSegment>::from_array(maximize_icon)},
             ClickAction{[this] { (void)app_.window().set_maximized(!app_.window().maximized().unwrap_or(false)); }},
             maximized_.is_some()));
-        auto close = rstd_try(window_button(theme, "Close window"_str, slice<IconPathSegment>::from_array(close_icon),
+        auto close = rstd_try(window_button(theme, "Close window"_str, {slice<IconPathSegment>::from_array(close_icon)},
                                             ClickAction{[this] { app_.request_close(); }}));
         auto actions = row({rstd::move(minimize), rstd::move(maximize).reference(maximize_), rstd::move(close)}).gap(3);
         if (app_bar) {
@@ -208,7 +208,8 @@ class WindowBar {
                 auto leading = rstd::move(slots.navigation).unwrap();
                 slots.navigation = Some(ButtonSlot{[control = rstd::move(leading), region = leading_, navigation_width]
                     (const ButtonContentScope &scope) {
-                        auto button = control(scope).reference(region);
+                        auto button = stack({control.compose(compose::Key{"caption-leading"_str}, scope)})
+                            .style(NodeStyleBuilder{}.hit_self(false).build()).reference(region);
                         return navigation_width > 0 ? center_navigation_control(rstd::move(button), navigation_width)
                                                     : rstd::move(button);
                     }});
@@ -217,7 +218,8 @@ class WindowBar {
             slots.actions = Some(ButtonSlot{[client_actions = rstd::move(client_actions), actions = rstd::move(actions),
                 region = buttons_](const ButtonContentScope &scope) {
                     Vec<Element> controls;
-                    if (client_actions) controls.push((*client_actions)(scope));
+                    if (client_actions)
+                        controls.push(client_actions->compose(compose::Key{"caption-actions"_str}, scope));
                     controls.push(Element(actions));
                     return row(rstd::move(controls)).gap(3).reference(region);
                 }});

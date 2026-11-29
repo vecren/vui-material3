@@ -67,16 +67,17 @@ auto chip_panel(Vec<Element> items, const Theme &theme, Scalar width) -> Element
 }
 
 auto icon(VectorIcon value) -> ChipSlot {
-    return ChipSlot{[value](const ChipContentScope &scope) {
-        return symbol(value, scope.icon_size, scope.color).unwrap();
+    return ChipSlot{[value](const ChipContentScope &scope) -> ComposeResult<Element> {
+        return Ok(rstd_try(symbol(value, scope.icon_size, scope.color),
+            Err(ComposeError(ComposeStage::Evaluation, Some(_e)))));
     }};
 }
 
 auto initials(ref<str> value, Color background, Color foreground) -> ChipSlot {
-    return ChipSlot{[value, background, foreground](const ChipContentScope &scope) {
-        auto format = scope.text_style;
+    return ChipSlot{[value = String::make(value), background, foreground](const ChipContentScope &scope) {
+        auto format = scope.text_style.view();
         format.size = 11;
-        auto caption = text(value).format(format).color(foreground)
+        auto caption = text(value.as_str()).format(format).color(foreground)
             .style(NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center).build());
         return stack({rstd::move(caption)}).style(NodeStyleBuilder{}.width(scope.icon_size).height(scope.icon_size)
             .background(background).build());
@@ -113,17 +114,17 @@ struct ChipsDemo {
         auto toggle = [invalidate](bool &selected) {
             return ClickAction{[&selected, invalidate] { selected = !selected; invalidate(); }};
         };
-        auto calendar = rstd_try(assist_chip({.label = "Open calendar"_str, .leading = Some(icon(symbols::arrow_forward()))},
+        auto calendar = rstd_try(assist_chip({.label = "Open calendar"_Str, .leading = Some(icon(symbols::arrow_forward()))},
             ClickAction{[this, invalidate] { ++calendar_opens; last_action = "Calendar opened"_str; invalidate(); }}));
-        auto reminder = rstd_try(elevated_assist_chip({.label = "Set reminder"_str, .leading = Some(icon(symbols::add()))},
+        auto reminder = rstd_try(elevated_assist_chip({.label = "Set reminder"_Str, .leading = Some(icon(symbols::add()))},
             record("Reminder set"_str)));
-        auto sync = rstd_try(assist_chip({.label = "Sync"_str}, record("Synced"_str), {.enabled = false}));
-        auto indoors = rstd_try(filter_chip({.label = "Indoor"_str,
+        auto sync = rstd_try(assist_chip({.label = "Sync"_Str}, record("Synced"_str), {.enabled = false}));
+        auto indoors = rstd_try(filter_chip({.label = "Indoor"_Str,
             .leading = indoor ? Some(icon(symbols::check())) : None<ChipSlot>()}, indoor, toggle(indoor)));
-        auto outdoors = rstd_try(filter_chip({.label = "Outdoor"_str,
+        auto outdoors = rstd_try(filter_chip({.label = "Outdoor"_Str,
             .leading = outdoor ? Some(icon(symbols::check())) : None<ChipSlot>()}, outdoor, toggle(outdoor),
             {.shapes = Some(chip_shapes(theme))}));
-        auto availability = rstd_try(elevated_filter_chip({.label = "Available"_str,
+        auto availability = rstd_try(elevated_filter_chip({.label = "Available"_Str,
             .leading = available ? Some(icon(symbols::check())) : None<ChipSlot>()}, available, toggle(available),
             {.shapes = Some(chip_shapes(theme))}));
         Vec<Element> recipients;
@@ -133,20 +134,20 @@ struct ChipsDemo {
             const auto entry = contacts[i];
             const auto &colors = theme.colors;
             auto avatar = initials(entry.abbreviation, colors.tertiary_container, colors.on_tertiary_container);
-            auto remove = ChipDismiss{entry.remove, ClickAction{[this, mask, invalidate] {
+            auto remove = ChipDismiss{String::make(entry.remove), ClickAction{[this, mask, invalidate] {
                 visible_contacts &= ~mask;
                 selected_contacts &= ~mask;
                 invalidate();
             }}};
-            auto contact = rstd_try(input_chip({.label = entry.name, .avatar = Some(rstd::move(avatar))},
+            auto contact = rstd_try(input_chip({.label = String::make(entry.name), .avatar = Some(rstd::move(avatar))},
                 bool(selected_contacts & mask), ClickAction{[this, mask, invalidate] {
                     selected_contacts ^= mask;
                     invalidate();
                 }}, {.shapes = Some(chip_shapes(theme))}, Some(rstd::move(remove))));
             recipients.push(rstd::move(contact).key(compose::Key{entry.name}));
         }
-        auto nearby = rstd_try(suggestion_chip({.label = "Near me"_str}, record("Near me"_str)));
-        auto week = rstd_try(elevated_suggestion_chip({.label = "This week"_str}, record("This week"_str)));
+        auto nearby = rstd_try(suggestion_chip({.label = "Near me"_Str}, record("Near me"_str)));
+        auto week = rstd_try(elevated_suggestion_chip({.label = "This week"_Str}, record("This week"_str)));
         auto sections = elements({
             label("Assist"_str, theme, TypographyRole::TitleMedium),
             chip_panel(elements({rstd::move(calendar), rstd::move(reminder), rstd::move(sync)}), theme, width),

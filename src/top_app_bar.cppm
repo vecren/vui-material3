@@ -9,8 +9,8 @@ export namespace vui::material3 {
 enum class TopAppBarVariant { Small, Medium, Large, MediumFlexible, LargeFlexible, Search };
 enum class TopAppBarAlignment { Start, Center };
 
-struct TopAppBarSlots {
-    ref<str> title{}, subtitle{};
+struct [[pmacro::derive("rstd::Clone")]] TopAppBarSlots {
+    String title{}, subtitle{};
     Option<ButtonSlot> navigation, actions;
     // Custom titles and subtitles can be composed in both rows of a collapsible bar.
     Option<ButtonSlot> title_content, subtitle_content;
@@ -35,6 +35,7 @@ auto top_app_bar_collapsed_height(TopAppBarOptions options = {}) -> Scalar;
 auto top_app_bar_expanded_height(TopAppBarOptions options = {}, bool has_subtitle = false) -> Scalar;
 auto top_app_bar_container_color(const ColorScheme &scheme, Scalar scroll_fraction, Option<Color> flat = {},
                                  Option<Color> scrolled = {}) -> Color;
+[[vui::compose]]
 auto top_app_bar(TopAppBarSlots slots, TopAppBarOptions options = {},
                  source_location source = source_location::current()) -> ComposeResult<Element>;
 }

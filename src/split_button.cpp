@@ -172,7 +172,7 @@ auto split_button(SplitButtonSlots slots, ClickAction on_click, bool expanded, A
     auto label_format = metrics.typography.format();
     if (options.right_to_left) label_format.direction = TextDirection::RightToLeft;
     const SplitButtonTrailingScope scope{{color, label_format, split.trailing_icon, metrics.icon_spacing}, expanded};
-    auto icon = slots.trailing ? (*slots.trailing)(scope)
+    auto icon = slots.trailing ? slots.trailing->compose(compose::Key{"icon"_str}, scope)
                               : symbol(VectorIcon{expanded ? slice<IconPathSegment>::from_array(expanded_icon)
                                                             : slice<IconPathSegment>::from_array(collapsed_icon)},
                                        scope.content.icon_size, color).unwrap();

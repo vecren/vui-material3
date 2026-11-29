@@ -39,6 +39,7 @@ class TopAppBarScrollState {
     void reset();
 };
 
+[[vui::compose]]
 auto with_top_app_bar_scroll(Element content, NodeRef scroll_view, TopAppBarScrollState state, ClickAction changed,
                              TopAppBarScrollOptions options = {}, source_location source = source_location::current())
     -> ComposeResult<Element>;

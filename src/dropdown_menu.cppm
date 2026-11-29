@@ -32,10 +32,10 @@ struct DropdownMenuGroupOptions {
     MenuColorStyle colors{MenuColorStyle::Standard};
 };
 
-struct DropdownMenuItemSlots {
-    ref<str> label;
+struct [[pmacro::derive("rstd::Clone")]] DropdownMenuItemSlots {
+    String label;
     Option<ButtonSlot> leading, trailing, content;
-    Option<ref<str>> supporting_text, trailing_text;
+    Option<String> supporting_text, trailing_text;
     Option<ButtonSlot> selected_leading;
 };
 
@@ -65,22 +65,34 @@ struct LegacyDropdownMenuItemOptions {
 };
 
 // Keep the element in its popup host while expanded is false so the exit animation can finish.
+[[vui::compose]]
 auto dropdown_menu(bool expanded, NodeRef anchor, Vec<Element> groups, Action<void(PopupCloseReason)> on_dismiss_request,
                    DropdownMenuOptions options = {}, source_location source = source_location::current())
     -> ComposeResult<Element>;
+// Groups may be emitted as a fragment and are composed while the menu is present.
+[[vui::compose]]
+auto dropdown_menu(bool expanded, NodeRef anchor, compose::Content groups, Action<void(PopupCloseReason)> on_dismiss_request,
+                   DropdownMenuOptions options = {}, source_location source = source_location::current())
+    -> ComposeResult<Element>;
+[[vui::compose]]
 auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options = {},
                          source_location source = source_location::current())
     -> ComposeResult<Element>;
+[[vui::compose]]
 auto dropdown_menu_item(DropdownMenuItemSlots slots, ClickAction clicked, DropdownMenuItemOptions options = {},
                         source_location source = source_location::current()) -> ComposeResult<Element>;
-auto dropdown_menu_group_label(ref<str> label, MenuColorStyle colors = MenuColorStyle::Standard,
+[[vui::compose]]
+auto dropdown_menu_group_label(String label, MenuColorStyle colors = MenuColorStyle::Standard,
                                bool right_to_left = false, source_location source = source_location::current())
     -> ComposeResult<Element>;
+[[vui::compose]]
 auto dropdown_menu_divider(source_location source = source_location::current()) -> ComposeResult<Element>;
 
+[[vui::compose]]
 auto legacy_dropdown_menu(NodeRef anchor, Vec<Element> items, Action<void(PopupCloseReason)> on_dismiss_request,
                           LegacyDropdownMenuOptions options = {}, source_location source = source_location::current())
     -> ComposeResult<Element>;
+[[vui::compose]]
 auto legacy_dropdown_menu_item(ButtonSlots slots, ClickAction clicked, LegacyDropdownMenuItemOptions options = {},
                                source_location source = source_location::current()) -> ComposeResult<Element>;
 }

@@ -12,7 +12,7 @@ enum class FloatingActionButtonColor {
     PrimaryContainer, Primary, SecondaryContainer, Secondary, TertiaryContainer, Tertiary
 };
 
-struct FloatingActionButtonOptions {
+struct [[pmacro::derive("rstd::Clone")]] FloatingActionButtonOptions {
     FloatingActionButtonSize size{FloatingActionButtonSize::Regular};
     FloatingActionButtonColor color{FloatingActionButtonColor::PrimaryContainer};
     bool enabled{true}, right_to_left{};
@@ -23,9 +23,11 @@ struct FloatingActionButtonOptions {
     ButtonIndication indication;
 };
 
-auto floating_action_button(ref<str> label, ButtonSlot content, ClickAction clicked,
+[[vui::compose]]
+auto floating_action_button(String label, ButtonSlot content, ClickAction clicked,
                             FloatingActionButtonOptions options = {},
                             source_location source = source_location::current()) -> ComposeResult<Element>;
+[[vui::compose]]
 auto extended_floating_action_button(ButtonSlots slots, ClickAction clicked, bool expanded = true,
                                      FloatingActionButtonOptions options = {},
                                      source_location source = source_location::current()) -> ComposeResult<Element>;
@@ -35,21 +37,22 @@ struct ToggleFloatingActionButtonScope {
     Scalar checked_progress;
 };
 
-using ToggleFloatingActionButtonSlot = Action<Element(const ToggleFloatingActionButtonScope &)>;
+using ToggleFloatingActionButtonSlot = compose::ContentFor<const ToggleFloatingActionButtonScope &>;
 
-struct ToggleFloatingActionButtonOptions {
+struct [[pmacro::derive("rstd::Clone")]] ToggleFloatingActionButtonOptions {
     FloatingActionButtonOptions button;
     Option<Color> checked_container_color, checked_content_color;
     Option<Scalar> checked_size, checked_corner_radius, checked_icon_size;
     Alignment horizontal{Alignment::End}, vertical{Alignment::Start};
 };
 
-auto toggle_floating_action_button(ref<str> label, bool checked, Action<void(bool)> changed,
+[[vui::compose]]
+auto toggle_floating_action_button(String label, bool checked, Action<void(bool)> changed,
                                    ToggleFloatingActionButtonSlot content,
                                    ToggleFloatingActionButtonOptions options = {},
                                    source_location source = source_location::current()) -> ComposeResult<Element>;
 
-struct FloatingActionButtonMenuItemOptions {
+struct [[pmacro::derive("rstd::Clone")]] FloatingActionButtonMenuItemOptions {
     FloatingActionButtonColor color{FloatingActionButtonColor::PrimaryContainer};
     bool enabled{true}, right_to_left{};
     Option<Color> container_color, content_color;
@@ -58,6 +61,7 @@ struct FloatingActionButtonMenuItemOptions {
     ButtonIndication indication;
 };
 
+[[vui::compose]]
 auto floating_action_button_menu_item(ButtonSlots slots, ClickAction clicked,
                                       FloatingActionButtonMenuItemOptions options = {},
                                       source_location source = source_location::current()) -> ComposeResult<Element>;
@@ -67,6 +71,7 @@ struct FloatingActionButtonMenuOptions {
     Option<Scalar> max_items_height;
 };
 
+[[vui::compose]]
 auto floating_action_button_menu(Element trigger, bool expanded, ClickAction dismiss, Vec<Element> items,
                                  FloatingActionButtonMenuOptions options = {},
                                  source_location source = source_location::current()) -> ComposeResult<Element>;

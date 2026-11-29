@@ -297,7 +297,7 @@ auto checkbox_colors(const Theme &theme, bool error) -> CheckboxColors {
         {transparent, disabled_outline, transparent}, disabled_selected, disabled_selected};
 }
 
-auto checkbox(ref<str> label, bool checked, Action<void(bool)> on_change, CheckboxOptions options,
+auto checkbox(String label, bool checked, Action<void(bool)> on_change, CheckboxOptions options,
               source_location source) -> ComposeResult<Element> {
     return make_checkbox(label, checked ? CheckboxState::Checked : CheckboxState::Unchecked,
         Some(ClickAction{[checked, on_change = rstd::move(on_change)] { on_change(!checked); }}), rstd::move(options), source);
@@ -307,7 +307,7 @@ auto checkbox(bool checked, CheckboxOptions options, source_location source) -> 
     return tri_state_checkbox(checked ? CheckboxState::Checked : CheckboxState::Unchecked, rstd::move(options), source);
 }
 
-auto tri_state_checkbox(ref<str> label, CheckboxState state, ClickAction clicked, CheckboxOptions options,
+auto tri_state_checkbox(String label, CheckboxState state, ClickAction clicked, CheckboxOptions options,
                         source_location source) -> ComposeResult<Element> {
     return make_checkbox(label, state, Some(rstd::move(clicked)), rstd::move(options), source);
 }
@@ -323,7 +323,7 @@ auto radio_button_colors(const Theme &theme) -> RadioButtonColors {
         opacity(colors.get(radio_tokens::DisabledUnselectedIconColor), radio_tokens::DisabledUnselectedIconOpacity)};
 }
 
-auto radio_button(ref<str> label, bool selected, ClickAction clicked, RadioButtonOptions options,
+auto radio_button(String label, bool selected, ClickAction clicked, RadioButtonOptions options,
                    source_location source) -> ComposeResult<Element> {
     return make_radio(label, selected, Some(rstd::move(clicked)), rstd::move(options), source);
 }

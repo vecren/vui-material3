@@ -241,7 +241,7 @@ struct Showcase {
         Vec<Element> items;
         for (const auto &destination : destinations) {
             const bool selected = page == destination.page;
-            auto item = rstd_try(short_navigation_bar_item(page_title(destination.page), destination_icon(destination, selected),
+            auto item = rstd_try(short_navigation_bar_item(String::make(page_title(destination.page)), destination_icon(destination, selected),
                 selected, select_destination(destination.page)));
             items.push(rstd::move(item).key(compose::Key{Serial(destination.page)}));
         }
@@ -270,7 +270,7 @@ struct Showcase {
         const auto position = expanded ? NavigationItemIconPosition::Start : NavigationItemIconPosition::Top;
         for (const auto &destination : destinations) {
             const bool selected = top_level_page() == destination.page;
-            auto item = rstd_try(wide_navigation_rail_item(page_title(destination.page), destination_icon(destination, selected),
+            auto item = rstd_try(wide_navigation_rail_item(String::make(page_title(destination.page)), destination_icon(destination, selected),
                 selected, select_destination(destination.page), {.icon_position = position}));
             items.push(rstd::move(item).key(compose::Key{Serial(destination.page)}));
         }
@@ -283,12 +283,16 @@ struct Showcase {
             .expanded_width = Some(Scalar(showcase_expanded_rail_width)), .top_padding = top, .modal = modal});
     }
 
-    auto drawer(const Theme &theme) -> ComposeResult<Element> {
+    auto drawer() -> ComposeResult<Element> {
         auto close = ClickAction{[this] { set_drawer_open(false); }};
-        auto control = rstd_try(navigation_menu_button(theme, "Close navigation drawer"_str, true, close))
-            .reference(drawer_close_button);
-        auto sheet = rstd_try(side_rail(theme, rstd::move(control), true, true,
-            tokens::NavigationRailExpandedTokens::TopSpace)).reference(drawer_sheet);
+        auto sheet = Content{[owner = compose::borrow(*this), close, close_button = drawer_close_button,
+                              sheet_ref = drawer_sheet]() -> ComposeResult<Element> {
+            const auto theme = rstd_try(current_theme());
+            auto control = rstd_try(navigation_menu_button(theme, "Close navigation drawer"_str, true, close))
+                .reference(close_button);
+            return Ok(rstd_try(owner->side_rail(theme, rstd::move(control), true, true,
+                tokens::NavigationRailExpandedTokens::TopSpace)).reference(sheet_ref));
+        }};
         return modal_wide_navigation_rail(rstd::move(sheet), drawer_open, window_viewport, rstd::move(close),
             {.initial_focus = Some(NodeRef(drawer_close_button))});
     }
@@ -297,19 +301,16 @@ struct Showcase {
         auto navigation = rstd_try(navigation_button(theme));
         auto mode = rstd_try(theme_button(theme, dark, toggle_theme()));
         const auto title = page_title(page);
-        auto format = theme.typography.get(TypographyRole::TitleLarge).format();
-        format.max_lines = 1;
-        format.overflow = TextOverflow::Ellipsis;
         return top_app_bar({
-            .title = title,
+            .title = String::make(title),
             .navigation = Some(ButtonSlot{[navigation = rstd::move(navigation)](const ButtonContentScope &) {
                 return Element(navigation);
             }}),
             .actions = Some(ButtonSlot{[mode = rstd::move(mode)](const ButtonContentScope &) {
                 return Element(mode);
             }}),
-            .title_content = Some(ButtonSlot{[title, format, title_progress](const ButtonContentScope &scope) {
-                return scrolling_title(title, format, scope.color, title_progress,
+            .title_content = Some(ButtonSlot{[page = page, title_progress](const ButtonContentScope &scope) {
+                return scrolling_title(page_title(page), scope.text_style.view(), scope.color, title_progress,
                     12 * (1 - title_progress), title_progress >= .5);
             }}),
         }, {.overlap_fraction = title_progress});
@@ -412,13 +413,14 @@ struct Showcase {
         const auto overlap = app_bar_scroll.progress().overlap_fraction;
         const auto title_progress = shows_app_bar() || shows_window_bar() ? overlap : Scalar(0);
         auto content = with_constraints(compose::Key{"page-width"_str},
-            [this, theme, title_progress](CompositionContext &, LayoutConstraints limits) -> ComposeResult<Element> {
-                const auto viewport_width = limits.max_width.unwrap_or(Scalar(size.width));
+            [owner = compose::borrow(*this), theme, title_progress](CompositionContext &,
+                LayoutConstraints limits) -> ComposeResult<Element> {
+                const auto viewport_width = limits.max_width.unwrap_or(Scalar(owner->size.width));
                 const Scalar margin = viewport_width < 560 ? 18 : 28;
                 const auto width = min(Scalar(740), max(Scalar(264), viewport_width - 2 * margin));
-                auto body = rstd_try(page_content(theme, width));
+                auto body = rstd_try(owner->page_content(theme, width));
                 const auto title_role = width >= 450 ? TypographyRole::DisplayMedium : TypographyRole::HeadlineLarge;
-                auto heading = scrolling_title(page_title(page), theme.typography.get(title_role).format(),
+                auto heading = scrolling_title(page_title(owner->page), theme.typography.get(title_role).format(),
                     theme.colors.on_surface, 1 - title_progress, 0, title_progress < .5);
                 auto content = column({rstd::move(heading), rstd::move(body)}).gap(22);
                 return Ok(stack({stack({rstd::move(content)})
@@ -467,13 +469,13 @@ struct Showcase {
         if (page == Page::Shape && shape_demo.menu_open())
             overlays.push(rstd_try(shape_demo.overlay(ClickAction{[this] { composition.invalidate(); }}))
                 .key(compose::Key{"shape-selection"_str}));
-        overlays.push(rstd_try(drawer(theme)).key(compose::Key{"navigation-drawer"_str}));
+        overlays.push(rstd_try(drawer()).key(compose::Key{"navigation-drawer"_str}));
         return Ok(window_popup_host(rstd::move(surface), rstd::move(overlays)));
     }
 
     auto content() -> Element {
         return with_theme(dark ? dark_theme() : light_theme(),
-            component<Showcase>(compose::Key{"showcase"_str}, [this](CompositionContext &) { return screen(); }));
+            Content{[owner = compose::borrow(*this)] { return owner->screen(); }});
     }
 };
 
@@ -700,7 +702,8 @@ extern "C++" int main(int argc, char **argv) {
         "Checkbox"_str, "Remember device"_str, "Select all"_str, "Photos"_str, "Include metadata"_str,
         "Unavailable option"_str, "Components"_str,
         "Radio button"_str, "Balanced"_str, "Unavailable mode"_str, "Components"_str,
-        "Top app bar"_str, "Show favorites"_str, "Search books"_str, "Close search"_str, "Components"_str,
+        "Top app bar"_str, "Save reading queue"_str, "Show favorites"_str, "Search books"_str, "Close search"_str,
+        "Components"_str,
         "Styles"_str, "Color"_str, "Blue"_str, "Tonal Spot"_str, "Vibrant"_str,
         "Light mode"_str, "Dark mode"_str, "Styles"_str, "Elevation"_str, "Styles"_str,
         "Typography"_str, "Styles"_str, "Shape"_str, "Styles"_str, "Motion"_str, "Emphasized decelerate"_str,
@@ -827,6 +830,11 @@ extern "C++" int main(int argc, char **argv) {
                     }
                 }
                 const auto action = smoke_actions[smoke_step];
+                if (action == "Save reading queue"_str || action == "Show favorites"_str || action == "Search books"_str)
+                    rstd_try(expect_button(session, "Save reading queue"_str, true,
+                        Some(action != "Save reading queue"_str), Some(SemanticsRole::Checkbox)));
+                if (action == "Components"_str && showcase.page == Page::TopAppBar && mode != NavigationLayout::ModalRail)
+                    rstd_try(expect_button(session, "Save reading queue"_str, true, Some(false), Some(SemanticsRole::Checkbox)));
                 const bool has_title_bar = showcase.shows_app_bar() || showcase.shows_window_bar();
                 const bool scrolling_heading = has_title_bar && showcase.page == Page::TopAppBar &&
                     (action == "Search books"_str || (action == "Components"_str && mode != NavigationLayout::ModalRail));

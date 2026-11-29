@@ -51,16 +51,18 @@ constexpr SampleSize sizes[]{
 
 struct FabPage {};
 
+[[vui::compose]]
+auto sample_fab(Index at, VectorIcon icon, ClickAction clicked) -> ComposeResult<Element> {
+    const auto &example = sizes[at];
+    return floating_action_button(String::make(example.name), graphic(icon), rstd::move(clicked),
+                                  {.size = example.size, .color = example.color});
+}
+
 auto sample_panel(const Theme &theme, Scalar width, Scalar padding, ClickAction clicked) -> ComposeResult<Element> {
-    const auto make = [&](Index at, VectorIcon icon) {
-        const auto &example = sizes[at];
-        return floating_action_button(example.name, graphic(icon), clicked,
-            {.size = example.size, .color = example.color});
-    };
-    auto small = rstd_try(make(0, symbols::favorite()));
-    auto regular = rstd_try(make(1, plus));
-    auto medium = rstd_try(make(2, symbols::search()));
-    auto large = rstd_try(make(3, symbols::favorite()));
+    auto small = rstd_try(sample_fab(0, symbols::favorite(), clicked));
+    auto regular = rstd_try(sample_fab(1, plus, clicked));
+    auto medium = rstd_try(sample_fab(2, symbols::search(), clicked));
+    auto large = rstd_try(sample_fab(3, symbols::favorite(), clicked));
     auto examples = width >= 390
         ? row({rstd::move(small), rstd::move(regular), rstd::move(medium), rstd::move(large)}).gap(16)
         : column({
@@ -73,11 +75,11 @@ auto sample_panel(const Theme &theme, Scalar width, Scalar padding, ClickAction 
 auto extended_panel(const Theme &theme, Scalar width, Scalar padding,
                     bool expanded, ClickAction toggle, ClickAction clicked) -> ComposeResult<Element> {
     auto action = rstd_try(extended_floating_action_button(
-        {.label = "Search library"_str, .leading = Some(graphic(symbols::search()))}, clicked, expanded));
+        {.label = "Search library"_Str, .leading = Some(graphic(symbols::search()))}, clicked, expanded));
     auto large = rstd_try(extended_floating_action_button(
-        {.label = "Settings"_str, .leading = Some(graphic(symbols::settings()))}, clicked, true,
+        {.label = "Settings"_Str, .leading = Some(graphic(symbols::settings()))}, clicked, true,
         {.size = FloatingActionButtonSize::Medium, .color = FloatingActionButtonColor::SecondaryContainer}));
-    auto control = rstd_try(vui::material3::button(expanded ? "Collapse extended FAB"_str : "Expand extended FAB"_str,
+    auto control = rstd_try(vui::material3::button(expanded ? "Collapse extended FAB"_Str : "Expand extended FAB"_Str,
         rstd::move(toggle), {.variant = ButtonVariant::Text}));
     return Ok(panel(column({rstd::move(action), rstd::move(control), rstd::move(large)}).gap(12),
                     theme, width, padding));
@@ -85,16 +87,16 @@ auto extended_panel(const Theme &theme, Scalar width, Scalar padding,
 
 auto menu_panel(const Theme &theme, Scalar width, Scalar padding, bool expanded,
                 Action<void(bool)> changed, ClickAction clicked) -> ComposeResult<Element> {
-    auto trigger = rstd_try(toggle_floating_action_button("FAB menu"_str, expanded, changed,
+    auto trigger = rstd_try(toggle_floating_action_button("FAB menu"_Str, expanded, changed,
         ToggleFloatingActionButtonSlot{[](const ToggleFloatingActionButtonScope &scope) {
             auto icon = scope.checked_progress < .5 ? plus : close;
             return symbol(icon, scope.content.icon_size, scope.content.color).unwrap();
         }}));
     const auto choose = ClickAction{[changed, clicked] { clicked(); changed(false); }};
     auto document = rstd_try(floating_action_button_menu_item(
-        {.label = "New document"_str, .leading = Some(graphic(plus))}, choose));
+        {.label = "New document"_Str, .leading = Some(graphic(plus))}, choose));
     auto favorites = rstd_try(floating_action_button_menu_item(
-        {.label = "Open favorites"_str, .leading = Some(graphic(symbols::favorite()))}, choose,
+        {.label = "Open favorites"_Str, .leading = Some(graphic(symbols::favorite()))}, choose,
         {.color = FloatingActionButtonColor::SecondaryContainer}));
     Vec<Element> items;
     items.push(rstd::move(document));

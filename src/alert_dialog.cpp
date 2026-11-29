@@ -184,12 +184,15 @@ auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dism
     };
     Vec<Element> children;
     if (slots.icon)
-        children.push(slot_box((*slots.icon)(foreground(options.icon_color, IconColor, HeadlineFont)), "icon"_str));
+        children.push(slot_box(slots.icon->compose(compose::Key{"icon"_str},
+            foreground(options.icon_color, IconColor, HeadlineFont)), "icon"_str));
     if (slots.title)
-        children.push(slot_box((*slots.title)(foreground(options.title_color, HeadlineColor, HeadlineFont)), "title"_str));
+        children.push(slot_box(slots.title->compose(compose::Key{"title"_str},
+            foreground(options.title_color, HeadlineColor, HeadlineFont)), "title"_str));
     const auto header_count = children.len();
     if (slots.text) {
-        auto content = (*slots.text)(foreground(options.text_color, SupportingTextColor, SupportingTextFont));
+        auto content = slots.text->compose(compose::Key{"text"_str},
+            foreground(options.text_color, SupportingTextColor, SupportingTextFont));
         children.push(scroll_view(slot_box(rstd::move(content), "text-content"_str), {.motion = {.enabled = true},
             .viewport_layout = {.fit_width = true, .fit_height = true}}).key(compose::Key{"text"_str}));
     }

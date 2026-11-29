@@ -306,24 +306,25 @@ auto bar_label(ref<str> label, TextFormat format, Color color) -> Element {
 auto make_title(const Theme &theme, const TopAppBarSlots &slots, const TopAppBarOptions &options,
                 VariantMetrics metrics, TitleLayout layout, Scalar opacity, bool active) -> Element {
     const auto wrap = layout.expanded && metrics.flexible;
-    const auto add = [&](Vec<Element> &children, ref<str> label, const Option<ButtonSlot> &content,
+    const auto add = [&](Vec<Element> &children, ref<str> key, ref<str> label, const Option<ButtonSlot> &content,
                          TypographyRole role, Color color) {
         auto format = label_style(theme, role, wrap);
         if (content) {
-            children.push(slot_box((*content)(ButtonContentScope{color, format, icon_size, side_padding})));
+            children.push(slot_box(content->compose(compose::Key{key}, {color, format, icon_size, side_padding}))
+                .key(compose::Key{key}));
         } else if (!label.is_empty()) {
             if (wrap && options.alignment == TopAppBarAlignment::Center)
                 format.alignment = TextAlignment::Center;
             else if (wrap && options.right_to_left)
                 format.alignment = TextAlignment::Right;
             layout.aligned_text[children.len().to_primitive()] = format.alignment != TextAlignment::Natural;
-            children.push(bar_label(label, format, color));
+            children.push(bar_label(label, format, color).key(compose::Key{key}));
         }
     };
     Vec<Element> children;
-    add(children, slots.title, slots.title_content, metrics.title_style,
+    add(children, "title"_str, slots.title, slots.title_content, metrics.title_style,
         value_or(options.title_color, theme.colors.get(Bar::TitleColor)));
-    add(children, slots.subtitle, slots.subtitle_content, metrics.subtitle_style,
+    add(children, "subtitle"_str, slots.subtitle, slots.subtitle_content, metrics.subtitle_style,
         value_or(options.subtitle_color, theme.colors.get(Bar::SubtitleColor)));
 
     auto result = element(BarNode{layout}, rstd::move(children))
@@ -336,8 +337,8 @@ auto make_title(const Theme &theme, const TopAppBarSlots &slots, const TopAppBar
     return result;
 }
 
-auto make_side(const Option<ButtonSlot> &slot, ButtonContentScope scope) -> Element {
-    if (slot) return slot_box((*slot)(scope));
+auto make_side(const Option<ButtonSlot> &slot, ref<str> key, ButtonContentScope scope) -> Element {
+    if (slot) return slot_box(slot->compose(compose::Key{key}, scope));
     return stack({}).style(NodeStyleBuilder{}.hit_self(false).build());
 }
 
@@ -356,7 +357,8 @@ auto make_search(const Theme &theme, const TopAppBarSlots &slots, const TopAppBa
     const auto container = mix_color(value_or(options.search_container_color, colors.get(Bar::SearchContainerColor)),
         value_or(options.scrolled_search_container_color, colors.get(Bar::SearchOnScrollContainerColor)), color_fraction);
     const auto custom = slots.search_content.is_some();
-    auto content = custom ? slot_box((*slots.search_content)(ButtonContentScope{color, format, icon_size, title_inset}))
+    auto content = custom ? slot_box(slots.search_content->compose(compose::Key{"search"_str},
+        {color, format, icon_size, title_inset}))
         : slots.title.is_empty() ? stack({}).style(NodeStyleBuilder{}.hit_self(false).build())
                                  : bar_label(slots.title, format, color);
     return element(BarNode{SearchPillLayout{theme.shapes.get(Small::SearchContainerShape), custom, options.right_to_left}},
@@ -413,9 +415,9 @@ auto top_app_bar(TopAppBarSlots slots, TopAppBarOptions options, source_location
     const auto side_style = label_style(theme, TypographyRole::LabelLarge);
     const auto navigation_color = colors.get(search ? Bar::SearchLabelColor : Bar::LeadingIconColor);
     auto children = elements({
-        make_side(slots.navigation, {value_or(options.navigation_color, navigation_color),
+        make_side(slots.navigation, "navigation"_str, {value_or(options.navigation_color, navigation_color),
             side_style, icon_size, side_padding}),
-        make_side(slots.actions, {value_or(options.action_color, colors.get(Bar::TrailingIconColor)),
+        make_side(slots.actions, "actions"_str, {value_or(options.action_color, colors.get(Bar::TrailingIconColor)),
             side_style, icon_size, side_padding}),
     });
 

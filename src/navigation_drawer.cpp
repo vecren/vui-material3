@@ -351,8 +351,6 @@ struct AnimateInlineDrawer {
     }
 };
 
-struct InlineDrawerComponent {};
-struct ModalDrawerComponent {};
 } // namespace
 
 auto navigation_drawer_sheet(Vec<Element> children, NavigationDrawerSheetOptions options, source_location source)
@@ -384,7 +382,7 @@ auto navigation_drawer_sheet(Vec<Element> children, NavigationDrawerSheetOptions
         .style(NodeStyleBuilder{}.background(color).vertical(Alignment::Stretch).build()));
 }
 
-auto navigation_drawer_headline(ref<str> label, bool right_to_left, source_location source) -> ComposeResult<Element> {
+auto navigation_drawer_headline(String label, bool right_to_left, source_location source) -> ComposeResult<Element> {
     const auto theme = rstd_try(current_theme());
     auto format = theme.typography.get(HeadlineFont).format();
     format.wrap = TextWrap::None;
@@ -403,7 +401,7 @@ auto navigation_drawer_divider(source_location source) -> ComposeResult<Element>
     return Ok(drawer_section(rstd::move(line), 8, source));
 }
 
-auto navigation_drawer_item(ref<str> label, bool selected, ClickAction activated, NavigationDrawerItemOptions options,
+auto navigation_drawer_item(String label, bool selected, ClickAction activated, NavigationDrawerItemOptions options,
                             source_location source) -> ComposeResult<Element> {
     const auto theme = rstd_try(current_theme());
     const auto foreground = [&](ColorRole role) {
@@ -417,7 +415,7 @@ auto navigation_drawer_item(ref<str> label, bool selected, ClickAction activated
     if (options.right_to_left) format.alignment = TextAlignment::Right;
     const auto label_color = foreground(selected ? ActiveLabelTextColor : InactiveLabelTextColor);
     const ButtonContentScope label_scope{label_color, format, IconSize, slot_gap};
-    auto caption = options.label_content ? (*options.label_content)(label_scope)
+    auto caption = options.label_content ? options.label_content->compose(compose::Key{"label"_str}, label_scope)
                                          : text(label).format(format).color(label_color);
     const auto centered = NodeStyleBuilder{}.horizontal(options.right_to_left ? Alignment::End : Alignment::Start)
         .vertical(Alignment::Center).hit_test_visible(false).build();
@@ -426,14 +424,16 @@ auto navigation_drawer_item(ref<str> label, bool selected, ClickAction activated
     if (options.icon) {
         const ButtonContentScope scope{foreground(selected ? ActiveIconColor : InactiveIconColor),
                                        format, IconSize, slot_gap};
-        parts.push(stack({(*options.icon)(scope)}).style(NodeStyleBuilder{}.width(IconSize).height(IconSize)
-            .vertical(Alignment::Center).hit_test_visible(false).build()).key(compose::Key{"icon"_str}));
+        parts.push(stack({options.icon->compose(compose::Key{"icon"_str}, scope)})
+            .style(NodeStyleBuilder{}.width(IconSize).height(IconSize)
+                .vertical(Alignment::Center).hit_test_visible(false).build()).key(compose::Key{"icon"_str}));
     }
     if (options.badge) {
         auto badge_format = theme.typography.get(LargeBadgeLabelFont).format();
         badge_format.alignment = format.alignment;
         const ButtonContentScope scope{label_color, badge_format, IconSize, slot_gap};
-        parts.push(stack({(*options.badge)(scope)}).style(centered).key(compose::Key{"badge"_str}));
+        parts.push(stack({options.badge->compose(compose::Key{"badge"_str}, scope)})
+            .style(centered).key(compose::Key{"badge"_str}));
     }
     auto face = element(DrawerLayoutNode{DrawerItemLayout{bool(options.icon), bool(options.badge), options.right_to_left}},
         rstd::move(parts)).style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Center)
@@ -467,48 +467,48 @@ auto modal_navigation_drawer(Element sheet, bool open, NodeRef viewport, ClickAc
                              ModalNavigationDrawerOptions options, source_location source) -> ComposeResult<Element> {
     if (options.scrim && !options.scrim->valid())
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    const auto filename = rstd::ffi::CStr::from_ptr(source.file_name()).to_str().unwrap();
-    const auto key = rstd::format("modal-navigation-drawer:{}:{}:{}", filename, source.line(), source.column());
-    return Ok(component<ModalDrawerComponent>(compose::Key{key.as_str()},
-        [sheet = rstd::move(sheet), open, viewport = rstd::move(viewport), dismiss = rstd::move(dismiss),
-            options = rstd::move(options), source](CompositionContext &context) -> ComposeResult<Element> {
-            auto retained = rstd_try(context.state<bool>(compose::Key{"retained"_str}, false));
-            const auto shown = rstd_try(context.read(retained.value())).value();
-            if (!open && !shown)
-                return Ok(native(LayoutKind::Leaf).style(NodeStyleBuilder{}.visible(false).hit_test_visible(false).build()));
-            if (open && !shown)
-                context.on_commit([retained](CommittedContext &) { return retained.set(true); });
+    auto retained = rstd_try(compose::state(false));
+    const auto shown = rstd_try(compose::read(retained.value())).value();
+    if (!open && !shown)
+        return Ok(native(LayoutKind::Leaf).style(NodeStyleBuilder{}.visible(false).hit_test_visible(false).build()));
+    if (open && !shown)
+        rstd_try(compose::on_commit([retained](CommittedContext &) { return retained.set(true); }));
 
-            const auto theme = rstd_try(current_theme());
-            auto sheet_ref = rstd_try(context.node(compose::Key{"sheet"_str}));
-            auto scrim_ref = rstd_try(context.node(compose::Key{"scrim"_str}));
-            const auto rtl = options.right_to_left;
-            const auto slide = rtl ? ContainerWidth : -ContainerWidth;
-            auto pane = focus_group(stack({sheet}).style(NodeStyleBuilder{}.vertical(Alignment::Stretch)
-                .max_width(ContainerWidth).enabled(open).hit_self(false).transform({1, 0, 0, 1, slide, 0}).build())
-                .reference(sheet_ref));
-            pane = with_semantics(rstd::move(pane), {.role = SemanticsRole::Dialog, .label = String::make("Navigation menu"_str)});
-            compose::PopupOptions popup_options;
-            popup_options.backdrop = transparent;
-            if (open)
-                popup_options.initial_focus = Some(options.initial_focus ? NodeRef(*options.initial_focus) : NodeRef(sheet_ref));
-            popup_options.placement = Some(PopupPlacement{viewport, Action<Point(Rect, Rect, Size)>{
-                [rtl](Rect, Rect area, Size size) {
-                    return Point{rtl ? area.x + area.width - size.width : area.x, area.y};
-                }}});
-            auto overlay = popup(rstd::move(pane), [open, dismiss](PopupCloseReason) {
-                if (open) dismiss();
-            }, rstd::move(popup_options), source);
-            const auto scrim_color = options.scrim ? *options.scrim
-                : opacity(theme.colors.get(tokens::ScrimTokens::ContainerColor), tokens::ScrimTokens::ContainerOpacity);
-            const auto fill = NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch)
-                .hit_self(false).build();
-            auto scrim = native(LayoutKind::Leaf).style(NodeStyleBuilder(fill).background(scrim_color).opacity(0)
-                .hit_test_visible(false).build()).reference(scrim_ref);
-            return Ok(stack({rstd::move(scrim), rstd::move(overlay)}, source).style(fill)
-                .behavior(compose::Key{"drawer-reveal"_str}, AnimateDrawer{retained, theme.motion, open, rtl,
-                    rstd::move(sheet_ref), rstd::move(scrim_ref)}));
-        }, source));
+    const auto theme = rstd_try(current_theme());
+    auto sheet_ref = rstd_try(compose::node());
+    auto scrim_ref = rstd_try(compose::node());
+    const auto rtl = options.right_to_left;
+    const auto slide = rtl ? ContainerWidth : -ContainerWidth;
+    auto pane = focus_group(stack({sheet}).style(NodeStyleBuilder{}.vertical(Alignment::Stretch)
+        .max_width(ContainerWidth).enabled(open).hit_self(false).transform({1, 0, 0, 1, slide, 0}).build())
+        .reference(sheet_ref));
+    pane = with_semantics(rstd::move(pane), {.role = SemanticsRole::Dialog, .label = String::make("Navigation menu"_str)});
+    compose::PopupOptions popup_options;
+    popup_options.backdrop = transparent;
+    if (open)
+        popup_options.initial_focus = Some(options.initial_focus ? NodeRef(*options.initial_focus) : NodeRef(sheet_ref));
+    popup_options.placement = Some(PopupPlacement{viewport, Action<Point(Rect, Rect, Size)>{
+        [rtl](Rect, Rect area, Size size) {
+            return Point{rtl ? area.x + area.width - size.width : area.x, area.y};
+        }}});
+    auto overlay = popup(rstd::move(pane), [open, dismiss](PopupCloseReason) {
+        if (open) dismiss();
+    }, rstd::move(popup_options), source);
+    const auto scrim_color = options.scrim ? *options.scrim
+        : opacity(theme.colors.get(tokens::ScrimTokens::ContainerColor), tokens::ScrimTokens::ContainerOpacity);
+    const auto fill = NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch)
+        .hit_self(false).build();
+    auto scrim = native(LayoutKind::Leaf).style(NodeStyleBuilder(fill).background(scrim_color).opacity(0)
+        .hit_test_visible(false).build()).reference(scrim_ref);
+    return Ok(stack({rstd::move(scrim), rstd::move(overlay)}, source).style(fill)
+        .behavior(compose::Key{"drawer-reveal"_str}, AnimateDrawer{retained, theme.motion, open, rtl,
+            rstd::move(sheet_ref), rstd::move(scrim_ref)}));
+}
+
+auto modal_navigation_drawer(Content sheet, bool open, NodeRef viewport, ClickAction dismiss,
+                             ModalNavigationDrawerOptions options, source_location source) -> ComposeResult<Element> {
+    return modal_navigation_drawer(sheet.compose(compose::Key{"sheet-content"_str}), open, rstd::move(viewport),
+        rstd::move(dismiss), rstd::move(options), source);
 }
 
 auto permanent_navigation_drawer(Element sheet, Element content, NavigationDrawerLayoutOptions options,
@@ -518,23 +518,17 @@ auto permanent_navigation_drawer(Element sheet, Element content, NavigationDrawe
 
 auto dismissible_navigation_drawer(Element sheet, Element content, bool open, NavigationDrawerLayoutOptions options,
                                    source_location source) -> ComposeResult<Element> {
-    const auto filename = rstd::ffi::CStr::from_ptr(source.file_name()).to_str().unwrap();
-    const auto key = rstd::format("dismissible-navigation-drawer:{}:{}:{}", filename, source.line(), source.column());
-    return Ok(component<InlineDrawerComponent>(compose::Key{key.as_str()},
-        [sheet = rstd::move(sheet), content = rstd::move(content), open, options, source]
-        (CompositionContext &context) -> ComposeResult<Element> {
-            const auto theme = rstd_try(current_theme());
-            auto retained = rstd_try(context.state<bool>(compose::Key{"retained"_str}, open));
-            const auto shown = rstd_try(context.read(retained.value())).value();
-            if (open && !shown)
-                context.on_commit([retained](CommittedContext &) { return retained.set(true); });
-            auto remembered = rstd_try(context.remember<Rc<Scalar>>(compose::Key{"reveal"_str}, [open]() -> ComposeResult<Rc<Scalar>> {
-                return Ok(rstd::rc::make_rc<Scalar>(open ? Scalar(1) : Scalar(0)));
-            }));
-            auto progress = rstd_try(remembered.get())->clone();
-            return Ok(inline_drawer(sheet, content, open, shown, {options.right_to_left, progress.clone()}, source)
-                .behavior(compose::Key{"drawer-reveal"_str},
-                    AnimateInlineDrawer{rstd::move(progress), retained, theme.motion, open}));
-        }, source));
+    const auto theme = rstd_try(current_theme());
+    auto retained = rstd_try(compose::state(open));
+    const auto shown = rstd_try(compose::read(retained.value())).value();
+    if (open && !shown)
+        rstd_try(compose::on_commit([retained](CommittedContext &) { return retained.set(true); }));
+    auto remembered = rstd_try(compose::remember<Rc<Scalar>>([open] {
+        return rstd::rc::make_rc<Scalar>(open ? Scalar(1) : Scalar(0));
+    }));
+    auto progress = rstd_try(remembered.get())->clone();
+    return Ok(inline_drawer(sheet, content, open, shown, {options.right_to_left, progress.clone()}, source)
+        .behavior(compose::Key{"drawer-reveal"_str},
+            AnimateInlineDrawer{rstd::move(progress), retained, theme.motion, open}));
 }
 } // namespace vui::material3

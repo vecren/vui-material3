@@ -184,24 +184,25 @@ auto plot(const Theme &theme, Scalar width, Scalar height, const Rc<TimingPrevie
 }
 
 auto caption(String name, const Theme &theme) -> ButtonSlot {
-    return ButtonSlot{[name = rstd::move(name), format = theme.typography.get(TypographyRole::LabelMedium).format()]
+    return ButtonSlot{[name = rstd::move(name), style = theme.typography.get(TypographyRole::LabelMedium)]
         (const ButtonContentScope &scope) {
-        return text(name.as_str()).format(format).color(scope.color)
+        return text(name.as_str()).format(style.format()).color(scope.color)
             .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_test_visible(false).build());
     }};
 }
 
 auto easing_caption(const EasingChoice &choice, const Theme &theme) -> ButtonSlot {
-    auto format = theme.typography.get(TypographyRole::LabelMedium).format();
-    format.wrap = TextWrap::None;
-    return ButtonSlot{[choice, format](const ButtonContentScope &scope) {
+    return ButtonSlot{[name = String::make(choice.caption), easing = choice.value,
+                       style = theme.typography.get(TypographyRole::LabelMedium)](const ButtonContentScope &scope) {
+        auto format = style.format();
+        format.wrap = TextWrap::None;
         auto thumbnail = native(LayoutKind::Leaf)
             .style(NodeStyleBuilder{}.width(34).height(17).horizontal(Alignment::Center)
                 .hit_test_visible(false).build())
-            .behavior(compose::Key{"curve-thumbnail"_str}, CurveThumbnail{choice.value, scope.color});
-        auto name = text(choice.caption).format(format).color(scope.color)
+            .behavior(compose::Key{"curve-thumbnail"_str}, CurveThumbnail{easing, scope.color});
+        auto caption = text(name.as_str()).format(format).color(scope.color)
             .style(NodeStyleBuilder{}.horizontal(Alignment::Center).hit_test_visible(false).build());
-        return column({rstd::move(thumbnail), rstd::move(name)}).gap(2);
+        return column({rstd::move(thumbnail), rstd::move(caption)}).gap(2);
     }};
 }
 
@@ -216,9 +217,9 @@ auto choice_style(const Theme &theme, bool selected, Scalar height) -> material3
     return style;
 }
 
-auto choice_group(const Theme &theme, ref<str> title, slice<SegmentedButtonItem> items,
+auto choice_group(const Theme &theme, ref<str> title, Vec<SegmentedButtonItem> items,
                   Action<void(compose::Key)> changed, Scalar height = 40) -> ComposeResult<Element> {
-    auto choices = rstd_try(single_choice_segmented_button_row(items, rstd::move(changed), {
+    auto choices = rstd_try(single_choice_segmented_button_row(rstd::move(items), rstd::move(changed), {
         .show_default_icon = false, .selected_style = Some(choice_style(theme, true, height)),
         .unselected_style = Some(choice_style(theme, false, height)),
     }));
@@ -239,7 +240,7 @@ auto easing_choices(const Theme &theme, const Rc<TimingPreview> &preview, ClickA
         Vec<SegmentedButtonItem> items;
         for (Index i{}; i < 3; ++i) {
             const auto &choice = group[i];
-            items.push({.key = compose::Key{Index(choice.value)}, .label = choice.name,
+            items.push({.key = compose::Key{Index(choice.value)}, .label = String::make(choice.name),
                 .selected = preview->easing == choice.value, .content = Some(easing_caption(choice, theme))});
         }
         auto changed = Action<void(compose::Key)>{[choices = &group, select](compose::Key key) {
@@ -249,13 +250,13 @@ auto easing_choices(const Theme &theme, const Rc<TimingPreview> &preview, ClickA
                 return;
             }
         }};
-        groups.push(rstd_try(choice_group(theme, group[0].name, items.as_slice(), rstd::move(changed), 54)));
+        groups.push(rstd_try(choice_group(theme, group[0].name, rstd::move(items), rstd::move(changed), 54)));
     }
     const SegmentedButtonItem item[]{{
-        .key = compose::Key{Index(linear.value)}, .label = linear.name, .selected = preview->easing == linear.value,
+        .key = compose::Key{Index(linear.value)}, .label = String::make(linear.name), .selected = preview->easing == linear.value,
         .content = Some(easing_caption(linear, theme))
     }};
-    groups.push(rstd_try(single_choice_segmented_button_row(slice<SegmentedButtonItem>::from_array(item),
+    groups.push(rstd_try(single_choice_segmented_button_row(Vec<SegmentedButtonItem>::from(slice<SegmentedButtonItem>::from_array(item)),
         Action<void(compose::Key)>{[select](compose::Key) { select(linear.value); }},
         {.show_default_icon = false, .selected_style = Some(choice_style(theme, true, 54)),
             .unselected_style = Some(choice_style(theme, false, 54))})));
@@ -269,7 +270,7 @@ auto duration_choices(const Theme &theme, const Rc<TimingPreview> &preview, Clic
         Vec<SegmentedButtonItem> items;
         for (Index i{}; i < 4; ++i) {
             const auto &choice = durations[family][i];
-            items.push({.key = compose::Key{i}, .label = choice.name,
+            items.push({.key = compose::Key{i}, .label = String::make(choice.name),
                 .selected = preview->duration_row == family && preview->duration_column == i,
                 .content = Some(caption(rstd::format("{}", choice.milliseconds), theme))});
         }
@@ -287,7 +288,7 @@ auto duration_choices(const Theme &theme, const Rc<TimingPreview> &preview, Clic
             }
         }};
         groups.push(rstd_try(choice_group(theme, duration_groups[family],
-            items.as_slice(), rstd::move(changed))));
+            rstd::move(items), rstd::move(changed))));
     }
     return Ok(column(rstd::move(groups)).gap(8));
 }
@@ -305,7 +306,7 @@ auto panel_content(const Theme &theme, Scalar width, const Rc<TimingPreview> &pr
     const bool wide = available >= 560;
     auto play_style = button_style(theme);
     play_style.content_padding = {14, 8, 14, 8};
-    auto play_button = rstd_try(button("Play preview"_str, ClickAction{
+    auto play_button = rstd_try(button("Play preview"_Str, ClickAction{
         [preview = preview.clone(), wake]() mutable { preview.get()->play(); wake(); }
     }, {.style = Some(play_style)}));
     auto duration = rstd::format("{} ms", preview->duration());

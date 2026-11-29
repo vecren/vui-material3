@@ -14,8 +14,10 @@ rtti = false
 
 [dependencies]
 vui = { version = "0.1.0", pub = true }
+vui-compose-plugin = { version = "0.1.0" }
 vectext = { version = "0.1.0" }
 rstd-std = { version = "0.1.5" }
+rstd-macro = { version = "0.1.5" }
 
 [dev-dependencies]
 vui-host = { version = "0.1.0" }

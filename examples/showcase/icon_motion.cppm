@@ -139,13 +139,13 @@ auto icons_panel(const Theme &theme, Scalar width, Scalar padding,
                  IconModes mode, ClickAction toggle_favorite, ClickAction switch_icon) -> ComposeResult<Element> {
     const auto spring = theme.motion.default_effects;
     auto favorite = rstd_try(vui::material3::button(ButtonSlots{
-        .label = "Favorite"_str,
+        .label = "Favorite"_Str,
         .leading = Some(ButtonSlot{[spring, filled = mode.favorite](const ButtonContentScope &scope) {
             return animated_icon(symbols::favorite(), None(), scope.color, spring, filled);
         }}),
     }, rstd::move(toggle_favorite), {.size = Some(ButtonSize::Medium)}));
     auto swap = rstd_try(vui::material3::button(ButtonSlots{
-        .label = "Switch icon"_str,
+        .label = "Switch icon"_Str,
         .leading = Some(ButtonSlot{[spring, alternate = mode.alternate](const ButtonContentScope &scope) {
             return animated_icon(symbols::home(), Some(symbols::settings()), scope.color, spring, alternate);
         }}),

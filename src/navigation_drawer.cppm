@@ -3,6 +3,7 @@ import :button;
 
 using namespace rstd::prelude;
 using vui::compose::ComposeResult;
+using vui::compose::Content;
 using vui::compose::Element;
 using vui::compose::NodeRef;
 
@@ -21,12 +22,12 @@ struct NavigationDrawerSheetOptions {
     Scalar tonal_elevation{};
 };
 
-struct NavigationDrawerItemOptions {
+struct [[pmacro::derive("rstd::Clone")]] NavigationDrawerItemOptions {
     Option<ButtonSlot> icon, label_content, badge;
     bool enabled{true}, right_to_left{};
 };
 
-struct ModalNavigationDrawerOptions {
+struct [[pmacro::derive("rstd::Clone")]] ModalNavigationDrawerOptions {
     // Supply a fresh reference when mounting the sheet after an exit.
     Option<NodeRef> initial_focus;
     Option<Color> scrim;
@@ -37,20 +38,32 @@ struct NavigationDrawerLayoutOptions {
     bool right_to_left{};
 };
 
+[[vui::compose]]
 auto navigation_drawer_sheet(Vec<Element> children, NavigationDrawerSheetOptions options = {},
                              source_location source = source_location::current()) -> ComposeResult<Element>;
-auto navigation_drawer_headline(ref<str> label, bool right_to_left = false,
+[[vui::compose]]
+auto navigation_drawer_headline(String label, bool right_to_left = false,
                                 source_location source = source_location::current()) -> ComposeResult<Element>;
+[[vui::compose]]
 auto navigation_drawer_divider(source_location source = source_location::current()) -> ComposeResult<Element>;
-auto navigation_drawer_item(ref<str> label, bool selected, ClickAction activated,
+[[vui::compose]]
+auto navigation_drawer_item(String label, bool selected, ClickAction activated,
                             NavigationDrawerItemOptions options = {},
                             source_location source = source_location::current()) -> ComposeResult<Element>;
 // The viewport refers to the window popup host's body. Keep this overlay mounted during exit.
+[[vui::compose]]
 auto modal_navigation_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismiss,
                              ModalNavigationDrawerOptions options = {},
                              source_location source = source_location::current()) -> ComposeResult<Element>;
+// The sheet content is composed while the drawer is open or animating out.
+[[vui::compose]]
+auto modal_navigation_drawer(Content sheet, bool open, NodeRef viewport, ClickAction dismiss,
+                             ModalNavigationDrawerOptions options = {},
+                             source_location source = source_location::current()) -> ComposeResult<Element>;
+[[vui::compose]]
 auto permanent_navigation_drawer(Element sheet, Element content, NavigationDrawerLayoutOptions options = {},
                                  source_location source = source_location::current()) -> ComposeResult<Element>;
+[[vui::compose]]
 auto dismissible_navigation_drawer(Element sheet, Element content, bool open, NavigationDrawerLayoutOptions options = {},
                                    source_location source = source_location::current()) -> ComposeResult<Element>;
 }

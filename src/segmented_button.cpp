@@ -8,6 +8,7 @@ import :vector_icons;
 import vui.material3.tokens.components;
 
 using namespace rstd::prelude;
+using namespace rstd::literals;
 using namespace vui::compose;
 using rstd::cmp::max;
 using rstd::cmp::min;
@@ -151,9 +152,9 @@ auto segmented_row(slice<SegmentedButtonItem> items, Action<void(compose::Key, b
         }
         auto label_slot = item.content ? Some(ButtonSlot(*item.content)) : None<ButtonSlot>();
         Vec<Element> slots;
-        slots.push(button_content({.label = item.label, .content = rstd::move(label_slot)}, scope, options.right_to_left));
+        slots.push(button_content({.label = item.label.clone(), .content = rstd::move(label_slot)}, scope, options.right_to_left));
         if (icon)
-            slots.push(stack({(*icon)(scope)})
+            slots.push(stack({icon->compose(compose::Key{"icon"_str}, scope)})
                 .style(NodeStyleBuilder{}.width(scope.icon_size).height(scope.icon_size)
                     .vertical(Alignment::Center).hit_self(false).build()));
         auto content = element(SegmentedElement{SegmentedContentLayout{options.right_to_left}}, rstd::move(slots), source)
@@ -185,16 +186,16 @@ auto segmented_row(slice<SegmentedButtonItem> items, Action<void(compose::Key, b
 }
 } // namespace
 
-auto single_choice_segmented_button_row(slice<SegmentedButtonItem> items, Action<void(compose::Key)> on_selected,
+auto single_choice_segmented_button_row(Vec<SegmentedButtonItem> items, Action<void(compose::Key)> on_selected,
                                         SegmentedButtonOptions options, source_location source) -> ComposeResult<Element> {
-    return segmented_row(items, Action<void(compose::Key, bool)>{[on_selected](compose::Key key, bool) {
+    return segmented_row(items.as_slice(), Action<void(compose::Key, bool)>{[on_selected](compose::Key key, bool) {
         on_selected(rstd::move(key));
     }}, options, SemanticsRole::RadioButton, source);
 }
 
-auto multi_choice_segmented_button_row(slice<SegmentedButtonItem> items,
+auto multi_choice_segmented_button_row(Vec<SegmentedButtonItem> items,
                                        Action<void(compose::Key, bool)> on_selection_change,
                                        SegmentedButtonOptions options, source_location source) -> ComposeResult<Element> {
-    return segmented_row(items, rstd::move(on_selection_change), options, SemanticsRole::Checkbox, source);
+    return segmented_row(items.as_slice(), rstd::move(on_selection_change), options, SemanticsRole::Checkbox, source);
 }
 } // namespace vui::material3

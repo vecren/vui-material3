@@ -7,17 +7,19 @@ using vui::compose::ComposeResult;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-struct LoadingIndicatorOptions {
+struct [[pmacro::derive("rstd::Clone")]] LoadingIndicatorOptions {
     Option<Scalar> progress, size;
     Option<Color> color, container_color;
     Option<ShapeSpec> container_shape;
-    slice<RoundedPolygon> polygons;
+    Vec<RoundedPolygon> polygons;
     bool animate{true};
-    ref<str> label{"Loading"_str};
+    String label{"Loading"_Str};
 };
 
+[[vui::compose]]
 auto loading_indicator(LoadingIndicatorOptions options = {}, source_location source = source_location::current())
     -> ComposeResult<Element>;
+[[vui::compose]]
 auto contained_loading_indicator(LoadingIndicatorOptions options = {},
                                  source_location source = source_location::current()) -> ComposeResult<Element>;
 }

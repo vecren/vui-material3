@@ -30,7 +30,7 @@ auto current_theme() -> ComposeResult<Theme> {
     return Ok(Theme(theme.value().value));
 }
 
-auto with_theme(Theme theme, Element content) -> Element {
+auto with_theme(Theme theme, compose::Content content) -> Element {
     return provide({local_theme.provides(StableValue{theme})}, move(content));
 }
 }

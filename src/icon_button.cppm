@@ -20,7 +20,7 @@ struct IconButtonMetrics {
     IconButtonShapes shapes;
 };
 
-struct IconButtonOptions {
+struct [[pmacro::derive("rstd::Clone")]] IconButtonOptions {
     IconButtonVariant variant{IconButtonVariant::Standard};
     bool enabled{true};
     ButtonSize size{ButtonSize::Small};
@@ -42,9 +42,11 @@ auto icon_button_style(const Theme &theme, IconButtonVariant variant = IconButto
 auto icon_toggle_button_style(const Theme &theme, IconButtonVariant variant, bool checked,
                               ButtonSize size = ButtonSize::Small, IconButtonWidth width = IconButtonWidth::Uniform)
     -> ButtonStyle;
-auto icon_button(ref<str> label, ButtonSlot content, ClickAction clicked, IconButtonOptions options = {},
+[[vui::compose]]
+auto icon_button(String label, ButtonSlot content, ClickAction clicked, IconButtonOptions options = {},
                  source_location source = source_location::current()) -> ComposeResult<Element>;
-auto icon_toggle_button(ref<str> label, ButtonSlot content, bool checked, Action<void(bool)> on_change,
+[[vui::compose]]
+auto icon_toggle_button(String label, ButtonSlot content, bool checked, Action<void(bool)> on_change,
                         IconButtonOptions options = {}, source_location source = source_location::current())
     -> ComposeResult<Element>;
 }

@@ -4,6 +4,7 @@ import :theme;
 using namespace rstd::prelude;
 using vui::compose::Action;
 using vui::compose::ComposeResult;
+using vui::compose::ContentFor;
 using vui::compose::Element;
 
 export namespace vui::material3 {
@@ -83,28 +84,28 @@ class ButtonInteractionSource {
     auto emit(UiDocument &document, const ButtonInteraction &interaction) const -> Result<empty, SignalError>;
 };
 
-struct ButtonOptions {
+struct [[pmacro::derive("rstd::Clone")]] ButtonOptions {
     ButtonVariant variant{ButtonVariant::Filled};
     bool enabled{true};
     Option<ButtonStyle> style;
     Option<ButtonSize> size;
     Option<ButtonShapes> shapes;
-    Option<TextFormat> label_format;
+    Option<TextFormatValue> label_format;
     Option<ButtonInteractionSource> interaction_source;
     ButtonIndication indication;
     bool precision_pointer{}, right_to_left{};
 };
 
 using ClickAction = Action<void()>;
-using ButtonContent = Action<Element(Color)>;
+using ButtonContent = ContentFor<Color>;
 struct ButtonContentScope {
     Color color;
-    TextFormat text_style;
+    TextFormatValue text_style;
     Scalar icon_size, icon_spacing;
 };
-using ButtonSlot = Action<Element(const ButtonContentScope &)>;
-struct ButtonSlots {
-    ref<str> label;
+using ButtonSlot = ContentFor<const ButtonContentScope &>;
+struct [[pmacro::derive("rstd::Clone")]] ButtonSlots {
+    String label;
     Option<ButtonSlot> leading, trailing, content;
 };
 
@@ -112,12 +113,16 @@ auto button_style(const Theme &theme, ButtonVariant variant = ButtonVariant::Fil
 struct ButtonBorder { Color color; Scalar width; };
 auto outlined_button_border(const Theme &theme, bool enabled = true, ButtonSize size = ButtonSize::Small)
     -> ButtonBorder;
+[[vui::compose]]
 auto button(Element content, ClickAction clicked, ButtonOptions options = {},
             source_location source = source_location::current()) -> ComposeResult<Element>;
+[[vui::compose]]
 auto button(ButtonContent content, ClickAction clicked, ButtonOptions options = {},
             source_location source = source_location::current()) -> ComposeResult<Element>;
-auto button(ref<str> label, ClickAction clicked, ButtonOptions options = {},
+[[vui::compose]]
+auto button(String label, ClickAction clicked, ButtonOptions options = {},
             source_location source = source_location::current()) -> ComposeResult<Element>;
+[[vui::compose]]
 auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options = {},
             source_location source = source_location::current()) -> ComposeResult<Element>;
 }

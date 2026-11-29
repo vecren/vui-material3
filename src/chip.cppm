@@ -22,24 +22,24 @@ struct ChipShapes {
 
 struct ChipContentScope {
     Color color;
-    TextFormat text_style;
+    TextFormatValue text_style;
     Scalar icon_size;
     bool selected, enabled;
 };
 
-using ChipSlot = compose::Action<Element(const ChipContentScope &)>;
+using ChipSlot = compose::ContentFor<const ChipContentScope &>;
 
-struct ChipSlots {
-    ref<str> label;
+struct [[pmacro::derive("rstd::Clone")]] ChipSlots {
+    String label;
     Option<ChipSlot> leading, trailing, content, avatar;
 };
 
-struct ChipDismiss {
-    ref<str> label;
+struct [[pmacro::derive("rstd::Clone")]] ChipDismiss {
+    String label;
     ClickAction clicked;
 };
 
-struct ChipOptions {
+struct [[pmacro::derive("rstd::Clone")]] ChipOptions {
     bool enabled{true}, right_to_left{};
     Option<ChipColors> colors;
     Option<ChipShapes> shapes;
@@ -52,19 +52,26 @@ struct ChipOptions {
 auto chip_colors(const Theme &theme, ChipVariant variant) -> ChipColors;
 auto chip_shapes(const Theme &theme) -> ChipShapes;
 
+[[vui::compose]]
 auto assist_chip(ChipSlots slots, ClickAction clicked, ChipOptions options = {},
                  source_location source = source_location::current()) -> ComposeResult<Element>;
+[[vui::compose]]
 auto elevated_assist_chip(ChipSlots slots, ClickAction clicked, ChipOptions options = {},
                           source_location source = source_location::current()) -> ComposeResult<Element>;
+[[vui::compose]]
 auto filter_chip(ChipSlots slots, bool selected, ClickAction clicked, ChipOptions options = {},
                  source_location source = source_location::current()) -> ComposeResult<Element>;
+[[vui::compose]]
 auto elevated_filter_chip(ChipSlots slots, bool selected, ClickAction clicked, ChipOptions options = {},
                           source_location source = source_location::current()) -> ComposeResult<Element>;
+[[vui::compose]]
 auto input_chip(ChipSlots slots, bool selected, ClickAction clicked, ChipOptions options = {},
                 Option<ChipDismiss> dismiss = {}, source_location source = source_location::current())
     -> ComposeResult<Element>;
+[[vui::compose]]
 auto suggestion_chip(ChipSlots slots, ClickAction clicked, ChipOptions options = {},
                      source_location source = source_location::current()) -> ComposeResult<Element>;
+[[vui::compose]]
 auto elevated_suggestion_chip(ChipSlots slots, ClickAction clicked, ChipOptions options = {},
                               source_location source = source_location::current()) -> ComposeResult<Element>;
 }

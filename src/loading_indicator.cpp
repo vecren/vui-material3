@@ -287,7 +287,7 @@ auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, sou
         .style(NodeStyleBuilder{}.width(size).height(size).hit_test_visible(false).build())
         .behavior(compose::Key{"material3-loading-indicator"_str},
             LoadingPaint{{color, container, shape, options.progress, options.animate, contained},
-                retained_polygons(options.polygons)});
+                retained_polygons(options.polygons.as_slice())});
     return Ok(with_semantics(rstd::move(indicator), rstd::move(semantics)));
 }
 }

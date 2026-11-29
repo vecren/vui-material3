@@ -408,15 +408,15 @@ auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, sourc
 }
 
 auto linear_progress_indicator(ProgressIndicatorOptions options, source_location source) -> ComposeResult<Element> {
-    return indicator(options, false, false, source);
+    return indicator(rstd::move(options), false, false, source);
 }
 auto circular_progress_indicator(ProgressIndicatorOptions options, source_location source) -> ComposeResult<Element> {
-    return indicator(options, true, false, source);
+    return indicator(rstd::move(options), true, false, source);
 }
 auto linear_wavy_progress_indicator(ProgressIndicatorOptions options, source_location source) -> ComposeResult<Element> {
-    return indicator(options, false, true, source);
+    return indicator(rstd::move(options), false, true, source);
 }
 auto circular_wavy_progress_indicator(ProgressIndicatorOptions options, source_location source) -> ComposeResult<Element> {
-    return indicator(options, true, true, source);
+    return indicator(rstd::move(options), true, true, source);
 }
 }
