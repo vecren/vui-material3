@@ -15,9 +15,7 @@ struct ShapeSpec {
     static constexpr auto rounded(CornerRadii radii, bool directional = false) -> ShapeSpec {
         return {ShapeKind::RoundedRectangle, radii, false, directional};
     }
-    static constexpr auto rounded(Scalar radius) -> ShapeSpec {
-        return rounded({radius, radius, radius, radius});
-    }
+    static constexpr auto rounded(Scalar radius) -> ShapeSpec { return rounded({radius, radius, radius, radius}); }
     auto resolve(Rect bounds, bool right_to_left = false) const -> Shape;
     auto with_corners(unsigned mask) const -> ShapeSpec;
     friend auto operator==(const ShapeSpec &, const ShapeSpec &) -> bool = default;
@@ -55,6 +53,7 @@ struct TypographyStyle {
 
 class Typography {
     TypographyStyle styles_[unsigned(TypographyRole::Count)];
+
   public:
     Typography();
     auto get(TypographyRole role) const -> TypographyStyle;
