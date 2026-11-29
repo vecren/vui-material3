@@ -19,6 +19,7 @@ import :shape_page;
 import :motion_page;
 import :indicators_page;
 import :sliders_page;
+import :switches_page;
 import :chrome;
 import vui.host;
 import vui.material3.tokens.foundation;
@@ -92,6 +93,7 @@ struct Showcase {
     MotionDemo motion_demo;
     IndicatorsDemo indicators_demo;
     SlidersDemo sliders_demo;
+    SwitchDemo switch_demo;
     NodeRef page_scroll;
     unsigned icon_clicks{};
     unsigned clicks{};
@@ -189,6 +191,8 @@ struct Showcase {
             return indicators_demo.screen(theme, width, invalidate);
         case Page::Slider:
             return sliders_demo.screen(theme, width, invalidate);
+        case Page::Switch:
+            return switch_demo.screen(theme, width, invalidate);
         case Page::Styles:
             return styles_page(theme, width, ClickAction{[this] { navigate(Page::Color); }},
                 ClickAction{[this] { navigate(Page::Elevation); }},
@@ -265,7 +269,7 @@ auto find_button(UiSession &session, ref<str> label, bool enabled = true, Option
     for (const auto &node : snapshot.nodes()) {
         const auto &properties = node.properties;
         const auto button = properties.role == SemanticsRole::Button || properties.role == SemanticsRole::RadioButton ||
-                            properties.role == SemanticsRole::Checkbox;
+                            properties.role == SemanticsRole::Checkbox || properties.role == SemanticsRole::Switch;
         if (button && (!role || properties.role == *role) && properties.label.as_str() == label &&
             node.enabled == enabled && (!checked || properties.checked == checked))
             return Some(SemanticsId(node.id));
@@ -471,6 +475,8 @@ extern "C++" int main(int argc, char **argv) {
         "Sort files"_str, "Last edited"_str, "Components"_str,
         "Loading & Progress"_str, "Components"_str,
         "Slider"_str, "Components"_str,
+        "Switch"_str, "Wi-Fi"_str, "Bluetooth"_str, "Notifications"_str, "Disabled on"_str,
+        "Data saver"_str, "Right-to-left"_str, "Components"_str,
         "Styles"_str, "Color"_str, "Blue"_str, "Tonal Spot"_str, "Vibrant"_str,
         "Light mode"_str, "Dark mode"_str, "Styles"_str, "Elevation"_str, "Styles"_str,
         "Typography"_str, "Styles"_str, "Shape"_str, "Styles"_str, "Motion"_str, "Emphasized decelerate"_str,
@@ -529,7 +535,7 @@ extern "C++" int main(int argc, char **argv) {
                 const auto action = smoke_actions[smoke_step];
                 if (action == "Search icons"_str)
                     observe_icon_frames = false;
-                const bool disabled_sample = action == "Large, disabled"_str;
+                const bool disabled_sample = action == "Large, disabled"_str || action == "Disabled on"_str;
                 const auto target = find_button(session, action, !disabled_sample);
                 if (!target) {
                     if (action_started.elapsed().as_millis().to_primitive() < 2000) {
@@ -571,6 +577,10 @@ extern "C++" int main(int argc, char **argv) {
                     rstd_try(expect_button(session, "Show status bar"_str, true, Some(true), Some(SemanticsRole::Checkbox)));
                 if (action == "Find in document"_str)
                     rstd_try(expect_button(session, "Undo"_str, false));
+                if (showcase.page == Page::Switch && action == "Wi-Fi"_str) {
+                    rstd_try(expect_button(session, "Wi-Fi"_str, true, Some(true), Some(SemanticsRole::Switch)));
+                    rstd_try(expect_button(session, "Bluetooth"_str, true, Some(false), Some(SemanticsRole::Switch)));
+                }
                 if (showcase.page == Page::Menu && action == "Duplicate"_str)
                     rstd_try(expect_button(session, "Delete"_str, false));
                 if (showcase.page == Page::Menu && action == "Last edited"_str) {
@@ -614,6 +624,8 @@ extern "C++" int main(int argc, char **argv) {
                     showcase.popups.edit_action == "Find in document"_str &&
                     showcase.popups.applied_layout == Some(Index(1)) && showcase.popups.show_status_bar &&
                     showcase.popups.command_action == "Document duplicated"_str && showcase.popups.sort_order == 1 &&
+                    !showcase.switch_demo.wifi && showcase.switch_demo.bluetooth && !showcase.switch_demo.notifications &&
+                    !showcase.switch_demo.data_saver && showcase.switch_demo.mirrored &&
                     showcase.color_demo.seed == usize(1) && showcase.color_demo.variant == usize(2) &&
                     showcase.motion_demo.passed();
                 app.request_close();

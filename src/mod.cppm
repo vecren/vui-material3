@@ -13,6 +13,7 @@ export import :progress_indicator;
 export import :segmented_button;
 export import :shapes;
 export import :split_button;
+export import :switch_control;
 export import :toggle_button;
 export import :slider;
 export import :symbols;

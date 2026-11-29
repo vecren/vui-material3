@@ -99,6 +99,12 @@ struct CardArtwork {
             canvas.fill(Shape::capsule({104, 34, 4, 44}), accent);
             canvas.fill(Shape::circle({153, 56}, 2), accent);
             break;
+        case Page::Switch:
+            canvas.border(Shape::capsule({22, 38, 60, 36}), 2, accent);
+            canvas.fill(Shape::circle({40, 56}, 9), accent);
+            canvas.fill(Shape::capsule({96, 38, 60, 36}), accent);
+            canvas.fill(Shape::circle({138, 56}, 13), on_accent);
+            return draw_symbol(canvas, symbols::check(), {130, 48}, 16, accent);
         case Page::Components:
         case Page::Styles:
         case Page::Color:
@@ -156,6 +162,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> ComposeR
         {Page::Menu, "Menu"_str, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::Indicators, "Loading & Progress"_str, colors.primary_container, colors.primary, colors.on_primary},
         {Page::Slider, "Slider"_str, colors.secondary_container, colors.secondary, colors.on_secondary},
+        {Page::Switch, "Switch"_str, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
     };
     constexpr Scalar gap = 12;
     const auto card_width = (width - gap) / 2;
