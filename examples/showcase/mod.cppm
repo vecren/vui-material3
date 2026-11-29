@@ -20,6 +20,7 @@ import :motion_page;
 import :indicators_page;
 import :sliders_page;
 import :switches_page;
+import :chips_page;
 import :chrome;
 import vui.host;
 import vui.material3.tokens.foundation;
@@ -94,6 +95,7 @@ struct Showcase {
     IndicatorsDemo indicators_demo;
     SlidersDemo sliders_demo;
     SwitchDemo switch_demo;
+    ChipsDemo chips_demo;
     NodeRef page_scroll;
     unsigned icon_clicks{};
     unsigned clicks{};
@@ -193,6 +195,8 @@ struct Showcase {
             return sliders_demo.screen(theme, width, invalidate);
         case Page::Switch:
             return switch_demo.screen(theme, width, invalidate);
+        case Page::Chips:
+            return chips_demo.screen(theme, width, invalidate);
         case Page::Styles:
             return styles_page(theme, width, ClickAction{[this] { navigate(Page::Color); }},
                 ClickAction{[this] { navigate(Page::Elevation); }},
@@ -477,6 +481,7 @@ extern "C++" int main(int argc, char **argv) {
         "Slider"_str, "Components"_str,
         "Switch"_str, "Wi-Fi"_str, "Bluetooth"_str, "Notifications"_str, "Disabled on"_str,
         "Data saver"_str, "Right-to-left"_str, "Components"_str,
+        "Chips"_str, "Open calendar"_str, "Outdoor"_str, "Remove Lin"_str, "Near me"_str, "Components"_str,
         "Styles"_str, "Color"_str, "Blue"_str, "Tonal Spot"_str, "Vibrant"_str,
         "Light mode"_str, "Dark mode"_str, "Styles"_str, "Elevation"_str, "Styles"_str,
         "Typography"_str, "Styles"_str, "Shape"_str, "Styles"_str, "Motion"_str, "Emphasized decelerate"_str,
@@ -626,6 +631,7 @@ extern "C++" int main(int argc, char **argv) {
                     showcase.popups.command_action == "Document duplicated"_str && showcase.popups.sort_order == 1 &&
                     !showcase.switch_demo.wifi && showcase.switch_demo.bluetooth && !showcase.switch_demo.notifications &&
                     !showcase.switch_demo.data_saver && showcase.switch_demo.mirrored &&
+                    showcase.chips_demo.passed() &&
                     showcase.color_demo.seed == usize(1) && showcase.color_demo.variant == usize(2) &&
                     showcase.motion_demo.passed();
                 app.request_close();

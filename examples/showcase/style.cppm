@@ -10,7 +10,7 @@ using namespace vui::material3;
 export namespace showcase {
 enum class Page {
     Components, Button, SplitButtons, SegmentedButtons, FloatingActionButtons, Dialog, Menu, Styles, Color, Elevation,
-    Typography, Shape, Indicators, Slider, Motion, Switch,
+    Typography, Shape, Indicators, Slider, Motion, Switch, Chips,
 };
 
 auto label(ref<str> value, const Theme &theme, TypographyRole role, Color color) -> Element {

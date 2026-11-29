@@ -105,6 +105,15 @@ struct CardArtwork {
             canvas.fill(Shape::capsule({96, 38, 60, 36}), accent);
             canvas.fill(Shape::circle({138, 56}, 13), on_accent);
             return draw_symbol(canvas, symbols::check(), {130, 48}, 16, accent);
+        case Page::Chips:
+            canvas.fill(Shape::capsule({19, 25, 88, 28}), accent);
+            canvas.fill(Shape::capsule({52, 37, 39, 4}), on_accent);
+            canvas.border(Shape::rounded_rect({114, 25, 47, 28}, 8), 1.5, accent);
+            canvas.fill(Shape::capsule({124, 37, 27, 4}), accent);
+            canvas.border(Shape::rounded_rect({45, 62, 90, 26}, 8), 1.5, accent);
+            canvas.fill(Shape::circle({60, 75}, 7), accent);
+            canvas.fill(Shape::capsule({74, 73, 45, 4}), accent);
+            return draw_symbol(canvas, symbols::check(), {27, 30}, 18, on_accent);
         case Page::Components:
         case Page::Styles:
         case Page::Color:
@@ -163,6 +172,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> ComposeR
         {Page::Indicators, "Loading & Progress"_str, colors.primary_container, colors.primary, colors.on_primary},
         {Page::Slider, "Slider"_str, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::Switch, "Switch"_str, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
+        {Page::Chips, "Chips"_str, colors.secondary_container, colors.secondary, colors.on_secondary},
     };
     constexpr Scalar gap = 12;
     const auto card_width = (width - gap) / 2;
