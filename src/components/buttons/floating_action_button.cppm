@@ -31,11 +31,11 @@ struct [[pmacro::derive("rstd::Clone")]] FloatingActionButtonOptions {
 [[vui::compose]]
 auto floating_action_button(String label, ButtonSlot content, ClickAction clicked,
                             FloatingActionButtonOptions options = {},
-                            source_location source = source_location::current()) -> ComposeResult<Element>;
+                            source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto extended_floating_action_button(ButtonSlots slots, ClickAction clicked, bool expanded = true,
                                      FloatingActionButtonOptions options = {},
-                                     source_location source = source_location::current()) -> ComposeResult<Element>;
+                                     source_location source = source_location::current()) -> Element;
 
 struct ToggleFloatingActionButtonScope {
     ButtonContentScope content;
@@ -55,7 +55,7 @@ struct [[pmacro::derive("rstd::Clone")]] ToggleFloatingActionButtonOptions {
 auto toggle_floating_action_button(String label, bool checked, Action<void(bool)> changed,
                                    ToggleFloatingActionButtonSlot content,
                                    ToggleFloatingActionButtonOptions options = {},
-                                   source_location source = source_location::current()) -> ComposeResult<Element>;
+                                   source_location source = source_location::current()) -> Element;
 
 struct [[pmacro::derive("rstd::Clone")]] FloatingActionButtonMenuItemOptions {
     FloatingActionButtonColor color{FloatingActionButtonColor::PrimaryContainer};
@@ -69,7 +69,7 @@ struct [[pmacro::derive("rstd::Clone")]] FloatingActionButtonMenuItemOptions {
 [[vui::compose]]
 auto floating_action_button_menu_item(ButtonSlots slots, ClickAction clicked,
                                       FloatingActionButtonMenuItemOptions options = {},
-                                      source_location source = source_location::current()) -> ComposeResult<Element>;
+                                      source_location source = source_location::current()) -> Element;
 
 struct FloatingActionButtonMenuOptions {
     Alignment horizontal{Alignment::End};
@@ -79,5 +79,5 @@ struct FloatingActionButtonMenuOptions {
 [[vui::compose]]
 auto floating_action_button_menu(Element trigger, bool expanded, ClickAction dismiss, Vec<Element> items,
                                  FloatingActionButtonMenuOptions options = {},
-                                 source_location source = source_location::current()) -> ComposeResult<Element>;
+                                 source_location source = source_location::current()) -> Element;
 }

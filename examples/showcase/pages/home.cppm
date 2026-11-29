@@ -144,7 +144,7 @@ struct CardArtwork {
     }
 };
 
-auto component_card(const Theme &theme, Scalar width, Card card, ClickAction open) -> ComposeResult<Element> {
+auto component_card(const Theme &theme, Scalar width, Card card, ClickAction open) -> Element {
     constexpr Scalar padding = 12;
     constexpr Scalar artwork_height = 126;
     constexpr Scalar caption_height = 42;
@@ -170,21 +170,21 @@ auto component_card(const Theme &theme, Scalar width, Card card, ClickAction ope
     style.radius = 24;
     style.content_padding = {padding, padding, padding, padding};
     style.container_height = artwork_height + gap + caption_height + 2 * padding;
-    auto entry = rstd_try(button(rstd::move(content), rstd::move(open),
-                                 {
-                                     .style = Some(style),
-                                     .indication = {.focus = ButtonFocusIndication::InsetRing},
-                                 }));
+    auto entry = button(rstd::move(content), rstd::move(open),
+                        {
+                            .style = Some(style),
+                            .indication = {.focus = ButtonFocusIndication::InsetRing},
+                        });
     auto semantics = Button::default_semantics();
     semantics.label = String::make(title);
     semantics.merge_descendants = true;
-    return Ok(with_semantics(rstd::move(entry), rstd::move(semantics)).key(compose::Key{Serial(card.page)}));
+    return with_semantics(rstd::move(entry), rstd::move(semantics)).key(compose::Key{Serial(card.page)});
 }
 } // namespace
 } // namespace showcase
 
 export namespace showcase {
-auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> ComposeResult<Element> {
+auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element {
     const auto &colors = theme.colors;
     const Card entries[]{
         {Page::Button, colors.primary_container, colors.primary, colors.on_primary},
@@ -206,8 +206,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> ComposeR
     Vec<Element> rows;
     Vec<Element> cards;
     for (const auto &entry : entries) {
-        cards.push(
-            rstd_try(component_card(theme, card_width, entry, ClickAction{[open, page = entry.page] { open(page); }})));
+        cards.push(component_card(theme, card_width, entry, ClickAction{[open, page = entry.page] { open(page); }}));
         if (cards.len() == usize(2)) {
             rows.push(row(rstd::move(cards)).gap(gap));
             cards = Vec<Element>{};
@@ -215,6 +214,6 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> ComposeR
     }
     if (!cards.is_empty())
         rows.push(row(rstd::move(cards)).gap(gap));
-    return Ok(column(rstd::move(rows)).gap(gap));
+    return column(rstd::move(rows)).gap(gap);
 }
 } // namespace showcase

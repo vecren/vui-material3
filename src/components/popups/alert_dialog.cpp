@@ -157,9 +157,9 @@ auto slot_box(Element content, ref<str> key) -> Element {
 } // namespace
 
 auto basic_alert_dialog(Element content, Action<void(PopupCloseReason)> on_dismiss_request,
-                        const DialogOptions &options, source_location source) -> ComposeResult<Element> {
+                        const DialogOptions &options, source_location source) -> Element {
     if ((options.width && (!finite(*options.width) || *options.width <= 0)) || !valid_color(options.scrim))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     auto pane = element(DialogElement{DialogPane{options.width}}, elements({rstd::move(content)}), source);
     pane = with_semantics(rstd::move(pane), {.role = SemanticsRole::Dialog, .label = String::make("Dialog"_str)});
@@ -170,18 +170,18 @@ auto basic_alert_dialog(Element content, Action<void(PopupCloseReason)> on_dismi
     popup_options.outside_press = options.outside_press;
     popup_options.backdrop = options.scrim ? *options.scrim : Color{0, 0, 0, .32f};
     popup_options.content_insets = {window_inset, window_inset, window_inset, window_inset};
-    return Ok(dialog(
+    return dialog(
         rstd::move(pane), [on_dismiss_request](PopupCloseReason reason) { on_dismiss_request(reason); },
-        rstd::move(popup_options), source));
+        rstd::move(popup_options), source);
 }
 
 auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dismiss_request,
-                  const DialogOptions &options, source_location source) -> ComposeResult<Element> {
+                  const DialogOptions &options, source_location source) -> Element {
     if (!finite(options.tonal_elevation) || options.tonal_elevation < 0 || !valid_color(options.container_color) ||
         !valid_color(options.icon_color) || !valid_color(options.title_color) || !valid_color(options.text_color))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    const auto theme = rstd_try(current_theme());
+    const auto theme = vui::compose::require(current_theme());
     const auto foreground = [&](Option<Color> color, ColorRole default_color, TypographyRole typography) {
         return DialogContentStyle{color.unwrap_or(theme.colors.get(default_color)),
                                   theme.typography.get(typography).format(), IconSize};

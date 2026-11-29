@@ -47,26 +47,26 @@ auto navigation_rail_width(Insets insets = {}, Option<Scalar> width = {}) -> Sca
 // The rail fills a bounded height and wraps its contents when unbounded.
 [[vui::compose]]
 auto navigation_rail(Vec<Element> items, NavigationRailOptions options = {},
-                     source_location source = source_location::current()) -> ComposeResult<Element>;
+                     source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
                           NavigationRailItemOptions options = {}, source_location source = source_location::current())
-    -> ComposeResult<Element>;
+    -> Element;
 
 [[vui::compose]]
 auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailOptions options = {},
-                          source_location source = source_location::current()) -> ComposeResult<Element>;
+                          source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
                                WideNavigationRailItemOptions options = {},
-                               source_location source = source_location::current()) -> ComposeResult<Element>;
+                               source_location source = source_location::current()) -> Element;
 // Pass an expanded rail configured with modal appearance as the sheet.
 [[vui::compose]]
 auto modal_wide_navigation_rail(Element sheet, bool expanded, NodeRef viewport, ClickAction dismiss,
                                 ModalNavigationDrawerOptions options = {},
-                                source_location source = source_location::current()) -> ComposeResult<Element>;
+                                source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto modal_wide_navigation_rail(Content sheet, bool expanded, NodeRef viewport, ClickAction dismiss,
                                 ModalNavigationDrawerOptions options = {},
-                                source_location source = source_location::current()) -> ComposeResult<Element>;
+                                source_location source = source_location::current()) -> Element;
 }

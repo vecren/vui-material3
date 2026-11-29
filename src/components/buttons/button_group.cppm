@@ -47,5 +47,5 @@ auto button_group_item(compose::Key key, ButtonSlots slots, bool checked, Action
                        ButtonGroupItemOptions options = {}) -> ButtonGroupItem;
 [[vui::compose]]
 auto button_group(compose::Key key, Vec<ButtonGroupItem> items, ButtonGroupOptions options = {},
-                  source_location source = source_location::current()) -> ComposeResult<Element>;
+                  source_location source = source_location::current()) -> Element;
 }

@@ -159,7 +159,6 @@ auto shape_grid(const Theme &theme, Scalar width, slice<Path> paths, bool expres
 namespace detail {
 struct ShapePlayback {
     Option<Morph> morph;
-    bool playing{};
     Scalar phase{};
     Option<Serial> sampled;
     UiDocument *document{};
@@ -167,11 +166,6 @@ struct ShapePlayback {
     NodeRef slider;
 
     auto progress() const -> Scalar { return phase > 1 ? 2 - phase : phase; }
-
-    void set_playing(bool value) {
-        playing = value;
-        sampled = None();
-    }
 
     auto repaint() const -> Result<empty, UiError> {
         return document ? document->invalidate_paint(node) : Result<empty, UiError>(Ok(empty{}));
@@ -191,11 +185,12 @@ struct MorphPaint {
         Rc<ShapePlayback> playback;
         Color color;
         Scalar preferred_extent;
+        bool playing;
         MotionId motion;
 
         auto sample(MotionContext &context, FrameTiming) -> Result<MotionStatus, MotionError> {
             auto &model = *playback.get();
-            if (!model.playing)
+            if (!playing)
                 return Ok(MotionStatus::Idle);
             const auto now = context.now_ns();
             const auto previous = model.sampled.unwrap_or(now);
@@ -228,12 +223,16 @@ struct MorphPaint {
     Rc<ShapePlayback> playback;
     Color color;
     Scalar extent;
+    bool playing;
 
-    auto create() const -> State { return {playback.clone(), color, extent, {}}; }
+    auto create() const -> State { return {playback.clone(), color, extent, playing, {}}; }
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
         state.color = color;
         state.preferred_extent = extent;
-        if (playback->playing && state.motion.value) {
+        if (state.playing != playing)
+            state.playback.get()->sampled = None();
+        state.playing = playing;
+        if (playing && state.motion.value) {
             rstd_try(context.session().motion().request(state.motion),
                      Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
         }
@@ -259,7 +258,7 @@ struct MorphPaint {
 };
 
 auto animated_shape(Scalar width, Scalar height, Scalar extent, Color ink, Color background,
-                    const Rc<ShapePlayback> &playback) -> Element {
+                    const Rc<ShapePlayback> &playback, bool playing) -> Element {
     return native(LayoutKind::Leaf)
         .style(NodeStyleBuilder{}
                    .width(width)
@@ -269,155 +268,197 @@ auto animated_shape(Scalar width, Scalar height, Scalar extent, Color ink, Color
                    .background(background)
                    .hit_test_visible(false)
                    .build())
-        .behavior(compose::Key{"morph-preview"_str}, MorphPaint{playback.clone(), ink, extent});
+        .behavior(compose::Key{"morph-preview"_str}, MorphPaint{playback.clone(), ink, extent, playing});
 }
 }
 }
 
 export namespace showcase {
-auto shape_artwork(const Theme &theme, Scalar width) -> ComposeResult<Element> {
-    auto path = rstd_try(preset_path(MaterialShape::SoftBurst));
-    return Ok(stack({tile_art(40, 40, {.color = theme.colors.on_tertiary_container, .path = Some(rstd::move(path))})})
-                  .style(NodeStyleBuilder{}
-                             .width(width)
-                             .height(56)
-                             .radius(12)
-                             .background(theme.colors.tertiary_container)
-                             .hit_self(false)
-                             .build()));
+auto shape_artwork(const Theme &theme, Scalar width) -> Element {
+    auto path = vui::compose::require(preset_path(MaterialShape::SoftBurst));
+    return stack({tile_art(40, 40, {.color = theme.colors.on_tertiary_container, .path = Some(rstd::move(path))})})
+        .style(NodeStyleBuilder{}
+                   .width(width)
+                   .height(56)
+                   .radius(12)
+                   .background(theme.colors.tertiary_container)
+                   .hit_self(false)
+                   .build());
 }
 
+enum class ShapePicker { From, To };
+
+struct ShapeState {
+    MaterialShape from{MaterialShape::Circle}, to{MaterialShape::SoftBurst};
+    Option<ShapePicker> open;
+    bool playing{};
+
+    friend auto operator==(const ShapeState &, const ShapeState &) -> bool = default;
+};
+
 class ShapeDemo {
-    using Playback = detail::ShapePlayback;
-    MaterialShape from_{MaterialShape::Circle}, to_{MaterialShape::SoftBurst};
     Option<MaterialShape> prepared_from_, prepared_to_;
     NodeRef from_anchor_, to_anchor_;
-    enum class Picker { From, To };
-    Option<Picker> open_;
-    Rc<Playback> pair_ = make_rc<Playback>();
+    Rc<detail::ShapePlayback> pair_ = make_rc<detail::ShapePlayback>();
     Vec<Path> presets_;
 
-    auto prepare() -> ComposeResult<empty> {
+    auto prepare(MaterialShape from, MaterialShape to) -> ComposeResult<empty> {
         if (presets_.is_empty()) {
             Vec<Path> paths;
             for (const auto &entry : material_shapes())
                 paths.push(rstd_try(preset_path(entry.id)));
             presets_ = rstd::move(paths);
         }
-        if (prepared_from_ != Some(from_) || prepared_to_ != Some(to_)) {
-            auto morph = rstd_try(Morph::create(material_shape(from_), material_shape(to_)), Err(geometry_error(_e)));
+        if (prepared_from_ != Some(from) || prepared_to_ != Some(to)) {
+            auto morph = rstd_try(Morph::create(material_shape(from), material_shape(to)), Err(geometry_error(_e)));
             pair_.get()->morph = Some(rstd::move(morph));
-            prepared_from_ = Some(from_);
-            prepared_to_ = Some(to_);
+            pair_.get()->sampled = None();
+            prepared_from_ = Some(from);
+            prepared_to_ = Some(to);
         }
         return Ok(empty{});
     }
 
-    auto selector(const Theme &theme, Picker picker, Scalar width, ClickAction invalidate) -> ComposeResult<Element> {
-        const auto id = picker == Picker::From ? from_ : to_;
+    auto selector(const Theme &theme, ShapePicker picker, MaterialShape id, Scalar width, State<ShapeState> state)
+        -> Element {
         auto style = button_style(theme, ButtonVariant::FilledTonal);
         style.minimum_width = width;
-        auto entry = rstd_try(
+        auto entry =
             button(ButtonSlots{.label = String::make(material_shapes()[usize(unsigned(id))].name),
                                .trailing = Some(ButtonSlot{[](const ButtonContentScope &scope) {
                                    return symbol(symbols::expand_more(), scope.icon_size, scope.color).unwrap();
                                }})},
-                   ClickAction{[this, picker, invalidate] {
-                       open_ = Some(Picker(picker));
-                       invalidate();
+                   ClickAction{[state, picker] {
+                       state
+                           .update([picker](ShapeState next) {
+                               next.open = Some(ShapePicker(picker));
+                               return next;
+                           })
+                           .unwrap();
                    }},
-                   {.style = Some(style)}));
-        auto title = label(picker == Picker::From ? "From"_str : "To"_str, theme, TypographyRole::LabelMedium);
-        return Ok(
-            column({rstd::move(title), rstd::move(entry).reference(picker == Picker::From ? from_anchor_ : to_anchor_)})
-                .gap(2));
+                   {.style = Some(style)});
+        auto title = label(picker == ShapePicker::From ? "From"_str : "To"_str, theme, TypographyRole::LabelMedium);
+        return column({rstd::move(title),
+                       rstd::move(entry).reference(picker == ShapePicker::From ? from_anchor_ : to_anchor_)})
+            .gap(2);
     }
 
-    auto morph_panel(const Theme &theme, Scalar width, ClickAction invalidate) -> ComposeResult<Element> {
+    auto morph_panel(const Theme &theme, Scalar width, const ShapeState &sample, State<ShapeState> state) -> Element {
         constexpr Scalar padding = 14, gap = 14;
         const auto body = width - 2 * padding;
         const bool compact = body < 540;
         const auto stage_width = compact ? body : 208;
         auto preview = detail::animated_shape(stage_width, compact ? 176 : 218, 136, theme.colors.primary,
-                                              theme.colors.primary_container, pair_);
+                                              theme.colors.primary_container, pair_, sample.playing);
         const auto controls_width = compact ? body : body - stage_width - gap;
         const bool stack_pickers = controls_width < 320;
         const auto pick_width = stack_pickers ? controls_width : (controls_width - 8) / 2;
-        auto from = rstd_try(selector(theme, Picker::From, pick_width, invalidate)).key(compose::Key{"from"_str});
-        auto to = rstd_try(selector(theme, Picker::To, pick_width, invalidate)).key(compose::Key{"to"_str});
+        auto from = selector(theme, ShapePicker::From, sample.from, pick_width, state).key(compose::Key{"from"_str});
+        auto to = selector(theme, ShapePicker::To, sample.to, pick_width, state).key(compose::Key{"to"_str});
         auto pickers =
             native(stack_pickers ? LayoutKind::Column : LayoutKind::Row, elements({rstd::move(from), rstd::move(to)}))
                 .gap(8);
 
         auto track = slider_style(theme);
         track.length = controls_width - track.thumb_size;
-        auto scrub = rstd_try(vui::material3::slider(
-            "Morph progress"_Str, pair_->progress(), ValueAction{[this, invalidate](Scalar value) {
-                auto &preview = *pair_.get();
-                const bool was_playing = preview.playing;
-                preview.phase = value;
-                preview.set_playing(false);
-                preview.repaint().unwrap();
-                if (was_playing)
-                    invalidate();
-            }},
-            {.style = Some(track), .reference = Some(NodeRef(pair_->slider))}));
-        auto play = rstd_try(button(pair_->playing ? "Pause"_Str : "Play"_Str, ClickAction{[this, invalidate] {
-                                        pair_.get()->set_playing(!pair_->playing);
-                                        invalidate();
-                                    }}));
+        auto scrub = vui::material3::slider("Morph progress"_Str, pair_->progress(),
+                                            ValueAction{[playback = pair_.clone(), state](Scalar value) mutable {
+                                                playback.get()->phase = value;
+                                                playback.get()->repaint().unwrap();
+                                                state
+                                                    .update([](ShapeState next) {
+                                                        next.playing = false;
+                                                        return next;
+                                                    })
+                                                    .unwrap();
+                                            }},
+                                            {.style = Some(track), .reference = Some(NodeRef(pair_->slider))});
+        auto play = button(sample.playing ? "Pause"_Str : "Play"_Str, ClickAction{[state] {
+                               state
+                                   .update([](ShapeState next) {
+                                       next.playing = !next.playing;
+                                       return next;
+                                   })
+                                   .unwrap();
+                           }});
         auto controls = column({rstd::move(pickers), rstd::move(scrub), rstd::move(play)}).gap(6);
         auto inside = native(compact ? LayoutKind::Column : LayoutKind::Row,
                              elements({rstd::move(preview), rstd::move(controls)}))
                           .gap(gap);
-        return Ok(panel(rstd::move(inside), theme, width, padding));
+        return panel(rstd::move(inside), theme, width, padding);
     }
 
   public:
-    void leave() {
-        open_ = None();
+    void leave(State<ShapeState> state) {
+        state
+            .update([](ShapeState next) {
+                next.open = None();
+                next.playing = false;
+                return next;
+            })
+            .unwrap();
         from_anchor_ = NodeRef{};
         to_anchor_ = NodeRef{};
         pair_.get()->slider = NodeRef{};
-        pair_.get()->set_playing(false);
+        pair_.get()->sampled = None();
     }
-    auto menu_open() const -> bool { return open_.is_some(); }
 
-    auto overlay(ClickAction invalidate) -> ComposeResult<Element> {
-        const auto picker = *open_;
-        const bool from = picker == Picker::From;
-        const auto close = ClickAction{[this, invalidate] {
-            open_ = None();
-            invalidate();
+    auto overlay(const ShapeState &selection, State<ShapeState> state) -> Element {
+        if (!selection.open)
+            return fragment();
+        const bool from = *selection.open == ShapePicker::From;
+        const auto close = Action<void(PopupCloseReason)>{[state](PopupCloseReason) {
+            state
+                .update([](ShapeState next) {
+                    next.open = None();
+                    return next;
+                })
+                .unwrap();
         }};
         Vec<Element> items;
         for (const auto &entry : material_shapes()) {
-            auto item = rstd_try(legacy_dropdown_menu_item({.label = String::make(entry.name)},
-                                                           ClickAction{[this, from, close, id = entry.id] {
-                                                               (from ? from_ : to_) = id;
-                                                               pair_.get()->set_playing(false);
-                                                               close();
-                                                           }},
-                                                           {.checked = Some((from ? from_ : to_) == entry.id)}));
+            auto item = legacy_dropdown_menu_item(
+                {.label = String::make(entry.name)}, ClickAction{[state, from, id = entry.id] {
+                    state
+                        .update([from, id](ShapeState next) {
+                            (from ? next.from : next.to) = id;
+                            next.playing = false;
+                            next.open = None();
+                            return next;
+                        })
+                        .unwrap();
+                }},
+                {.checked = Some((from ? selection.from : selection.to) == entry.id)});
             items.push(rstd::move(item).key(compose::Key{Serial(entry.id)}));
         }
-        return legacy_dropdown_menu(from ? from_anchor_ : to_anchor_, rstd::move(items),
-                                    Action<void(PopupCloseReason)>{[close](PopupCloseReason) { close(); }},
+        return legacy_dropdown_menu(from ? from_anchor_ : to_anchor_, rstd::move(items), close,
                                     {.max_height = Some(Scalar(336))});
     }
 
-    auto screen(const Theme &theme, Scalar width, ClickAction invalidate) -> ComposeResult<Element> {
-        rstd_try(prepare());
-        auto pair = rstd_try(morph_panel(theme, width, invalidate));
+    auto screen(const Theme &theme, Scalar width, const ShapeState &sample, State<ShapeState> state) -> Element {
+        vui::compose::require(prepare(sample.from, sample.to));
+        auto pair = morph_panel(theme, width, sample, state);
         auto section = [&](ref<str> title, Element content) {
             return column({label(title, theme, TypographyRole::TitleLarge), rstd::move(content)}).gap(10);
         };
-        return Ok(column({
-                             section("Morph"_str, rstd::move(pair)),
-                             section("Expressive shapes"_str, shape_grid(theme, width, presets_.as_slice(), true)),
-                             section("Component corners"_str, shape_grid(theme, width, {}, false)),
-                         })
-                      .gap(20));
+        return column({
+                          section("Morph"_str, rstd::move(pair)),
+                          section("Expressive shapes"_str, shape_grid(theme, width, presets_.as_slice(), true)),
+                          section("Component corners"_str, shape_grid(theme, width, {}, false)),
+                      })
+            .gap(20);
     }
 };
+
+[[vui::compose]]
+auto shape_page(const Theme &theme, Scalar width, State<ShapeState> state, Borrowed<ShapeDemo> owner) -> Element {
+    const auto snapshot = compose::read(state.value());
+    return owner->screen(theme, width, snapshot.value(), state);
+}
+
+[[vui::compose]]
+auto shape_overlay(State<ShapeState> state, Borrowed<ShapeDemo> owner) -> Element {
+    const auto snapshot = compose::read(state.value());
+    return owner->overlay(snapshot.value(), state);
+}
 }

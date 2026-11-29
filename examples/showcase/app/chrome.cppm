@@ -86,7 +86,7 @@ auto chrome_button_style(const Theme &theme) -> vui::material3::ButtonStyle {
 }
 
 auto window_button(const Theme &theme, ref<str> name, VectorIcon icon, ClickAction click, bool enabled = true)
-    -> ComposeResult<Element> {
+    -> Element {
     auto style = chrome_button_style(theme);
     style.content = theme.colors.on_surface_variant;
     return button(
@@ -102,8 +102,7 @@ auto window_button(const Theme &theme, ref<str> name, VectorIcon icon, ClickActi
          .indication = {.focus = ButtonFocusIndication::InsetRing}});
 }
 
-auto navigation_icon(const Theme &theme, ref<str> name, VectorIcon glyph, ClickAction click, bool compact)
-    -> ComposeResult<Element> {
+auto navigation_icon(const Theme &theme, ref<str> name, VectorIcon glyph, ClickAction click, bool compact) -> Element {
     ButtonSlot content{[glyph, compact](const ButtonContentScope &scope) {
         return symbol(glyph, compact ? 18 : scope.icon_size, scope.color).unwrap();
     }};
@@ -134,18 +133,16 @@ auto bounds(const InputSnapshot &snapshot, const NodeRef &reference) -> Option<R
 } // namespace showcase
 
 export namespace showcase {
-auto theme_button(const Theme &theme, bool dark, ClickAction toggle, bool compact = false) -> ComposeResult<Element> {
+auto theme_button(const Theme &theme, bool dark, ClickAction toggle, bool compact = false) -> Element {
     return navigation_icon(theme, dark ? "Light mode"_str : "Dark mode"_str,
                            dark ? symbols::light_mode() : symbols::dark_mode(), rstd::move(toggle), compact);
 }
 
-auto back_button(const Theme &theme, ref<str> destination, ClickAction back, bool compact = false)
-    -> ComposeResult<Element> {
+auto back_button(const Theme &theme, ref<str> destination, ClickAction back, bool compact = false) -> Element {
     return navigation_icon(theme, destination, symbols::arrow_back(), rstd::move(back), compact);
 }
 
-auto navigation_menu_button(const Theme &theme, ref<str> label, bool expanded, ClickAction action)
-    -> ComposeResult<Element> {
+auto navigation_menu_button(const Theme &theme, ref<str> label, bool expanded, ClickAction action) -> Element {
     const auto path =
         expanded ? slice<IconPathSegment>::from_array(menu_open_icon) : slice<IconPathSegment>::from_array(menu_icon);
     return navigation_icon(theme, label, VectorIcon{path}, rstd::move(action), false);
@@ -198,23 +195,22 @@ class WindowBar {
     auto visible() const -> bool { return client_ && !fullscreen_; }
 
     auto view(const Theme &theme, Scalar width, Option<TopAppBarSlots> app_bar = {}, Scalar overlap = 0,
-              Scalar navigation_width = 0, CaptionSlots caption = {}) -> ComposeResult<Element> {
+              Scalar navigation_width = 0, CaptionSlots caption = {}) -> Element {
         if (merged_ != bool(app_bar)) {
             reset_references();
             merged_ = bool(app_bar);
         }
-        auto minimize =
-            rstd_try(window_button(theme, "Minimize window"_str, {slice<IconPathSegment>::from_array(minimize_icon)},
-                                   ClickAction{[this] { (void)app_.window().minimize(); }}));
+        auto minimize = window_button(theme, "Minimize window"_str, {slice<IconPathSegment>::from_array(minimize_icon)},
+                                      ClickAction{[this] { (void)app_.window().minimize(); }});
         const bool maximized = maximized_.unwrap_or(false);
-        auto maximize = rstd_try(window_button(
+        auto maximize = window_button(
             theme, maximized ? "Restore window"_str : "Maximize window"_str,
             {maximized ? slice<IconPathSegment>::from_array(restore_icon)
                        : slice<IconPathSegment>::from_array(maximize_icon)},
             ClickAction{[this] { (void)app_.window().set_maximized(!app_.window().maximized().unwrap_or(false)); }},
-            maximized_.is_some()));
-        auto close = rstd_try(window_button(theme, "Close window"_str, {slice<IconPathSegment>::from_array(close_icon)},
-                                            ClickAction{[this] { app_.request_close(); }}));
+            maximized_.is_some());
+        auto close = window_button(theme, "Close window"_str, {slice<IconPathSegment>::from_array(close_icon)},
+                                   ClickAction{[this] { app_.request_close(); }});
         auto actions = row({rstd::move(minimize), rstd::move(maximize).reference(maximize_), rstd::move(close)}).gap(3);
         if (app_bar) {
             auto slots = rstd::move(app_bar).unwrap();
@@ -238,13 +234,12 @@ class WindowBar {
                 controls.push(Element(actions));
                 return row(rstd::move(controls)).gap(3).reference(region);
             }});
-            auto bar = rstd_try(top_app_bar(rstd::move(slots), {.insets = {app_bar_inset, 0, app_bar_inset, 0},
-                                                                .collapsed_height = Some(Scalar(height)),
-                                                                .overlap_fraction = overlap}));
-            return Ok(
-                stack({rstd::move(bar)})
-                    .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).height(height).hit_self(false).build())
-                    .reference(bar_));
+            auto bar = top_app_bar(rstd::move(slots), {.insets = {app_bar_inset, 0, app_bar_inset, 0},
+                                                       .collapsed_height = Some(Scalar(height)),
+                                                       .overlap_fraction = overlap});
+            return stack({rstd::move(bar)})
+                .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).height(height).hit_self(false).build())
+                .reference(bar_);
         }
         auto title = caption.title ? rstd::move(caption.title).unwrap()
                                    : label("Vui Material 3"_str, theme, TypographyRole::TitleSmall);
@@ -267,15 +262,15 @@ class WindowBar {
                                       .horizontal(Alignment::Center)
                                       .hit_self(false)
                                       .build());
-        return Ok(stack({rstd::move(content)})
-                      .style(NodeStyleBuilder{}
-                                 .width(width)
-                                 .height(height)
-                                 .background(top_app_bar_container_color(theme.colors, overlap))
-                                 .clip({true, {0, 0, width, height}, 0})
-                                 .hit_self(false)
-                                 .build())
-                      .reference(bar_));
+        return stack({rstd::move(content)})
+            .style(NodeStyleBuilder{}
+                       .width(width)
+                       .height(height)
+                       .background(top_app_bar_container_color(theme.colors, overlap))
+                       .clip({true, {0, 0, width, height}, 0})
+                       .hit_self(false)
+                       .build())
+            .reference(bar_);
     }
 
     auto publish(Serial generation, bool covered = false) -> Result<empty, UiError> {

@@ -27,10 +27,10 @@ struct SegmentedButtonOptions {
 [[vui::compose]]
 auto single_choice_segmented_button_row(Vec<SegmentedButtonItem> items, Action<void(compose::Key)> on_selected,
                                         SegmentedButtonOptions options = {},
-                                        source_location source = source_location::current()) -> ComposeResult<Element>;
+                                        source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto multi_choice_segmented_button_row(Vec<SegmentedButtonItem> items,
                                        Action<void(compose::Key, bool)> on_selection_change,
                                        SegmentedButtonOptions options = {},
-                                       source_location source = source_location::current()) -> ComposeResult<Element>;
+                                       source_location source = source_location::current()) -> Element;
 } // namespace vui::material3

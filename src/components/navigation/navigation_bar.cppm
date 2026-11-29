@@ -31,18 +31,18 @@ struct [[pmacro::derive("rstd::Clone")]] ShortNavigationBarItemOptions {
 auto navigation_bar_height(Insets insets = {}) -> Scalar;
 [[vui::compose]]
 auto navigation_bar(Vec<Element> items, NavigationBarOptions options = {},
-                    source_location source = source_location::current()) -> ComposeResult<Element>;
+                    source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
                          NavigationBarItemOptions options = {}, source_location source = source_location::current())
-    -> ComposeResult<Element>;
+    -> Element;
 
 auto short_navigation_bar_height(Insets insets = {}) -> Scalar;
 [[vui::compose]]
 auto short_navigation_bar(Vec<Element> items, NavigationBarOptions options = {},
-                          source_location source = source_location::current()) -> ComposeResult<Element>;
+                          source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto short_navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
                                ShortNavigationBarItemOptions options = {},
-                               source_location source = source_location::current()) -> ComposeResult<Element>;
+                               source_location source = source_location::current()) -> Element;
 }

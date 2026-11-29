@@ -68,35 +68,35 @@ struct LegacyDropdownMenuItemOptions {
 [[vui::compose]]
 auto dropdown_menu(bool expanded, NodeRef anchor, Vec<Element> groups,
                    Action<void(PopupCloseReason)> on_dismiss_request, DropdownMenuOptions options = {},
-                   source_location source = source_location::current()) -> ComposeResult<Element>;
+                   source_location source = source_location::current()) -> Element;
 // Groups may be emitted as a fragment and are composed while the menu is present.
 [[vui::compose]]
 auto dropdown_menu(bool expanded, NodeRef anchor, compose::Content groups,
                    Action<void(PopupCloseReason)> on_dismiss_request, DropdownMenuOptions options = {},
-                   source_location source = source_location::current()) -> ComposeResult<Element>;
+                   source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options = {},
-                         source_location source = source_location::current()) -> ComposeResult<Element>;
+                         source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto dropdown_menu_item(DropdownMenuItemSlots slots, ClickAction clicked, DropdownMenuItemOptions options = {},
-                        source_location source = source_location::current()) -> ComposeResult<Element>;
+                        source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto dropdown_menu_group_label(String label, MenuColorStyle colors = MenuColorStyle::Standard,
                                bool right_to_left = false, source_location source = source_location::current())
-    -> ComposeResult<Element>;
+    -> Element;
 [[vui::compose]]
-auto dropdown_menu_divider(source_location source = source_location::current()) -> ComposeResult<Element>;
+auto dropdown_menu_divider(source_location source = source_location::current()) -> Element;
 
 [[vui::compose]]
 auto legacy_dropdown_menu(NodeRef anchor, Vec<Element> items, Action<void(PopupCloseReason)> on_dismiss_request,
                           LegacyDropdownMenuOptions options = {}, source_location source = source_location::current())
-    -> ComposeResult<Element>;
+    -> Element;
 [[vui::compose]]
 auto legacy_dropdown_menu_item(ButtonSlots slots, ClickAction clicked, LegacyDropdownMenuItemOptions options = {},
-                               source_location source = source_location::current()) -> ComposeResult<Element>;
+                               source_location source = source_location::current()) -> Element;
 }
 
 namespace vui::material3 {
 auto legacy_dropdown_menu_content(Vec<Element> items, LegacyDropdownMenuOptions options = {},
-                                  source_location source = source_location::current()) -> ComposeResult<Element>;
+                                  source_location source = source_location::current()) -> Element;
 }

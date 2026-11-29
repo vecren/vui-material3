@@ -376,12 +376,12 @@ struct SwitchBehavior {
 };
 
 auto make_switch(ref<str> label, bool checked, Option<Action<void(bool)>> on_change, SwitchOptions options,
-                 source_location source) -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+                 source_location source) -> Element {
+    const auto theme = vui::compose::require(current_theme());
     const auto colors = options.colors.unwrap_or(switch_colors(theme));
     for (const auto &state : {colors.checked, colors.unchecked, colors.disabled_checked, colors.disabled_unchecked})
         if (!valid(state))
-            return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+            vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     const auto appearance = switch_appearance(colors, options.enabled, checked);
     const SwitchConfig config{appearance,
                               theme.colors.get(FocusIndicatorColor),
@@ -417,12 +417,12 @@ auto make_switch(ref<str> label, bool checked, Option<Action<void(bool)>> on_cha
         semantics.role = SemanticsRole::Switch;
         semantics.label = String::make(label);
         semantics.checked = Some(bool(checked));
-        return Ok(with_semantics(rstd::move(element), rstd::move(semantics))
-                      .behavior(compose::Key{"material3-switch"_str}, SwitchBehavior{config, rstd::move(on_change)}));
+        return with_semantics(rstd::move(element), rstd::move(semantics))
+            .behavior(compose::Key{"material3-switch"_str}, SwitchBehavior{config, rstd::move(on_change)});
     }
-    return Ok(stack({rstd::move(content)}, source)
-                  .style(NodeStyleBuilder{}.width(TrackWidth).height(TrackHeight).hit_test_visible(false).build())
-                  .behavior(compose::Key{"material3-switch"_str}, SwitchBehavior{config, {}}));
+    return stack({rstd::move(content)}, source)
+        .style(NodeStyleBuilder{}.width(TrackWidth).height(TrackHeight).hit_test_visible(false).build())
+        .behavior(compose::Key{"material3-switch"_str}, SwitchBehavior{config, {}});
 }
 } // namespace
 
@@ -446,11 +446,11 @@ auto switch_colors(const Theme &theme) -> SwitchColors {
 }
 
 auto switch_control(String label, bool checked, Action<void(bool)> on_change, SwitchOptions options,
-                    source_location source) -> ComposeResult<Element> {
+                    source_location source) -> Element {
     return make_switch(label, checked, Some(rstd::move(on_change)), rstd::move(options), source);
 }
 
-auto switch_control(bool checked, SwitchOptions options, source_location source) -> ComposeResult<Element> {
+auto switch_control(bool checked, SwitchOptions options, source_location source) -> Element {
     return make_switch(""_str, checked, {}, rstd::move(options), source);
 }
 } // namespace vui::material3

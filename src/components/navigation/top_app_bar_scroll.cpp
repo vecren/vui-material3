@@ -368,17 +368,15 @@ void TopAppBarScrollState::reset() {
 }
 
 auto with_top_app_bar_scroll(Element content, NodeRef scroll_view, TopAppBarScrollState state, ClickAction changed,
-                             TopAppBarScrollOptions options, source_location source) -> ComposeResult<Element> {
+                             TopAppBarScrollOptions options, source_location source) -> Element {
     if (!state.data_ || !finite(options.collapse_distance) || options.collapse_distance < 0 ||
         !finite(options.overlap_distance) || options.overlap_distance < 0 ||
         unsigned(options.behavior) > unsigned(TopAppBarScrollBehavior::ExitUntilCollapsed))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    return Ok(
-        stack({rstd::move(content)}, source)
-            .style(
-                NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build())
-            .behavior(compose::Key{"top-app-bar-scroll"_str},
-                      ConnectTopAppBarScroll{rstd::move(scroll_view), rstd::move(state.data_), rstd::move(changed),
-                                             options}));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+    return stack({rstd::move(content)}, source)
+        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build())
+        .behavior(
+            compose::Key{"top-app-bar-scroll"_str},
+            ConnectTopAppBarScroll{rstd::move(scroll_view), rstd::move(state.data_), rstd::move(changed), options});
 }
 }

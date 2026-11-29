@@ -130,13 +130,12 @@ auto segmented_style(const Theme &theme, bool selected) -> ButtonStyle {
 }
 
 auto segmented_row(slice<SegmentedButtonItem> items, Action<void(compose::Key, bool)> changed,
-                   const SegmentedButtonOptions &options, SemanticsRole role, source_location source)
-    -> ComposeResult<Element> {
+                   const SegmentedButtonOptions &options, SemanticsRole role, source_location source) -> Element {
     const auto count = items.len();
     const auto overlap = options.overlap ? *options.overlap : OutlineWidth;
     if (!finite(overlap) || overlap < 0 || count > usize(~Index{}))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    const auto theme = rstd_try(current_theme());
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+    const auto theme = vui::compose::require(current_theme());
     const auto selected = options.selected_style ? *options.selected_style : segmented_style(theme, true);
     const auto unselected = options.unselected_style ? *options.unselected_style : segmented_style(theme, false);
     const auto base_shape =
@@ -206,16 +205,15 @@ auto segmented_row(slice<SegmentedButtonItem> items, Action<void(compose::Key, b
     auto row = element(SegmentedElement{SegmentedLayout{overlap, options.right_to_left}}, rstd::move(children), source)
                    .style(NodeStyleBuilder{}.hit_self(false).build());
     if (count == usize())
-        return Ok(rstd::move(row));
+        return rstd::move(row);
     SemanticsProperties collection;
     collection.collection = Some(SemanticsCollection{Some(Index(1)), Some(Index(count.to_primitive())), true});
-    return Ok(with_semantics(rstd::move(row), rstd::move(collection)));
+    return with_semantics(rstd::move(row), rstd::move(collection));
 }
 } // namespace
 
 auto single_choice_segmented_button_row(Vec<SegmentedButtonItem> items, Action<void(compose::Key)> on_selected,
-                                        SegmentedButtonOptions options, source_location source)
-    -> ComposeResult<Element> {
+                                        SegmentedButtonOptions options, source_location source) -> Element {
     return segmented_row(items.as_slice(), Action<void(compose::Key, bool)>{[on_selected](compose::Key key, bool) {
                              on_selected(rstd::move(key));
                          }},
@@ -224,8 +222,7 @@ auto single_choice_segmented_button_row(Vec<SegmentedButtonItem> items, Action<v
 
 auto multi_choice_segmented_button_row(Vec<SegmentedButtonItem> items,
                                        Action<void(compose::Key, bool)> on_selection_change,
-                                       SegmentedButtonOptions options, source_location source)
-    -> ComposeResult<Element> {
+                                       SegmentedButtonOptions options, source_location source) -> Element {
     return segmented_row(items.as_slice(), rstd::move(on_selection_change), options, SemanticsRole::Checkbox, source);
 }
 } // namespace vui::material3

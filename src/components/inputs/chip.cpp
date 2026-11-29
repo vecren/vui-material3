@@ -171,8 +171,8 @@ auto valid(const ChipStateColors &value) -> bool {
 }
 
 auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction clicked, ChipOptions options,
-               Option<ChipDismiss> dismiss, source_location source) -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+               Option<ChipDismiss> dismiss, source_location source) -> Element {
+    const auto theme = vui::compose::require(current_theme());
     const bool input_chip = variant == ChipVariant::Input;
     const bool avatar = input_chip && slots.avatar;
     const auto leading = avatar || slots.leading.is_some();
@@ -194,9 +194,9 @@ auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction 
     for (const auto value : {padding.left, padding.right, padding.top, padding.bottom, leading_gap, trailing_gap,
                              lift.normal, lift.pressed, lift.focused, lift.hovered, lift.disabled})
         if (!finite(value) || value < 0)
-            return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+            vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     if (!valid(on) || !valid(off))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     if (options.right_to_left)
         rstd::swap(padding.left, padding.right);
 
@@ -259,7 +259,7 @@ auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction 
                                 .indication = {.focus = ButtonFocusIndication::InsetRing},
                                 .right_to_left = options.right_to_left},
                                source, true, {}, {}, Alignment::Stretch);
-    return Ok(with_semantics(rstd::move(chip), rstd::move(semantics)));
+    return with_semantics(rstd::move(chip), rstd::move(semantics));
 }
 } // namespace
 
@@ -299,44 +299,42 @@ auto chip_shapes(const Theme &theme) -> ChipShapes {
             theme.shapes.get(ChipsTokens::PressedShape)};
 }
 
-auto assist_chip(ChipSlots slots, ClickAction clicked, ChipOptions options, source_location source)
-    -> ComposeResult<Element> {
+auto assist_chip(ChipSlots slots, ClickAction clicked, ChipOptions options, source_location source) -> Element {
     return make_chip(ChipVariant::Assist, rstd::move(slots), false, rstd::move(clicked), rstd::move(options), {},
                      source);
 }
 
 auto elevated_assist_chip(ChipSlots slots, ClickAction clicked, ChipOptions options, source_location source)
-    -> ComposeResult<Element> {
+    -> Element {
     return make_chip(ChipVariant::ElevatedAssist, rstd::move(slots), false, rstd::move(clicked), rstd::move(options),
                      {}, source);
 }
 
 auto filter_chip(ChipSlots slots, bool selected, ClickAction clicked, ChipOptions options, source_location source)
-    -> ComposeResult<Element> {
+    -> Element {
     return make_chip(ChipVariant::Filter, rstd::move(slots), selected, rstd::move(clicked), rstd::move(options), {},
                      source);
 }
 
 auto elevated_filter_chip(ChipSlots slots, bool selected, ClickAction clicked, ChipOptions options,
-                          source_location source) -> ComposeResult<Element> {
+                          source_location source) -> Element {
     return make_chip(ChipVariant::ElevatedFilter, rstd::move(slots), selected, rstd::move(clicked), rstd::move(options),
                      {}, source);
 }
 
 auto input_chip(ChipSlots slots, bool selected, ClickAction clicked, ChipOptions options, Option<ChipDismiss> dismiss,
-                source_location source) -> ComposeResult<Element> {
+                source_location source) -> Element {
     return make_chip(ChipVariant::Input, rstd::move(slots), selected, rstd::move(clicked), rstd::move(options),
                      rstd::move(dismiss), source);
 }
 
-auto suggestion_chip(ChipSlots slots, ClickAction clicked, ChipOptions options, source_location source)
-    -> ComposeResult<Element> {
+auto suggestion_chip(ChipSlots slots, ClickAction clicked, ChipOptions options, source_location source) -> Element {
     return make_chip(ChipVariant::Suggestion, rstd::move(slots), false, rstd::move(clicked), rstd::move(options), {},
                      source);
 }
 
 auto elevated_suggestion_chip(ChipSlots slots, ClickAction clicked, ChipOptions options, source_location source)
-    -> ComposeResult<Element> {
+    -> Element {
     return make_chip(ChipVariant::ElevatedSuggestion, rstd::move(slots), false, rstd::move(clicked),
                      rstd::move(options), {}, source);
 }

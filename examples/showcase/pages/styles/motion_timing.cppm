@@ -67,15 +67,20 @@ auto easing_name(MotionEasing value) -> ref<str> {
 }
 } // namespace
 
-export struct TimingPreview {
+export struct TimingSelection {
     MotionEasing easing{MotionEasing::Standard};
     Index duration_row{1}, duration_column{1};
+
+    auto duration() const -> Serial { return durations[duration_row][duration_column].milliseconds; }
+    friend auto operator==(const TimingSelection &, const TimingSelection &) -> bool = default;
+};
+
+export struct TimingPreview {
+    TimingSelection selection;
     NodeRef plot;
     Scalar progress{};
     Option<Serial> started;
     bool playing{}, played{};
-
-    auto duration() const -> Serial { return durations[duration_row][duration_column].milliseconds; }
 
     void reset() {
         progress = 0;
@@ -89,12 +94,18 @@ export struct TimingPreview {
         playing = true;
     }
 
+    void select(TimingSelection value) {
+        selection = value;
+        reset();
+    }
+
     auto sample(UiDocument &document, Serial now) -> Result<empty, UiError> {
         if (!playing)
             return Ok(empty{});
         if (!started)
             started = Some(Serial(now));
-        progress = max(progress, min(Scalar(1), Scalar(now - min(*started, now)) / Scalar(duration() * 1'000'000)));
+        progress =
+            max(progress, min(Scalar(1), Scalar(now - min(*started, now)) / Scalar(selection.duration() * 1'000'000)));
         if (progress == 1) {
             playing = false;
             played = true;
@@ -162,7 +173,7 @@ struct TimingPlot {
         auto &canvas = paint.canvas();
         const auto size = paint.size();
         const bool wide = !artwork && size.width >= 400;
-        const auto easing = artwork ? MotionEasing::Emphasized : preview->easing;
+        const auto easing = artwork ? MotionEasing::Emphasized : preview->selection.easing;
         const auto left = Scalar(14), right = wide ? size.width * .42 : size.width - left;
         const auto top = Scalar(12), bottom = size.height - (artwork || wide ? 12 : 45);
         const auto span = right - left, rise = bottom - top;
@@ -248,35 +259,25 @@ auto choice_style(const Theme &theme, bool selected, Scalar height) -> material3
 }
 
 auto choice_group(const Theme &theme, ref<str> title, Vec<SegmentedButtonItem> items,
-                  Action<void(compose::Key)> changed, Scalar height = 40) -> ComposeResult<Element> {
-    auto choices =
-        rstd_try(single_choice_segmented_button_row(rstd::move(items), rstd::move(changed),
-                                                    {
-                                                        .show_default_icon = false,
-                                                        .selected_style = Some(choice_style(theme, true, height)),
-                                                        .unselected_style = Some(choice_style(theme, false, height)),
-                                                    }));
-    return Ok(column({label(title, theme, TypographyRole::LabelLarge), rstd::move(choices)}).gap(2));
+                  Action<void(compose::Key)> changed, Scalar height = 40) -> Element {
+    auto choices = single_choice_segmented_button_row(rstd::move(items), rstd::move(changed),
+                                                      {
+                                                          .show_default_icon = false,
+                                                          .selected_style = Some(choice_style(theme, true, height)),
+                                                          .unselected_style = Some(choice_style(theme, false, height)),
+                                                      });
+    return column({label(title, theme, TypographyRole::LabelLarge), rstd::move(choices)}).gap(2);
 }
 
-auto easing_choices(const Theme &theme, const Rc<TimingPreview> &preview, ClickAction invalidate)
-    -> ComposeResult<Element> {
+auto easing_choices(const Theme &theme, MotionEasing selected, Action<void(MotionEasing)> select) -> Element {
     Vec<Element> groups;
-    auto select = Action<void(MotionEasing)>{[preview = preview.clone(), invalidate](MotionEasing value) mutable {
-        auto &current = *preview.get();
-        if (value != current.easing) {
-            current.easing = value;
-            current.reset();
-            invalidate();
-        }
-    }};
     for (const auto &group : easings) {
         Vec<SegmentedButtonItem> items;
         for (Index i{}; i < 3; ++i) {
             const auto &choice = group[i];
             items.push({.key = compose::Key{Index(choice.value)},
                         .label = String::make(choice.name),
-                        .selected = preview->easing == choice.value,
+                        .selected = selected == choice.value,
                         .content = Some(easing_caption(choice, theme))});
         }
         auto changed = Action<void(compose::Key)>{[choices = &group, select](compose::Key key) {
@@ -287,23 +288,23 @@ auto easing_choices(const Theme &theme, const Rc<TimingPreview> &preview, ClickA
                 return;
             }
         }};
-        groups.push(rstd_try(choice_group(theme, group[0].name, rstd::move(items), rstd::move(changed), 54)));
+        groups.push(choice_group(theme, group[0].name, rstd::move(items), rstd::move(changed), 54));
     }
     const SegmentedButtonItem item[]{{.key = compose::Key{Index(linear.value)},
                                       .label = String::make(linear.name),
-                                      .selected = preview->easing == linear.value,
+                                      .selected = selected == linear.value,
                                       .content = Some(easing_caption(linear, theme))}};
-    groups.push(rstd_try(
+    groups.push(
         single_choice_segmented_button_row(Vec<SegmentedButtonItem>::from(slice<SegmentedButtonItem>::from_array(item)),
                                            Action<void(compose::Key)>{[select](compose::Key) { select(linear.value); }},
                                            {.show_default_icon = false,
                                             .selected_style = Some(choice_style(theme, true, 54)),
-                                            .unselected_style = Some(choice_style(theme, false, 54))})));
-    return Ok(column(rstd::move(groups)).gap(8));
+                                            .unselected_style = Some(choice_style(theme, false, 54))}));
+    return column(rstd::move(groups)).gap(8);
 }
 
-auto duration_choices(const Theme &theme, const Rc<TimingPreview> &preview, ClickAction invalidate)
-    -> ComposeResult<Element> {
+auto duration_choices(const Theme &theme, const TimingSelection &selected, Action<void(Index, Index)> select)
+    -> Element {
     Vec<Element> groups;
     for (Index family{}; family < 4; ++family) {
         Vec<SegmentedButtonItem> items;
@@ -311,27 +312,20 @@ auto duration_choices(const Theme &theme, const Rc<TimingPreview> &preview, Clic
             const auto &choice = durations[family][i];
             items.push({.key = compose::Key{i},
                         .label = String::make(choice.name),
-                        .selected = preview->duration_row == family && preview->duration_column == i,
+                        .selected = selected.duration_row == family && selected.duration_column == i,
                         .content = Some(caption(rstd::format("{}", choice.milliseconds), theme))});
         }
-        auto changed =
-            Action<void(compose::Key)>{[preview = preview.clone(), family, invalidate](compose::Key key) mutable {
-                auto &current = *preview.get();
-                for (Index i{}; i < 4; ++i) {
-                    if (key != compose::Key{i})
-                        continue;
-                    if (current.duration_row != family || current.duration_column != i) {
-                        current.duration_row = family;
-                        current.duration_column = i;
-                        current.reset();
-                        invalidate();
-                    }
+        auto changed = Action<void(compose::Key)>{[family, select](compose::Key key) {
+            for (Index i{}; i < 4; ++i) {
+                if (key == compose::Key{i}) {
+                    select(family, i);
                     return;
                 }
-            }};
-        groups.push(rstd_try(choice_group(theme, duration_groups[family], rstd::move(items), rstd::move(changed))));
+            }
+        }};
+        groups.push(choice_group(theme, duration_groups[family], rstd::move(items), rstd::move(changed)));
     }
-    return Ok(column(rstd::move(groups)).gap(8));
+    return column(rstd::move(groups)).gap(8);
 }
 } // namespace
 
@@ -340,28 +334,48 @@ auto artwork(const Theme &theme, Scalar width) -> Element {
     return plot(theme, width, 56, make_rc<TimingPreview>(), true);
 }
 
-auto panel_content(const Theme &theme, Scalar width, const Rc<TimingPreview> &preview, ClickAction wake,
-                   ClickAction invalidate) -> ComposeResult<Element> {
+[[vui::compose]]
+auto panel_content(const Theme &theme, Scalar width, const Rc<TimingPreview> &preview, ClickAction wake) -> Element {
+    auto selection = compose::state(TimingSelection{});
+    const auto selected = compose::read(selection.value()).value();
     constexpr Scalar padding = 16, gap = 12;
     const auto available = width - padding * 2;
     const bool wide = available >= 560;
     auto play_style = button_style(theme);
     play_style.content_padding = {14, 8, 14, 8};
-    auto play_button = rstd_try(button("Play preview"_Str, ClickAction{[preview = preview.clone(), wake]() mutable {
-                                           preview.get()->play();
-                                           wake();
-                                       }},
-                                       {.style = Some(play_style)}));
-    auto duration = rstd::format("{} ms", preview->duration());
+    auto play_button = button("Play preview"_Str, ClickAction{[preview = preview.clone(), wake]() mutable {
+                                  preview.get()->play();
+                                  wake();
+                              }},
+                              {.style = Some(play_style)});
+    auto duration = rstd::format("{} ms", selected.duration());
     auto current = column({
-        label(easing_name(preview->easing), theme, TypographyRole::TitleSmall),
+        label(easing_name(selected.easing), theme, TypographyRole::TitleSmall),
         label(duration.as_str(), theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant),
     });
     auto control =
         row({center_in_row(rstd::move(current), Some(Scalar(available - 136))), center_in_row(rstd::move(play_button))})
             .gap(8);
-    auto easing = rstd_try(easing_choices(theme, preview, invalidate));
-    auto times = rstd_try(duration_choices(theme, preview, rstd::move(invalidate)));
+    auto change_easing = Action<void(MotionEasing)>{[preview = preview.clone(), selection](MotionEasing value) mutable {
+        auto next = preview->selection;
+        if (next.easing == value)
+            return;
+        next.easing = value;
+        selection.set(next).unwrap();
+        preview.get()->select(next);
+    }};
+    auto change_duration =
+        Action<void(Index, Index)>{[preview = preview.clone(), selection](Index row, Index column) mutable {
+            auto next = preview->selection;
+            if (next.duration_row == row && next.duration_column == column)
+                return;
+            next.duration_row = row;
+            next.duration_column = column;
+            selection.set(next).unwrap();
+            preview.get()->select(next);
+        }};
+    auto easing = easing_choices(theme, selected.easing, rstd::move(change_easing));
+    auto times = duration_choices(theme, selected, rstd::move(change_duration));
     const auto picker_style = NodeStyleBuilder{}.width(wide ? (available - gap) / 2 : available).gap(4).build();
     auto pickers =
         native(wide ? LayoutKind::Row : LayoutKind::Column,
@@ -372,13 +386,13 @@ auto panel_content(const Theme &theme, Scalar width, const Rc<TimingPreview> &pr
                        .style(picker_style),
                }))
             .gap(gap);
-    return Ok(panel(column({
-                               rstd::move(control),
-                               plot(theme, available, 136, preview, false),
-                               rstd::move(pickers),
-                           })
-                        .gap(gap),
-                    theme, width, padding));
+    return panel(column({
+                            rstd::move(control),
+                            plot(theme, available, 136, preview, false),
+                            rstd::move(pickers),
+                        })
+                     .gap(gap),
+                 theme, width, padding);
 }
 } // namespace timing
 } // namespace showcase

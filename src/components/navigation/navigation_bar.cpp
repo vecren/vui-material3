@@ -217,14 +217,14 @@ auto disabled(Color color) -> Color {
 }
 
 auto make_navigation_bar(Vec<Element> items, NavigationBarOptions options, bool short_bar, source_location source)
-    -> ComposeResult<Element> {
+    -> Element {
     const auto elevation = options.tonal_elevation.unwrap_or(short_bar ? 0 : ContainerElevation);
     const auto height = short_bar ? short_navigation_bar_height(options.insets) : navigation_bar_height(options.insets);
     if (!options.insets.valid() || !finite(options.insets.left + options.insets.right) || !finite(height) ||
         !finite(elevation) || elevation < 0 || (options.container_color && !options.container_color->valid()) ||
         items.len() > usize(~Index{}) || unsigned(options.arrangement) > unsigned(NavigationBarArrangement::Centered))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    const auto theme = rstd_try(current_theme());
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+    const auto theme = vui::compose::require(current_theme());
     const auto color = options.container_color.unwrap_or(theme.colors.get(ContainerColor));
     SemanticsProperties semantics;
     semantics.collection = Some(SemanticsCollection{Some(Index(1)), Some(Index(items.len().to_primitive())), true});
@@ -237,7 +237,7 @@ auto make_navigation_bar(Vec<Element> items, NavigationBarOptions options, bool 
                        .horizontal(Alignment::Stretch)
                        .hit_self(false)
                        .build());
-    return Ok(with_semantics(rstd::move(bar), rstd::move(semantics)));
+    return with_semantics(rstd::move(bar), rstd::move(semantics));
 }
 
 auto navigation_item_semantics(ref<str> label, bool selected) -> SemanticsProperties {
@@ -251,14 +251,13 @@ auto navigation_item_semantics(ref<str> label, bool selected) -> SemanticsProper
 
 auto navigation_bar_height(Insets insets) -> Scalar { return TallContainerHeight + insets.top + insets.bottom; }
 
-auto navigation_bar(Vec<Element> items, NavigationBarOptions options, source_location source)
-    -> ComposeResult<Element> {
+auto navigation_bar(Vec<Element> items, NavigationBarOptions options, source_location source) -> Element {
     return make_navigation_bar(rstd::move(items), options, false, source);
 }
 
 auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
-                         NavigationBarItemOptions options, source_location source) -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+                         NavigationBarItemOptions options, source_location source) -> Element {
+    const auto theme = vui::compose::require(current_theme());
     const auto &colors = theme.colors;
     const auto icon_color = colors.get(selected ? ItemActiveIconColor : ItemInactiveIconColor);
     const auto label_color = colors.get(selected ? ItemActiveLabelTextColor : ItemInactiveLabelTextColor);
@@ -307,22 +306,20 @@ auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickActi
                                source, true, {}, {}, Alignment::Center,
                                Some(ButtonContentFrame{.width = Some(Scalar(ActiveIndicatorWidth)),
                                                        .height = Some(Scalar(ActiveIndicatorHeight))}));
-    return Ok(with_semantics(rstd::move(item), navigation_item_semantics(label, selected)));
+    return with_semantics(rstd::move(item), navigation_item_semantics(label, selected));
 }
 
 auto short_navigation_bar_height(Insets insets) -> Scalar { return ContainerHeight + insets.top + insets.bottom; }
 
-auto short_navigation_bar(Vec<Element> items, NavigationBarOptions options, source_location source)
-    -> ComposeResult<Element> {
+auto short_navigation_bar(Vec<Element> items, NavigationBarOptions options, source_location source) -> Element {
     return make_navigation_bar(rstd::move(items), options, true, source);
 }
 
 auto short_navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
-                               ShortNavigationBarItemOptions options, source_location source)
-    -> ComposeResult<Element> {
+                               ShortNavigationBarItemOptions options, source_location source) -> Element {
     if (unsigned(options.icon_position) > unsigned(NavigationItemIconPosition::Start))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    const auto theme = rstd_try(current_theme());
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+    const auto theme = vui::compose::require(current_theme());
     const auto &colors = theme.colors;
     const bool has_label = !label.is_empty() || options.label_content.is_some();
     const bool start_icon = options.icon_position == NavigationItemIconPosition::Start;
@@ -378,6 +375,6 @@ auto short_navigation_bar_item(String label, ButtonSlot icon, bool selected, Cli
                                 .indication = {.focus = ButtonFocusIndication::InsetRing},
                                 .right_to_left = options.right_to_left},
                                source, true, {}, {}, Alignment::Center, frame);
-    return Ok(with_semantics(rstd::move(item), navigation_item_semantics(label, selected)));
+    return with_semantics(rstd::move(item), navigation_item_semantics(label, selected));
 }
 }

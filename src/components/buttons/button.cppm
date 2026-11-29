@@ -117,14 +117,14 @@ auto outlined_button_border(const Theme &theme, bool enabled = true, ButtonSize 
     -> ButtonBorder;
 [[vui::compose]]
 auto button(Element content, ClickAction clicked, ButtonOptions options = {},
-            source_location source = source_location::current()) -> ComposeResult<Element>;
+            source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto button(ButtonContent content, ClickAction clicked, ButtonOptions options = {},
-            source_location source = source_location::current()) -> ComposeResult<Element>;
+            source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto button(String label, ClickAction clicked, ButtonOptions options = {},
-            source_location source = source_location::current()) -> ComposeResult<Element>;
+            source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options = {},
-            source_location source = source_location::current()) -> ComposeResult<Element>;
+            source_location source = source_location::current()) -> Element;
 }

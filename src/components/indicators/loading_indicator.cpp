@@ -270,9 +270,8 @@ struct LoadingPaint {
     }
 };
 
-auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, source_location source)
-    -> ComposeResult<Element> {
-    auto theme = rstd_try(current_theme());
+auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, source_location source) -> Element {
+    auto theme = vui::compose::require(current_theme());
     const auto size = options.size.unwrap_or(ContainerWidth);
     const auto color =
         options.color.unwrap_or(theme.colors.get(contained ? ContainedActiveColor : ActiveIndicatorColor));
@@ -281,7 +280,7 @@ auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, sou
     const auto shape = options.container_shape.unwrap_or(theme.shapes.get(ContainerShape));
     if (!finite(size) || size <= 0 || !color.valid() || !container.valid() ||
         (contained && !shape.resolve({0, 0, size, size}).valid()) || options.polygons.len() == usize(1))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     if (options.progress) {
         const auto value = *options.progress;
@@ -297,15 +296,15 @@ auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, sou
                          .behavior(compose::Key{"material3-loading-indicator"_str},
                                    LoadingPaint{{color, container, shape, options.progress, options.animate, contained},
                                                 retained_polygons(options.polygons.as_slice())});
-    return Ok(with_semantics(rstd::move(indicator), rstd::move(semantics)));
+    return with_semantics(rstd::move(indicator), rstd::move(semantics));
 }
 }
 
-auto loading_indicator(LoadingIndicatorOptions options, source_location source) -> ComposeResult<Element> {
+auto loading_indicator(LoadingIndicatorOptions options, source_location source) -> Element {
     return loading_indicator_impl(rstd::move(options), false, source);
 }
 
-auto contained_loading_indicator(LoadingIndicatorOptions options, source_location source) -> ComposeResult<Element> {
+auto contained_loading_indicator(LoadingIndicatorOptions options, source_location source) -> Element {
     return loading_indicator_impl(rstd::move(options), true, source);
 }
 }

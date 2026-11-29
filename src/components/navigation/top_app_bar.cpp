@@ -421,7 +421,7 @@ auto top_app_bar_container_color(const ColorScheme &scheme, Scalar scroll_fracti
                      value_or(scrolled, scheme.get(Bar::OnScrollContainerColor)), color_easing.sample(progress));
 }
 
-auto top_app_bar(TopAppBarSlots slots, TopAppBarOptions options, source_location source) -> ComposeResult<Element> {
+auto top_app_bar(TopAppBarSlots slots, TopAppBarOptions options, source_location source) -> Element {
     const auto has_subtitle = slots.subtitle_content.is_some() || !slots.subtitle.is_empty();
     const auto heights = bar_heights(options, has_subtitle);
     if (unsigned(options.variant) > unsigned(TopAppBarVariant::Search) ||
@@ -430,9 +430,9 @@ auto top_app_bar(TopAppBarSlots slots, TopAppBarOptions options, source_location
         !finite(heights.expanded + options.insets.top + options.insets.bottom) || heights.collapsed < 0 ||
         heights.expanded < heights.collapsed || !finite(options.collapse_fraction) ||
         !finite(options.overlap_fraction) || !valid_colors(options))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    const auto theme = rstd_try(current_theme());
+    const auto theme = vui::compose::require(current_theme());
     const auto &colors = theme.colors;
     const auto metrics = variant_metrics(options.variant);
     const auto small_metrics = variant_metrics(TopAppBarVariant::Small);
@@ -473,10 +473,9 @@ auto top_app_bar(TopAppBarSlots slots, TopAppBarOptions options, source_location
                                      true));
     }
 
-    return Ok(
-        element(BarNode{AppBarLayout{options.insets, options.alignment, row_height, options.right_to_left, search,
-                                     two_rows}},
-                rstd::move(children), source)
-            .style(NodeStyleBuilder{}.background(container).horizontal(Alignment::Stretch).hit_self(false).build()));
+    return element(BarNode{AppBarLayout{options.insets, options.alignment, row_height, options.right_to_left, search,
+                                        two_rows}},
+                   rstd::move(children), source)
+        .style(NodeStyleBuilder{}.background(container).horizontal(Alignment::Stretch).hit_self(false).build());
 }
 } // namespace vui::material3

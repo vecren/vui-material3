@@ -273,8 +273,8 @@ auto check_appearance(const CheckboxColors &colors, bool enabled, CheckboxState 
 }
 
 auto make_checkbox(ref<str> label, CheckboxState state, Option<ClickAction> clicked, CheckboxOptions options,
-                   source_location location) -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+                   source_location location) -> Element {
+    const auto theme = vui::compose::require(current_theme());
     const auto colors = options.colors.unwrap_or(checkbox_colors(theme, options.error));
     const auto face = check_appearance(colors, options.enabled, state);
     if (unsigned(state) > unsigned(CheckboxState::Indeterminate) || !face.box.valid() || !face.outline.valid() ||
@@ -282,33 +282,33 @@ auto make_checkbox(ref<str> label, CheckboxState state, Option<ClickAction> clic
         !finite(options.outline_stroke) || options.outline_stroke < 0 ||
         options.checkmark_stroke > check_tokens::ContainerSize / 2 ||
         options.outline_stroke > check_tokens::ContainerSize / 2)
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    return Ok(selection_control(label,
-                                {Indicator::Checkbox, state, face, theme.motion, options.outline_stroke,
-                                 options.checkmark_stroke, options.enabled},
-                                theme, rstd::move(clicked), face.outline,
-                                theme.colors.get(check_tokens::FocusIndicatorColor),
-                                rstd::move(options.interaction_source), location));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+    return selection_control(label,
+                             {Indicator::Checkbox, state, face, theme.motion, options.outline_stroke,
+                              options.checkmark_stroke, options.enabled},
+                             theme, rstd::move(clicked), face.outline,
+                             theme.colors.get(check_tokens::FocusIndicatorColor),
+                             rstd::move(options.interaction_source), location);
 }
 
 auto make_radio(ref<str> label, bool selected, Option<ClickAction> clicked, RadioButtonOptions options,
-                source_location location) -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+                source_location location) -> Element {
+    const auto theme = vui::compose::require(current_theme());
     const auto colors = options.colors.unwrap_or(radio_button_colors(theme));
     const auto face = options.enabled ? (selected ? colors.selected : colors.unselected)
                                       : (selected ? colors.disabled_selected : colors.disabled_unselected);
     if (!face.valid())
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    return Ok(selection_control(label,
-                                {Indicator::Radio,
-                                 selected ? CheckboxState::Checked : CheckboxState::Unchecked,
-                                 {transparent, face, face},
-                                 theme.motion,
-                                 radio_stroke,
-                                 0,
-                                 options.enabled},
-                                theme, rstd::move(clicked), face, theme.colors.secondary,
-                                rstd::move(options.interaction_source), location));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+    return selection_control(label,
+                             {Indicator::Radio,
+                              selected ? CheckboxState::Checked : CheckboxState::Unchecked,
+                              {transparent, face, face},
+                              theme.motion,
+                              radio_stroke,
+                              0,
+                              options.enabled},
+                             theme, rstd::move(clicked), face, theme.colors.secondary,
+                             rstd::move(options.interaction_source), location);
 }
 } // namespace
 
@@ -331,23 +331,22 @@ auto checkbox_colors(const Theme &theme, bool error) -> CheckboxColors {
 }
 
 auto checkbox(String label, bool checked, Action<void(bool)> on_change, CheckboxOptions options, source_location source)
-    -> ComposeResult<Element> {
+    -> Element {
     return make_checkbox(label, checked ? CheckboxState::Checked : CheckboxState::Unchecked,
                          Some(ClickAction{[checked, on_change = rstd::move(on_change)] { on_change(!checked); }}),
                          rstd::move(options), source);
 }
 
-auto checkbox(bool checked, CheckboxOptions options, source_location source) -> ComposeResult<Element> {
+auto checkbox(bool checked, CheckboxOptions options, source_location source) -> Element {
     return tri_state_checkbox(checked ? CheckboxState::Checked : CheckboxState::Unchecked, rstd::move(options), source);
 }
 
 auto tri_state_checkbox(String label, CheckboxState state, ClickAction clicked, CheckboxOptions options,
-                        source_location source) -> ComposeResult<Element> {
+                        source_location source) -> Element {
     return make_checkbox(label, state, Some(rstd::move(clicked)), rstd::move(options), source);
 }
 
-auto tri_state_checkbox(CheckboxState state, CheckboxOptions options, source_location source)
-    -> ComposeResult<Element> {
+auto tri_state_checkbox(CheckboxState state, CheckboxOptions options, source_location source) -> Element {
     return make_checkbox(""_str, state, {}, rstd::move(options), source);
 }
 
@@ -360,11 +359,11 @@ auto radio_button_colors(const Theme &theme) -> RadioButtonColors {
 }
 
 auto radio_button(String label, bool selected, ClickAction clicked, RadioButtonOptions options, source_location source)
-    -> ComposeResult<Element> {
+    -> Element {
     return make_radio(label, selected, Some(rstd::move(clicked)), rstd::move(options), source);
 }
 
-auto radio_button(bool selected, RadioButtonOptions options, source_location source) -> ComposeResult<Element> {
+auto radio_button(bool selected, RadioButtonOptions options, source_location source) -> Element {
     return make_radio(""_str, selected, {}, rstd::move(options), source);
 }
 

@@ -18,8 +18,8 @@ struct [[pmacro::derive("rstd::Clone")]] LoadingIndicatorOptions {
 
 [[vui::compose]]
 auto loading_indicator(LoadingIndicatorOptions options = {}, source_location source = source_location::current())
-    -> ComposeResult<Element>;
+    -> Element;
 [[vui::compose]]
 auto contained_loading_indicator(LoadingIndicatorOptions options = {},
-                                 source_location source = source_location::current()) -> ComposeResult<Element>;
+                                 source_location source = source_location::current()) -> Element;
 }

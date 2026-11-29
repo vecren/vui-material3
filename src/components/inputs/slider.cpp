@@ -393,17 +393,16 @@ auto slider_style(const Theme &theme, SliderSize size) -> SliderStyle {
     return style;
 }
 
-auto slider(String label, Scalar value, ValueAction changed, SliderOptions options, source_location source)
-    -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+auto slider(String label, Scalar value, ValueAction changed, SliderOptions options, source_location source) -> Element {
+    const auto theme = vui::compose::require(current_theme());
     const auto style = disabled_style(options.style.unwrap_or(slider_style(theme, options.variant)), theme,
                                       options.enabled, options.variant);
     if (!valid_style(style))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     auto &icon = options.slots.active_start_icon;
     if (icon &&
         (!finite(icon->size) || !finite(icon->padding) || icon->size <= 0 || icon->padding < 0 || !icon->color.valid()))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     auto reference = options.reference.unwrap_or(NodeRef{});
     const bool vertical = options.input.axis == SliderAxis::Vertical;
     const auto mode = options.centered ? TrackMode::Centered : TrackMode::Standard;
@@ -427,16 +426,16 @@ auto slider(String label, Scalar value, ValueAction changed, SliderOptions optio
             .reference(NodeRef(reference));
     if (options.variant == SliderVariant::Legacy || options.label_visibility == SliderLabelVisibility::Automatic ||
         options.label_visibility == SliderLabelVisibility::Always)
-        return Ok(slider_presentation(rstd::move(control), theme, options, style));
-    return Ok(rstd::move(control));
+        return slider_presentation(rstd::move(control), theme, options, style);
+    return rstd::move(control);
 }
 
 auto range_slider(String label, SliderRange values, RangeValueAction changed, RangeSliderOptions options,
-                  source_location source) -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+                  source_location source) -> Element {
+    const auto theme = vui::compose::require(current_theme());
     const auto style = disabled_style(options.style.unwrap_or(slider_style(theme)), theme, options.enabled);
     if (!valid_style(style))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     auto reference = options.reference.unwrap_or(NodeRef{});
     const bool vertical = options.input.axis == SliderAxis::Vertical;
     auto track = options.slots.track
@@ -451,13 +450,13 @@ auto range_slider(String label, SliderRange values, RangeValueAction changed, Ra
                    ? slider_part(*options.slots.end_thumb, {style, options.input, values.end, options.enabled})
                    : thumb_element({reference, style, SliderVariant::Expressive, vertical, true, options.enabled,
                                     RangeSliderThumb::End});
-    return Ok(compose::range_slider(rstd::move(track), rstd::move(start), rstd::move(end), values, rstd::move(changed),
-                                    options.input, label, source)
-                  .style(NodeStyleBuilder{}
-                             .min_height(vertical ? 0 : 48)
-                             .min_width(vertical ? 48 : 0)
-                             .enabled(options.enabled)
-                             .build())
-                  .reference(rstd::move(reference)));
+    return compose::range_slider(rstd::move(track), rstd::move(start), rstd::move(end), values, rstd::move(changed),
+                                 options.input, label, source)
+        .style(NodeStyleBuilder{}
+                   .min_height(vertical ? 0 : 48)
+                   .min_width(vertical ? 48 : 0)
+                   .enabled(options.enabled)
+                   .build())
+        .reference(rstd::move(reference));
 }
 }

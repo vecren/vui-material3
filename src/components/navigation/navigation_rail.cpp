@@ -347,16 +347,15 @@ auto navigation_rail_width(Insets insets, Option<Scalar> width) -> Scalar {
     return width.unwrap_or(NarrowContainerWidth) + insets.left + insets.right;
 }
 
-auto navigation_rail(Vec<Element> items, NavigationRailOptions options, source_location source)
-    -> ComposeResult<Element> {
+auto navigation_rail(Vec<Element> items, NavigationRailOptions options, source_location source) -> Element {
     const auto preferred_width = navigation_rail_width(options.insets, options.width);
     if (!options.insets.valid() || !finite(preferred_width) ||
         (options.width && *options.width < NarrowContainerWidth) ||
         !finite(options.insets.top + options.insets.bottom + 2 * rail_padding) ||
         (options.container_color && !options.container_color->valid()) || items.len() > usize(~Index{}))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    const auto theme = rstd_try(current_theme());
+    const auto theme = vui::compose::require(current_theme());
     const auto color = options.container_color.unwrap_or(theme.colors.get(ContainerColor));
     SemanticsProperties semantics;
     semantics.collection = Some(SemanticsCollection{Some(Index(items.len().to_primitive())), Some(Index(1)), false});
@@ -365,12 +364,12 @@ auto navigation_rail(Vec<Element> items, NavigationRailOptions options, source_l
         items.insert(usize(), stack({rstd::move(*options.header)}).style(NodeStyleBuilder{}.hit_self(false).build()));
     auto rail = element(RailLayout{options.insets, preferred_width, has_header}, rstd::move(items), source)
                     .style(NodeStyleBuilder{}.background(color).vertical(Alignment::Stretch).hit_self(false).build());
-    return Ok(with_semantics(rstd::move(rail), rstd::move(semantics)));
+    return with_semantics(rstd::move(rail), rstd::move(semantics));
 }
 
 auto navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
-                          NavigationRailItemOptions options, source_location source) -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+                          NavigationRailItemOptions options, source_location source) -> Element {
+    const auto theme = vui::compose::require(current_theme());
     const auto &colors = theme.colors;
     const auto icon_color = options.enabled ? colors.get(selected ? ItemActiveIcon : ItemInactiveIcon)
                                             : disabled(colors.get(ItemInactiveIcon));
@@ -418,11 +417,11 @@ auto navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAct
     semantics.role = SemanticsRole::RadioButton;
     semantics.label = String::make(label);
     semantics.checked = Some(bool(selected));
-    return Ok(with_semantics(rstd::move(item), rstd::move(semantics)));
+    return with_semantics(rstd::move(item), rstd::move(semantics));
 }
 
 auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailOptions options, source_location source)
-    -> ComposeResult<Element> {
+    -> Element {
     const auto fixed = options.expanded_width.unwrap_or(Expanded::ContainerWidthMinimum);
     if (!options.insets.valid() ||
         !finite(Expanded::ContainerWidthMaximum + options.insets.left + options.insets.right) ||
@@ -430,9 +429,9 @@ auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailO
         !finite(fixed) || fixed < Expanded::ContainerWidthMinimum || fixed > Expanded::ContainerWidthMaximum ||
         (options.container_color && !options.container_color->valid()) || items.len() > usize(~Index{}) ||
         unsigned(options.arrangement) > unsigned(WideNavigationRailArrangement::Bottom))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    const auto theme = rstd_try(current_theme());
+    const auto theme = vui::compose::require(current_theme());
     const bool modal = options.modal && expanded;
     const auto role = modal ? Expanded::ModalContainerColor : expanded ? Expanded::ContainerColor : ContainerColor;
     const auto color = options.container_color.unwrap_or(theme.colors.get(role));
@@ -445,8 +444,8 @@ auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailO
         items.insert(usize(), stack({rstd::move(*options.header)})
                                   .style(NodeStyleBuilder{}.hit_self(false).build())
                                   .key(compose::Key{"wide-navigation-rail-header"_str}));
-    const auto state = rstd_try(compose::remember<Rc<WideRailSize>>([] { return rstd::rc::make_rc<WideRailSize>(); }));
-    auto frame = rstd_try(state.get())->clone();
+    const auto state = compose::remember<Rc<WideRailSize>>([] { return rstd::rc::make_rc<WideRailSize>(); });
+    auto frame = vui::compose::require(state.get())->clone();
     auto rail = element(WideRailLayout{frame.clone(), options.insets, options.top_padding, options.expanded_width,
                                        shape, motion, options.arrangement, has_header, expanded, options.right_to_left},
                         rstd::move(items), source)
@@ -454,15 +453,14 @@ auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailO
                     .behavior(compose::Key{"wide-navigation-rail-motion"_str}, WideRailMotion{rstd::move(frame)});
     SemanticsProperties semantics;
     semantics.collection = Some(SemanticsCollection{Some(Index(destinations)), Some(Index(1)), false});
-    return Ok(with_semantics(rstd::move(rail), rstd::move(semantics)));
+    return with_semantics(rstd::move(rail), rstd::move(semantics));
 }
 
 auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
-                               WideNavigationRailItemOptions options, source_location source)
-    -> ComposeResult<Element> {
+                               WideNavigationRailItemOptions options, source_location source) -> Element {
     if (unsigned(options.icon_position) > unsigned(NavigationItemIconPosition::Start))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    const auto theme = rstd_try(current_theme());
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+    const auto theme = vui::compose::require(current_theme());
     const auto &colors = theme.colors;
     const bool has_label = !label.is_empty() || options.label_content.is_some();
     const bool horizontal = has_label && options.icon_position == NavigationItemIconPosition::Start;
@@ -531,19 +529,17 @@ auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, Cli
     semantics.role = SemanticsRole::RadioButton;
     semantics.label = String::make(label);
     semantics.checked = Some(bool(selected));
-    return Ok(with_semantics(rstd::move(item), rstd::move(semantics)));
+    return with_semantics(rstd::move(item), rstd::move(semantics));
 }
 
 auto modal_wide_navigation_rail(Element sheet, bool expanded, NodeRef viewport, ClickAction dismiss,
-                                ModalNavigationDrawerOptions options, source_location source)
-    -> ComposeResult<Element> {
+                                ModalNavigationDrawerOptions options, source_location source) -> Element {
     return modal_navigation_drawer(rstd::move(sheet), expanded, rstd::move(viewport), rstd::move(dismiss),
                                    rstd::move(options), source);
 }
 
 auto modal_wide_navigation_rail(Content sheet, bool expanded, NodeRef viewport, ClickAction dismiss,
-                                ModalNavigationDrawerOptions options, source_location source)
-    -> ComposeResult<Element> {
+                                ModalNavigationDrawerOptions options, source_location source) -> Element {
     return modal_navigation_drawer(rstd::move(sheet), expanded, rstd::move(viewport), rstd::move(dismiss),
                                    rstd::move(options), source);
 }

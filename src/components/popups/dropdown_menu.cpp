@@ -442,8 +442,8 @@ struct MenuGroup {
 } // namespace
 
 auto legacy_dropdown_menu_content(Vec<Element> items, LegacyDropdownMenuOptions options, source_location source)
-    -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+    -> Element {
+    const auto theme = vui::compose::require(current_theme());
     const auto color = options.container_color.unwrap_or(theme.colors.get(MenuTokens::ContainerColor));
     const auto shape = options.shape.unwrap_or(theme.shapes.get(MenuTokens::ContainerShape));
     const auto elevation = options.shadow_elevation.unwrap_or(MenuTokens::ContainerElevation);
@@ -451,7 +451,7 @@ auto legacy_dropdown_menu_content(Vec<Element> items, LegacyDropdownMenuOptions 
         (options.border &&
          (!options.border->color.valid() || !finite(options.border->width) || options.border->width < 0)) ||
         (options.max_height && (!finite(*options.max_height) || *options.max_height <= 0)))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     auto padding = native(LayoutKind::Leaf)
                        .style(NodeStyleBuilder{}.height(menu_vertical_padding).hit_test_visible(false).build());
@@ -466,7 +466,7 @@ auto legacy_dropdown_menu_content(Vec<Element> items, LegacyDropdownMenuOptions 
                        .max_width(menu_max_width)
                        .max_height(options.max_height)
                        .build());
-    return Ok(popup_surface(rstd::move(scroll), shape, color, elevation, rstd::move(options.border)));
+    return popup_surface(rstd::move(scroll), shape, color, elevation, rstd::move(options.border));
 }
 
 namespace {
@@ -486,61 +486,59 @@ auto menu_popup_options(NodeRef anchor, Point offset, bool right_to_left, bool a
     return Ok(rstd::move(popup_options));
 }
 
-auto expressive_dropdown_menu_content(Element groups, Option<Scalar> max_height, source_location source)
-    -> ComposeResult<Element> {
+auto expressive_dropdown_menu_content(Element groups, Option<Scalar> max_height, source_location source) -> Element {
     if (max_height && (!finite(*max_height) || *max_height <= 0))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     auto entries = column({rstd::move(groups)}, source)
                        .style(NodeStyleBuilder{}
                                   .horizontal(Alignment::Stretch)
                                   .hit_self(false)
                                   .gap(SegmentedMenuTokens::SegmentedGap)
                                   .build());
-    return Ok(
-        scroll_view(rstd::move(entries),
-                    {.motion = {.enabled = true},
-                     .viewport_layout = {.fit_width = true, .fit_height = true, .clip_when_fits = false}},
-                    source)
-            .style(
-                NodeStyleBuilder{}.min_width(menu_min_width).max_width(menu_max_width).max_height(max_height).build()));
+    return scroll_view(rstd::move(entries),
+                       {.motion = {.enabled = true},
+                        .viewport_layout = {.fit_width = true, .fit_height = true, .clip_when_fits = false}},
+                       source)
+        .style(NodeStyleBuilder{}.min_width(menu_min_width).max_width(menu_max_width).max_height(max_height).build());
 }
 } // namespace
 
 auto legacy_dropdown_menu(NodeRef anchor, Vec<Element> items, Action<void(PopupCloseReason)> on_dismiss_request,
-                          LegacyDropdownMenuOptions options, source_location source) -> ComposeResult<Element> {
-    auto popup_options = rstd_try(menu_popup_options(rstd::move(anchor), options.offset, options.right_to_left,
-                                                     options.align_end, options.escape, options.outside_press));
-    auto menu = rstd_try(legacy_dropdown_menu_content(rstd::move(items), rstd::move(options), source));
-    return Ok(popup(rstd::move(menu), rstd::move(on_dismiss_request), rstd::move(popup_options), source));
+                          LegacyDropdownMenuOptions options, source_location source) -> Element {
+    auto popup_options =
+        vui::compose::require(menu_popup_options(rstd::move(anchor), options.offset, options.right_to_left,
+                                                 options.align_end, options.escape, options.outside_press));
+    auto menu = legacy_dropdown_menu_content(rstd::move(items), rstd::move(options), source);
+    return popup(rstd::move(menu), rstd::move(on_dismiss_request), rstd::move(popup_options), source);
 }
 
 auto dropdown_menu(bool expanded, NodeRef anchor, Vec<Element> groups,
                    Action<void(PopupCloseReason)> on_dismiss_request, DropdownMenuOptions options,
-                   source_location source) -> ComposeResult<Element> {
+                   source_location source) -> Element {
     auto content = fragment(rstd::move(groups), source);
     return dropdown_menu(expanded, rstd::move(anchor), Content{[content = rstd::move(content)] { return content; }},
                          rstd::move(on_dismiss_request), rstd::move(options), source);
 }
 
 auto dropdown_menu(bool expanded, NodeRef anchor, Content groups, Action<void(PopupCloseReason)> on_dismiss_request,
-                   DropdownMenuOptions options, source_location source) -> ComposeResult<Element> {
-    auto placement = rstd_try(menu_popup_options(rstd::move(anchor), options.offset, options.right_to_left,
+                   DropdownMenuOptions options, source_location source) -> Element {
+    auto placement =
+        vui::compose::require(menu_popup_options(rstd::move(anchor), options.offset, options.right_to_left,
                                                  options.align_end, options.escape, options.outside_press));
-    auto menu = rstd_try(
-        expressive_dropdown_menu_content(groups.compose(compose::Key{"groups"_str}), options.max_height, source));
+    auto menu =
+        expressive_dropdown_menu_content(groups.compose(compose::Key{"groups"_str}), options.max_height, source);
     return animate_dropdown_menu(expanded, rstd::move(menu), rstd::move(placement), rstd::move(on_dismiss_request));
 }
 
-auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options, source_location source)
-    -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options, source_location source) -> Element {
+    const auto theme = vui::compose::require(current_theme());
     const auto color =
         options.container_color.unwrap_or(theme.colors.get(menu_palette(options.colors).normal.container));
     const auto elevation = options.shadow_elevation.unwrap_or(SegmentedMenuTokens::ContainerElevation);
     if (!valid_position(options.position) || !color.valid() || !finite(elevation) || elevation < 0 ||
         (options.border &&
          (!options.border->color.valid() || !finite(options.border->width) || options.border->width < 0)))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     const auto shape =
         options.shape.unwrap_or(stacked_shape(options.position, theme.shapes.get(SegmentedMenuTokens::ContainerShape),
                                               theme.shapes.get(SegmentedMenuTokens::GroupShape),
@@ -554,16 +552,16 @@ auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options, s
     for (auto &item : items)
         content.push(rstd::move(item));
     content.push(rstd::move(spacer));
-    return Ok(column(rstd::move(content), source)
-                  .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).build())
-                  .behavior(compose::Key{"material3-dropdown-menu-group"_str},
-                            MenuGroup{{shape, inactive, color, theme.colors.shadow, elevation,
-                                       rstd::move(options.border), theme.motion.fast_spatial}}));
+    return column(rstd::move(content), source)
+        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).build())
+        .behavior(compose::Key{"material3-dropdown-menu-group"_str},
+                  MenuGroup{{shape, inactive, color, theme.colors.shadow, elevation, rstd::move(options.border),
+                             theme.motion.fast_spatial}});
 }
 
 auto dropdown_menu_group_label(String label, MenuColorStyle colors, bool right_to_left, source_location source)
-    -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+    -> Element {
+    const auto theme = vui::compose::require(current_theme());
     auto caption = text(label, source)
                        .format(theme.typography.get(TypographyRole::LabelLarge).format())
                        .color(theme.colors.get(menu_palette(colors).normal.supporting))
@@ -575,11 +573,11 @@ auto dropdown_menu_group_label(String label, MenuColorStyle colors, bool right_t
     auto content = with_semantics(
         stack({rstd::move(caption)}, source).style(NodeStyleBuilder{}.min_height(32).hit_test_visible(false).build()),
         {.role = SemanticsRole::Text, .label = String::make(label)});
-    return Ok(menu_inset(rstd::move(content), right_to_left ? Insets{4, 0, 12, 0} : Insets{12, 0, 4, 0}, source));
+    return menu_inset(rstd::move(content), right_to_left ? Insets{4, 0, 12, 0} : Insets{12, 0, 4, 0}, source);
 }
 
-auto dropdown_menu_divider(source_location source) -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+auto dropdown_menu_divider(source_location source) -> Element {
+    const auto theme = vui::compose::require(current_theme());
     auto line = native(LayoutKind::Leaf, {}, source)
                     .style(NodeStyleBuilder{}
                                .height(1)
@@ -587,13 +585,13 @@ auto dropdown_menu_divider(source_location source) -> ComposeResult<Element> {
                                .horizontal(Alignment::Stretch)
                                .hit_test_visible(false)
                                .build());
-    return Ok(menu_inset(rstd::move(line), {12, 2, 12, 2}, source));
+    return menu_inset(rstd::move(line), {12, 2, 12, 2}, source);
 }
 
 auto legacy_dropdown_menu_item(ButtonSlots slots, ClickAction clicked, LegacyDropdownMenuItemOptions options,
-                               source_location source) -> ComposeResult<Element> {
+                               source_location source) -> Element {
     using namespace ListTokens;
-    const auto theme = rstd_try(current_theme());
+    const auto theme = vui::compose::require(current_theme());
     auto style = button_style(theme, ButtonVariant::Text);
     style.content = theme.colors.get(ItemLabelTextColor);
     style.disabled_content = opacity(theme.colors.get(ItemDisabledLabelTextColor), ItemDisabledLabelTextOpacity);
@@ -607,7 +605,7 @@ auto legacy_dropdown_menu_item(ButtonSlots slots, ClickAction clicked, LegacyDro
     const auto trailing =
         options.enabled ? theme.colors.get(ItemTrailingIconColor)
                         : opacity(theme.colors.get(ItemDisabledTrailingIconColor), ItemDisabledTrailingIconOpacity);
-    return Ok(menu_item(
+    return menu_item(
         {rstd::move(slots.label), rstd::move(slots.leading), rstd::move(slots.trailing), rstd::move(slots.content)},
         rstd::move(clicked),
         {style,
@@ -623,14 +621,14 @@ auto legacy_dropdown_menu_item(ButtonSlots slots, ClickAction clicked, LegacyDro
          options.right_to_left,
          options.checked,
          {}},
-        theme, source));
+        theme, source);
 }
 
 auto dropdown_menu_item(DropdownMenuItemSlots slots, ClickAction clicked, DropdownMenuItemOptions options,
-                        source_location source) -> ComposeResult<Element> {
+                        source_location source) -> Element {
     if (!valid_position(options.position) || (options.checked && options.selected))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    const auto theme = rstd_try(current_theme());
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+    const auto theme = vui::compose::require(current_theme());
     const auto selected = options.checked.unwrap_or(options.selected.unwrap_or(false));
     const auto &palette = menu_palette(options.colors);
     const auto &roles = selected ? palette.selected : palette.normal;
@@ -655,12 +653,12 @@ auto dropdown_menu_item(DropdownMenuItemSlots slots, ClickAction clicked, Dropdo
             ? options.selected_shape.unwrap_or(theme.shapes.get(SegmentedMenuTokens::ItemSelectedShape))
             : options.shape.unwrap_or(stacked_shape(options.position, middle, middle, ShapeTokens::CornerValueMedium,
                                                     ShapeTokens::CornerValueExtraSmall));
-    return Ok(menu_item(rstd::move(slots), rstd::move(clicked),
-                        {style, shape, content_color(content_roles.leading), content_color(content_roles.trailing),
-                         content_color(content_roles.supporting), content_color(content_roles.trailing_text),
-                         SegmentedMenuTokens::ItemLeadingIconSize, SegmentedMenuTokens::ItemTrailingIconSize,
-                         expressive_item_icon_spacing, options.enabled, options.right_to_left, options.checked,
-                         options.selected, true},
-                        theme, source));
+    return menu_item(rstd::move(slots), rstd::move(clicked),
+                     {style, shape, content_color(content_roles.leading), content_color(content_roles.trailing),
+                      content_color(content_roles.supporting), content_color(content_roles.trailing_text),
+                      SegmentedMenuTokens::ItemLeadingIconSize, SegmentedMenuTokens::ItemTrailingIconSize,
+                      expressive_item_icon_spacing, options.enabled, options.right_to_left, options.checked,
+                      options.selected, true},
+                     theme, source);
 }
 } // namespace vui::material3

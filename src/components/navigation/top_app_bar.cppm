@@ -37,5 +37,5 @@ auto top_app_bar_container_color(const ColorScheme &scheme, Scalar scroll_fracti
                                  Option<Color> scrolled = {}) -> Color;
 [[vui::compose]]
 auto top_app_bar(TopAppBarSlots slots, TopAppBarOptions options = {},
-                 source_location source = source_location::current()) -> ComposeResult<Element>;
+                 source_location source = source_location::current()) -> Element;
 }

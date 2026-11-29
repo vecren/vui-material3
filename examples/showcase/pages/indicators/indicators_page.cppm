@@ -30,17 +30,15 @@ auto specimen(const Theme &theme, Element content, Scalar width) -> Element {
                    .build());
 }
 
-auto loading_samples(const Theme &theme, Scalar width, Option<Scalar> progress, bool animate)
-    -> ComposeResult<Element> {
+auto loading_samples(const Theme &theme, Scalar width, Option<Scalar> progress, bool animate) -> Element {
     const auto cell = (width - 2 * panel_padding - specimen_gap) / 2;
-    auto uncontained =
-        rstd_try(loading_indicator({.progress = progress,
-                                    .animate = animate,
-                                    .label = progress ? "Determinate loading"_Str : "Indeterminate loading"_Str}));
-    auto contained = rstd_try(contained_loading_indicator(
+    auto uncontained = loading_indicator({.progress = progress,
+                                          .animate = animate,
+                                          .label = progress ? "Determinate loading"_Str : "Indeterminate loading"_Str});
+    auto contained = contained_loading_indicator(
         {.progress = progress,
          .animate = animate,
-         .label = progress ? "Determinate contained loading"_Str : "Indeterminate contained loading"_Str}));
+         .label = progress ? "Determinate contained loading"_Str : "Indeterminate contained loading"_Str});
     auto plain = column({
                             specimen(theme, rstd::move(uncontained), cell),
                             label("Uncontained"_str, theme, TypographyRole::LabelMedium),
@@ -57,21 +55,20 @@ auto loading_samples(const Theme &theme, Scalar width, Option<Scalar> progress, 
                    row({rstd::move(plain), rstd::move(decorated)}).gap(specimen_gap),
                })
             .gap(8);
-    return Ok(panel(rstd::move(samples), theme, width, panel_padding));
+    return panel(rstd::move(samples), theme, width, panel_padding);
 }
 
-auto loading_examples(const Theme &theme, Scalar width, Scalar progress, bool animate) -> ComposeResult<Element> {
+auto loading_examples(const Theme &theme, Scalar width, Scalar progress, bool animate) -> Element {
     const bool paired = width >= 512;
     const auto cell = paired ? (width - specimen_gap) / 2 : width;
-    auto determinate = rstd_try(loading_samples(theme, cell, Some(Scalar(progress)), animate));
-    auto indeterminate = rstd_try(loading_samples(theme, cell, {}, animate));
-    return Ok(native(paired ? LayoutKind::Row : LayoutKind::Column,
-                     elements({rstd::move(determinate), rstd::move(indeterminate)}))
-                  .gap(specimen_gap));
+    auto determinate = loading_samples(theme, cell, Some(Scalar(progress)), animate);
+    auto indeterminate = loading_samples(theme, cell, {}, animate);
+    return native(paired ? LayoutKind::Row : LayoutKind::Column,
+                  elements({rstd::move(determinate), rstd::move(indeterminate)}))
+        .gap(specimen_gap);
 }
 
-auto progress_row(const Theme &theme, Scalar width, Option<Scalar> progress, bool animate, bool wavy)
-    -> ComposeResult<Element> {
+auto progress_row(const Theme &theme, Scalar width, Option<Scalar> progress, bool animate, bool wavy) -> Element {
     constexpr Scalar circular_width = 68;
     const auto linear_width = width - circular_width - specimen_gap;
     auto linear_options = ProgressIndicatorOptions{.progress = progress,
@@ -87,32 +84,31 @@ auto progress_row(const Theme &theme, Scalar width, Option<Scalar> progress, boo
         .label = wavy ? progress ? "Determinate wavy circular progress"_Str : "Indeterminate wavy circular progress"_Str
                  : progress ? "Determinate circular progress"_Str
                             : "Indeterminate circular progress"_Str};
-    auto linear = rstd_try(wavy ? linear_wavy_progress_indicator(rstd::move(linear_options))
-                                : linear_progress_indicator(rstd::move(linear_options)));
-    auto circular = rstd_try(wavy ? circular_wavy_progress_indicator(rstd::move(circular_options))
-                                  : circular_progress_indicator(rstd::move(circular_options)));
+    auto linear = wavy ? linear_wavy_progress_indicator(rstd::move(linear_options))
+                       : linear_progress_indicator(rstd::move(linear_options));
+    auto circular = wavy ? circular_wavy_progress_indicator(rstd::move(circular_options))
+                         : circular_progress_indicator(rstd::move(circular_options));
     auto tiles =
         row({specimen(theme, rstd::move(linear), linear_width), specimen(theme, rstd::move(circular), circular_width)})
             .gap(specimen_gap);
-    return Ok(column({
-                         label(progress ? "Determinate"_str : "Indeterminate"_str, theme, TypographyRole::LabelLarge),
-                         rstd::move(tiles),
-                     })
-                  .gap(5));
+    return column({
+                      label(progress ? "Determinate"_str : "Indeterminate"_str, theme, TypographyRole::LabelLarge),
+                      rstd::move(tiles),
+                  })
+        .gap(5);
 }
 
-auto progress_examples(const Theme &theme, Scalar width, Scalar progress, bool animate, bool wavy)
-    -> ComposeResult<Element> {
+auto progress_examples(const Theme &theme, Scalar width, Scalar progress, bool animate, bool wavy) -> Element {
     const auto body = width - 2 * panel_padding;
-    auto determinate = rstd_try(progress_row(theme, body, Some(Scalar(progress)), animate, wavy));
-    auto indeterminate = rstd_try(progress_row(theme, body, {}, animate, wavy));
-    return Ok(panel(column({
-                               label(wavy ? "Wavy"_str : "Flat"_str, theme, TypographyRole::TitleMedium),
-                               rstd::move(determinate),
-                               rstd::move(indeterminate),
-                           })
-                        .gap(12),
-                    theme, width, panel_padding));
+    auto determinate = progress_row(theme, body, Some(Scalar(progress)), animate, wavy);
+    auto indeterminate = progress_row(theme, body, {}, animate, wavy);
+    return panel(column({
+                            label(wavy ? "Wavy"_str : "Flat"_str, theme, TypographyRole::TitleMedium),
+                            rstd::move(determinate),
+                            rstd::move(indeterminate),
+                        })
+                     .gap(12),
+                 theme, width, panel_padding);
 }
 }
 }
@@ -121,42 +117,48 @@ export namespace showcase {
 struct IndicatorsDemo {
     Scalar progress{.42};
     bool animate{true};
-
-    auto screen(const Theme &theme, Scalar width, ClickAction invalidate) -> ComposeResult<Element> {
-        const auto body = width - 2 * panel_padding;
-        auto track = slider_style(theme);
-        track.length = body - track.thumb_size;
-        auto slider = rstd_try(vui::material3::slider("Sample progress"_Str, progress,
-                                                      ValueAction{[this, invalidate](Scalar value) {
-                                                          progress = value;
-                                                          invalidate();
-                                                      }},
-                                                      {.style = Some(track)}));
-        auto pause =
-            rstd_try(button(animate ? "Pause motion"_Str : "Resume motion"_Str, ClickAction{[this, invalidate] {
-                                animate = !animate;
-                                invalidate();
-                            }},
-                            {.variant = ButtonVariant::Outlined}));
-        const auto percent = rstd::format("{}%", unsigned(progress * 100 + .5));
-        auto amount = center_in_row(label(percent.as_str(), theme, TypographyRole::TitleLarge));
-        auto toggle =
-            stack({rstd::move(pause)})
-                .style(
-                    NodeStyleBuilder{}.horizontal(Alignment::End).vertical(Alignment::Center).hit_self(false).build());
-        auto toolbar = stack({rstd::move(amount), rstd::move(toggle)})
-                           .style(NodeStyleBuilder{}.width(body).height(44).hit_self(false).build());
-        auto controls = panel(column({rstd::move(toolbar), rstd::move(slider)}).gap(4), theme, width, panel_padding);
-        auto loading = rstd_try(loading_examples(theme, width, progress, animate));
-        auto flat = rstd_try(progress_examples(theme, width, progress, animate, false));
-        auto wavy = rstd_try(progress_examples(theme, width, progress, animate, true));
-        auto title = [&](ref<str> name) { return label(name, theme, TypographyRole::TitleLarge); };
-        return Ok(column({
-                             rstd::move(controls),
-                             column({title("Loading indicator"_str), rstd::move(loading)}).gap(10),
-                             column({title("Progress indicators"_str), rstd::move(flat), rstd::move(wavy)}).gap(10),
-                         })
-                      .gap(20));
-    }
+    friend auto operator==(const IndicatorsDemo &, const IndicatorsDemo &) -> bool = default;
 };
+
+[[vui::compose]]
+auto indicators_page(const Theme &theme, Scalar width, State<IndicatorsDemo> demo) -> Element {
+    const auto [progress, animate] = compose::read(demo.value()).value();
+    const auto body = width - 2 * panel_padding;
+    auto track = slider_style(theme);
+    track.length = body - track.thumb_size;
+    auto slider = vui::material3::slider("Sample progress"_Str, progress, ValueAction{[demo](Scalar value) {
+                                             demo.update([value](IndicatorsDemo next) {
+                                                     next.progress = value;
+                                                     return next;
+                                                 })
+                                                 .unwrap();
+                                         }},
+                                         {.style = Some(track)});
+    auto pause = button(animate ? "Pause motion"_Str : "Resume motion"_Str, ClickAction{[demo] {
+                            demo.update([](IndicatorsDemo next) {
+                                    next.animate = !next.animate;
+                                    return next;
+                                })
+                                .unwrap();
+                        }},
+                        {.variant = ButtonVariant::Outlined});
+    const auto percent = rstd::format("{}%", unsigned(progress * 100 + .5));
+    auto amount = center_in_row(label(percent.as_str(), theme, TypographyRole::TitleLarge));
+    auto toggle =
+        stack({rstd::move(pause)})
+            .style(NodeStyleBuilder{}.horizontal(Alignment::End).vertical(Alignment::Center).hit_self(false).build());
+    auto toolbar = stack({rstd::move(amount), rstd::move(toggle)})
+                       .style(NodeStyleBuilder{}.width(body).height(44).hit_self(false).build());
+    auto controls = panel(column({rstd::move(toolbar), rstd::move(slider)}).gap(4), theme, width, panel_padding);
+    auto loading = loading_examples(theme, width, progress, animate);
+    auto flat = progress_examples(theme, width, progress, animate, false);
+    auto wavy = progress_examples(theme, width, progress, animate, true);
+    auto title = [&](ref<str> name) { return label(name, theme, TypographyRole::TitleLarge); };
+    return column({
+                      rstd::move(controls),
+                      column({title("Loading indicator"_str), rstd::move(loading)}).gap(10),
+                      column({title("Progress indicators"_str), rstd::move(flat), rstd::move(wavy)}).gap(10),
+                  })
+        .gap(20);
+}
 }

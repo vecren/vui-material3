@@ -54,24 +54,23 @@ auto chip_shapes(const Theme &theme) -> ChipShapes;
 
 [[vui::compose]]
 auto assist_chip(ChipSlots slots, ClickAction clicked, ChipOptions options = {},
-                 source_location source = source_location::current()) -> ComposeResult<Element>;
+                 source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto elevated_assist_chip(ChipSlots slots, ClickAction clicked, ChipOptions options = {},
-                          source_location source = source_location::current()) -> ComposeResult<Element>;
+                          source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto filter_chip(ChipSlots slots, bool selected, ClickAction clicked, ChipOptions options = {},
-                 source_location source = source_location::current()) -> ComposeResult<Element>;
+                 source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto elevated_filter_chip(ChipSlots slots, bool selected, ClickAction clicked, ChipOptions options = {},
-                          source_location source = source_location::current()) -> ComposeResult<Element>;
+                          source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto input_chip(ChipSlots slots, bool selected, ClickAction clicked, ChipOptions options = {},
-                Option<ChipDismiss> dismiss = {}, source_location source = source_location::current())
-    -> ComposeResult<Element>;
+                Option<ChipDismiss> dismiss = {}, source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto suggestion_chip(ChipSlots slots, ClickAction clicked, ChipOptions options = {},
-                     source_location source = source_location::current()) -> ComposeResult<Element>;
+                     source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto elevated_suggestion_chip(ChipSlots slots, ClickAction clicked, ChipOptions options = {},
-                              source_location source = source_location::current()) -> ComposeResult<Element>;
+                              source_location source = source_location::current()) -> Element;
 }

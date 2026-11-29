@@ -200,8 +200,7 @@ auto board(const Theme &theme, const ColorScheme &colors, Scalar width) -> Eleme
                    neutral_samples(theme, colors, width, compact)})
         .gap(14);
 }
-auto style_entry(const Theme &theme, ref<str> title, Element art, Scalar width, ClickAction open)
-    -> ComposeResult<Element> {
+auto style_entry(const Theme &theme, ref<str> title, Element art, Scalar width, ClickAction open) -> Element {
     auto face = column({rstd::move(art), label(title, theme, TypographyRole::TitleMedium)}).gap(12);
     auto style = button_style(theme);
     style.container = theme.colors.surface_container_lowest;
@@ -218,8 +217,7 @@ auto style_entry(const Theme &theme, ref<str> title, Element art, Scalar width, 
 
 export namespace showcase {
 auto styles_page(const Theme &theme, Scalar width, ClickAction open_color, ClickAction open_elevation,
-                 ClickAction open_typography, ClickAction open_shape, ClickAction open_motion)
-    -> ComposeResult<Element> {
+                 ClickAction open_typography, ClickAction open_shape, ClickAction open_motion) -> Element {
     constexpr Scalar spacing = 12;
     const unsigned columns = width >= 700 ? 3 : width >= 540 ? 2 : 1;
     const auto card_width = min((width - spacing * (columns - 1)) / columns, Scalar(330));
@@ -228,110 +226,134 @@ auto styles_page(const Theme &theme, Scalar width, ClickAction open_color, Click
     auto colors = row({block(theme.colors.primary, tile, 56), block(theme.colors.secondary, tile, 56),
                        block(theme.colors.tertiary, tile, 56)})
                       .gap(gap);
-    auto color =
-        rstd_try(style_entry(theme, page_title(Page::Color), rstd::move(colors), card_width, rstd::move(open_color)));
-    auto elevation = rstd_try(style_entry(theme, page_title(Page::Elevation), elevation_artwork(theme, artwork_width),
-                                          card_width, rstd::move(open_elevation)));
-    auto typography =
-        rstd_try(style_entry(theme, page_title(Page::Typography), typography_artwork(theme, artwork_width), card_width,
-                             rstd::move(open_typography)));
-    auto shape_art = rstd_try(shape_artwork(theme, artwork_width));
-    auto shape = rstd_try(
-        style_entry(theme, page_title(Page::Shape), rstd::move(shape_art), card_width, rstd::move(open_shape)));
-    auto motion = rstd_try(style_entry(theme, page_title(Page::Motion), motion_artwork(theme, artwork_width),
-                                       card_width, rstd::move(open_motion)));
-    return Ok(rows(elements({rstd::move(color), rstd::move(elevation), rstd::move(typography), rstd::move(shape),
-                             rstd::move(motion)}),
-                   columns, spacing));
+    auto color = style_entry(theme, page_title(Page::Color), rstd::move(colors), card_width, rstd::move(open_color));
+    auto elevation = style_entry(theme, page_title(Page::Elevation), elevation_artwork(theme, artwork_width),
+                                 card_width, rstd::move(open_elevation));
+    auto typography = style_entry(theme, page_title(Page::Typography), typography_artwork(theme, artwork_width),
+                                  card_width, rstd::move(open_typography));
+    auto shape_art = shape_artwork(theme, artwork_width);
+    auto shape = style_entry(theme, page_title(Page::Shape), rstd::move(shape_art), card_width, rstd::move(open_shape));
+    auto motion = style_entry(theme, page_title(Page::Motion), motion_artwork(theme, artwork_width), card_width,
+                              rstd::move(open_motion));
+    return rows(elements({rstd::move(color), rstd::move(elevation), rstd::move(typography), rstd::move(shape),
+                          rstd::move(motion)}),
+                columns, spacing);
 }
 
-struct ColorDemo {
+struct ColorState {
     usize seed{}, variant{};
     bool menu_open{};
-    NodeRef anchor;
-    struct Preview {
-        usize seed, variant;
-        bool dark;
-        ColorScheme colors;
-    };
-    Option<Preview> preview;
+    friend auto operator==(const ColorState &, const ColorState &) -> bool = default;
+};
 
-    void leave() {
-        menu_open = false;
+struct ColorDemo {
+    NodeRef anchor;
+
+    void leave(State<ColorState> state) {
+        state
+            .update([](ColorState next) {
+                next.menu_open = false;
+                return next;
+            })
+            .unwrap();
         anchor = NodeRef{};
     }
-
-    auto screen(const Theme &theme, Scalar width, bool dark, ClickAction invalidate) -> ComposeResult<Element> {
-        if (!preview || preview->seed != seed || preview->variant != variant || preview->dark != dark) {
-            auto colors =
-                rstd_try(color_scheme_from_seed(seed_color(seed),
-                                                {.variant = variants[variant.to_primitive()].value, .dark = dark}),
-                         Err(ComposeError(ComposeStage::Evaluation, Some(_e))));
-            preview = Some(Preview{seed, variant, dark, colors});
-        }
-        Vec<Element> swatches;
-        for (usize index{}; index < usize(sizeof(seeds) / sizeof(Seed)); ++index) {
-            auto choice =
-                rstd_try(icon_toggle_button(String::make(seeds[index.to_primitive()].label),
-                                            ButtonSlot{[color = seed_color(index)](const ButtonContentScope &) {
-                                                return native(LayoutKind::Leaf)
-                                                    .style(NodeStyleBuilder{}
-                                                               .width(22)
-                                                               .height(22)
-                                                               .radius(11)
-                                                               .background(color)
-                                                               .hit_test_visible(false)
-                                                               .build());
-                                            }},
-                                            index == seed, Action<void(bool)>{[this, index, invalidate](bool) {
-                                                seed = index;
-                                                invalidate();
-                                            }},
-                                            {.variant = IconButtonVariant::Outlined}));
-            swatches.push(rstd::move(choice).key(compose::Key{Serial(index.to_primitive())}));
-        }
-        auto seed_group =
-            column({label("Seed"_str, theme, TypographyRole::TitleSmall), row(rstd::move(swatches)).gap(4)})
-                .gap(4)
-                .key(compose::Key{"seed"_str});
-        auto selector =
-            rstd_try(
-                button(ButtonSlots{.label = String::make(variants[variant.to_primitive()].label),
-                                   .trailing = Some(ButtonSlot{[](const ButtonContentScope &scope) {
-                                       return symbol(symbols::expand_more(), scope.icon_size, scope.color).unwrap();
-                                   }})},
-                       ClickAction{[this, invalidate] {
-                           menu_open = true;
-                           invalidate();
-                       }},
-                       {.variant = ButtonVariant::FilledTonal}))
-                .reference(anchor);
-        auto picker = column({label("Scheme"_str, theme, TypographyRole::TitleSmall), rstd::move(selector)})
-                          .gap(4)
-                          .key(compose::Key{"scheme"_str});
-        auto controls = native(width < 540 ? LayoutKind::Column : LayoutKind::Row,
-                               elements({rstd::move(seed_group), rstd::move(picker)}))
-                            .gap(20);
-        return Ok(column({rstd::move(controls), board(theme, preview->colors, width)}).gap(16));
-    }
-
-    auto overlay(ClickAction invalidate) -> ComposeResult<Element> {
-        const auto close = ClickAction{[this, invalidate] {
-            menu_open = false;
-            invalidate();
-        }};
-        Vec<Element> items;
-        for (usize index{}; index < usize(sizeof(variants) / sizeof(Variant)); ++index) {
-            auto entry = rstd_try(legacy_dropdown_menu_item(
-                {.label = String::make(variants[index.to_primitive()].label)}, ClickAction{[this, close, index] {
-                    variant = index;
-                    close();
-                }},
-                {.checked = Some(bool(index == variant))}));
-            items.push(rstd::move(entry).key(compose::Key{Serial(index.to_primitive())}));
-        }
-        return legacy_dropdown_menu(anchor, rstd::move(items),
-                                    Action<void(PopupCloseReason)>{[close](PopupCloseReason) { close(); }});
-    }
 };
+
+[[vui::compose]]
+auto color_page(const Theme &theme, Scalar width, bool dark, State<ColorState> state, Borrowed<ColorDemo> owner)
+    -> Element {
+    const auto snapshot = compose::read(state.value());
+    const auto seed = snapshot.value().seed;
+    const auto variant = snapshot.value().variant;
+    auto preview = remember<ColorScheme>(
+        EffectKeys{compose::Key{Serial(seed.to_primitive())}, compose::Key{Serial(variant.to_primitive())},
+                   compose::Key{Serial(dark)}},
+        [seed, variant, dark]() -> ComposeResult<ColorScheme> {
+            return Ok(rstd_try(color_scheme_from_seed(
+                                   seed_color(seed), {.variant = variants[variant.to_primitive()].value, .dark = dark}),
+                               Err(ComposeError(ComposeStage::Evaluation, Some(_e)))));
+        });
+    const auto colors = vui::compose::require(preview.get());
+    Vec<Element> swatches;
+    for (usize index{}; index < usize(sizeof(seeds) / sizeof(Seed)); ++index) {
+        auto choice = icon_toggle_button(String::make(seeds[index.to_primitive()].label),
+                                         ButtonSlot{[color = seed_color(index)](const ButtonContentScope &) {
+                                             return native(LayoutKind::Leaf)
+                                                 .style(NodeStyleBuilder{}
+                                                            .width(22)
+                                                            .height(22)
+                                                            .radius(11)
+                                                            .background(color)
+                                                            .hit_test_visible(false)
+                                                            .build());
+                                         }},
+                                         index == seed, Action<void(bool)>{[state, index](bool) {
+                                             state
+                                                 .update([index](ColorState next) {
+                                                     next.seed = index;
+                                                     return next;
+                                                 })
+                                                 .unwrap();
+                                         }},
+                                         {.variant = IconButtonVariant::Outlined});
+        swatches.push(rstd::move(choice).key(compose::Key{Serial(index.to_primitive())}));
+    }
+    auto seed_group = column({label("Seed"_str, theme, TypographyRole::TitleSmall), row(rstd::move(swatches)).gap(4)})
+                          .gap(4)
+                          .key(compose::Key{"seed"_str});
+    auto selector = button(ButtonSlots{.label = String::make(variants[variant.to_primitive()].label),
+                                       .trailing = Some(ButtonSlot{[](const ButtonContentScope &scope) {
+                                           return symbol(symbols::expand_more(), scope.icon_size, scope.color).unwrap();
+                                       }})},
+                           ClickAction{[state] {
+                               state
+                                   .update([](ColorState next) {
+                                       next.menu_open = true;
+                                       return next;
+                                   })
+                                   .unwrap();
+                           }},
+                           {.variant = ButtonVariant::FilledTonal})
+                        .reference(owner->anchor);
+    auto picker = column({label("Scheme"_str, theme, TypographyRole::TitleSmall), rstd::move(selector)})
+                      .gap(4)
+                      .key(compose::Key{"scheme"_str});
+    auto controls = native(width < 540 ? LayoutKind::Column : LayoutKind::Row,
+                           elements({rstd::move(seed_group), rstd::move(picker)}))
+                        .gap(20);
+    return column({rstd::move(controls), board(theme, *colors, width)}).gap(16);
+}
+
+[[vui::compose]]
+auto color_overlay(State<ColorState> state, Borrowed<ColorDemo> owner) -> Element {
+    const auto snapshot = compose::read(state.value());
+    if (!snapshot.value().menu_open)
+        return fragment();
+    const auto variant = snapshot.value().variant;
+    const auto close = Action<void(PopupCloseReason)>{[state](PopupCloseReason) {
+        state
+            .update([](ColorState next) {
+                next.menu_open = false;
+                return next;
+            })
+            .unwrap();
+    }};
+    Vec<Element> items;
+    for (usize index{}; index < usize(sizeof(variants) / sizeof(Variant)); ++index) {
+        auto entry = legacy_dropdown_menu_item({.label = String::make(variants[index.to_primitive()].label)},
+                                               ClickAction{[state, index] {
+                                                   state
+                                                       .update([index](ColorState next) {
+                                                           next.variant = index;
+                                                           next.menu_open = false;
+                                                           return next;
+                                                       })
+                                                       .unwrap();
+                                               }},
+                                               {.checked = Some(bool(index == variant))});
+        items.push(rstd::move(entry).key(compose::Key{Serial(index.to_primitive())}));
+    }
+    return legacy_dropdown_menu(owner->anchor, rstd::move(items), close);
+}
 }

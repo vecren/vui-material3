@@ -40,31 +40,31 @@ struct NavigationDrawerLayoutOptions {
 
 [[vui::compose]]
 auto navigation_drawer_sheet(Vec<Element> children, NavigationDrawerSheetOptions options = {},
-                             source_location source = source_location::current()) -> ComposeResult<Element>;
+                             source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto navigation_drawer_headline(String label, bool right_to_left = false,
-                                source_location source = source_location::current()) -> ComposeResult<Element>;
+                                source_location source = source_location::current()) -> Element;
 [[vui::compose]]
-auto navigation_drawer_divider(source_location source = source_location::current()) -> ComposeResult<Element>;
+auto navigation_drawer_divider(source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto navigation_drawer_item(String label, bool selected, ClickAction activated,
                             NavigationDrawerItemOptions options = {},
-                            source_location source = source_location::current()) -> ComposeResult<Element>;
+                            source_location source = source_location::current()) -> Element;
 // The viewport refers to the window popup host's body. Keep this overlay mounted during exit.
 [[vui::compose]]
 auto modal_navigation_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismiss,
                              ModalNavigationDrawerOptions options = {},
-                             source_location source = source_location::current()) -> ComposeResult<Element>;
+                             source_location source = source_location::current()) -> Element;
 // The sheet content is composed while the drawer is open or animating out.
 [[vui::compose]]
 auto modal_navigation_drawer(Content sheet, bool open, NodeRef viewport, ClickAction dismiss,
                              ModalNavigationDrawerOptions options = {},
-                             source_location source = source_location::current()) -> ComposeResult<Element>;
+                             source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto permanent_navigation_drawer(Element sheet, Element content, NavigationDrawerLayoutOptions options = {},
-                                 source_location source = source_location::current()) -> ComposeResult<Element>;
+                                 source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto dismissible_navigation_drawer(Element sheet, Element content, bool open,
                                    NavigationDrawerLayoutOptions options = {},
-                                   source_location source = source_location::current()) -> ComposeResult<Element>;
+                                   source_location source = source_location::current()) -> Element;
 }

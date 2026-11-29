@@ -21,9 +21,10 @@ auto expressive_theme() -> Theme {
     return {.colors = expressive_light_color_scheme(), .motion = MotionScheme::expressive()};
 }
 
-auto current_theme() -> ComposeResult<Theme> {
-    auto theme = rstd_try(read(local_theme));
-    return Ok(Theme(theme.value().value));
+auto current_theme() -> ComposeResult<Theme> try {
+    return Ok(Theme(read(local_theme).value().value));
+} catch (ComposeError &error) {
+    return Err(move(error));
 }
 
 auto with_theme(Theme theme, compose::Content content) -> Element {

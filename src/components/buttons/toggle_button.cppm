@@ -26,8 +26,8 @@ auto toggle_button_style(const Theme &theme, ButtonVariant variant = ButtonVaria
                          ButtonSize size = ButtonSize::Small, bool precision_pointer = false) -> ButtonStyle;
 [[vui::compose]]
 auto toggle_button(ButtonSlots slots, bool checked, Action<void(bool)> on_change, ToggleButtonOptions options = {},
-                   source_location source = source_location::current()) -> ComposeResult<Element>;
+                   source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto toggle_button(String label, bool checked, Action<void(bool)> on_change, ToggleButtonOptions options = {},
-                   source_location source = source_location::current()) -> ComposeResult<Element>;
+                   source_location source = source_location::current()) -> Element;
 }

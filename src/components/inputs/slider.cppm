@@ -87,8 +87,8 @@ auto slider_style(const Theme &theme, SliderVariant variant = SliderVariant::Exp
 auto slider_style(const Theme &theme, SliderSize size) -> SliderStyle;
 [[vui::compose]]
 auto slider(String label, Scalar value, ValueAction changed, SliderOptions options = {},
-            source_location source = source_location::current()) -> ComposeResult<Element>;
+            source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto range_slider(String label, SliderRange values, RangeValueAction changed, RangeSliderOptions options = {},
-                  source_location source = source_location::current()) -> ComposeResult<Element>;
+                  source_location source = source_location::current()) -> Element;
 }

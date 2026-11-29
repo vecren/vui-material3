@@ -26,7 +26,7 @@ struct TopAppBarScrollProgress {
 class TopAppBarScrollState {
     rstd::rc::Rc<detail::TopAppBarScrollData> data_;
     friend auto with_top_app_bar_scroll(Element, NodeRef, TopAppBarScrollState, ClickAction, TopAppBarScrollOptions,
-                                        source_location) -> ComposeResult<Element>;
+                                        source_location) -> Element;
 
   public:
     TopAppBarScrollState();
@@ -42,5 +42,5 @@ class TopAppBarScrollState {
 [[vui::compose]]
 auto with_top_app_bar_scroll(Element content, NodeRef scroll_view, TopAppBarScrollState state, ClickAction changed,
                              TopAppBarScrollOptions options = {}, source_location source = source_location::current())
-    -> ComposeResult<Element>;
+    -> Element;
 }

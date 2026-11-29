@@ -155,23 +155,23 @@ auto split_shapes(const SplitMetrics &metrics) -> SplitButtonShapes {
 } // namespace
 
 auto split_button_layout(Element leading, Element trailing, Scalar spacing, bool right_to_left, source_location source)
-    -> ComposeResult<Element> {
+    -> Element {
     if (!finite(spacing) || spacing < 0)
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     Vec<Element> children;
     children.push(rstd::move(leading));
     children.push(rstd::move(trailing));
-    return Ok(element(SplitElement{{spacing, right_to_left}}, rstd::move(children), source)
-                  .style(NodeStyleBuilder{}.min_height(48).hit_self(false).build()));
+    return element(SplitElement{{spacing, right_to_left}}, rstd::move(children), source)
+        .style(NodeStyleBuilder{}.min_height(48).hit_self(false).build());
 }
 
 auto split_button(SplitButtonSlots slots, ClickAction on_click, bool expanded, Action<void(bool)> on_expanded_change,
-                  SplitButtonOptions options, source_location source) -> ComposeResult<Element> {
+                  SplitButtonOptions options, source_location source) -> Element {
     if (unsigned(options.size) > unsigned(ButtonSize::ExtraLarge) ||
         unsigned(options.variant) > unsigned(ButtonVariant::Elevated) || options.variant == ButtonVariant::Text)
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    const auto theme = rstd_try(current_theme());
+    const auto theme = vui::compose::require(current_theme());
     const auto &split = split_metrics[unsigned(options.size)];
     const auto metrics = button_metrics(theme, options.size, bool(slots.leading.leading), bool(slots.leading.trailing));
     const auto defaults = button_style(theme, options.variant);
@@ -196,16 +196,16 @@ auto split_button(SplitButtonSlots slots, ClickAction on_click, bool expanded, A
         rstd::swap(trailing_style.content_padding.left, trailing_style.content_padding.right);
 
     const auto shapes = options.shapes.unwrap_or(split_shapes(split));
-    auto leading = rstd_try(button(rstd::move(slots.leading), rstd::move(on_click),
-                                   {.variant = options.variant,
-                                    .enabled = options.leading_enabled,
-                                    .style = Some(leading_style),
-                                    .size = Some(options.size),
-                                    .shapes = Some(ButtonShapes(shapes.leading)),
-                                    .interaction_source = rstd::move(options.leading_interaction_source),
-                                    .indication = options.indication,
-                                    .right_to_left = options.right_to_left},
-                                   source));
+    auto leading = button(rstd::move(slots.leading), rstd::move(on_click),
+                          {.variant = options.variant,
+                           .enabled = options.leading_enabled,
+                           .style = Some(leading_style),
+                           .size = Some(options.size),
+                           .shapes = Some(ButtonShapes(shapes.leading)),
+                           .interaction_source = rstd::move(options.leading_interaction_source),
+                           .indication = options.indication,
+                           .right_to_left = options.right_to_left},
+                          source);
 
     const auto color = options.trailing_enabled ? trailing_style.content : trailing_style.disabled_content;
     auto label_format = metrics.typography.format();

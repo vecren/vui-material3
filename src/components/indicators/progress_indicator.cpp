@@ -388,9 +388,8 @@ struct IndicatorPaint {
     }
 };
 
-auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, source_location source)
-    -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, source_location source) -> Element {
+    const auto theme = vui::compose::require(current_theme());
     if (options.progress)
         options.progress = Some(__builtin_isnan(*options.progress) ? 0. : unit(*options.progress));
 
@@ -416,7 +415,7 @@ auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, sourc
     if (!finite(extent) || extent <= 0 || !finite(thickness) || thickness <= 0 || !finite(height) || !finite(gap) ||
         gap < 0 || !finite(stop) || stop < 0 || !finite(amplitude) || amplitude < 0 || !finite(wavelength) ||
         wavelength <= 0 || !color.valid() || !track.valid() || !stop_color.valid())
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     const ProgressStyle style{thickness, gap,   stop,       amplitude, wavelength,
                               color,     track, stop_color, circular,  options.right_to_left};
@@ -424,24 +423,22 @@ auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, sourc
         native(LayoutKind::Leaf, {}, source)
             .style(NodeStyleBuilder{}.width(extent).height(height).hit_test_visible(false).build())
             .behavior(compose::Key{"material3-progress"_str}, IndicatorPaint{style, options.progress, options.animate});
-    return Ok(with_semantics(rstd::move(element), {.role = SemanticsRole::ProgressBar,
-                                                   .label = String::make(options.label),
-                                                   .progress = Some(SemanticsProgress{.value = options.progress})}));
+    return with_semantics(rstd::move(element), {.role = SemanticsRole::ProgressBar,
+                                                .label = String::make(options.label),
+                                                .progress = Some(SemanticsProgress{.value = options.progress})});
 }
 }
 
-auto linear_progress_indicator(ProgressIndicatorOptions options, source_location source) -> ComposeResult<Element> {
+auto linear_progress_indicator(ProgressIndicatorOptions options, source_location source) -> Element {
     return indicator(rstd::move(options), false, false, source);
 }
-auto circular_progress_indicator(ProgressIndicatorOptions options, source_location source) -> ComposeResult<Element> {
+auto circular_progress_indicator(ProgressIndicatorOptions options, source_location source) -> Element {
     return indicator(rstd::move(options), true, false, source);
 }
-auto linear_wavy_progress_indicator(ProgressIndicatorOptions options, source_location source)
-    -> ComposeResult<Element> {
+auto linear_wavy_progress_indicator(ProgressIndicatorOptions options, source_location source) -> Element {
     return indicator(rstd::move(options), false, true, source);
 }
-auto circular_wavy_progress_indicator(ProgressIndicatorOptions options, source_location source)
-    -> ComposeResult<Element> {
+auto circular_wavy_progress_indicator(ProgressIndicatorOptions options, source_location source) -> Element {
     return indicator(rstd::move(options), true, true, source);
 }
 }

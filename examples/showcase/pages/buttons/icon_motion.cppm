@@ -17,6 +17,7 @@ using rstd::rc::Weak;
 export namespace showcase {
 struct IconModes {
     bool favorite{}, alternate{};
+    friend auto operator==(const IconModes &, const IconModes &) -> bool = default;
 };
 
 constexpr Scalar animated_icon_size = 24;
@@ -145,26 +146,26 @@ auto animated_icon(VectorIcon first, Option<VectorIcon> second, Color color, Spr
 
 export namespace showcase {
 auto icons_panel(const Theme &theme, Scalar width, Scalar padding, IconModes mode, ClickAction toggle_favorite,
-                 ClickAction switch_icon) -> ComposeResult<Element> {
+                 ClickAction switch_icon) -> Element {
     const auto spring = theme.motion.default_effects;
-    auto favorite = rstd_try(vui::material3::button(
+    auto favorite = vui::material3::button(
         ButtonSlots{
             .label = "Favorite"_Str,
             .leading = Some(ButtonSlot{[spring, filled = mode.favorite](const ButtonContentScope &scope) {
                 return animated_icon(symbols::favorite(), None(), scope.color, spring, filled);
             }}),
         },
-        rstd::move(toggle_favorite), {.size = Some(ButtonSize::Medium)}));
-    auto swap = rstd_try(vui::material3::button(
+        rstd::move(toggle_favorite), {.size = Some(ButtonSize::Medium)});
+    auto swap = vui::material3::button(
         ButtonSlots{
             .label = "Switch icon"_Str,
             .leading = Some(ButtonSlot{[spring, alternate = mode.alternate](const ButtonContentScope &scope) {
                 return animated_icon(symbols::home(), Some(symbols::settings()), scope.color, spring, alternate);
             }}),
         },
-        rstd::move(switch_icon), {.variant = ButtonVariant::FilledTonal, .size = Some(ButtonSize::Medium)}));
+        rstd::move(switch_icon), {.variant = ButtonVariant::FilledTonal, .size = Some(ButtonSize::Medium)});
     auto content = width - padding * 2 >= 350 ? row({rstd::move(favorite), rstd::move(swap)}).gap(12)
                                               : column({rstd::move(favorite), rstd::move(swap)}).gap(8);
-    return Ok(panel(rstd::move(content), theme, width, padding));
+    return panel(rstd::move(content), theme, width, padding);
 }
 } // namespace showcase

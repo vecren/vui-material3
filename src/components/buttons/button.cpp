@@ -315,23 +315,20 @@ auto button_style(const Theme &theme, ButtonVariant variant) -> ButtonStyle {
     return style;
 }
 
-auto button(Element content, ClickAction clicked, ButtonOptions options, source_location source)
-    -> ComposeResult<Element> {
-    const auto resolved = rstd_try(resolve(options));
-    return Ok(button_surface(rstd::move(content), rstd::move(clicked), resolved.style, resolved.shapes, resolved.motion,
-                             options, source, false));
+auto button(Element content, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
+    const auto resolved = vui::compose::require(resolve(options));
+    return button_surface(rstd::move(content), rstd::move(clicked), resolved.style, resolved.shapes, resolved.motion,
+                          options, source, false);
 }
 
-auto button(ButtonContent content, ClickAction clicked, ButtonOptions options, source_location source)
-    -> ComposeResult<Element> {
-    const auto resolved = rstd_try(resolve(options));
+auto button(ButtonContent content, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
+    const auto resolved = vui::compose::require(resolve(options));
     auto face = content.compose(compose::Key{"content"_str}, resolved.content.color);
-    return Ok(button_surface(rstd::move(face), rstd::move(clicked), resolved.style, resolved.shapes, resolved.motion,
-                             options, source, false));
+    return button_surface(rstd::move(face), rstd::move(clicked), resolved.style, resolved.shapes, resolved.motion,
+                          options, source, false);
 }
 
-auto button(String label, ClickAction clicked, ButtonOptions options, source_location source)
-    -> ComposeResult<Element> {
+auto button(String label, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
     return button(ButtonSlots{rstd::move(label)}, rstd::move(clicked), rstd::move(options), source);
 }
 
@@ -356,14 +353,13 @@ auto button_content(ButtonSlots slots, const ButtonContentScope &scope, bool rig
                    .build());
 }
 
-auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options, source_location source)
-    -> ComposeResult<Element> {
-    const auto resolved = rstd_try(resolve(options, slots.leading.is_some(), slots.trailing.is_some()));
+auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
+    const auto resolved = vui::compose::require(resolve(options, slots.leading.is_some(), slots.trailing.is_some()));
     auto semantics = Button::default_semantics();
     semantics.label = String::make(slots.label);
     auto result =
         button_surface(button_content(rstd::move(slots), resolved.content, options.right_to_left), rstd::move(clicked),
                        resolved.style, resolved.shapes, resolved.motion, options, source, false);
-    return Ok(with_semantics(rstd::move(result), rstd::move(semantics)));
+    return with_semantics(rstd::move(result), rstd::move(semantics));
 }
 } // namespace vui::material3

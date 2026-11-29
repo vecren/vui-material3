@@ -78,10 +78,10 @@ auto toggle_button_style(const Theme &theme, ButtonVariant variant, bool checked
 }
 
 auto toggle_button(ButtonSlots slots, bool checked, Action<void(bool)> on_change, ToggleButtonOptions options,
-                   source_location source) -> ComposeResult<Element> {
+                   source_location source) -> Element {
     if (unsigned(options.variant) > unsigned(ButtonVariant::Elevated) || options.variant == ButtonVariant::Text ||
         unsigned(options.size) > unsigned(ButtonSize::ExtraLarge))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     const auto &override_style = checked && options.checked_style ? options.checked_style : options.style;
     auto theme = current_theme();
@@ -89,7 +89,7 @@ auto toggle_button(ButtonSlots slots, bool checked, Action<void(bool)> on_change
     if (!has_theme) {
         auto error = theme.unwrap_err();
         if (!override_style || error.stage != ComposeStage::Evaluation)
-            return Err(rstd::move(error));
+            vui::compose::fail(rstd::move(error));
     }
     static const auto default_theme = light_theme();
     const auto &active = has_theme ? *theme : default_theme;
@@ -117,11 +117,11 @@ auto toggle_button(ButtonSlots slots, bool checked, Action<void(bool)> on_change
                                    .indication = options.indication,
                                    .right_to_left = options.right_to_left},
                                   source);
-    return Ok(with_semantics(rstd::move(element), rstd::move(semantics)));
+    return with_semantics(rstd::move(element), rstd::move(semantics));
 }
 
 auto toggle_button(String label, bool checked, Action<void(bool)> on_change, ToggleButtonOptions options,
-                   source_location source) -> ComposeResult<Element> {
+                   source_location source) -> Element {
     return toggle_button(ButtonSlots{rstd::move(label)}, checked, rstd::move(on_change), rstd::move(options), source);
 }
 } // namespace vui::material3

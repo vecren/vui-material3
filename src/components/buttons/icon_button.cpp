@@ -134,12 +134,12 @@ auto icon_style(const Theme &theme, IconButtonVariant variant, const IconButtonM
 }
 
 auto make_icon_button(ref<str> label, ButtonSlot content, ClickAction clicked, IconButtonOptions options,
-                      Option<bool> checked, source_location source) -> ComposeResult<Element> {
+                      Option<bool> checked, source_location source) -> Element {
     if (unsigned(options.variant) > unsigned(IconButtonVariant::Outlined) ||
         unsigned(options.size) > unsigned(ButtonSize::ExtraLarge) ||
         unsigned(options.width) > unsigned(IconButtonWidth::Wide) ||
         unsigned(options.shape) > unsigned(IconButtonShape::Square))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     const bool selected = checked == Some(true);
     const auto &override_style = selected && options.checked_style ? options.checked_style : options.style;
@@ -148,7 +148,7 @@ auto make_icon_button(ref<str> label, ButtonSlot content, ClickAction clicked, I
     if (!has_theme) {
         auto error = theme.unwrap_err();
         if (!override_style || error.stage != ComposeStage::Evaluation)
-            return Err(rstd::move(error));
+            vui::compose::fail(rstd::move(error));
     }
     static const auto default_theme = light_theme();
     const auto &active = has_theme ? *theme : default_theme;
@@ -182,7 +182,7 @@ auto make_icon_button(ref<str> label, ButtonSlot content, ClickAction clicked, I
         semantics.role = SemanticsRole::Checkbox;
     semantics.label = String::make(label);
     semantics.checked = checked;
-    return Ok(with_semantics(rstd::move(element), rstd::move(semantics)));
+    return with_semantics(rstd::move(element), rstd::move(semantics));
 }
 } // namespace
 
@@ -216,12 +216,12 @@ auto icon_toggle_button_style(const Theme &theme, IconButtonVariant variant, boo
 }
 
 auto icon_button(String label, ButtonSlot content, ClickAction clicked, IconButtonOptions options,
-                 source_location source) -> ComposeResult<Element> {
+                 source_location source) -> Element {
     return make_icon_button(label, rstd::move(content), rstd::move(clicked), rstd::move(options), None(), source);
 }
 
 auto icon_toggle_button(String label, ButtonSlot content, bool checked, Action<void(bool)> on_change,
-                        IconButtonOptions options, source_location source) -> ComposeResult<Element> {
+                        IconButtonOptions options, source_location source) -> Element {
     return make_icon_button(label, rstd::move(content),
                             ClickAction{[checked, on_change = rstd::move(on_change)] { on_change(!checked); }},
                             rstd::move(options), Some(checked), source);

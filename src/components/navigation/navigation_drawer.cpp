@@ -362,7 +362,7 @@ struct AnimateInlineDrawer {
 } // namespace
 
 auto navigation_drawer_sheet(Vec<Element> children, NavigationDrawerSheetOptions options, source_location source)
-    -> ComposeResult<Element> {
+    -> Element {
     auto insets = options.insets;
     insets.left += sheet_padding;
     insets.right += sheet_padding;
@@ -371,9 +371,9 @@ auto navigation_drawer_sheet(Vec<Element> children, NavigationDrawerSheetOptions
         !finite(insets.left + insets.right) || !finite(insets.top + insets.bottom) || !finite(width) || width <= 0 ||
         width > ContainerWidth || !finite(options.tonal_elevation) || options.tonal_elevation < 0 ||
         (options.container_color && !options.container_color->valid()))
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    const auto theme = rstd_try(current_theme());
+    const auto theme = vui::compose::require(current_theme());
     const auto modal = options.style == NavigationDrawerSheetStyle::Modal;
     const auto shape = options.shape.unwrap_or(theme.shapes.get(modal ? ContainerShape : ShapeRole::CornerNone));
     const auto role = modal ? ModalContainerColor : StandardContainerColor;
@@ -384,28 +384,28 @@ auto navigation_drawer_sheet(Vec<Element> children, NavigationDrawerSheetOptions
         column(rstd::move(children)).style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build());
     auto scrolling = scroll_view(rstd::move(entries), {.motion = {.enabled = true}})
                          .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).build());
-    return Ok(element(DrawerLayoutNode{DrawerSheetLayout{insets, shape, width, options.right_to_left}},
-                      elements({rstd::move(scrolling)}), source)
-                  .style(NodeStyleBuilder{}.background(color).vertical(Alignment::Stretch).build()));
+    return element(DrawerLayoutNode{DrawerSheetLayout{insets, shape, width, options.right_to_left}},
+                   elements({rstd::move(scrolling)}), source)
+        .style(NodeStyleBuilder{}.background(color).vertical(Alignment::Stretch).build());
 }
 
-auto navigation_drawer_headline(String label, bool right_to_left, source_location source) -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+auto navigation_drawer_headline(String label, bool right_to_left, source_location source) -> Element {
+    const auto theme = vui::compose::require(current_theme());
     auto format = theme.typography.get(HeadlineFont).format();
     format.wrap = TextWrap::None;
     format.max_lines = 1;
     format.overflow = TextOverflow::Ellipsis;
     if (right_to_left)
         format.alignment = TextAlignment::Right;
-    return Ok(drawer_section(text(label)
-                                 .format(format)
-                                 .color(theme.colors.get(HeadlineColor))
-                                 .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).build()),
-                             12, source));
+    return drawer_section(text(label)
+                              .format(format)
+                              .color(theme.colors.get(HeadlineColor))
+                              .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).build()),
+                          12, source);
 }
 
-auto navigation_drawer_divider(source_location source) -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+auto navigation_drawer_divider(source_location source) -> Element {
+    const auto theme = vui::compose::require(current_theme());
     auto line = native(LayoutKind::Leaf)
                     .style(NodeStyleBuilder{}
                                .horizontal(Alignment::Stretch)
@@ -413,12 +413,12 @@ auto navigation_drawer_divider(source_location source) -> ComposeResult<Element>
                                .background(theme.colors.get(tokens::DividerTokens::Color))
                                .hit_test_visible(false)
                                .build());
-    return Ok(drawer_section(rstd::move(line), 8, source));
+    return drawer_section(rstd::move(line), 8, source);
 }
 
 auto navigation_drawer_item(String label, bool selected, ClickAction activated, NavigationDrawerItemOptions options,
-                            source_location source) -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
+                            source_location source) -> Element {
+    const auto theme = vui::compose::require(current_theme());
     const auto foreground = [&](ColorRole role) {
         const auto color = theme.colors.get(role);
         return options.enabled ? color : opacity(color, disabled_opacity);
@@ -492,23 +492,23 @@ auto navigation_drawer_item(String label, bool selected, ClickAction activated, 
     semantics.role = SemanticsRole::RadioButton;
     semantics.label = String::make(label);
     semantics.checked = Some(bool(selected));
-    return Ok(with_semantics(rstd::move(item), rstd::move(semantics)));
+    return with_semantics(rstd::move(item), rstd::move(semantics));
 }
 
 auto modal_navigation_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismiss,
-                             ModalNavigationDrawerOptions options, source_location source) -> ComposeResult<Element> {
+                             ModalNavigationDrawerOptions options, source_location source) -> Element {
     if (options.scrim && !options.scrim->valid())
-        return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    auto retained = rstd_try(compose::state(false));
-    const auto shown = rstd_try(compose::read(retained.value())).value();
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+    auto retained = compose::state(false);
+    const auto shown = compose::read(retained.value()).value();
     if (!open && !shown)
-        return Ok(native(LayoutKind::Leaf).style(NodeStyleBuilder{}.visible(false).hit_test_visible(false).build()));
+        return native(LayoutKind::Leaf).style(NodeStyleBuilder{}.visible(false).hit_test_visible(false).build());
     if (open && !shown)
-        rstd_try(compose::on_commit([retained](CommittedContext &) { return retained.set(true); }));
+        compose::on_commit([retained](CommittedContext &) { return retained.set(true); });
 
-    const auto theme = rstd_try(current_theme());
-    auto sheet_ref = rstd_try(compose::node());
-    auto scrim_ref = rstd_try(compose::node());
+    const auto theme = vui::compose::require(current_theme());
+    auto sheet_ref = compose::node();
+    auto scrim_ref = compose::node();
     const auto rtl = options.right_to_left;
     const auto slide = rtl ? ContainerWidth : -ContainerWidth;
     auto pane = focus_group(stack({sheet})
@@ -546,36 +546,35 @@ auto modal_navigation_drawer(Element sheet, bool open, NodeRef viewport, ClickAc
     auto scrim = native(LayoutKind::Leaf)
                      .style(NodeStyleBuilder(fill).background(scrim_color).opacity(0).hit_test_visible(false).build())
                      .reference(scrim_ref);
-    return Ok(
-        stack({rstd::move(scrim), rstd::move(overlay)}, source)
-            .style(fill)
-            .behavior(compose::Key{"drawer-reveal"_str},
-                      AnimateDrawer{retained, theme.motion, open, rtl, rstd::move(sheet_ref), rstd::move(scrim_ref)}));
+    return stack({rstd::move(scrim), rstd::move(overlay)}, source)
+        .style(fill)
+        .behavior(compose::Key{"drawer-reveal"_str},
+                  AnimateDrawer{retained, theme.motion, open, rtl, rstd::move(sheet_ref), rstd::move(scrim_ref)});
 }
 
 auto modal_navigation_drawer(Content sheet, bool open, NodeRef viewport, ClickAction dismiss,
-                             ModalNavigationDrawerOptions options, source_location source) -> ComposeResult<Element> {
+                             ModalNavigationDrawerOptions options, source_location source) -> Element {
     return modal_navigation_drawer(sheet.compose(compose::Key{"sheet-content"_str}), open, rstd::move(viewport),
                                    rstd::move(dismiss), rstd::move(options), source);
 }
 
 auto permanent_navigation_drawer(Element sheet, Element content, NavigationDrawerLayoutOptions options,
-                                 source_location source) -> ComposeResult<Element> {
-    return Ok(inline_drawer(rstd::move(sheet), rstd::move(content), true, true, {options.right_to_left}, source));
+                                 source_location source) -> Element {
+    return inline_drawer(rstd::move(sheet), rstd::move(content), true, true, {options.right_to_left}, source);
 }
 
 auto dismissible_navigation_drawer(Element sheet, Element content, bool open, NavigationDrawerLayoutOptions options,
-                                   source_location source) -> ComposeResult<Element> {
-    const auto theme = rstd_try(current_theme());
-    auto retained = rstd_try(compose::state(open));
-    const auto shown = rstd_try(compose::read(retained.value())).value();
+                                   source_location source) -> Element {
+    const auto theme = vui::compose::require(current_theme());
+    auto retained = compose::state(open);
+    const auto shown = compose::read(retained.value()).value();
     if (open && !shown)
-        rstd_try(compose::on_commit([retained](CommittedContext &) { return retained.set(true); }));
-    auto remembered = rstd_try(
-        compose::remember<Rc<Scalar>>([open] { return rstd::rc::make_rc<Scalar>(open ? Scalar(1) : Scalar(0)); }));
-    auto progress = rstd_try(remembered.get())->clone();
-    return Ok(inline_drawer(sheet, content, open, shown, {options.right_to_left, progress.clone()}, source)
-                  .behavior(compose::Key{"drawer-reveal"_str},
-                            AnimateInlineDrawer{rstd::move(progress), retained, theme.motion, open}));
+        compose::on_commit([retained](CommittedContext &) { return retained.set(true); });
+    auto remembered =
+        compose::remember<Rc<Scalar>>([open] { return rstd::rc::make_rc<Scalar>(open ? Scalar(1) : Scalar(0)); });
+    auto progress = vui::compose::require(remembered.get())->clone();
+    return inline_drawer(sheet, content, open, shown, {options.right_to_left, progress.clone()}, source)
+        .behavior(compose::Key{"drawer-reveal"_str},
+                  AnimateInlineDrawer{rstd::move(progress), retained, theme.motion, open});
 }
 } // namespace vui::material3

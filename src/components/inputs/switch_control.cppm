@@ -33,8 +33,8 @@ struct [[pmacro::derive("rstd::Clone")]] SwitchOptions {
 auto switch_colors(const Theme &theme) -> SwitchColors;
 [[vui::compose]]
 auto switch_control(String label, bool checked, compose::Action<void(bool)> on_change, SwitchOptions options = {},
-                    source_location source = source_location::current()) -> ComposeResult<Element>;
+                    source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto switch_control(bool checked, SwitchOptions options = {}, source_location source = source_location::current())
-    -> ComposeResult<Element>;
+    -> Element;
 }

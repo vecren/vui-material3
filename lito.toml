@@ -9,7 +9,7 @@ path = "src/mod.cppm"
 source-root = "src"
 
 [profile.base]
-exceptions = false
+exceptions = true
 rtti = false
 
 [dependencies]
@@ -21,7 +21,7 @@ rstd-macro = { version = "0.1.5" }
 
 [dev-dependencies]
 vui-host = { version = "0.1.0" }
-rstd-nostd = { version = "0.1.5", usage = "link" }
+rstd-nostd = { version = "0.1.5", usage = "link", condition = 'target.os == "linux" || target.os == "windows"' }
 
 [[example]]
 name = "showcase"
@@ -29,3 +29,9 @@ module = "vui.material3.showcase"
 path = "examples/showcase/mod.cppm"
 source-root = "examples/showcase"
 link-stdlib = false
+
+[[when]]
+condition = 'target.os == "macos"'
+
+[when.usage]
+system-libraries = ["c++"]

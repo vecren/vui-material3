@@ -36,9 +36,8 @@ struct [[pmacro::derive("rstd::Clone")]] SplitButtonOptions {
 
 [[vui::compose]]
 auto split_button_layout(Element leading, Element trailing, Scalar spacing = 2, bool right_to_left = false,
-                         source_location source = source_location::current()) -> ComposeResult<Element>;
+                         source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto split_button(SplitButtonSlots slots, ClickAction on_click, bool expanded, Action<void(bool)> on_expanded_change,
-                  SplitButtonOptions options = {}, source_location source = source_location::current())
-    -> ComposeResult<Element>;
+                  SplitButtonOptions options = {}, source_location source = source_location::current()) -> Element;
 } // namespace vui::material3
