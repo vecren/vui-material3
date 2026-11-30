@@ -1,6 +1,7 @@
 module vui.material3;
 import :components.carousel.strategy;
 
+using namespace rstd::prelude;
 using rstd::cmp::max;
 using rstd::cmp::min;
 
@@ -52,10 +53,11 @@ auto arrange_contained(const CarouselOptions &options, Scalar viewport, Scalar s
     if (viewport < threshold || count <= small || target <= 0)
         small = 0;
     const auto medium_max = multi && count > 1 && viewport > min_small ? 1u : 0u;
-    const auto max_large = max(1ull, item_number(__builtin_ceil((viewport + spacing) / (target + spacing)), count));
+    const auto max_large =
+        max(1ull, item_number(f64((viewport + spacing) / (target + spacing)).ceil().to_primitive(), count));
     const auto preview_budget = max_small * small + (target + preferred_small) / 2 * medium_max;
     auto min_large =
-        max(1ull, item_number(__builtin_floor((viewport - preview_budget) / (target + spacing)), max_large));
+        max(1ull, item_number(f64((viewport - preview_budget) / (target + spacing)).floor().to_primitive(), max_large));
     // A wide viewport and tiny preferred items can fit thousands of focal items. Only the few
     // counts nearest the target need probing; the no-preview fallback is evaluated separately.
     if (max_large - min_large > 32)
@@ -76,7 +78,7 @@ auto arrange_contained(const CarouselOptions &options, Scalar viewport, Scalar s
                 if (candidate.large <= 0 || (small_count && candidate.large <= candidate.small) ||
                     (medium_count && (candidate.medium <= candidate.small || candidate.medium >= candidate.large)))
                     continue;
-                const auto cost = __builtin_fabs(candidate.large - target) * priority;
+                const auto cost = f64(candidate.large - target).abs().to_primitive() * priority;
                 if (!best.large_count || cost < best_cost) {
                     best = candidate;
                     best_cost = cost;
@@ -91,14 +93,15 @@ auto arrange_contained(const CarouselOptions &options, Scalar viewport, Scalar s
             break;
     }
 
-    const auto capacity = spacing > 0 ? item_number(__builtin_ceil(viewport / spacing), count) : count;
+    const auto capacity = spacing > 0 ? item_number(f64(viewport / spacing).ceil().to_primitive(), count) : count;
     const auto full_count =
-        max(1ull, item_number(__builtin_floor((viewport + spacing) / (target + spacing) + .5), capacity));
+        max(1ull, item_number(f64((viewport + spacing) / (target + spacing) + .5).floor().to_primitive(), capacity));
     return fit(viewport, spacing, target, preferred_small, min_small, max_small, full_count, 0, 0);
 }
 
 auto arrange_uncontained(Scalar viewport, Scalar spacing, ItemNumber count, Scalar target) -> Arrangement {
-    const auto large = max(1ull, item_number(__builtin_floor((viewport + spacing) / (target + spacing)), count));
+    const auto large =
+        max(1ull, item_number(f64((viewport + spacing) / (target + spacing)).floor().to_primitive(), count));
     const auto remainder = viewport - Scalar(large) * (target + spacing);
     if (remainder <= 0 || large == count)
         return {target, 0, 0, large};
@@ -242,7 +245,7 @@ auto CarouselGeometry::visible_index(Scalar position, bool last) const -> Index 
     const auto tracks = blend(position);
     auto page = (position + logical_origin(tracks) - item_extent / 2) / stride();
     // Anchors bound the compact preview lanes. Keep one more slot around them for continuity.
-    page = last ? __builtin_ceil(page) + Scalar(tracks.from->count()) : __builtin_floor(page) - 1;
+    page = last ? f64(page).ceil().to_primitive() + Scalar(tracks.from->count()) : f64(page).floor().to_primitive() - 1;
     return Index(item_number(page, count_ - 1));
 }
 

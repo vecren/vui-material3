@@ -248,7 +248,7 @@ auto TopAppBarScrollConnection::offer(ScrollNestedPhase phase, const ScrollNeste
             return {};
         settle = Settle::Released;
         release_velocity = delta;
-        if (__builtin_fabs(delta) <= 1)
+        if (f64(delta).abs().to_primitive() <= 1)
             return {};
         const auto capacity = (delta > 0 ? limit - before : before) * decay.drag;
         return {0, delta > 0 ? min(delta, capacity) : max(delta, -capacity)};
@@ -297,7 +297,7 @@ auto TopAppBarScrollConnection::sample(MotionContext &context) -> Result<MotionS
         set_collapsed(bounded(value.value, distance()));
         if (!partial())
             settle = Settle::Idle;
-        else if (__builtin_fabs(value.velocity) > 1)
+        else if (f64(value.velocity).abs().to_primitive() > 1)
             return tick();
         else {
             snap.snap(collapsed(), now);

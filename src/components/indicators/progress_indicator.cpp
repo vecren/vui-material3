@@ -66,21 +66,21 @@ struct Centerline {
         if (ring_radius == 0) {
             // Each half-wave follows the quadratic used by the Compose linear indicator.
             const auto phase = wave / (turn / 2);
-            const auto half = __builtin_floor(phase);
-            const auto t = phase - half;
-            const auto direction = __builtin_fmod(half, 2.) == 0 ? 1. : -1.;
+            const auto half = f64(phase).floor();
+            const auto t = phase - half.to_primitive();
+            const auto direction = half % f64(2) == f64(0) ? 1. : -1.;
             const auto offset = direction * amplitude * 4 * t * (1 - t);
             const auto slope = direction * amplitude * 4 * (1 - 2 * t) * frequency / (turn / 2);
-            const auto length = __builtin_sqrt(1 + slope * slope);
+            const auto length = f64(1 + slope * slope).sqrt().to_primitive();
             return {{origin.x + position, origin.y + offset}, {1 / length, slope / length}};
         }
         const auto angle = rotation + position / ring_radius;
-        const Point radial{__builtin_cos(angle), __builtin_sin(angle)};
+        const Point radial{f64(angle).cos().to_primitive(), f64(angle).sin().to_primitive()};
         const Point clockwise{-radial.y, radial.x};
-        const auto radius = ring_radius - amplitude + amplitude * __builtin_cos(wave);
-        const auto dr = -amplitude * frequency * __builtin_sin(wave);
+        const auto radius = ring_radius - amplitude + amplitude * f64(wave).cos().to_primitive();
+        const auto dr = -amplitude * frequency * f64(wave).sin().to_primitive();
         const auto along = radius / ring_radius;
-        const auto length = __builtin_sqrt(dr * dr + along * along);
+        const auto length = f64(dr * dr + along * along).sqrt().to_primitive();
         return {shifted(origin, radial, radius),
                 {(clockwise.x * along + radial.x * dr) / length, (clockwise.y * along + radial.y * dr) / length}};
     }
@@ -106,8 +106,9 @@ auto stroke(Canvas &canvas, const Centerline &curve, Segment segment, Scalar rad
     if (!segment.nonempty() || radius <= 0 || color.a == 0)
         return Ok(empty{});
     const auto length = segment.end - segment.begin;
-    const auto steps = static_cast<unsigned>(
-        max(1., min(Scalar(max_curve_steps), __builtin_ceil(length * max(1. / 2.5, curve.frequency * (24. / turn))))));
+    const auto samples_per_unit = max(1. / 2.5, curve.frequency * (24. / turn));
+    const auto samples = f64(length * samples_per_unit).ceil().to_primitive();
+    const auto steps = static_cast<unsigned>(max(1., min(Scalar(max_curve_steps), samples)));
     const auto first = curve.at(segment.begin);
     const auto last = closed ? first : curve.at(segment.end);
     auto commands = Vec<PathCommand>::with_capacity(usize(2 * steps + 8));
@@ -239,7 +240,7 @@ auto draw_circular(Canvas &canvas, Size size, const ProgressPose &pose) -> Resul
         progress = *pose.progress;
     } else {
         const auto ms = Scalar(pose.elapsed % ring_period) / 1'000'000;
-        const auto rotation_step = __builtin_floor(ms / 1500);
+        const auto rotation_step = f64(ms / 1500).floor().to_primitive();
         const auto rotation_ramp = unit((ms - rotation_step * 1500) / 300);
         const auto accelerate = rotation_step == 0
                                     ? MotionTokens::EasingEmphasizedDecelerateCubicBezier.sample(rotation_ramp)
@@ -249,7 +250,7 @@ auto draw_circular(Canvas &canvas, Size size, const ProgressPose &pose) -> Resul
                              : .87 - .77 * MotionTokens::EasingStandardCubicBezier.sample((ms - 3000) / 3000);
     }
     const auto amplitude = min(pose.amplitude, radius / 4);
-    const auto cycles = min(Scalar(max_wave_cycles), max(5., __builtin_round(perimeter / style.wavelength)));
+    const auto cycles = min(Scalar(max_wave_cycles), max(5., f64(perimeter / style.wavelength).round().to_primitive()));
     const auto phase = turn * Scalar(pose.elapsed % wave_period) / wave_period;
     const auto ring = Shape::circle(center, diameter / 2);
     if (progress == 0 || (progress == 1 && amplitude == 0)) {
@@ -391,7 +392,7 @@ struct IndicatorPaint {
 auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, source_location source) -> Element {
     const auto theme = vui::compose::require(current_theme());
     if (options.progress)
-        options.progress = Some(__builtin_isnan(*options.progress) ? 0. : unit(*options.progress));
+        options.progress = Some(f64(*options.progress).is_nan() ? 0. : unit(*options.progress));
 
     const auto &colors = theme.colors;
     namespace Linear = LinearProgressIndicatorTokens;

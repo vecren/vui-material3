@@ -1,8 +1,9 @@
 module vui.material3.color:hct;
 
-import vui;
+import :spaces;
+
+using namespace rstd::prelude;
 
 namespace vui::material3::hct {
-auto seed_hue(Color seed) -> double;
-auto solve(double hue, double chroma, double tone) -> Index;
+auto solve(f64 hue, f64 chroma, f64 tone) -> Argb;
 }

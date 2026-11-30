@@ -27,7 +27,7 @@ auto opacity(Color color, float amount) -> Color { return color.modulate({amount
 
 auto card_colors(const Theme &theme, ColorRole role, Color disabled) -> CardColors {
     const auto container = theme.colors.get(role);
-    const auto content = content_color_for(theme.colors, container).unwrap_or(theme.colors.on_surface);
+    const auto content = content_color_for(theme.colors, role).unwrap_or(theme.colors.on_surface);
     return {container, content, disabled, opacity(content, disabled_content_opacity)};
 }
 

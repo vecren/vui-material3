@@ -200,7 +200,8 @@ struct MorphPaint {
                     const auto status = Slider::status(*model.document, slider.unwrap()).unwrap_or(SliderStatus{});
                     if (!status.dragging) {
                         constexpr Scalar pair_duration_ns = 1'200'000'000;
-                        model.phase = __builtin_fmod(model.phase + Scalar(now - previous) / pair_duration_ns, 2.);
+                        model.phase =
+                            (f64(model.phase + Scalar(now - previous) / pair_duration_ns) % f64(2.)).to_primitive();
                         rstd_try(Slider::set_value(*model.document, slider.unwrap(), model.progress()),
                                  Err(MotionError::Unavailable));
                     }

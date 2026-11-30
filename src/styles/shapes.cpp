@@ -21,7 +21,7 @@ struct Vertex {
 };
 
 auto rotation(Scalar angle) -> Transform {
-    const auto cosine = __builtin_cos(angle), sine = __builtin_sin(angle);
+    const auto cosine = f64(angle).cos().to_primitive(), sine = f64(angle).sin().to_primitive();
     return {cosine, sine, -sine, cosine};
 }
 
@@ -36,7 +36,7 @@ auto radial(unsigned count, Scalar even_radius, Scalar odd_radius, CornerRoundin
     for (unsigned index = 0; index < count; ++index) {
         const auto radius = index % 2 == 0 ? even_radius : odd_radius;
         const auto angle = turn * index / count;
-        points.push({radius * __builtin_cos(angle), radius * __builtin_sin(angle)});
+        points.push({radius * f64(angle).cos().to_primitive(), radius * f64(angle).sin().to_primitive()});
     }
     return RoundedPolygon::create(points.as_slice(), rounding, roundings, Some(Point{})).unwrap();
 }
@@ -55,7 +55,8 @@ auto custom(initializer_list<Vertex> seed, unsigned repeats, bool mirrored = fal
     const auto seed_size = seed.size();
     const auto count = mirrored ? (2 * seed_size - 1) * repeats : seed_size * repeats;
     const auto *vertices = seed.begin();
-    const auto seam_angle = __builtin_atan2(vertices[0].point.y - center.y, vertices[0].point.x - center.x);
+    const auto seam_angle =
+        f64(vertices[0].point.y - center.y).atan2(f64(vertices[0].point.x - center.x)).to_primitive();
     Vec<Point> points;
     Vec<CornerRounding> roundings;
     points.reserve(usize(count));
@@ -78,7 +79,7 @@ auto custom(initializer_list<Vertex> seed, unsigned repeats, bool mirrored = fal
 }
 
 auto circle(unsigned count) -> RoundedPolygon {
-    const auto vertex_radius = 1 / __builtin_cos(pi / count);
+    const auto vertex_radius = 1 / f64(pi / count).cos().to_primitive();
     return radial(count, vertex_radius, vertex_radius, {1});
 }
 

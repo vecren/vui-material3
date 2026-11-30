@@ -250,7 +250,7 @@ struct TrackPaint {
                 drawing.dot(first_tick, tick_radius, style.active_stop);
             const auto ratio = input.step / (input.maximum - input.minimum);
             const auto min_ratio = max(4 * tick_radius / length, 1. / 512);
-            const auto tick_step = __builtin_ceil(max(1., min_ratio / ratio)) * ratio;
+            const auto tick_step = f64(max(1., min_ratio / ratio)).ceil().to_primitive() * ratio;
             if (finite(tick_step) && tick_step > 0) {
                 for (unsigned tick = 1; tick <= 512; ++tick) {
                     const auto position = tick * tick_step * length;
@@ -260,9 +260,9 @@ struct TrackPaint {
                         continue;
                     if (stop_radius > 0 &&
                         ((left.contains(stop_inset, stop_radius) &&
-                          __builtin_fabs(position - stop_inset) < tick_radius + stop_radius) ||
+                          f64(position - stop_inset).abs().to_primitive() < tick_radius + stop_radius) ||
                          (right.contains(length - stop_inset, stop_radius) &&
-                          __builtin_fabs(position - (length - stop_inset)) < tick_radius + stop_radius)))
+                          f64(position - (length - stop_inset)).abs().to_primitive() < tick_radius + stop_radius)))
                         continue;
                     if (active.contains(position, tick_radius))
                         drawing.dot(position, tick_radius, style.active_stop);

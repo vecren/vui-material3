@@ -135,8 +135,9 @@ struct Ripple {
         const Point center{box.x + box.width / 2, box.y + box.height / 2};
         const auto p = origin ? *origin : center;
         const Point at{mix_value(p.x, center.x, grow), mix_value(p.y, center.y, grow)};
-        const auto radius = mix_value(.3 * max(box.width, box.height), __builtin_hypot(box.width, box.height) / 2 + 10,
-                                      EasingLegacyCubicBezier.sample(grow));
+        const auto diagonal = f64(box.width).hypot(f64(box.height)).to_primitive();
+        const auto radius =
+            mix_value(.3 * max(box.width, box.height), diagonal / 2 + 10, EasingLegacyCubicBezier.sample(grow));
         canvas.fill(Shape::circle(at, radius), opacity(color, float(PressedOpacity * alpha)));
     }
 };

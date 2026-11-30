@@ -29,13 +29,14 @@ auto geometry_error(PolygonError error) -> ComposeError {
 }
 
 auto rotation(Scalar angle) -> Transform {
-    const auto cosine = __builtin_cos(angle), sine = __builtin_sin(angle);
+    const auto cosine = f64(angle).cos().to_primitive(), sine = f64(angle).sin().to_primitive();
     return {cosine, sine, -sine, cosine};
 }
 
 auto spring_duration() -> Serial {
     // AndroidX estimates the end from the envelope of its underdamped spring.
-    static const auto duration = Serial(__builtin_log(1 / (.1 * .8)) / (morph_spring.damping / 2) * 1'000) * 1'000'000;
+    static const auto duration =
+        Serial(f64(1 / (.1 * .8)).ln().to_primitive() / (morph_spring.damping / 2) * 1'000) * 1'000'000;
     return duration;
 }
 
@@ -284,7 +285,7 @@ auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, sou
 
     if (options.progress) {
         const auto value = *options.progress;
-        options.progress = Some(__builtin_isnan(value) ? Scalar(0) : min(Scalar(1), max(Scalar(0), value)));
+        options.progress = Some(f64(value).is_nan() ? Scalar(0) : min(Scalar(1), max(Scalar(0), value)));
     }
     auto semantics = SemanticsProperties{
         .role = SemanticsRole::ProgressBar,

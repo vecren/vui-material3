@@ -78,7 +78,7 @@ struct BottomAnchors {
         const auto high = has_peek && visible < partial ? partial : height;
         const auto lower = low == 0 ? Hidden : PartiallyExpanded;
         const auto upper = high == height ? Expanded : PartiallyExpanded;
-        if (__builtin_fabs(speed) >= velocity_threshold) {
+        if (f64(speed).abs().to_primitive() >= velocity_threshold) {
             if (speed > 0)
                 return upper;
             if (visible == partial && has_peek && modal)

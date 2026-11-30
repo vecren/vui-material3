@@ -157,7 +157,7 @@ struct CarouselRuntime {
             active_jump = None();
         if (requested_selection && *requested_selection < count) {
             const auto target = geometry.snap(*requested_selection);
-            if (__builtin_fabs(target - next_position) < .001)
+            if (f64(target - next_position).abs().to_primitive() < .001)
                 current = *requested_selection;
             else if (!active_jump)
                 requested_selection = None();
@@ -203,9 +203,10 @@ struct CarouselRuntime {
                 if (animate) {
                     const auto distance = main(target) - main(metrics.offset);
                     const auto lead = max(geometry.viewport, geometry.item_extent + geometry.spacing);
-                    if (__builtin_fabs(distance) > 3 * lead)
-                        rstd_try(ScrollView::set_offset(*document, scroll,
-                                                        point(main(target) - __builtin_copysign(lead, distance))));
+                    if (f64(distance).abs().to_primitive() > 3 * lead) {
+                        const auto signed_lead = f64(lead).copysign(f64(distance)).to_primitive();
+                        rstd_try(ScrollView::set_offset(*document, scroll, point(main(target) - signed_lead)));
+                    }
                     active_jump = Some(rstd_try(ScrollView::animate_offset(*document, scroll, target, 250'000'000)));
                     metrics = rstd_try(ScrollView::metrics(*document, scroll));
                 } else {

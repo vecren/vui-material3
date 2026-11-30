@@ -22,7 +22,7 @@ constexpr Scalar fling_velocity = 400;
 constexpr ScrollFieldPage max_slots_each_side = 1024;
 constexpr PanOptions vertical_pan{.axis = PanAxis::Vertical};
 
-auto nearest(Scalar page) -> ScrollFieldPage { return ScrollFieldPage(__builtin_floor(page + .5)); }
+auto nearest(Scalar page) -> ScrollFieldPage { return ScrollFieldPage(f64(page + .5).floor().to_primitive()); }
 
 auto logical_option(ScrollFieldPage page, Index count) -> Index {
     const auto slot = page % ScrollFieldPage(count);
@@ -269,7 +269,8 @@ struct ScrollFieldInteraction {
             return;
         }
         if (input.scroll_unit == ScrollUnit::Lines || input.scroll_discrete) {
-            const auto distance = __builtin_fabs(input.scroll_unit == ScrollUnit::Lines ? delta : delta / pitch);
+            const auto distance =
+                f64(input.scroll_unit == ScrollUnit::Lines ? delta : delta / pitch).abs().to_primitive();
             const auto step = max(ScrollFieldPage(1), nearest(bounded_delta(distance))) * (delta > 0 ? 1 : -1);
             if (data.get()->select(data->target + step, true).is_err())
                 return;
@@ -337,8 +338,8 @@ struct ScrollFieldInteraction {
                 velocity.add(input);
                 const auto speed = -local_vector(velocity.velocity(key).unwrap_or(Point{})).y;
                 const auto offset = *data->position;
-                const auto page = speed >= fling_velocity    ? ScrollFieldPage(__builtin_floor(offset)) + 1
-                                  : speed <= -fling_velocity ? ScrollFieldPage(__builtin_ceil(offset)) - 1
+                const auto page = speed >= fling_velocity    ? ScrollFieldPage(f64(offset).floor().to_primitive()) + 1
+                                  : speed <= -fling_velocity ? ScrollFieldPage(f64(offset).ceil().to_primitive()) - 1
                                                              : nearest(offset);
                 (void)data.get()->select(page, true);
             } else if (!contact->captured && !contact->moved && context.hit_within() && !context.default_prevented()) {
@@ -446,7 +447,7 @@ auto scroll_field(ScrollFieldState state, String label, ScrollFieldOptions optio
     const auto data = ScrollFieldAccess::share(state);
     const auto center = compose::read(data->center_signal->value()).value();
     const auto status = compose::read(state.status_value()).value();
-    const auto radius = ScrollFieldPage(__builtin_ceil(options.height / (2 * options.item_height))) + 2;
+    const auto radius = ScrollFieldPage(f64(options.height / (2 * options.item_height)).ceil().to_primitive()) + 2;
     const auto first = center - radius;
     Vec<Element> items;
     for (auto page = first; page <= center + radius; ++page) {

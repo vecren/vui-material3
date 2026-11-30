@@ -224,8 +224,9 @@ struct SideSheetDragState {
         if (offset <= 0 || offset >= 1)
             return offset <= 0;
         const auto speed = local_vector(velocity.velocity(contact->key).unwrap_or(Point{}));
-        const auto x = __builtin_fabs(speed.x);
-        return x >= dismiss_velocity && x >= __builtin_fabs(speed.y) ? direction() * speed.x < 0 : offset <= .5;
+        const auto x = f64(speed.x).abs().to_primitive();
+        return x >= dismiss_velocity && x >= f64(speed.y).abs().to_primitive() ? direction() * speed.x < 0
+                                                                               : offset <= .5;
     }
 
     void handle(EventContext &context, const RoutedEvent &event) {

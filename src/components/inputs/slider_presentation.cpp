@@ -91,9 +91,10 @@ struct SliderPresentation {
         Option<TextLayout> text_layout;
 
         void prepare_label(Scalar value) {
-            auto text = appearance.formatter ? (*appearance.formatter)(value)
-                                             : (__builtin_trunc(value) == value ? rstd::format("{:.0}", value)
-                                                                                : rstd::format("{:.2}", value));
+            auto text = appearance.formatter
+                            ? (*appearance.formatter)(value)
+                            : (f64(value).trunc().to_primitive() == value ? rstd::format("{:.0}", value)
+                                                                          : rstd::format("{:.2}", value));
             if (text.as_str() != label.as_str()) {
                 label = rstd::move(text);
                 text_layout = {};

@@ -55,7 +55,7 @@ void ShowcaseSmoke::IconFrames::observe(const UiFrame &frame, SmokeAction last_a
                 continue;
             has_home = true;
             if (home.transform == gear.transform && home.color.a > 0 && gear.color.a > 0 &&
-                __builtin_fabsf(home.color.a + gear.color.a - 1) < .001f)
+                f32(home.color.a + gear.color.a - 1).abs().to_primitive() < .001f)
                 switching = Some(RenderId(gear.node));
         }
         swapped |= switching == Some(RenderId(gear.node)) && !has_home && gear.color.a == 1;
@@ -74,8 +74,8 @@ auto ShowcaseSmoke::check_layout(UiSession &session, Size size, Scalar header_he
     const auto origin = transform.map({0, 0});
     const auto viewport = rstd_try(ScrollView::metrics(session.document(), scroll_id)).viewport;
     const auto rail = compact ? 0 : tokens::NavigationRailCollapsedTokens::ContainerWidth;
-    if (bar.id().is_ok() != compact || __builtin_fabs(origin.x - rail) > .01 ||
-        __builtin_fabs(origin.y - header_height) > .01) {
+    if (bar.id().is_ok() != compact || f64(origin.x - rail).abs().to_primitive() > .01 ||
+        f64(origin.y - header_height).abs().to_primitive() > .01) {
         eprintln("Showcase navigation and app bar geometry failed at width {}", size.width);
         return Err(UiError::InvalidValue);
     }

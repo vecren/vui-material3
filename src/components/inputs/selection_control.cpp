@@ -47,8 +47,8 @@ auto draw_mark(Canvas &canvas, Rect box, Scalar fraction, Scalar flatten, Scalar
     const auto start = point(.25, .5);
     const auto join = point(mix(.4, .5, flatten), mix(.65, .5, flatten));
     const auto finish = point(.75, mix(.3, .5, flatten));
-    const auto a = __builtin_hypot(join.x - start.x, join.y - start.y);
-    const auto b = __builtin_hypot(finish.x - join.x, finish.y - join.y);
+    const auto a = f64(join.x - start.x).hypot(f64(join.y - start.y)).to_primitive();
+    const auto b = f64(finish.x - join.x).hypot(f64(finish.y - join.y)).to_primitive();
     const Point first{(join.x - start.x) / a, (join.y - start.y) / a};
     const Point second{(finish.x - join.x) / b, (finish.y - join.y) / b};
     const Point n1{-first.y, first.x}, n2{-second.y, second.x};

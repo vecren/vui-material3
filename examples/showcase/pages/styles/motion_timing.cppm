@@ -121,7 +121,7 @@ void draw_curve(Canvas &canvas, Rect bounds, MotionEasing easing, Color ink) {
         const auto time = Scalar(i) / samples;
         const Point to{bounds.x + bounds.width * time, bounds.y + bounds.height * (1 - motion_easing(easing, time))};
         const auto dx = to.x - from.x, dy = to.y - from.y;
-        const auto length = __builtin_hypot(dx, dy);
+        const auto length = f64(dx).hypot(f64(dy)).to_primitive();
         canvas.save();
         canvas.transform({dx / length, dy / length, -dy / length, dx / length, from.x, from.y});
         canvas.rect({0, -.75, length + .25, 1.5}, ink, .75);

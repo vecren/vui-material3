@@ -191,10 +191,10 @@ struct SwitchState {
         const auto speed = local_delta(measured) * (config.rtl ? -1 : 1);
         const auto offset = position.sample(time).value;
         // At an existing anchor the velocity cannot move beyond its end stop.
-        const auto target = offset == 0                            ? false
-                            : offset == travel                     ? true
-                            : __builtin_fabs(speed) >= fling_speed ? speed > 0
-                                                                   : offset > travel / 2;
+        const auto target = offset == 0                                      ? false
+                            : offset == travel                               ? true
+                            : f64(speed).abs().to_primitive() >= fling_speed ? speed > 0
+                                                                             : offset > travel / 2;
         settling = Some(bool(target));
         position.retarget(target ? travel : 0, time, config.motion.fast_spatial);
     }

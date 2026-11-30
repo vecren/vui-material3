@@ -78,11 +78,11 @@ constexpr Swatch supporting[]{
 
 struct Seed {
     ref<str> label;
-    Index rgb;
+    Argb argb;
 };
 constexpr Seed seeds[]{
-    {"Purple"_str, 0x6750a4}, {"Blue"_str, 0x1d64c2}, {"Green"_str, 0x386a20},
-    {"Coral"_str, 0xb64b4b},  {"Gold"_str, 0xa66b22},
+    {"Purple"_str, 0xff6750a4_u32}, {"Blue"_str, 0xff1d64c2_u32}, {"Green"_str, 0xff386a20_u32},
+    {"Coral"_str, 0xffb64b4b_u32},  {"Gold"_str, 0xffa66b22_u32},
 };
 struct Variant {
     ref<str> label;
@@ -92,13 +92,17 @@ constexpr Variant variants[]{
     {"Tonal Spot"_str, ColorSchemeVariant::TonalSpot},   {"Neutral"_str, ColorSchemeVariant::Neutral},
     {"Vibrant"_str, ColorSchemeVariant::Vibrant},        {"Expressive"_str, ColorSchemeVariant::Expressive},
     {"Monochrome"_str, ColorSchemeVariant::Monochrome},  {"Rainbow"_str, ColorSchemeVariant::Rainbow},
-    {"Fruit Salad"_str, ColorSchemeVariant::FruitSalad},
+    {"Fruit Salad"_str, ColorSchemeVariant::FruitSalad}, {"Fidelity"_str, ColorSchemeVariant::Fidelity},
+    {"Content"_str, ColorSchemeVariant::Content},
 };
 
-auto seed_color(usize index) -> Color {
-    const auto rgb = seeds[index.to_primitive()].rgb;
-    return Color::from_srgba8(rgb >> 16, (rgb >> 8) & 255, rgb & 255).unwrap();
-}
+struct ContrastChoice {
+    ref<str> label;
+    f64 level;
+};
+constexpr ContrastChoice contrasts[]{{"Low"_str, -1_f64}, {"Standard"_str, 0_f64}, {"High"_str, 1_f64}};
+
+auto seed_color(usize index) -> Color { return color_from_argb(seeds[index.to_primitive()].argb); }
 
 auto block(Color color, Scalar width, Scalar height) -> Element {
     return native(LayoutKind::Leaf)
@@ -106,12 +110,11 @@ auto block(Color color, Scalar width, Scalar height) -> Element {
 }
 
 auto ink(Color background, Color preferred) -> Color {
-    auto luminance = [](Color c) { return .2126f * c.r + .7152f * c.g + .0722f * c.b + .05f; };
-    const auto bg = luminance(background);
-    const auto fg = luminance(preferred);
-    if (bg / fg >= 4.5f || fg / bg >= 4.5f)
+    const auto bg = argb_from_color(background).unwrap();
+    if (contrast_ratio(bg, argb_from_color(preferred).unwrap()) >= 4.5_f64)
         return preferred;
-    return bg * bg > .0525f ? Color{0, 0, 0, 1} : Color{1, 1, 1, 1};
+    constexpr Argb black = 0xff000000_u32, white = 0xffffffff_u32;
+    return color_from_argb(contrast_ratio(bg, black) > contrast_ratio(bg, white) ? black : white);
 }
 
 auto sample(const Theme &theme, ref<str> name, Color fill, Color foreground, Scalar width, Scalar height) -> Element {
@@ -240,80 +243,72 @@ auto styles_page(const Theme &theme, Scalar width, ClickAction open_color, Click
                 columns, spacing);
 }
 
+struct ColorSettings {
+    usize seed{}, variant{}, contrast{1};
+    bool apply_to_showcase{};
+    friend auto operator==(const ColorSettings &, const ColorSettings &) -> bool = default;
+};
+
 struct ColorState {
-    usize seed{}, variant{};
-    bool menu_open{};
-    friend auto operator==(const ColorState &, const ColorState &) -> bool = default;
+    State<ColorSettings> settings;
+    State<bool> menu_open;
 };
 
 struct ColorDemo {
     NodeRef anchor;
 
-    void leave(State<ColorState> state) {
-        state
-            .update([](ColorState next) {
-                next.menu_open = false;
-                return next;
-            })
-            .unwrap();
+    void leave(ColorState state) {
+        state.menu_open.set(false).unwrap();
         anchor = NodeRef{};
     }
 };
 
+auto selected_color_scheme(const ColorSettings &settings, bool dark) -> ComposeResult<ColorScheme> {
+    return Ok(rstd_try(color_scheme_from_seed(seed_color(settings.seed),
+                                              {.variant = variants[settings.variant.to_primitive()].value,
+                                               .dark = dark,
+                                               .contrast_level = contrasts[settings.contrast.to_primitive()].level}),
+                       Err(ComposeError(ComposeStage::Evaluation, Some(_e)))));
+}
+
 [[vui::compose]]
-auto color_page(const Theme &theme, Scalar width, bool dark, State<ColorState> state, Borrowed<ColorDemo> owner)
-    -> Element {
-    const auto snapshot = compose::read(state.value());
-    const auto seed = snapshot.value().seed;
-    const auto variant = snapshot.value().variant;
-    auto preview = remember<ColorScheme>(
-        EffectKeys{compose::Key{Serial(seed.to_primitive())}, compose::Key{Serial(variant.to_primitive())},
-                   compose::Key{Serial(dark)}},
-        [seed, variant, dark]() -> ComposeResult<ColorScheme> {
-            return Ok(rstd_try(color_scheme_from_seed(
-                                   seed_color(seed), {.variant = variants[variant.to_primitive()].value, .dark = dark}),
-                               Err(ComposeError(ComposeStage::Evaluation, Some(_e)))));
-        });
-    const auto colors = vui::compose::require(preview.get());
+auto color_page(const Theme &theme, Scalar width, const ColorScheme &colors, ColorState state,
+                Borrowed<ColorDemo> owner) -> Element {
+    const auto snapshot = compose::read(state.settings.value());
+    const auto &settings = snapshot.value();
     Vec<Element> swatches;
     for (usize index{}; index < usize(sizeof(seeds) / sizeof(Seed)); ++index) {
-        auto choice = icon_toggle_button(String::make(seeds[index.to_primitive()].label),
-                                         ButtonSlot{[color = seed_color(index)](const ButtonContentScope &) {
-                                             return native(LayoutKind::Leaf)
-                                                 .style(NodeStyleBuilder{}
-                                                            .width(22)
-                                                            .height(22)
-                                                            .radius(11)
-                                                            .background(color)
-                                                            .hit_test_visible(false)
-                                                            .build());
-                                         }},
-                                         index == seed, Action<void(bool)>{[state, index](bool) {
-                                             state
-                                                 .update([index](ColorState next) {
-                                                     next.seed = index;
-                                                     return next;
-                                                 })
-                                                 .unwrap();
-                                         }},
-                                         {.variant = IconButtonVariant::Outlined});
+        auto choice =
+            icon_toggle_button(String::make(seeds[index.to_primitive()].label),
+                               ButtonSlot{[color = seed_color(index)](const ButtonContentScope &) {
+                                   return native(LayoutKind::Leaf)
+                                       .style(NodeStyleBuilder{}
+                                                  .width(22)
+                                                  .height(22)
+                                                  .radius(11)
+                                                  .background(color)
+                                                  .hit_test_visible(false)
+                                                  .build());
+                               }},
+                               index == settings.seed, Action<void(bool)>{[settings = state.settings, index](bool) {
+                                   settings
+                                       .update([index](ColorSettings next) {
+                                           next.seed = index;
+                                           return next;
+                                       })
+                                       .unwrap();
+                               }},
+                               {.variant = IconButtonVariant::Outlined});
         swatches.push(rstd::move(choice).key(compose::Key{Serial(index.to_primitive())}));
     }
     auto seed_group = column({label("Seed"_str, theme, TypographyRole::TitleSmall), row(rstd::move(swatches)).gap(4)})
                           .gap(4)
                           .key(compose::Key{"seed"_str});
-    auto selector = button(ButtonSlots{.label = String::make(variants[variant.to_primitive()].label),
+    auto selector = button(ButtonSlots{.label = String::make(variants[settings.variant.to_primitive()].label),
                                        .trailing = Some(ButtonSlot{[](const ButtonContentScope &scope) {
                                            return symbol(symbols::expand_more(), scope.icon_size, scope.color).unwrap();
                                        }})},
-                           ClickAction{[state] {
-                               state
-                                   .update([](ColorState next) {
-                                       next.menu_open = true;
-                                       return next;
-                                   })
-                                   .unwrap();
-                           }},
+                           ClickAction{[menu = state.menu_open] { menu.set(true).unwrap(); }},
                            {.variant = ButtonVariant::FilledTonal})
                         .reference(owner->anchor);
     auto picker = column({label("Scheme"_str, theme, TypographyRole::TitleSmall), rstd::move(selector)})
@@ -322,34 +317,61 @@ auto color_page(const Theme &theme, Scalar width, bool dark, State<ColorState> s
     auto controls = native(width < 540 ? LayoutKind::Column : LayoutKind::Row,
                            elements({rstd::move(seed_group), rstd::move(picker)}))
                         .gap(20);
-    return column({rstd::move(controls), board(theme, *colors, width)}).gap(16);
+    Vec<Element> contrast_buttons;
+    for (usize index{}; index < usize(sizeof(contrasts) / sizeof(ContrastChoice)); ++index) {
+        auto choice = toggle_button(String::make(contrasts[index.to_primitive()].label), index == settings.contrast,
+                                    Action<void(bool)>{[settings = state.settings, index](bool) {
+                                        settings
+                                            .update([index](ColorSettings next) {
+                                                next.contrast = index;
+                                                return next;
+                                            })
+                                            .unwrap();
+                                    }},
+                                    {.variant = ButtonVariant::FilledTonal});
+        contrast_buttons.push(rstd::move(choice).key(compose::Key{Serial(index.to_primitive())}));
+    }
+    auto contrast_group =
+        column({label("Contrast"_str, theme, TypographyRole::TitleSmall), row(rstd::move(contrast_buttons)).gap(4)})
+            .gap(4)
+            .key(compose::Key{"contrast"_str});
+    constexpr auto apply_label = "Apply to Showcase"_str;
+    auto apply = switch_control(String::make(apply_label), settings.apply_to_showcase,
+                                Action<void(bool)>{[settings = state.settings](bool checked) {
+                                    settings
+                                        .update([checked](ColorSettings next) {
+                                            next.apply_to_showcase = checked;
+                                            return next;
+                                        })
+                                        .unwrap();
+                                }});
+    auto theme_group = column({label(apply_label, theme, TypographyRole::TitleSmall), rstd::move(apply)})
+                           .gap(4)
+                           .key(compose::Key{"apply-theme"_str});
+    auto options = native(width < 460 ? LayoutKind::Column : LayoutKind::Row,
+                          elements({rstd::move(contrast_group), rstd::move(theme_group)}))
+                       .gap(20);
+    return column({rstd::move(controls), rstd::move(options), board(theme, colors, width)}).gap(16);
 }
 
 [[vui::compose]]
-auto color_overlay(State<ColorState> state, Borrowed<ColorDemo> owner) -> Element {
-    const auto snapshot = compose::read(state.value());
-    if (!snapshot.value().menu_open)
+auto color_overlay(ColorState state, Borrowed<ColorDemo> owner) -> Element {
+    if (!compose::read(state.menu_open.value()).value())
         return fragment();
-    const auto variant = snapshot.value().variant;
-    const auto close = Action<void(PopupCloseReason)>{[state](PopupCloseReason) {
-        state
-            .update([](ColorState next) {
-                next.menu_open = false;
-                return next;
-            })
-            .unwrap();
-    }};
+    const auto variant = compose::read(state.settings.value()).value().variant;
+    const auto close =
+        Action<void(PopupCloseReason)>{[menu = state.menu_open](PopupCloseReason) { menu.set(false).unwrap(); }};
     Vec<Element> items;
     for (usize index{}; index < usize(sizeof(variants) / sizeof(Variant)); ++index) {
         auto entry = legacy_dropdown_menu_item({.label = String::make(variants[index.to_primitive()].label)},
                                                ClickAction{[state, index] {
-                                                   state
-                                                       .update([index](ColorState next) {
+                                                   state.settings
+                                                       .update([index](ColorSettings next) {
                                                            next.variant = index;
-                                                           next.menu_open = false;
                                                            return next;
                                                        })
                                                        .unwrap();
+                                                   state.menu_open.set(false).unwrap();
                                                }},
                                                {.checked = Some(bool(index == variant))});
         items.push(rstd::move(entry).key(compose::Key{Serial(index.to_primitive())}));

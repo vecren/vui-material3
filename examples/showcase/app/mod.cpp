@@ -140,7 +140,7 @@ struct ShowcaseStates {
     State<SplitButtonDemo> split_buttons;
     State<SegmentedButtonDemo> segmented_buttons;
     State<PopupState> popups;
-    State<ColorState> color;
+    ColorState color;
     State<ShapeState> shapes;
     State<IndicatorsDemo> indicators;
     State<SlidersDemo> sliders;
@@ -343,7 +343,8 @@ struct Showcase {
         return {Some(rstd::move(title)), Some(rstd::move(mode))};
     }
 
-    auto page_content(const Theme &theme, Scalar width, const ShowcaseStates &state) -> Element {
+    auto page_content(const Theme &theme, Scalar width, const ShowcaseStates &state, const ColorScheme &preview)
+        -> Element {
         switch (page) {
         case Page::Components:
             return home(theme, width, Action<void(Page)>{[this](Page next) { navigate(next); }});
@@ -401,7 +402,7 @@ struct Showcase {
                 ClickAction{[this] { navigate(Page::Elevation); }}, ClickAction{[this] { navigate(Page::Typography); }},
                 ClickAction{[this] { navigate(Page::Shape); }}, ClickAction{[this] { navigate(Page::Motion); }});
         case Page::Color:
-            return color_page(theme, width, dark, state.color, compose::borrow(color_demo));
+            return color_page(theme, width, preview, state.color, compose::borrow(color_demo));
         case Page::Elevation:
             return elevation_page(theme, width);
         case Page::Typography:
@@ -414,19 +415,19 @@ struct Showcase {
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     }
 
-    auto screen(const ShowcaseStates &state) -> Element {
+    auto screen(const ShowcaseStates &state, const ColorScheme &preview) -> Element {
         auto theme = vui::compose::require(current_theme());
         const auto navigation = navigation_layout(size.width);
         const bool show_rail = navigation != NavigationLayout::Compact;
         const bool fade_title = shows_app_bar() || shows_window_bar();
         auto content = with_constraints(
             compose::Key{"page-width"_str},
-            [owner = compose::borrow(*this), theme, state, fade_title](CompositionContext &,
-                                                                       LayoutConstraints limits) -> Element {
+            [owner = compose::borrow(*this), theme, state, preview, fade_title](CompositionContext &,
+                                                                                LayoutConstraints limits) -> Element {
                 const auto viewport_width = limits.max_width.unwrap_or(Scalar(owner->size.width));
                 const Scalar margin = viewport_width < 560 ? 18 : 28;
                 const auto width = min(Scalar(740), max(Scalar(264), viewport_width - 2 * margin));
-                auto body = owner->page_content(theme, width, state);
+                auto body = owner->page_content(theme, width, state, preview);
                 const auto title_role = width >= 450 ? TypographyRole::DisplayMedium : TypographyRole::HeadlineLarge;
                 auto heading =
                     Content{[title = page_title(owner->page), format = theme.typography.get(title_role).format(),
@@ -546,7 +547,7 @@ auto showcase_content(Borrowed<Showcase> owner) -> Element {
         compose::state(SplitButtonDemo{}),
         compose::state(SegmentedButtonDemo{}),
         compose::state(PopupState{}),
-        compose::state(ColorState{}),
+        {compose::state(ColorSettings{}), compose::state(false)},
         compose::state(ShapeState{}),
         compose::state(IndicatorsDemo{}),
         compose::state(SlidersDemo{}),
@@ -563,9 +564,23 @@ auto showcase_content(Borrowed<Showcase> owner) -> Element {
         owner->states = Some(ShowcaseStates(state));
         return Ok(empty{});
     });
-    return with_theme(owner->dark ? dark_theme() : light_theme(),
-                      Content{[owner, state] [[vui::compose]] () -> Element {
-                          return tooltip_host(Content{[owner, state] { return owner->screen(state); }});
+    const auto settings = compose::read(state.color.settings.value()).value();
+    const auto dark = owner->dark;
+    auto theme = dark ? dark_theme() : light_theme();
+    auto preview = theme.colors;
+    if (settings.apply_to_showcase || owner->page == Page::Color) {
+        const auto scheme = remember<ColorScheme>(EffectKeys{compose::Key{Serial(settings.seed.to_primitive())},
+                                                             compose::Key{Serial(settings.variant.to_primitive())},
+                                                             compose::Key{Serial(settings.contrast.to_primitive())},
+                                                             compose::Key{Serial(dark)}},
+                                                  [settings, dark] { return selected_color_scheme(settings, dark); });
+        preview = *vui::compose::require(scheme.get());
+        if (settings.apply_to_showcase)
+            theme.colors = preview;
+    }
+    return with_theme(theme, Content{[owner, state, preview] [[vui::compose]] () -> Element {
+                          return tooltip_host(
+                              Content{[owner, state, preview] { return owner->screen(state, preview); }});
                       }});
 }
 

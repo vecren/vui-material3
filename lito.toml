@@ -13,10 +13,11 @@ exceptions = true
 rtti = false
 
 [dependencies]
+licolor = { version = "0.1.0" }
 vui = { version = "0.1.0", pub = true }
 vui-compose-plugin = { version = "0.1.0" }
 vectext = { version = "0.1.0" }
-rstd-std = { version = "0.1.5" }
+rstd-std = { version = "0.1.17" }
 rstd-macro = { version = "0.1.5" }
 
 [dev-dependencies]

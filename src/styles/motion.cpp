@@ -17,7 +17,7 @@ constexpr CubicBezierSegment emphasized_segments[] = {
     {{.166666, .4}, {.208333, .82}, {.25, 1}, {1, 1}},
 };
 
-auto unit(Scalar value) -> Scalar { return __builtin_fmin(1, __builtin_fmax(0, value)); }
+auto unit(Scalar value) -> Scalar { return f64(1).min(f64(0).max(f64(value))).to_primitive(); }
 
 auto mix(Scalar from, Scalar to, Scalar progress) -> Scalar { return from + (to - from) * progress; }
 } // namespace
@@ -70,7 +70,7 @@ auto MotionTransitionSpec::at_progress(bool appearing, Scalar progress) const ->
     MotionTransitionSample value;
     value.opacity =
         appearing ? unit((t - fade_through_handoff) / (1 - fade_through_handoff)) : 1 - unit(t / fade_through_handoff);
-    const auto distance = __builtin_fmax(0, slide_distance) * (appearing ? 1 - t : -t);
+    const auto distance = f64(0).max(f64(slide_distance)).to_primitive() * (appearing ? 1 - t : -t);
     switch (kind) {
     case MotionTransition::Fade:
         break;
