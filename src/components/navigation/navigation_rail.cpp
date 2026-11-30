@@ -532,15 +532,4 @@ auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, Cli
     return with_semantics(rstd::move(item), rstd::move(semantics));
 }
 
-auto modal_wide_navigation_rail(Element sheet, bool expanded, NodeRef viewport, ClickAction dismiss,
-                                ModalNavigationDrawerOptions options, source_location source) -> Element {
-    return modal_navigation_drawer(rstd::move(sheet), expanded, rstd::move(viewport), rstd::move(dismiss),
-                                   rstd::move(options), source);
-}
-
-auto modal_wide_navigation_rail(Content sheet, bool expanded, NodeRef viewport, ClickAction dismiss,
-                                ModalNavigationDrawerOptions options, source_location source) -> Element {
-    return modal_navigation_drawer(rstd::move(sheet), expanded, rstd::move(viewport), rstd::move(dismiss),
-                                   rstd::move(options), source);
-}
 }

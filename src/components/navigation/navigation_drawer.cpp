@@ -3,6 +3,7 @@ module;
 
 module vui.material3;
 import :components.navigation.navigation_drawer;
+import :components.navigation.navigation_rail;
 import :components.buttons.button_surface;
 import vui.material3.tokens.components;
 
@@ -495,8 +496,10 @@ auto navigation_drawer_item(String label, bool selected, ClickAction activated, 
     return with_semantics(rstd::move(item), rstd::move(semantics));
 }
 
-auto modal_navigation_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismiss,
-                             ModalNavigationDrawerOptions options, source_location source) -> Element {
+namespace {
+[[vui::compose]]
+auto modal_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismiss,
+                  ModalNavigationDrawerOptions options, bool focus_first_item, source_location source) -> Element {
     if (options.scrim && !options.scrim->valid())
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     auto retained = compose::state(false);
@@ -524,9 +527,10 @@ auto modal_navigation_drawer(Element sheet, bool open, NodeRef viewport, ClickAc
         with_semantics(rstd::move(pane), {.role = SemanticsRole::Dialog, .label = String::make("Navigation menu"_str)});
     compose::PopupOptions popup_options;
     popup_options.backdrop = transparent;
-    if (open)
-        popup_options.initial_focus =
-            Some(options.initial_focus ? NodeRef(*options.initial_focus) : NodeRef(sheet_ref));
+    if (open && options.initial_focus)
+        popup_options.initial_focus = Some(NodeRef(*options.initial_focus));
+    else if (open && focus_first_item)
+        popup_options.initial_focus = Some(NodeRef(sheet_ref));
     popup_options.placement =
         Some(PopupPlacement{viewport, Action<Point(Rect, Rect, Size)>{[rtl](Rect, Rect area, Size size) {
                                 return Point{rtl ? area.x + area.width - size.width : area.x, area.y};
@@ -551,11 +555,30 @@ auto modal_navigation_drawer(Element sheet, bool open, NodeRef viewport, ClickAc
         .behavior(compose::Key{"drawer-reveal"_str},
                   AnimateDrawer{retained, theme.motion, open, rtl, rstd::move(sheet_ref), rstd::move(scrim_ref)});
 }
+} // namespace
+
+auto modal_navigation_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismiss,
+                             ModalNavigationDrawerOptions options, source_location source) -> Element {
+    return modal_drawer(rstd::move(sheet), open, rstd::move(viewport), rstd::move(dismiss), rstd::move(options),
+                        true, source);
+}
 
 auto modal_navigation_drawer(Content sheet, bool open, NodeRef viewport, ClickAction dismiss,
                              ModalNavigationDrawerOptions options, source_location source) -> Element {
     return modal_navigation_drawer(sheet.compose(compose::Key{"sheet-content"_str}), open, rstd::move(viewport),
                                    rstd::move(dismiss), rstd::move(options), source);
+}
+
+auto modal_wide_navigation_rail(Element sheet, bool expanded, NodeRef viewport, ClickAction dismiss,
+                                ModalNavigationDrawerOptions options, source_location source) -> Element {
+    return modal_drawer(rstd::move(sheet), expanded, rstd::move(viewport), rstd::move(dismiss), rstd::move(options),
+                        false, source);
+}
+
+auto modal_wide_navigation_rail(Content sheet, bool expanded, NodeRef viewport, ClickAction dismiss,
+                                ModalNavigationDrawerOptions options, source_location source) -> Element {
+    return modal_wide_navigation_rail(sheet.compose(compose::Key{"sheet-content"_str}), expanded,
+                                     rstd::move(viewport), rstd::move(dismiss), rstd::move(options), source);
 }
 
 auto permanent_navigation_drawer(Element sheet, Element content, NavigationDrawerLayoutOptions options,
@@ -573,7 +596,24 @@ auto dismissible_navigation_drawer(Element sheet, Element content, bool open, Na
     auto remembered =
         compose::remember<Rc<Scalar>>([open] { return rstd::rc::make_rc<Scalar>(open ? Scalar(1) : Scalar(0)); });
     auto progress = vui::compose::require(remembered.get())->clone();
-    return inline_drawer(sheet, content, open, shown, {options.right_to_left, progress.clone()}, source)
+    auto sheet_ref = compose::node();
+    compose::effect({compose::Key{Serial(open)}}, [open, sheet_ref](CommittedContext &context) -> ComposeResult<EffectLease> {
+        if (!open)
+            return Ok(EffectLease{});
+        const auto target = rstd_try(context.resolve(sheet_ref));
+        auto &session = context.session();
+        auto guard = session.document().bindings().make();
+        auto requested = session.input().focus_when_ready(target, None<ScopeId>(), guard.guard());
+        if (requested.is_err()) {
+            auto error = ComposeError(ComposeStage::Effect);
+            error.input = Some(requested.unwrap_err());
+            return Err(rstd::move(error));
+        }
+        return Ok(EffectLease([guard = rstd::move(guard)]() mutable { guard.disconnect(); }));
+    });
+    auto focusable_sheet = focus_group(stack({rstd::move(sheet)}).reference(sheet_ref));
+    return inline_drawer(rstd::move(focusable_sheet), rstd::move(content), open, shown,
+                         {options.right_to_left, progress.clone()}, source)
         .behavior(compose::Key{"drawer-reveal"_str},
                   AnimateInlineDrawer{rstd::move(progress), retained, theme.motion, open});
 }

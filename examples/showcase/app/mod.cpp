@@ -163,16 +163,13 @@ struct Showcase {
     MotionDemo motion_demo;
     AppBarsDemo app_bars_demo;
     TopAppBarScrollState app_bar_scroll;
-    NodeRef page_scroll, page_bar, window_viewport, drawer_sheet, drawer_close_button;
-    FocusRequester drawer_trigger;
+    NodeRef page_scroll, page_bar, window_viewport, drawer_sheet;
 
     void set_drawer_open(bool open) {
         if (drawer_open == open)
             return;
-        if (open) {
+        if (open)
             drawer_sheet = NodeRef{};
-            drawer_close_button = NodeRef{};
-        }
         drawer_open = open;
         composition.invalidate();
     }
@@ -264,11 +261,8 @@ struct Showcase {
             return navigation_menu_button(theme, label, rail_expanded,
                                           ClickAction{[this] { set_rail_expanded(!rail_expanded); }});
         }
-        auto menu = navigation_menu_button(theme, "Open navigation drawer"_str, false, ClickAction{[this] {
-                                               (void)drawer_trigger.request_focus();
-                                               set_drawer_open(true);
-                                           }});
-        return focus_requester(rstd::move(menu), drawer_trigger);
+        return navigation_menu_button(theme, "Open navigation drawer"_str, false,
+                                      ClickAction{[this] { set_drawer_open(true); }});
     }
 
     auto side_rail(const Theme &theme, Element control, bool expanded, bool modal, Scalar top) -> Element {
@@ -296,17 +290,14 @@ struct Showcase {
 
     auto drawer() -> Element {
         auto close = ClickAction{[this] { set_drawer_open(false); }};
-        auto sheet = Content{[owner = compose::borrow(*this), close, close_button = drawer_close_button,
-                              sheet_ref = drawer_sheet]() -> Element {
+        auto sheet = Content{[owner = compose::borrow(*this), close, sheet_ref = drawer_sheet]() -> Element {
             const auto theme = vui::compose::require(current_theme());
-            auto control =
-                navigation_menu_button(theme, "Close navigation drawer"_str, true, close).reference(close_button);
+            auto control = navigation_menu_button(theme, "Close navigation drawer"_str, true, close);
             return owner
                 ->side_rail(theme, rstd::move(control), true, true, tokens::NavigationRailExpandedTokens::TopSpace)
                 .reference(sheet_ref);
         }};
-        return modal_wide_navigation_rail(rstd::move(sheet), drawer_open, window_viewport, rstd::move(close),
-                                          {.initial_focus = Some(NodeRef(drawer_close_button))});
+        return modal_wide_navigation_rail(rstd::move(sheet), drawer_open, window_viewport, rstd::move(close));
     }
 
     auto compact_app_bar(const Theme &theme, Scalar title_progress) -> Element {
@@ -1072,8 +1063,8 @@ auto showcase::run(int argc, char **argv) -> int {
                         return Err(UiError::InvalidValue);
                     }
                     const auto close = find_button(session, "Close navigation drawer"_str);
-                    if (!close || session.input().focused() != Some(UiId(close->node))) {
-                        eprintln("Showcase drawer did not focus its close button");
+                    if (!close || session.input().focused()) {
+                        eprintln("Showcase drawer assigned focus before keyboard navigation");
                         return Err(UiError::InvalidValue);
                     }
                     if (action == "Close navigation drawer"_str) {
@@ -1081,6 +1072,9 @@ auto showcase::run(int argc, char **argv) -> int {
                             find_button(session, "Components"_str, true, {}, Some(SemanticsRole::RadioButton));
                         if (!first)
                             return Err(UiError::InvalidId);
+                        rstd_try(session.input().move_focus(FocusDirection::Next), Err(UiError::InvalidValue));
+                        if (session.input().focused() != Some(UiId(close->node)))
+                            return Err(UiError::InvalidValue);
                         rstd_try(session.input().move_focus(FocusDirection::Next), Err(UiError::InvalidValue));
                         if (session.input().focused() != Some(UiId(first->node)))
                             return Err(UiError::InvalidValue);
@@ -1173,6 +1167,8 @@ auto showcase::run(int argc, char **argv) -> int {
                         expect_button(session, "Components"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
                 if (showcase.page == Page::Styles)
                     rstd_try(expect_button(session, "Styles"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
+                if (action == "Open navigation drawer"_str)
+                    drawer_return_focus = session.input().focused();
                 auto performed = session.semantics().perform(*target, SemanticsAction::Activate);
                 if (performed.is_err()) {
                     const auto error = performed.unwrap_err();
@@ -1188,8 +1184,6 @@ auto showcase::run(int argc, char **argv) -> int {
                     eprintln("showcase activation rejected for {} on page {}", action, unsigned(showcase.page));
                     return Err(UiError::InvalidValue);
                 }
-                if (action == "Open navigation drawer"_str)
-                    drawer_return_focus = Some(UiId(target->node));
                 if (!disabled_sample)
                     last_action_revision = view->identity().ui_revision;
                 action_started = rstd::time::Instant::now();

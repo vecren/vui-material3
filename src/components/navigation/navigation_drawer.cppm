@@ -51,6 +51,7 @@ auto navigation_drawer_item(String label, bool selected, ClickAction activated,
                             NavigationDrawerItemOptions options = {},
                             source_location source = source_location::current()) -> Element;
 // The viewport refers to the window popup host's body. Keep this overlay mounted during exit.
+// Opening requests focus within the sheet. An explicit target overrides the default focus search.
 [[vui::compose]]
 auto modal_navigation_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismiss,
                              ModalNavigationDrawerOptions options = {},

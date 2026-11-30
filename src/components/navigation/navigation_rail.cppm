@@ -61,6 +61,7 @@ auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, Cli
                                WideNavigationRailItemOptions options = {},
                                source_location source = source_location::current()) -> Element;
 // Pass an expanded rail configured with modal appearance as the sheet.
+// The modal scope receives keys until focus moves into the sheet or an explicit target is requested.
 [[vui::compose]]
 auto modal_wide_navigation_rail(Element sheet, bool expanded, NodeRef viewport, ClickAction dismiss,
                                 ModalNavigationDrawerOptions options = {},
