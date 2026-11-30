@@ -149,6 +149,7 @@ struct ShowcaseStates {
     State<AppBarsState> app_bars;
     State<Scalar> title_overlap;
     SnackbarHostState snackbar;
+    State<SheetShowcaseState> sheets;
 };
 
 struct Showcase {
@@ -206,6 +207,8 @@ struct Showcase {
                 shape_demo.leave(states->shapes);
             if (page == Page::TopAppBar)
                 app_bars_demo.leave(states->app_bars);
+            if (page == Page::Sheets)
+                states->sheets.set(SheetShowcaseState{}).unwrap();
             popups.leave(states->popups);
             color_demo.leave(states->color);
             states->title_overlap.set(Scalar(0)).unwrap();
@@ -378,6 +381,8 @@ struct Showcase {
             return list_items_page(theme, width);
         case Page::Cards:
             return cards_page(theme, width);
+        case Page::Sheets:
+            return sheets_page(theme, width, state.sheets);
         case Page::Styles:
             return styles_page(
                 theme, width, ClickAction{[this] { navigate(Page::Color); }},
@@ -491,6 +496,8 @@ struct Showcase {
                 .reference(window_viewport);
         Vec<Element> overlays;
         overlays.push(popup_overlays(theme, state.popups, compose::borrow(popups), page == Page::Menu));
+        if (page == Page::Sheets)
+            overlays.push(sheet_overlays(theme, state.sheets).key(compose::Key{"sheet-examples"_str}));
         if (page == Page::Color)
             overlays.push(
                 color_overlay(state.color, compose::borrow(color_demo)).key(compose::Key{"color-scheme"_str}));
@@ -511,7 +518,7 @@ auto showcase_content(Borrowed<Showcase> owner) -> Element {
         compose::state(PopupState{}),     compose::state(ColorState{}),       compose::state(ShapeState{}),
         compose::state(IndicatorsDemo{}), compose::state(SlidersDemo{}),      compose::state(SwitchDemo{}),
         compose::state(ChipsDemo{}),      compose::state(SelectionDemo{}),    compose::state(AppBarsState{}),
-        compose::state(Scalar(0)),        *vui::compose::require(host.get()),
+        compose::state(Scalar(0)),        *vui::compose::require(host.get()), compose::state(SheetShowcaseState{}),
     };
     compose::on_commit([owner, state](CommittedContext &) -> ComposeResult<empty> {
         owner->states = Some(ShowcaseStates(state));

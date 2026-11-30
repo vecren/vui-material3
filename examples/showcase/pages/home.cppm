@@ -183,6 +183,16 @@ struct CardArtwork {
             canvas.fill(Shape::rounded_rect({30, 45, 59, 23}, 3), on_accent);
             canvas.fill(Shape::capsule({31, 77, 36, 4}), on_accent);
             break;
+        case Page::Sheets:
+            canvas.fill(Shape::rounded_rect({15, 15, 70, 82}, 10), on_accent);
+            canvas.fill(Shape::rounded_rect({20, 52, 60, 40}, 7), accent);
+            canvas.fill(Shape::capsule({41, 59, 18, 2}), on_accent);
+            canvas.fill(Shape::capsule({30, 72, 31, 3}), on_accent);
+            canvas.fill(Shape::rounded_rect({95, 15, 70, 82}, 10), on_accent);
+            canvas.fill(Shape::rounded_rect({124, 20, 36, 72}, 7), accent);
+            canvas.fill(Shape::capsule({132, 35, 20, 3}), on_accent);
+            canvas.fill(Shape::capsule({132, 47, 14, 3}), on_accent);
+            break;
         case Page::Components:
         case Page::Styles:
         case Page::Color:
@@ -258,6 +268,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
         {Page::Tabs, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::Lists, colors.primary_container, colors.primary, colors.on_primary},
         {Page::Cards, colors.secondary_container, colors.secondary, colors.on_secondary},
+        {Page::Sheets, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
     };
     constexpr Scalar gap = 12;
     const auto card_width = (width - gap) / 2;

@@ -17,6 +17,7 @@ export import :pages.lists.list_items_page;
 export import :pages.navigation.app_bars_page;
 export import :pages.navigation.tabs_page;
 export import :pages.popups.popup_pages;
+export import :pages.popups.sheets_page;
 export import :pages.popups.snackbar_page;
 export import :pages.popups.tooltip_page;
 export import :pages.styles.elevation_page;

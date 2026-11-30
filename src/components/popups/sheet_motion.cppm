@@ -1,0 +1,40 @@
+module vui.material3:components.popups.sheet_motion;
+import :components.popups.sheet_modal;
+
+using namespace rstd::prelude;
+using rstd::rc::Rc;
+using vui::compose::Action;
+using vui::compose::Element;
+
+namespace vui::material3 {
+struct SheetMotionFrame {
+    Scalar value{};
+    SpringTransition spring;
+    bool dragging{};
+    Serial time{};
+    UiSession *session{};
+    UiId stage, scrim;
+    MotionId driver;
+
+    auto publish(Scalar amount) -> Result<empty, UiError>;
+    auto drag_to(Scalar amount) -> Result<empty, UiError>;
+    auto end_drag() -> Result<empty, UiError>;
+};
+
+struct SheetTransition {
+    Rc<SheetMotionFrame> frame;
+    compose::State<bool> retained;
+    bool visible;
+    Scalar target;
+    compose::NodeRef default_focus;
+
+    auto clone() const -> SheetTransition { return {frame.clone(), retained, visible, target, default_focus}; }
+};
+
+[[vui::compose]]
+auto sheet_transition(Scalar target, bool enter_from_hidden, compose::ContentFor<const SheetTransition &> render,
+                      source_location source) -> Element;
+auto with_sheet_motion(Element stage, const SheetTransition &transition, MotionScheme scheme) -> Element;
+auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Action<void(PopupCloseReason)> dismiss,
+                         const SheetModalOptions &options, source_location source) -> Element;
+}
