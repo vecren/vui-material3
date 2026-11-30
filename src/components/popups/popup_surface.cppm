@@ -6,5 +6,5 @@ using vui::compose::Element;
 
 namespace vui::material3 {
 auto popup_surface(Element content, ShapeSpec shape, Color color, Scalar shadow_elevation,
-                   Option<ButtonBorder> border = {}) -> Element;
+                   Option<ButtonBorder> border = {}, bool right_to_left = false) -> Element;
 }

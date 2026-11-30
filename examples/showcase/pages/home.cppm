@@ -84,6 +84,15 @@ struct CardArtwork {
             canvas.fill(Shape::capsule({74, 71, 58, 3}), on_accent);
             canvas.fill(Shape::capsule({74, 84, 28, 3}), on_accent);
             return draw_symbol(canvas, symbols::expand_more(), {64, 19}, 16, on_accent);
+        case Page::Snackbar:
+            canvas.fill(Shape::rounded_rect({21, 20, 138, 72}, 12), on_accent);
+            canvas.fill(Shape::capsule({33, 34, 43, 3}), accent);
+            canvas.fill(Shape::capsule({33, 44, 62, 3}), accent);
+            canvas.fill(Shape::rounded_rect({12, 62, 156, 32}, 5), accent);
+            canvas.fill(Shape::capsule({24, 76, 61, 4}), on_accent);
+            canvas.fill(Shape::capsule({116, 76, 15, 4}), on_accent);
+            canvas.fill(Shape::circle({151, 78}, 3), on_accent);
+            break;
         case Page::Indicators:
             canvas.fill(Shape::circle({90, 38}, 31), accent);
             canvas.save();
@@ -223,6 +232,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
         {Page::FloatingActionButtons, colors.primary_container, colors.primary, colors.on_primary, "FAB"_str},
         {Page::Dialog, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::Menu, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
+        {Page::Snackbar, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::Indicators, colors.primary_container, colors.primary, colors.on_primary},
         {Page::Slider, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::Scrollbar, colors.primary_container, colors.primary, colors.on_primary},

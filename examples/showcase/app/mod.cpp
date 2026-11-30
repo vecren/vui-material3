@@ -148,6 +148,7 @@ struct ShowcaseStates {
     State<SelectionDemo> selection;
     State<AppBarsState> app_bars;
     State<Scalar> title_overlap;
+    SnackbarHostState snackbar;
 };
 
 struct Showcase {
@@ -351,6 +352,8 @@ struct Showcase {
             return dialog_page(theme, width, state.popups);
         case Page::Menu:
             return menu_page(theme, width, state.popups, compose::borrow(popups));
+        case Page::Snackbar:
+            return snackbar_page(theme, width, state.snackbar);
         case Page::Indicators:
             return indicators_page(theme, width, state.indicators);
         case Page::Slider:
@@ -431,6 +434,21 @@ struct Showcase {
                                                  ClickAction{[scroll = app_bar_scroll, overlap = state.title_overlap] {
                                                      overlap.set(scroll.progress().overlap_fraction).unwrap();
                                                  }});
+        if (page == Page::Snackbar) {
+            auto host = stack({snackbar_host(state.snackbar)})
+                            .style(NodeStyleBuilder{}
+                                       .horizontal(Alignment::Center)
+                                       .vertical(Alignment::End)
+                                       .padding(12)
+                                       .hit_self(false)
+                                       .build());
+            scrolling = stack({rstd::move(scrolling), rstd::move(host)})
+                            .style(NodeStyleBuilder{}
+                                       .horizontal(Alignment::Stretch)
+                                       .vertical(Alignment::Stretch)
+                                       .hit_self(false)
+                                       .build());
+        }
         Vec<Element> sections;
         if (shows_window_bar()) {
             sections.push(Content{[owner = compose::borrow(*this), theme,
@@ -482,12 +500,14 @@ struct Showcase {
 
 [[vui::compose]]
 auto showcase_content(Borrowed<Showcase> owner) -> Element {
+    auto host = compose::remember<SnackbarHostState>(
+        compose::EffectKeys{compose::Key{Serial(owner->page == Page::Snackbar)}}, [] { return SnackbarHostState{}; });
     ShowcaseStates state{
-        compose::state(ButtonDemo{}),     compose::state(SplitButtonDemo{}), compose::state(SegmentedButtonDemo{}),
-        compose::state(PopupState{}),     compose::state(ColorState{}),      compose::state(ShapeState{}),
-        compose::state(IndicatorsDemo{}), compose::state(SlidersDemo{}),     compose::state(SwitchDemo{}),
-        compose::state(ChipsDemo{}),      compose::state(SelectionDemo{}),   compose::state(AppBarsState{}),
-        compose::state(Scalar(0)),
+        compose::state(ButtonDemo{}),     compose::state(SplitButtonDemo{}),  compose::state(SegmentedButtonDemo{}),
+        compose::state(PopupState{}),     compose::state(ColorState{}),       compose::state(ShapeState{}),
+        compose::state(IndicatorsDemo{}), compose::state(SlidersDemo{}),      compose::state(SwitchDemo{}),
+        compose::state(ChipsDemo{}),      compose::state(SelectionDemo{}),    compose::state(AppBarsState{}),
+        compose::state(Scalar(0)),        *vui::compose::require(host.get()),
     };
     compose::on_commit([owner, state](CommittedContext &) -> ComposeResult<empty> {
         owner->states = Some(ShowcaseStates(state));

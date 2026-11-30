@@ -1,0 +1,40 @@
+export module vui.material3:components.popups.snackbar_host;
+export import :components.popups.snackbar;
+import :styles.theme;
+
+using namespace rstd::prelude;
+using vui::compose::Action;
+using vui::compose::ContentFor;
+using vui::compose::Element;
+
+export namespace vui::material3 {
+struct [[pmacro::derive("rstd::Clone")]] SnackbarHostOptions {
+    bool animate{true}, right_to_left{};
+    Option<ContentFor<const SnackbarData &>> content;
+    // Receives a duration in nanoseconds and whether the message contains controls.
+    Option<Action<Serial(Serial, bool)>> recommended_timeout;
+};
+
+class SnackbarHostState {
+    struct Data;
+    rstd::rc::Rc<Data> data_;
+    friend struct SnackbarHostAccess;
+
+  public:
+    SnackbarHostState();
+    SnackbarHostState(const SnackbarHostState &);
+    SnackbarHostState(SnackbarHostState &&) noexcept;
+    auto operator=(const SnackbarHostState &) -> SnackbarHostState &;
+    auto operator=(SnackbarHostState &&) noexcept -> SnackbarHostState &;
+    ~SnackbarHostState();
+    auto show(SnackbarRequest request, Option<Action<void(SnackbarResult)>> on_finished = {}) const -> SnackbarId;
+    auto dismiss(SnackbarId id) const -> bool;
+    auto perform_action(SnackbarId id) const -> bool;
+    auto current() const -> Option<SnackbarId>;
+    auto operator==(const SnackbarHostState &other) const -> bool;
+};
+
+[[vui::compose]]
+auto snackbar_host(SnackbarHostState state, SnackbarHostOptions options = {},
+                   source_location source = source_location::current()) -> Element;
+}
