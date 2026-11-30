@@ -20,7 +20,8 @@ struct FieldColors {
 
 auto alpha(Color color, float amount) -> Color { return color.modulate({amount, amount, amount, amount}); }
 
-auto field_colors(const Theme &theme, TextFieldOptions options, bool focused, bool hovered, bool error) -> FieldColors {
+auto field_colors(const Theme &theme, const TextFieldOptions &options, bool focused, bool hovered, bool error)
+    -> FieldColors {
     const auto &scheme = theme.colors;
     const bool outlined = options.variant == TextFieldVariant::Outlined;
     const auto variant = scheme.on_surface_variant;
@@ -99,6 +100,7 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
     const auto supporting_style = theme.typography.get(Filled::SupportingFont);
     const bool outlined = options.variant == TextFieldVariant::Outlined;
     const bool multiline = !model.options().single_line;
+    const auto max_lines = multiline ? options.max_lines : Index(1);
     const auto support = error && !slots.error.is_empty() ? slots.error.as_str() : slots.supporting.as_str();
     auto editor_format = typography_for(body, multiline);
     if (options.right_to_left)
@@ -117,7 +119,9 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
                                     .semantic_label = has_label ? slots.label.clone() : slots.placeholder.clone(),
                                     .read_only = options.read_only,
                                     .min_lines = multiline ? options.min_lines : Index(1),
-                                    .max_lines = multiline ? options.max_lines : Index(1)},
+                                    .max_lines = max_lines,
+                                    .input_action = options.input_action,
+                                    .submitted = options.submitted.take()},
                                    source);
     editor = rstd::move(editor).style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).build());
     editor = on_focus_changed(focus_requester(rstd::move(editor), focus),
@@ -165,10 +169,18 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
                               ->clone();
     return text_field_layout(
         rstd::move(children), parts,
-        {options, theme.shapes.get(outlined ? Outlined::ContainerShape : Filled::ContainerShape), colors.container,
-         colors.indicator, colors.thickness,
-         body.size > 0 && supporting_style.size > 0 ? supporting_style.size / body.size : Scalar(1),
-         has_label ? supporting_style.line_height : Scalar(0), floating, theme.motion.fast_spatial},
+        {.variant = options.variant,
+         .enabled = options.enabled,
+         .right_to_left = options.right_to_left,
+         .floating = floating,
+         .max_lines = max_lines,
+         .shape = theme.shapes.get(outlined ? Outlined::ContainerShape : Filled::ContainerShape),
+         .container = colors.container,
+         .indicator = colors.indicator,
+         .thickness = colors.thickness,
+         .label_scale = body.size > 0 && supporting_style.size > 0 ? supporting_style.size / body.size : Scalar(1),
+         .label_line_height = has_label ? supporting_style.line_height : Scalar(0),
+         .motion = theme.motion.fast_spatial},
         geometry, focus, hovered, source);
 }
 }

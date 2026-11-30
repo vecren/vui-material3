@@ -20,11 +20,12 @@ struct TextFieldGeometry {
 };
 
 struct TextFieldPresentation {
-    TextFieldOptions options;
+    TextFieldVariant variant;
+    bool enabled, right_to_left, floating;
+    Index max_lines;
     ShapeSpec shape;
     Color container, indicator;
     Scalar thickness, label_scale, label_line_height;
-    bool floating;
     SpringSpec motion;
 };
 

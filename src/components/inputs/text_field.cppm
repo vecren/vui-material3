@@ -31,10 +31,13 @@ struct TextFieldSlots {
     }
 };
 
-struct TextFieldOptions {
+struct [[pmacro::derive("rstd::Clone")]] TextFieldOptions {
     TextFieldVariant variant{TextFieldVariant::Filled};
     bool enabled{true}, read_only{}, right_to_left{}, is_error{};
     Index min_lines{1}, max_lines{1}, counter_limit{};
+    TextInputAction input_action{};
+    // Submits committed text from an editable single-line model.
+    Option<compose::TextFieldSubmitAction> submitted;
 };
 
 [[vui::compose]]

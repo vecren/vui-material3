@@ -38,7 +38,7 @@ struct FieldLayout {
     TextFieldParts parts;
     TextFieldPresentation presentation;
 
-    auto outlined() const -> bool { return presentation.options.variant == TextFieldVariant::Outlined; }
+    auto outlined() const -> bool { return presentation.variant == TextFieldVariant::Outlined; }
     auto floating_height() const -> Scalar { return outlined() ? Scalar(0) : presentation.label_line_height; }
 
     auto outer_inset(TextFieldPart icon, Scalar width) const -> Scalar {
@@ -108,7 +108,7 @@ struct FieldLayout {
         const auto suffix = part_size(Suffix);
         const auto support = part_size(Supporting);
         const auto counter = part_size(Counter);
-        const bool rtl = presentation.options.right_to_left;
+        const bool rtl = presentation.right_to_left;
         const bool outline = outlined();
         const auto x_for = [&](Scalar start, Scalar width) { return rtl ? size.width - start - width : start; };
         const auto place = [&](TextFieldPart part, Scalar start, Scalar y, Size extent) -> Result<empty, UiError> {
@@ -153,7 +153,7 @@ struct FieldLayout {
             const Size scaled{label.width * scale, label.height * scale};
             const auto end_label = outline ? min(text_inset, size.width / 3) : text_start;
             const auto label_x = x_for(lerp(text_start, end_label, progress), scaled.width);
-            const auto lower_label = presentation.options.max_lines == 1 ? center_y(scaled.height) : vertical_inset;
+            const auto lower_label = presentation.max_lines == 1 ? center_y(scaled.height) : vertical_inset;
             const auto upper_label = outline ? -scaled.height / 2 : vertical_inset + (float_height - scaled.height) / 2;
             const auto label_y = lerp(lower_label, upper_label, progress);
             rstd_try(context.place_child(
@@ -253,11 +253,11 @@ struct TextFieldDecorationState {
         if (b.width <= 0 || b.height <= 0)
             return context.draw_content();
         auto &canvas = context.paint().canvas();
-        const auto shape = presentation.shape.resolve(b, presentation.options.right_to_left).normalized();
+        const auto shape = presentation.shape.resolve(b, presentation.right_to_left).normalized();
         if (presentation.container.a > 0)
             canvas.fill(shape, presentation.container);
         const auto t = min(presentation.thickness, min(b.width, b.height) / 2);
-        if (presentation.options.variant == TextFieldVariant::Filled) {
+        if (presentation.variant == TextFieldVariant::Filled) {
             canvas.rect({b.x, b.y + b.height - t, b.width, t}, presentation.indicator);
         } else {
             const auto flat_left = b.x + max(t, shape.radii.top_left);
@@ -309,8 +309,8 @@ struct FieldDecoration {
         const bool repaint = previous.indicator != presentation.indicator ||
                              previous.container != presentation.container || previous.shape != presentation.shape ||
                              previous.thickness != presentation.thickness ||
-                             previous.options.right_to_left != presentation.options.right_to_left ||
-                             previous.options.variant != presentation.options.variant;
+                             previous.right_to_left != presentation.right_to_left ||
+                             previous.variant != presentation.variant;
         state.presentation = presentation;
         if (repaint)
             rstd_try(context.document().invalidate_paint(context.target()),
@@ -348,7 +348,7 @@ struct FieldDecoration {
                 return;
             if (auto live = weak.upgrade()) {
                 const auto &state = **live;
-                if (state.presentation.options.enabled && event.target != state.focus.target().unwrap_or(UiId{}) &&
+                if (state.presentation.enabled && event.target != state.focus.target().unwrap_or(UiId{}) &&
                     state.geometry->container.contains(event.local))
                     (void)state.focus.request_focus();
             }
@@ -383,7 +383,7 @@ auto text_field_layout(Vec<Element> children, TextFieldParts parts, const TextFi
                     .style(NodeStyleBuilder{}
                                .horizontal(Alignment::Stretch)
                                .vertical(Alignment::Stretch)
-                               .enabled(presentation.options.enabled)
+                               .enabled(presentation.enabled)
                                .build())
                     .behavior(compose::Key{"material3-text-field-decoration"_str},
                               FieldDecoration{geometry.clone(), presentation, focus, hovered});
