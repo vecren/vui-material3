@@ -9,6 +9,7 @@ export import :pages.buttons.split_segmented_buttons;
 export import :pages.cards.cards_page;
 export import :pages.inputs.chips_page;
 export import :pages.inputs.scrollbars_page;
+export import :pages.inputs.scroll_fields_page;
 export import :pages.inputs.selection_page;
 export import :pages.inputs.sliders_page;
 export import :pages.inputs.switches_page;

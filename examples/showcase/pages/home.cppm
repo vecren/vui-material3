@@ -201,6 +201,18 @@ struct CardArtwork {
             canvas.fill(Shape::capsule({132, 35, 20, 3}), on_accent);
             canvas.fill(Shape::capsule({132, 47, 14, 3}), on_accent);
             break;
+        case Page::ScrollFields: {
+            const auto muted = accent.modulate({.42f, .42f, .42f, .42f});
+            for (Scalar x : {25, 96}) {
+                canvas.fill(Shape::rounded_rect({x, 18, 59, 76}, 10), on_accent);
+                canvas.fill(Shape::capsule({x + 18, 31, 23, 4}), muted);
+                canvas.fill(Shape::capsule({x + 14, 52, 31, 8}), accent);
+                canvas.fill(Shape::capsule({x + 18, 76, 23, 4}), muted);
+            }
+            canvas.fill(Shape::circle({90, 52}, 2), accent);
+            canvas.fill(Shape::circle({90, 60}, 2), accent);
+            break;
+        }
         case Page::Components:
         case Page::Styles:
         case Page::Color:
@@ -278,6 +290,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
         {Page::Cards, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::TextFields, colors.primary_container, colors.primary, colors.on_primary},
         {Page::Sheets, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
+        {Page::ScrollFields, colors.secondary_container, colors.secondary, colors.on_secondary},
     };
     constexpr Scalar gap = 12;
     const auto card_width = (width - gap) / 2;

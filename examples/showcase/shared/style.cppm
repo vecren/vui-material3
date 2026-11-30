@@ -37,6 +37,7 @@ enum class Page {
     Cards,
     TextFields,
     Sheets,
+    ScrollFields,
 };
 
 constexpr auto page_title(Page page) -> ref<str> {
@@ -65,6 +66,8 @@ constexpr auto page_title(Page page) -> ref<str> {
         return "Text fields"_str;
     case Page::Sheets:
         return "Sheets"_str;
+    case Page::ScrollFields:
+        return "Scroll fields"_str;
     case Page::Styles:
         return "Styles"_str;
     case Page::Color:
