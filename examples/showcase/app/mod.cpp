@@ -29,6 +29,7 @@ using rstd::cmp::min;
 using rstd::ffi::CStr;
 using rstd::io::eprintln;
 using rstd::io::println;
+using rstd::rc::Rc;
 using vectext::SystemTextService;
 
 namespace {
@@ -150,6 +151,7 @@ struct ShowcaseStates {
     State<Scalar> title_overlap;
     SnackbarHostState snackbar;
     State<SheetShowcaseState> sheets;
+    SearchShowcaseState search;
 };
 
 struct Showcase {
@@ -209,6 +211,8 @@ struct Showcase {
                 app_bars_demo.leave(states->app_bars);
             if (page == Page::Sheets)
                 states->sheets.set(SheetShowcaseState{}).unwrap();
+            if (page == Page::Search)
+                states->search.active.set(SearchExample::Closed).unwrap();
             popups.leave(states->popups);
             color_demo.leave(states->color);
             states->title_overlap.set(Scalar(0)).unwrap();
@@ -383,6 +387,8 @@ struct Showcase {
             return cards_page(theme, width);
         case Page::TextFields:
             return text_fields_page(theme, width);
+        case Page::Search:
+            return search_page(theme, width, state.search);
         case Page::Sheets:
             return sheets_page(theme, width, state.sheets);
         case Page::ScrollFields:
@@ -502,6 +508,8 @@ struct Showcase {
         overlays.push(popup_overlays(theme, state.popups, compose::borrow(popups), page == Page::Menu));
         if (page == Page::Sheets)
             overlays.push(sheet_overlays(theme, state.sheets).key(compose::Key{"sheet-examples"_str}));
+        if (page == Page::Search)
+            overlays.push(search_overlays(theme, state.search).key(compose::Key{"search-examples"_str}));
         if (page == Page::Color)
             overlays.push(
                 color_overlay(state.color, compose::borrow(color_demo)).key(compose::Key{"color-scheme"_str}));
@@ -517,12 +525,37 @@ struct Showcase {
 auto showcase_content(Borrowed<Showcase> owner) -> Element {
     auto host = compose::remember<SnackbarHostState>(
         compose::EffectKeys{compose::Key{Serial(owner->page == Page::Snackbar)}}, [] { return SnackbarHostState{}; });
+    auto make_search_query = [] { return rstd::rc::make_rc<TextEdit>(TextEdit::create(""_str).unwrap()); };
+    auto full_screen_query = compose::remember<Rc<TextEdit>>(make_search_query);
+    auto docked_query = compose::remember<Rc<TextEdit>>(make_search_query);
+    struct SearchAnchors {
+        NodeRef full_screen, docked;
+    };
+    auto anchors = compose::remember<SearchAnchors>(
+        compose::EffectKeys{compose::Key{Serial(owner->page == Page::Search)}}, [] { return SearchAnchors{}; });
+    const auto *search_anchors = vui::compose::require(anchors.get());
+    auto search = SearchShowcaseState{
+        compose::state(SearchExample::Closed),
+        {*vui::compose::require(full_screen_query.get()), search_anchors->full_screen, compose::state(String{})},
+        {*vui::compose::require(docked_query.get()), search_anchors->docked, compose::state(String{})},
+    };
     ShowcaseStates state{
-        compose::state(ButtonDemo{}),     compose::state(SplitButtonDemo{}),  compose::state(SegmentedButtonDemo{}),
-        compose::state(PopupState{}),     compose::state(ColorState{}),       compose::state(ShapeState{}),
-        compose::state(IndicatorsDemo{}), compose::state(SlidersDemo{}),      compose::state(SwitchDemo{}),
-        compose::state(ChipsDemo{}),      compose::state(SelectionDemo{}),    compose::state(AppBarsState{}),
-        compose::state(Scalar(0)),        *vui::compose::require(host.get()), compose::state(SheetShowcaseState{}),
+        compose::state(ButtonDemo{}),
+        compose::state(SplitButtonDemo{}),
+        compose::state(SegmentedButtonDemo{}),
+        compose::state(PopupState{}),
+        compose::state(ColorState{}),
+        compose::state(ShapeState{}),
+        compose::state(IndicatorsDemo{}),
+        compose::state(SlidersDemo{}),
+        compose::state(SwitchDemo{}),
+        compose::state(ChipsDemo{}),
+        compose::state(SelectionDemo{}),
+        compose::state(AppBarsState{}),
+        compose::state(Scalar(0)),
+        *vui::compose::require(host.get()),
+        compose::state(SheetShowcaseState{}),
+        rstd::move(search),
     };
     compose::on_commit([owner, state](CommittedContext &) -> ComposeResult<empty> {
         owner->states = Some(ShowcaseStates(state));

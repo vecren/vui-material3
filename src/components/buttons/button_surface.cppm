@@ -32,5 +32,5 @@ auto button_surface(Element content, ClickAction clicked, ButtonStyle style, But
 
 auto container_surface(Element content, Option<ClickAction> clicked, ButtonStyle style, ShapeSpec shape,
                        MotionScheme motion, const ButtonOptions &options, Option<Scalar> elevation_override,
-                       source_location source) -> Element;
+                       source_location source, bool focus_on_press = false) -> Element;
 }

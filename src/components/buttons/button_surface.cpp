@@ -662,7 +662,7 @@ auto button_surface(Element content, ClickAction clicked, ButtonStyle style, But
 
 auto container_surface(Element content, Option<ClickAction> clicked, ButtonStyle style, ShapeSpec shape,
                        MotionScheme motion, const ButtonOptions &options, Option<Scalar> elevation_override,
-                       source_location source) -> Element {
+                       source_location source, bool focus_on_press) -> Element {
     const auto interactive = clicked.is_some();
     auto interactions = interactive && options.interaction_source
                             ? Some(ButtonInteractionSource(*options.interaction_source))
@@ -671,8 +671,9 @@ auto container_surface(Element content, Option<ClickAction> clicked, ButtonStyle
         stack({rstd::move(content)}, source)
             .style(
                 NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build());
-    auto node = interactive ? pressable(rstd::move(aligned), clicked.unwrap(), {.focus_on_press = false}, source)
-                            : stack({rstd::move(aligned)}, source);
+    auto node = interactive
+                    ? pressable(rstd::move(aligned), clicked.unwrap(), {.focus_on_press = focus_on_press}, source)
+                    : stack({rstd::move(aligned)}, source);
     return rstd::move(node)
         .style(NodeStyleBuilder{}
                    .horizontal(Alignment::Stretch)

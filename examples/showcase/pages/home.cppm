@@ -191,6 +191,15 @@ struct CardArtwork {
             canvas.fill(Shape::capsule({36, 76, 70, 4}), accent);
             canvas.fill(Shape::capsule({111, 74, 1.5, 8}), accent);
             return draw_symbol(canvas, symbols::search(), {32, 24}, 18, accent);
+        case Page::Search:
+            canvas.fill(Shape::rounded_rect({30, 17, 120, 82}, 15), on_accent);
+            canvas.fill(Shape::capsule({20, 17, 140, 35}), accent);
+            canvas.fill(Shape::capsule({56, 33, 53, 3}), on_accent);
+            for (Scalar y : {64, 82}) {
+                canvas.fill(Shape::circle({47, y + 2}, 3), accent);
+                canvas.fill(Shape::capsule({58, y, y == 64 ? Scalar(65) : Scalar(46), 4}), accent);
+            }
+            return draw_symbol(canvas, symbols::search(), {30, 26}, 18, on_accent);
         case Page::Sheets:
             canvas.fill(Shape::rounded_rect({15, 15, 70, 82}, 10), on_accent);
             canvas.fill(Shape::rounded_rect({20, 52, 60, 40}, 7), accent);
@@ -289,6 +298,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
         {Page::Lists, colors.primary_container, colors.primary, colors.on_primary},
         {Page::Cards, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::TextFields, colors.primary_container, colors.primary, colors.on_primary},
+        {Page::Search, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::Sheets, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::ScrollFields, colors.secondary_container, colors.secondary, colors.on_secondary},
     };

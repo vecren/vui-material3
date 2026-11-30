@@ -36,6 +36,7 @@ enum class Page {
     Tooltip,
     Cards,
     TextFields,
+    Search,
     Sheets,
     ScrollFields,
 };
@@ -64,6 +65,8 @@ constexpr auto page_title(Page page) -> ref<str> {
         return "Cards"_str;
     case Page::TextFields:
         return "Text fields"_str;
+    case Page::Search:
+        return "Search"_str;
     case Page::Sheets:
         return "Sheets"_str;
     case Page::ScrollFields:
