@@ -146,21 +146,11 @@ auto baseline_items(const Theme &theme, Scalar width) -> Element {
 }
 
 [[vui::compose]]
-auto expandable_items(const Theme &theme, Scalar width) -> Element {
+auto notification_channels(compose::State<unsigned> channels_enabled) -> Element {
     constexpr ref<str> channels[]{"Project updates"_str, "Reminders"_str, "Shared files"_str};
-    auto expanded = compose::state(false);
-    auto channels_enabled = compose::state(1u);
-    const bool open = compose::read(expanded.value()).value();
     const auto enabled = compose::read(channels_enabled.value()).value();
-    const Index child_count = open ? sizeof(channels) / sizeof(*channels) : 0;
+    constexpr Index child_count = sizeof(channels) / sizeof(*channels);
     Vec<Element> rows;
-    rows.push(list_item({.headline = "Notifications"_Str,
-                         .leading = Some(item_icon(symbols::settings())),
-                         .trailing = Some(item_icon(open ? symbols::expand_more() : symbols::chevron_right())),
-                         .state_description = open ? "Expanded"_Str : "Collapsed"_Str},
-                        ClickAction{[expanded, open] { expanded.set(!open).unwrap(); }},
-                        {.segment = list_item_segment(0, child_count + 1)})
-                  .key(compose::Key{"notifications"_str}));
     for (Index index{}; index < child_count; ++index) {
         const auto bit = 1u << index;
         const bool checked = (enabled & bit) != 0;
@@ -174,7 +164,54 @@ auto expandable_items(const Theme &theme, Scalar width) -> Element {
                                        {.segment = list_item_segment(index + 1, child_count + 1)})
                       .key(compose::Key{Serial(index)}));
     }
-    return list_preview("Expandable"_str, column(rstd::move(rows)).gap(list_item_segment_gap()), theme, width);
+    auto spacer =
+        native(LayoutKind::Leaf).style(NodeStyleBuilder{}.height(list_item_segment_gap()).hit_self(false).build());
+    return column({rstd::move(spacer), column(rstd::move(rows)).gap(list_item_segment_gap())});
+}
+
+[[vui::compose]]
+auto expandable_items(const Theme &theme, Scalar width) -> Element {
+    auto expanded = compose::state(false);
+    auto channels_enabled = compose::state(1u);
+    const bool open = compose::read(expanded.value()).value();
+    auto heading = list_item({.headline = "Notifications"_Str,
+                              .leading = Some(item_icon(symbols::settings())),
+                              .trailing = Some(item_icon(open ? symbols::expand_more() : symbols::chevron_right())),
+                              .state_description = open ? "Expanded"_Str : "Collapsed"_Str},
+                             ClickAction{[expanded, open] { expanded.set(!open).unwrap(); }},
+                             {.segment = open ? ListItemSegment::First : ListItemSegment::Single});
+    auto body = list_item_expansion(open, Content{[channels_enabled] [[vui::compose]] () -> Element {
+                                        return notification_channels(channels_enabled);
+                                    }});
+    return list_preview("Expandable"_str, column({rstd::move(heading), rstd::move(body)}), theme, width);
+}
+
+auto favorite_action(ref<str> label, compose::State<bool> state, bool selected) -> ListItemSlot {
+    return ListItemSlot{[label, state, selected] [[vui::compose]] (const ListItemScope &) -> Element {
+        return icon_toggle_button(String::make(label), ButtonSlot{[](const ButtonContentScope &scope) {
+                                      return symbol(symbols::favorite(), scope.icon_size, scope.color).unwrap();
+                                  }},
+                                  selected, Action<void(bool)>{[state](bool next) { state.set(next).unwrap(); }},
+                                  {.variant = IconButtonVariant::FilledTonal, .size = ButtonSize::ExtraSmall});
+    }};
+}
+
+[[vui::compose]]
+auto trailing_action_items(const Theme &theme, Scalar width) -> Element {
+    auto downloads = compose::state(false);
+    auto notes = compose::state(true);
+    const ListItemOptions options{.trailing_fill_height = true};
+    auto one = list_item({.headline = "Downloads"_Str,
+                          .trailing = Some(favorite_action("Favorite downloads"_str, downloads,
+                                                           compose::read(downloads.value()).value()))},
+                         options);
+    auto three = list_item(
+        {.headline = "Coastal trail"_Str,
+         .overline = "FIELD NOTES"_Str,
+         .supporting = "Map, photos and route details"_Str,
+         .trailing = Some(favorite_action("Favorite field notes"_str, notes, compose::read(notes.value()).value()))},
+        options);
+    return list_preview("Trailing actions"_str, column({rstd::move(one), rstd::move(three)}).gap(2), theme, width);
 }
 
 [[vui::compose]]
@@ -263,7 +300,10 @@ auto list_items_page(const Theme &theme, Scalar width) -> Element {
         native(wide ? LayoutKind::Row : LayoutKind::Column, elements({rstd::move(single), rstd::move(multiple)}))
             .gap(gap);
     auto expandable = expandable_items(theme, width);
+    auto actions = trailing_action_items(theme, width);
     auto lazy = lazy_items(theme, width);
-    return column({rstd::move(comparison), rstd::move(selections), rstd::move(expandable), rstd::move(lazy)}).gap(20);
+    return column({rstd::move(comparison), rstd::move(selections), rstd::move(expandable), rstd::move(actions),
+                   rstd::move(lazy)})
+        .gap(20);
 }
 }

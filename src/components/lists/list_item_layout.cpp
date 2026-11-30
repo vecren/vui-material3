@@ -29,6 +29,7 @@ struct ListItemLayout {
     ListItemAlignment alignment;
     bool right_to_left;
     ListItemVariant variant;
+    bool trailing_fill_height;
     Scalar supporting_multiline_height;
     Option<usize> indices[PartCount];
 
@@ -70,7 +71,8 @@ struct ListItemLayout {
                                reduce(limits.max_height, initial_padding.top + initial_padding.bottom)};
         const auto leading = rstd_try(measure(Leading, room));
         room.max_width = reduce(room.max_width, leading.width);
-        const auto trailing = rstd_try(measure(Trailing, room));
+        const auto trailing =
+            rstd_try(measure(Trailing, {room.max_width, trailing_fill_height ? limits.max_height : room.max_height}));
         room.max_width = reduce(room.max_width, trailing.width);
         const auto gaps = (room.max_width ? gap(*room.max_width) : spacing()) * Scalar(columns());
         room.max_width = reduce(room.max_width, gaps);
@@ -95,8 +97,10 @@ struct ListItemLayout {
         const auto width = limits.max_width && !context.measuring_intrinsics()
                                ? *limits.max_width
                                : max(limits.min_width, min(natural_width, limits.max_width.unwrap_or(natural_width)));
-        const auto height = max(max(limits.min_height, minimum_height),
-                                insets.top + insets.bottom + max(main.height, max(leading.height, trailing.height)));
+        const auto vertical_padding = insets.top + insets.bottom;
+        const auto main_height = vertical_padding + max(main.height, leading.height);
+        const auto trailing_height = trailing.height + (trailing_fill_height ? 0 : vertical_padding);
+        const auto height = max(max(limits.min_height, minimum_height), max(main_height, trailing_height));
         return Ok(Size{width, min(height, limits.max_height.unwrap_or(height))});
     }
 
@@ -141,8 +145,14 @@ struct ListItemLayout {
         const auto leading_height = min(inner_height, measured[Leading].height);
         const auto trailing_height = min(inner_height, measured[Trailing].height);
         rstd_try(place(Leading, 0, vertical(leading_height), leading_width, leading_height));
-        rstd_try(
-            place(Trailing, inner_width - trailing_width, vertical(trailing_height), trailing_width, trailing_height));
+        if (trailing_fill_height && indices[Trailing]) {
+            const auto x = right_to_left ? left : left + inner_width - trailing_width;
+            const Rect slot{x, 0, trailing_width, size.height};
+            rstd_try(context.place_child(*indices[Trailing], {slot, {slot.width, slot.height}, {}}));
+        } else {
+            rstd_try(place(Trailing, inner_width - trailing_width, vertical(trailing_height), trailing_width,
+                           trailing_height));
+        }
 
         const auto main_height =
             min(inner_height, measured[Overline].height + measured[Headline].height + measured[Supporting].height);
@@ -166,20 +176,46 @@ struct ListItemLayout {
         return Ok(node);
     }
 };
+
+struct TrailingFillLayout {
+    auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
+        return context.measure_child(usize(), limits);
+    }
+
+    auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
+        return context.place_child(usize(), {{0, 0, size.width, size.height}, size, {}});
+    }
+
+    auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
+        const auto node =
+            previous ? context.edit().existing(*previous) : context.edit().create(LayoutKind::Custom, style);
+        context.style(node, style);
+        context.edit().layout(node, *this);
+        return Ok(node);
+    }
+};
 }
 
 auto list_item_layout(Element headline, Option<Element> overline, Option<Element> supporting, Option<Element> leading,
                       Option<Element> trailing, const ListItemOptions &options, Scalar supporting_multiline_height,
                       source_location source) -> Element {
-    ListItemLayout layout{options.padding, options.vertical_alignment,  options.right_to_left,
-                          options.variant, supporting_multiline_height, {}};
+    ListItemLayout layout{options.padding,
+                          options.vertical_alignment,
+                          options.right_to_left,
+                          options.variant,
+                          options.trailing_fill_height,
+                          supporting_multiline_height,
+                          {}};
     Vec<Element> children;
     auto push = [&](Part part, Option<Element> child, ref<str> key) {
         if (!child)
             return;
         layout.indices[part] = Some(children.len());
-        children.push(
-            stack({child.unwrap()}, source).style(NodeStyleBuilder{}.hit_self(false).build()).key(compose::Key{key}));
+        auto body = elements({child.unwrap()});
+        auto slot = part == Trailing && options.trailing_fill_height
+                        ? element(TrailingFillLayout{}, rstd::move(body), source)
+                        : stack(rstd::move(body), source);
+        children.push(rstd::move(slot).style(NodeStyleBuilder{}.hit_self(false).build()).key(compose::Key{key}));
     };
     push(Leading, rstd::move(leading), "leading"_str);
     push(Trailing, rstd::move(trailing), "trailing"_str);

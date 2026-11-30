@@ -146,6 +146,7 @@ auto make_list_item(ListItemSlots slots, Option<ClickAction> clicked, SemanticsR
              source);
     const auto supporting_multiline_height =
         slots.supporting_content ? Scalar(30) : Scalar(1.5) * theme.typography.get(ItemSupportingTextFont).line_height;
+    options.trailing_fill_height &= bool(slots.trailing);
     auto content =
         list_item_layout(headline.unwrap_or(Element{}), rstd::move(overline), rstd::move(supporting),
                          rstd::move(leading), rstd::move(trailing), options, supporting_multiline_height, source);

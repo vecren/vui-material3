@@ -45,6 +45,7 @@ struct ListItemOptions {
     Option<ListItemColors> colors;
     Option<ListItemShapes> shapes;
     ListItemVariant variant{ListItemVariant::Expressive};
+    bool trailing_fill_height{};
 };
 
 struct ListItemDividerOptions {
