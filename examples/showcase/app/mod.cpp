@@ -393,6 +393,8 @@ struct Showcase {
             return sheets_page(theme, width, state.sheets);
         case Page::ScrollFields:
             return scroll_fields_page(theme, width);
+        case Page::Carousel:
+            return carousel_page(theme, width);
         case Page::Styles:
             return styles_page(
                 theme, width, ClickAction{[this] { navigate(Page::Color); }},

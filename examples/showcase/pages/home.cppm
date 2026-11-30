@@ -222,6 +222,14 @@ struct CardArtwork {
             canvas.fill(Shape::circle({90, 60}, 2), accent);
             break;
         }
+        case Page::Carousel:
+            canvas.fill(Shape::rounded_rect({14, 30, 84, 52}, 13), accent);
+            canvas.fill(Shape::circle({55, 55}, 16), on_accent);
+            canvas.fill(Shape::circle({61, 51}, 12), accent);
+            canvas.fill(Shape::rounded_rect({104, 30, 35, 52}, 10), on_accent);
+            canvas.fill(Shape::circle({121, 56}, 8), accent);
+            canvas.fill(Shape::rounded_rect({145, 30, 21, 52}, 8), on_accent);
+            break;
         case Page::Components:
         case Page::Styles:
         case Page::Color:
@@ -301,6 +309,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
         {Page::Search, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::Sheets, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::ScrollFields, colors.secondary_container, colors.secondary, colors.on_secondary},
+        {Page::Carousel, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
     };
     constexpr Scalar gap = 12;
     const auto card_width = (width - gap) / 2;
