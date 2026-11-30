@@ -1,0 +1,35 @@
+export module vui.material3:components.inputs.scrollbar;
+import :styles.theme;
+
+using namespace rstd::prelude;
+using vui::compose::Element;
+using vui::compose::NodeRef;
+
+export namespace vui::material3 {
+struct ScrollbarStyle {
+    Color thumb, hovered_thumb, pressed_thumb, dragged_thumb;
+    Color track{0, 0, 0, 0};
+    Scalar thickness{4}, minimum_thumb_length{24}, maximum_thumb_fraction{.9};
+    Scalar main_axis_inset{2}, cross_axis_inset{};
+    Serial fade_delay_ns{400'000'000}, fade_duration_ns{250'000'000};
+    Scalar idle_thickness{4};
+
+    auto operator==(const ScrollbarStyle &) const -> bool = default;
+};
+
+struct ScrollbarOptions {
+    ScrollbarAxis axis{ScrollbarAxis::Vertical};
+    bool right_to_left{}, reverse_direction{}, fade{true};
+    Option<ScrollbarStyle> style;
+};
+
+auto non_interactive_scrollbar_style(const Theme &theme) -> ScrollbarStyle;
+auto interactive_scrollbar_style(const Theme &theme) -> ScrollbarStyle;
+
+[[vui::compose]]
+auto non_interactive_scrollbar(Element viewport, NodeRef scroll, ScrollbarOptions options = {},
+                               source_location source = source_location::current()) -> Element;
+[[vui::compose]]
+auto interactive_scrollbar(Element viewport, NodeRef scroll, ScrollbarOptions options = {},
+                           source_location source = source_location::current()) -> Element;
+}

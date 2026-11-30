@@ -100,6 +100,14 @@ struct CardArtwork {
             canvas.fill(Shape::capsule({104, 34, 4, 44}), accent);
             canvas.fill(Shape::circle({153, 56}, 2), accent);
             break;
+        case Page::Scrollbar:
+            canvas.fill(Shape::rounded_rect({28, 18, 124, 76}, 12), on_accent);
+            canvas.fill(Shape::capsule({45, 37, 57, 4}), accent);
+            canvas.fill(Shape::capsule({45, 54, 76, 4}), accent);
+            canvas.fill(Shape::capsule({45, 71, 46, 4}), accent);
+            canvas.fill(Shape::capsule({132, 28, 8, 56}), accent.modulate({.18f, .18f, .18f, .18f}));
+            canvas.fill(Shape::capsule({132, 42, 8, 24}), accent);
+            break;
         case Page::Switch:
             canvas.border(Shape::capsule({22, 38, 60, 36}), 2, accent);
             canvas.fill(Shape::circle({40, 56}, 9), accent);
@@ -205,6 +213,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
         {Page::Menu, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::Indicators, colors.primary_container, colors.primary, colors.on_primary},
         {Page::Slider, colors.secondary_container, colors.secondary, colors.on_secondary},
+        {Page::Scrollbar, colors.primary_container, colors.primary, colors.on_primary},
         {Page::Switch, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::Chips, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::Checkbox, colors.primary_container, colors.primary, colors.on_primary},

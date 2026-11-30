@@ -30,6 +30,7 @@ enum class Page {
     RadioButton,
     TopAppBar,
     Tabs,
+    Scrollbar,
 };
 
 constexpr auto page_title(Page page) -> ref<str> {
@@ -62,6 +63,8 @@ constexpr auto page_title(Page page) -> ref<str> {
         return "Loading & Progress"_str;
     case Page::Slider:
         return "Slider"_str;
+    case Page::Scrollbar:
+        return "Scrollbar"_str;
     case Page::Motion:
         return "Motion"_str;
     case Page::Switch:

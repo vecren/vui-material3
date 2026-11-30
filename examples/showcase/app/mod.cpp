@@ -355,6 +355,8 @@ struct Showcase {
             return indicators_page(theme, width, state.indicators);
         case Page::Slider:
             return sliders_page(theme, width, state.sliders);
+        case Page::Scrollbar:
+            return scrollbars_page(theme, width);
         case Page::Switch:
             return switches_page(theme, width, state.switches);
         case Page::Chips:
