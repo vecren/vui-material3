@@ -384,22 +384,27 @@ struct Showcase {
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     }
 
-    auto screen(const ShowcaseStates &state, Scalar overlap) -> Element {
+    auto screen(const ShowcaseStates &state) -> Element {
         auto theme = vui::compose::require(current_theme());
         const auto navigation = navigation_layout(size.width);
         const bool show_rail = navigation != NavigationLayout::Compact;
-        const auto title_progress = shows_app_bar() || shows_window_bar() ? overlap : Scalar(0);
+        const bool fade_title = shows_app_bar() || shows_window_bar();
         auto content = with_constraints(
             compose::Key{"page-width"_str},
-            [owner = compose::borrow(*this), theme, state, title_progress](CompositionContext &,
-                                                                           LayoutConstraints limits) -> Element {
+            [owner = compose::borrow(*this), theme, state, fade_title](CompositionContext &,
+                                                                       LayoutConstraints limits) -> Element {
                 const auto viewport_width = limits.max_width.unwrap_or(Scalar(owner->size.width));
                 const Scalar margin = viewport_width < 560 ? 18 : 28;
                 const auto width = min(Scalar(740), max(Scalar(264), viewport_width - 2 * margin));
                 auto body = owner->page_content(theme, width, state);
                 const auto title_role = width >= 450 ? TypographyRole::DisplayMedium : TypographyRole::HeadlineLarge;
-                auto heading = scrolling_title(page_title(owner->page), theme.typography.get(title_role).format(),
-                                               theme.colors.on_surface, 1 - title_progress, 0, title_progress < .5);
+                auto heading =
+                    Content{[title = page_title(owner->page), format = theme.typography.get(title_role).format(),
+                             color = theme.colors.on_surface, overlap = state.title_overlap,
+                             fade_title] [[vui::compose]] () -> Element {
+                        const auto progress = fade_title ? compose::read(overlap.value()).value() : Scalar(0);
+                        return scrolling_title(title, format, color, 1 - progress, 0, progress < .5);
+                    }}.compose(compose::Key{"page-heading"_str});
                 auto content = column({rstd::move(heading), rstd::move(body)}).gap(22);
                 return stack({stack({rstd::move(content)})
                                   .style(NodeStyleBuilder{}
@@ -422,12 +427,21 @@ struct Showcase {
                                                  }});
         Vec<Element> sections;
         if (shows_window_bar()) {
-            auto caption = caption_slots(theme, overlap);
-            sections.push(window_bar.view(theme, size.width, {}, overlap, 0, rstd::move(caption))
-                              .key(compose::Key{"window-bar"_str}));
+            sections.push(Content{[owner = compose::borrow(*this), theme,
+                                   overlap = state.title_overlap] [[vui::compose]] () -> Element {
+                              const auto progress = compose::read(overlap.value()).value();
+                              auto caption = owner->caption_slots(theme, progress);
+                              return owner->window_bar.view(theme, owner->size.width, {}, progress, 0,
+                                                            rstd::move(caption));
+                          }}.compose(compose::Key{"window-bar"_str}));
         }
-        if (shows_app_bar())
-            sections.push(compact_app_bar(theme, overlap).reference(page_bar).key(compose::Key{"page-app-bar"_str}));
+        if (shows_app_bar()) {
+            sections.push(Content{[owner = compose::borrow(*this), theme,
+                                   overlap = state.title_overlap] [[vui::compose]] () -> Element {
+                              const auto progress = compose::read(overlap.value()).value();
+                              return owner->compact_app_bar(theme, progress).reference(owner->page_bar);
+                          }}.compose(compose::Key{"page-app-bar"_str}));
+        }
         Vec<Element> viewport_children;
         constexpr auto rail_top = tokens::NavigationRailCollapsedTokens::TopSpace;
         const auto top_padding = max(Scalar(0), rail_top - top_height());
@@ -474,10 +488,7 @@ auto showcase_content(Borrowed<Showcase> owner) -> Element {
         return Ok(empty{});
     });
     return with_theme(owner->dark ? dark_theme() : light_theme(),
-                      Content{[owner, state] [[vui::compose]] () -> Element {
-                          const auto overlap = compose::read(state.title_overlap.value()).value();
-                          return owner->screen(state, overlap);
-                      }});
+                      Content{[owner, state] { return owner->screen(state); }});
 }
 
 } // namespace
