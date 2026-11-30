@@ -183,6 +183,14 @@ struct CardArtwork {
             canvas.fill(Shape::rounded_rect({30, 45, 59, 23}, 3), on_accent);
             canvas.fill(Shape::capsule({31, 77, 36, 4}), on_accent);
             break;
+        case Page::TextFields:
+            canvas.fill(Shape::rounded_rect({25, 17, 130, 32}, {5, 5, 0, 0}), on_accent);
+            canvas.fill(Shape::rectangle({25, 48, 130, 1.5}), accent);
+            canvas.fill(Shape::capsule({57, 31, 51, 4}), accent);
+            canvas.border(Shape::rounded_rect({25, 64, 130, 32}, 5), 1.5, accent);
+            canvas.fill(Shape::capsule({36, 76, 70, 4}), accent);
+            canvas.fill(Shape::capsule({111, 74, 1.5, 8}), accent);
+            return draw_symbol(canvas, symbols::search(), {32, 24}, 18, accent);
         case Page::Sheets:
             canvas.fill(Shape::rounded_rect({15, 15, 70, 82}, 10), on_accent);
             canvas.fill(Shape::rounded_rect({20, 52, 60, 40}, 7), accent);
@@ -268,6 +276,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
         {Page::Tabs, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::Lists, colors.primary_container, colors.primary, colors.on_primary},
         {Page::Cards, colors.secondary_container, colors.secondary, colors.on_secondary},
+        {Page::TextFields, colors.primary_container, colors.primary, colors.on_primary},
         {Page::Sheets, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
     };
     constexpr Scalar gap = 12;

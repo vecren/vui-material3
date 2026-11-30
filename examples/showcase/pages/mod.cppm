@@ -12,6 +12,7 @@ export import :pages.inputs.scrollbars_page;
 export import :pages.inputs.selection_page;
 export import :pages.inputs.sliders_page;
 export import :pages.inputs.switches_page;
+export import :pages.inputs.text_fields_page;
 export import :pages.indicators.indicators_page;
 export import :pages.lists.list_items_page;
 export import :pages.navigation.app_bars_page;

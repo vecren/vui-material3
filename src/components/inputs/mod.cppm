@@ -4,3 +4,4 @@ export import :components.inputs.scrollbar;
 export import :components.inputs.selection_control;
 export import :components.inputs.slider;
 export import :components.inputs.switch_control;
+export import :components.inputs.text_field;

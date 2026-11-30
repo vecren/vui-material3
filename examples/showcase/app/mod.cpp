@@ -381,6 +381,8 @@ struct Showcase {
             return list_items_page(theme, width);
         case Page::Cards:
             return cards_page(theme, width);
+        case Page::TextFields:
+            return text_fields_page(theme, width);
         case Page::Sheets:
             return sheets_page(theme, width, state.sheets);
         case Page::Styles:

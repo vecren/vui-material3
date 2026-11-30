@@ -1,0 +1,117 @@
+export module vui.material3.showcase:pages.inputs.text_fields_page;
+import :shared.style;
+import :icons;
+
+using namespace vui;
+using namespace vui::compose;
+using namespace vui::material3;
+using namespace rstd::prelude;
+using namespace rstd::literals;
+using vui::material3::text_field;
+
+namespace showcase {
+namespace {
+constexpr Scalar gap = 16;
+constexpr Scalar two_column_width = 580;
+
+auto initialize_edit(ref<str> initial = ""_str, bool single_line = true) {
+    return [initial, single_line] { return TextEdit::create(initial, {.single_line = single_line}).unwrap(); };
+}
+
+auto field_width(Element field, Scalar width) -> Element {
+    return rstd::move(field).style(NodeStyleBuilder{}.width(width).build());
+}
+
+auto pair_fields(bool wide, Element first, Element second) -> Element {
+    return native(wide ? LayoutKind::Row : LayoutKind::Column, elements({rstd::move(first), rstd::move(second)}))
+        .gap(gap);
+}
+
+auto section(const Theme &theme, ref<str> title, Vec<Element> fields) -> Element {
+    auto heading = label(title, theme, TypographyRole::TitleMedium);
+    return column({rstd::move(heading), column(rstd::move(fields)).gap(gap)}).gap(12);
+}
+
+auto field_icon(VectorIcon icon) -> TextFieldContent {
+    return TextFieldContent{
+        [icon](const TextFieldContentScope &scope) { return symbol(icon, 24, scope.color).unwrap(); }};
+}
+
+[[vui::compose]]
+auto search_field(const TextEdit &edit, bool populated) -> Element {
+    Option<TextFieldContent> trailing;
+    if (populated) {
+        auto clear = ClickAction{[target = edit.clone()]() mutable { target.set_text(""_str).unwrap(); }};
+        trailing = Some(TextFieldContent{[clear] [[vui::compose]] (const TextFieldContentScope &scope) -> Element {
+            return icon_button("Clear search"_Str, ButtonSlot{[color = scope.color](const ButtonContentScope &style) {
+                                   return symbol(symbols::close(), style.icon_size, color).unwrap();
+                               }},
+                               clear, {.enabled = scope.enabled});
+        }});
+    }
+    return text_field(edit, {.label = "Search"_Str,
+                             .placeholder = "Search projects"_Str,
+                             .leading = Some(field_icon(symbols::search())),
+                             .trailing = rstd::move(trailing)});
+}
+} // namespace
+} // namespace showcase
+
+export namespace showcase {
+[[vui::compose]]
+auto text_fields_page(const Theme &theme, Scalar width) -> Element {
+    const bool wide = width >= two_column_width;
+    const auto cell = wide ? (width - gap) / 2 : width;
+
+    auto project = compose::remember<TextEdit>(initialize_edit());
+    auto owner = compose::remember<TextEdit>(initialize_edit("Alex Morgan"_str));
+    auto project_field =
+        text_field(*project.get().unwrap(), {.label = "Project name"_Str, .placeholder = "Enter a name"_Str});
+    auto owner_field =
+        text_field(*owner.get().unwrap(), {.label = "Owner"_Str}, {.variant = TextFieldVariant::Outlined});
+    auto variants = pair_fields(
+        wide,
+        column({label("Filled"_str, theme, TypographyRole::LabelLarge), field_width(rstd::move(project_field), cell)})
+            .gap(8),
+        column({label("Outlined"_str, theme, TypographyRole::LabelLarge), field_width(rstd::move(owner_field), cell)})
+            .gap(8));
+
+    auto query = compose::remember<TextEdit>(initialize_edit("Design systems"_str));
+    const auto &query_edit = *query.get().unwrap();
+    const auto query_state = compose::read(query_edit.value());
+    auto search = field_width(search_field(query_edit, !query_state.value().text.text()->is_empty()), width);
+
+    auto budget = compose::remember<TextEdit>(initialize_edit("75.00"_str));
+    auto slug = compose::remember<TextEdit>(initialize_edit("studio-archive-2026"_str));
+    auto budget_field = text_field(
+        *budget.get().unwrap(),
+        {.label = "Budget"_Str, .prefix = "$"_Str, .suffix = "USD"_Str, .supporting = "Estimated project cost"_Str});
+    auto slug_field = text_field(*slug.get().unwrap(),
+                                 {.label = "Project slug"_Str,
+                                  .supporting = "Used in the project link"_Str,
+                                  .error = "Use up to 16 characters"_Str},
+                                 {.variant = TextFieldVariant::Outlined, .counter_limit = 16});
+    auto details =
+        pair_fields(wide, field_width(rstd::move(budget_field), cell), field_width(rstd::move(slug_field), cell));
+
+    auto notes = compose::remember<TextEdit>(
+        initialize_edit("Review the latest sketches.\nShare feedback on Friday."_str, false));
+    auto note_field = text_field(*notes.get().unwrap(), {.label = "Project notes"_Str},
+                                 {.variant = TextFieldVariant::Outlined, .min_lines = 3, .max_lines = 5});
+
+    auto access = compose::remember<TextEdit>(initialize_edit("Team members"_str));
+    auto identifier = compose::remember<TextEdit>(initialize_edit("DS-1041"_str));
+    auto access_field = text_field(*access.get().unwrap(), {.label = "Access"_Str}, {.enabled = false});
+    auto identifier_field = text_field(*identifier.get().unwrap(), {.label = "Project ID"_Str},
+                                       {.variant = TextFieldVariant::Outlined, .read_only = true});
+    auto availability =
+        pair_fields(wide, field_width(rstd::move(access_field), cell), field_width(rstd::move(identifier_field), cell));
+
+    return column({rstd::move(variants),
+                   section(
+                       theme, "Configurations"_str,
+                       elements({rstd::move(search), rstd::move(details), field_width(rstd::move(note_field), width)})),
+                   section(theme, "Disabled and read-only"_str, elements({rstd::move(availability)}))})
+        .gap(24);
+}
+} // namespace showcase
