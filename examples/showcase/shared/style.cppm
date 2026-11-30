@@ -31,6 +31,7 @@ enum class Page {
     TopAppBar,
     Tabs,
     Scrollbar,
+    Lists,
 };
 
 constexpr auto page_title(Page page) -> ref<str> {
@@ -79,6 +80,8 @@ constexpr auto page_title(Page page) -> ref<str> {
         return "Top app bar"_str;
     case Page::Tabs:
         return "Tabs"_str;
+    case Page::Lists:
+        return "Lists"_str;
     }
     return ""_str;
 }
