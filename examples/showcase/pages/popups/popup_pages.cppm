@@ -41,7 +41,7 @@ enum class MenuExample { None, View, Edit, Commands, Sort };
 struct PopupState {
     DialogExample dialog{};
     MenuExample menu{};
-    bool favorite_removed{}, shortcuts_closed{};
+    bool favorite_removed{};
     Index view_layout{}, sort_order{};
     bool show_toolbar{true}, show_status_bar{};
     Option<Index> applied_layout;
@@ -321,7 +321,6 @@ auto popup_overlays(const Theme &theme, State<PopupState> state, Borrowed<PopupD
         auto done = button("Done"_Str, ClickAction{[state] {
                                state
                                    .update([](PopupState next) {
-                                       next.shortcuts_closed = true;
                                        next.close();
                                        return next;
                                    })

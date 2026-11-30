@@ -40,17 +40,12 @@ struct MotionPreview {
     Scalar card_width{};
     SpringTransition standard{0}, expressive{0};
     Scalar standard_position{}, expressive_position{};
-    bool spring_end{}, spring_requested{}, saw_spring{}, reversed_while_moving{};
+    bool spring_end{}, spring_requested{};
 
     MotionTransition kind{MotionTransition::Fade};
     Scalar progress{1}, progress_target{1};
     bool to_details{}, playing{};
     Option<Serial> sampled;
-    unsigned played{};
-
-    auto spring_in_flight() const -> bool {
-        return (standard_position > 0 && standard_position < 1) || (expressive_position > 0 && expressive_position < 1);
-    }
 
     auto scene_spec() const -> MotionTransitionSpec { return {.kind = kind, .forward = to_details}; }
     auto duration(MotionTransitionSpec spec) const -> Serial { return max(spec.duration(true), spec.duration(false)); }
@@ -89,7 +84,6 @@ struct MotionPreview {
     }
 
     void move_springs(bool end) {
-        reversed_while_moving |= spring_in_flight();
         spring_end = end;
         spring_requested = true;
         wake();
@@ -139,7 +133,6 @@ struct MotionPreview {
         if (standard_value != standard_position || expressive_value != expressive_position) {
             standard_position = standard_value;
             expressive_position = expressive_value;
-            saw_spring |= spring_in_flight();
             if (auto id = rails.id())
                 rstd_try(session->document().invalidate_paint(*id), Err(MotionError::Unavailable));
         }
@@ -153,10 +146,8 @@ struct MotionPreview {
             else
                 progress = max(Scalar(0), progress - dt);
             rstd_try(apply_transition(), Err(MotionError::Unavailable));
-            if (progress == progress_target) {
-                played |= 1u << unsigned(kind);
+            if (progress == progress_target)
                 playing = false;
-            }
         }
 
         rstd_try(timing.get()->sample(session->document(), now), Err(MotionError::Unavailable));
@@ -165,15 +156,6 @@ struct MotionPreview {
         constexpr Serial interval = 8'333'333;
         rstd_try(context.request_tick(now + min(interval, ~Serial{} - now)));
         return Ok(MotionStatus::Running);
-    }
-
-    auto passed() const -> bool {
-        constexpr unsigned transitions = (1u << unsigned(MotionTransition::Fade)) |
-                                         (1u << unsigned(MotionTransition::FadeThrough)) |
-                                         (1u << unsigned(MotionTransition::SharedAxisY));
-        return saw_spring && reversed_while_moving && (played & transitions) == transitions && timing->played &&
-               timing->selection.easing == MotionEasing::EmphasizedDecelerate && timing->selection.duration_row == 3 &&
-               timing->selection.duration_column == 3;
     }
 };
 
@@ -403,16 +385,10 @@ auto motion_page(const Theme &theme, Scalar width, Borrowed<MotionDemo> demo) ->
 
 class MotionDemo {
     Rc<MotionPreview> preview_ = make_rc<MotionPreview>();
-    bool smoke_passed_{};
     friend auto motion_page(const Theme &, Scalar, Borrowed<MotionDemo>) -> Element;
 
   public:
-    void leave() {
-        smoke_passed_ |= preview_->passed();
-        preview_ = make_rc<MotionPreview>();
-    }
-    auto spring_in_flight() const -> bool { return preview_->spring_in_flight(); }
-    auto passed() const -> bool { return smoke_passed_; }
+    void leave() { preview_ = make_rc<MotionPreview>(); }
 };
 
 auto motion_page(const Theme &theme, Scalar width, Borrowed<MotionDemo> demo) -> Element {

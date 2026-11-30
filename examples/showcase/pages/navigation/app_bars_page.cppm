@@ -154,13 +154,12 @@ auto books(const Theme &theme) -> Element {
 
 export namespace showcase {
 struct AppBarsState {
-    bool favorite_only{}, search_open{}, search_opened{};
+    bool favorite_only{}, search_open{};
     Rc<String> query = make_rc<String>();
 
-    auto passed() const -> bool { return favorite_only && search_opened && !search_open; }
     friend auto operator==(const AppBarsState &a, const AppBarsState &b) -> bool {
         return a.favorite_only == b.favorite_only && a.search_open == b.search_open &&
-               a.search_opened == b.search_opened && a.query->as_str() == b.query->as_str();
+               a.query->as_str() == b.query->as_str();
     }
 };
 
@@ -178,9 +177,6 @@ struct AppBarsDemo {
         scroll_view_ = NodeRef{};
         scroll_state_ = TopAppBarScrollState{};
     }
-
-    auto scroll_viewport() const -> const NodeRef & { return scroll_view_; }
-    auto scroll_progress() const -> TopAppBarScrollProgress { return scroll_state_.progress(); }
 };
 
 }
@@ -217,7 +213,7 @@ auto search_bar(const Theme &theme, const AppBarsState &current, State<AppBarsSt
         auto open = ClickAction{[state] {
             state
                 .update([](AppBarsState value) {
-                    value.search_open = value.search_opened = true;
+                    value.search_open = true;
                     return value;
                 })
                 .unwrap();

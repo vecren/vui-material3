@@ -80,13 +80,12 @@ export struct TimingPreview {
     NodeRef plot;
     Scalar progress{};
     Option<Serial> started;
-    bool playing{}, played{};
+    bool playing{};
 
     void reset() {
         progress = 0;
         started = None();
         playing = false;
-        played = false;
     }
 
     void play() {
@@ -106,10 +105,8 @@ export struct TimingPreview {
             started = Some(Serial(now));
         progress =
             max(progress, min(Scalar(1), Scalar(now - min(*started, now)) / Scalar(selection.duration() * 1'000'000)));
-        if (progress == 1) {
+        if (progress == 1)
             playing = false;
-            played = true;
-        }
         if (auto id = plot.id())
             return document.invalidate_paint(*id);
         return Ok(empty{});

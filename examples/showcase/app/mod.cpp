@@ -7,6 +7,7 @@ import :shared.style;
 import :pages;
 import :icons;
 import :app.chrome;
+import :app.smoke;
 import vui.host;
 import vui.material3.adaptive;
 import vui.material3.tokens.components;
@@ -460,20 +461,12 @@ struct Showcase {
 };
 
 [[vui::compose]]
-auto showcase_content(Borrowed<Showcase> owner, bool smoke) -> Element {
+auto showcase_content(Borrowed<Showcase> owner) -> Element {
     ShowcaseStates state{
-        compose::state(ButtonDemo{}),
-        compose::state(SplitButtonDemo{}),
-        compose::state(SegmentedButtonDemo{}),
-        compose::state(PopupState{}),
-        compose::state(ColorState{}),
-        compose::state(ShapeState{}),
-        compose::state(IndicatorsDemo{.animate = !smoke}),
-        compose::state(SlidersDemo{}),
-        compose::state(SwitchDemo{}),
-        compose::state(ChipsDemo{}),
-        compose::state(SelectionDemo{}),
-        compose::state(AppBarsState{}),
+        compose::state(ButtonDemo{}),     compose::state(SplitButtonDemo{}), compose::state(SegmentedButtonDemo{}),
+        compose::state(PopupState{}),     compose::state(ColorState{}),      compose::state(ShapeState{}),
+        compose::state(IndicatorsDemo{}), compose::state(SlidersDemo{}),     compose::state(SwitchDemo{}),
+        compose::state(ChipsDemo{}),      compose::state(SelectionDemo{}),   compose::state(AppBarsState{}),
         compose::state(Scalar(0)),
     };
     compose::on_commit([owner, state](CommittedContext &) -> ComposeResult<empty> {
@@ -487,158 +480,16 @@ auto showcase_content(Borrowed<Showcase> owner, bool smoke) -> Element {
                       }});
 }
 
-template <class T> auto smoke_state(const State<T> &state) -> vui::state::ValueSnapshot<T> {
-    return vui::state::read(state.value()).unwrap();
-}
-
-auto find_button(UiSession &session, ref<str> label, bool enabled = true, Option<bool> checked = {},
-                 Option<SemanticsRole> role = {}) -> Option<SemanticsId> {
-    auto snapshot = session.semantics().snapshot();
-    for (const auto &node : snapshot.nodes()) {
-        const auto &properties = node.properties;
-        const auto button = properties.role == SemanticsRole::Button || properties.role == SemanticsRole::RadioButton ||
-                            properties.role == SemanticsRole::Checkbox || properties.role == SemanticsRole::Switch;
-        if (button && (!role || properties.role == *role) && properties.label.as_str() == label &&
-            node.enabled == enabled && (!checked || properties.checked == checked))
-            return Some(SemanticsId(node.id));
-    }
-    return None();
-}
-
-auto expect_button(UiSession &session, ref<str> label, bool enabled, Option<bool> checked = {},
-                   Option<SemanticsRole> role = {}) -> Result<empty, UiError> {
-    if (find_button(session, label, enabled, checked, role))
-        return Ok(empty{});
-    eprintln("showcase did not find expected button semantics for {}", label);
-    return Err(UiError::InvalidValue);
-}
-
-struct IconFrames {
-    struct IconDraw {
-        RenderId node;
-        Transform box;
-        float opacity;
-    };
-
-    Path favorite_outline = symbols::favorite().path().unwrap();
-    Path favorite_filled = symbols::favorite().path(1).unwrap();
-    Path search_path = symbols::search().path().unwrap();
-    Path home_path = symbols::home().path().unwrap();
-    Path settings_path = symbols::settings().path().unwrap();
-    Vec<Path> fill_paths;
-    Option<IconDraw> favorite;
-    Option<Color> favorite_color;
-    Option<RenderId> switching_icon;
-    bool fixed_fill_box{true}, crossfade{}, switched{}, filled{}, search{}, recolored{};
-
-    void observe(const UiFrame &view) {
-        Vec<IconDraw> homes, settings;
-        auto plan = view.plan();
-        for (Index pass{}; usize(pass) < plan.pass_count(); ++pass) {
-            for (const auto &draw : plan.draws(pass)) {
-                if (!draw.is_Path())
-                    continue;
-                const auto &path = draw.as_Path();
-                const auto commands = path.path.commands();
-                const IconDraw icon{path.node, path.transform, path.color.a};
-                if (!favorite && commands == favorite_outline.commands()) {
-                    favorite = Some(IconDraw(icon));
-                    favorite_color = Some(Color(path.color));
-                }
-                if (favorite && favorite->node == icon.node) {
-                    fixed_fill_box &= favorite->box == icon.box;
-                    recolored |= path.color != *favorite_color;
-                    filled |= commands == favorite_filled.commands();
-                    bool known{};
-                    for (const auto &previous : fill_paths)
-                        known |= previous.commands() == commands;
-                    if (!known)
-                        fill_paths.push(Path(path.path));
-                } else if (commands == home_path.commands())
-                    homes.push(IconDraw(icon));
-                else if (commands == settings_path.commands())
-                    settings.push(IconDraw(icon));
-                else if (commands == search_path.commands())
-                    search = true;
-            }
-        }
-        for (const auto &gear : settings) {
-            bool has_home{};
-            for (const auto &home : homes) {
-                if (home.node != gear.node)
-                    continue;
-                has_home = true;
-                if (home.box == gear.box && home.opacity > 0 && gear.opacity > 0 &&
-                    __builtin_fabsf(home.opacity + gear.opacity - 1) < .001f) {
-                    switching_icon = Some(RenderId(gear.node));
-                    crossfade = true;
-                }
-            }
-            switched |= switching_icon == Some(RenderId(gear.node)) && !has_home && gear.opacity == 1;
-        }
-    }
-
-    auto passed() const -> bool {
-        return fixed_fill_box && fill_paths.len() >= usize(3) && crossfade && switched && filled && search && recolored;
-    }
-};
-
-auto verify_icon_pixels() -> bool {
-    constexpr SurfaceInfo surface{{128, 32}, 1, 1};
-    constexpr Color white{1, 1, 1, 1};
-    DisplayListRecorder canvas;
-    if (draw_symbol(canvas, symbols::search(), {4, 4}, 24, white).is_err())
-        return false;
-    const auto heart = symbols::favorite();
-    for (Index i{}; i < 3; ++i)
-        if (draw_symbol(canvas, heart, {Scalar(36 + 32 * i), 4}, 24, white, Scalar(i) / 2).is_err())
-            return false;
-    auto content = rstd::move(canvas).finish();
-    if (content.is_err())
-        return false;
-    RenderScene scene(1);
-    TransactionBuilder edit({1, 0, 1, 1});
-    const RenderId root{1, 0, 1};
-    edit.create(root, {}, rstd::move(content).unwrap());
-    edit.root(Some(RenderId(root)));
-    if (scene.apply(rstd::move(edit).finish()).is_err())
-        return false;
-    auto plan = FramePlanner{}.build(scene, surface, 1);
-    gpu::Renderer renderer;
-    if (plan.is_err() || renderer.initialize().is_err() || renderer.prepare(rstd::move(plan).unwrap()).is_err() ||
-        renderer.submit().is_err() || renderer.wait().is_err())
-        return false;
-    auto pixels = renderer.readback();
-    if (pixels.is_err() || pixels->width != 128 || pixels->height != 32)
-        return false;
-    auto alpha = [&](Index x, Index y) { return unsigned(pixels->rgba[usize((y * pixels->width + x) * 4 + 3)]); };
-    unsigned coverage[3]{};
-    bool antialias{};
-    for (Index i{}; i < 3; ++i) {
-        for (Index y = 4; y < 28; ++y) {
-            for (Index x = 36 + 32 * i; x < 60 + 32 * i; ++x) {
-                const auto value = alpha(x, y);
-                coverage[i] += value;
-                antialias |= value > 0 && value < 255;
-            }
-        }
-    }
-    const auto hole = alpha(13, 13), rim = alpha(13, 8);
-    println("Showcase path pixels search hole={} rim={} heart={}/{}/{} aa={}", hole, rim, coverage[0], coverage[1],
-            coverage[2], antialias);
-    return hole == 0 && rim == 255 && coverage[0] > 0 && coverage[0] < coverage[1] && coverage[1] < coverage[2] &&
-           antialias;
-}
 } // namespace
 
 auto showcase::run(int argc, char **argv) -> int {
-    bool smoke{}, frameless{};
+    bool run_smoke{}, frameless{};
     auto shadow = ClientShadow::Default;
     auto transparency = WindowTransparency::Default;
     for (int i = 1; i < argc; ++i) {
         const auto argument = CStr::from_ptr(argv[i]).to_str().ok();
         if (argument && *argument == "--smoke"_str)
-            smoke = true;
+            run_smoke = true;
         else if (argument && *argument == "--frameless"_str)
             frameless = true;
         else if (argument && *argument == "--transparent"_str)
@@ -657,7 +508,7 @@ auto showcase::run(int argc, char **argv) -> int {
             return 2;
         }
     }
-    if (smoke && !verify_icon_pixels()) {
+    if (run_smoke && !ShowcaseSmoke::verify_icon_pixels()) {
         eprintln("Showcase vector icon pixels failed validation");
         return 1;
     }
@@ -691,10 +542,14 @@ auto showcase::run(int argc, char **argv) -> int {
     ui.mount(root).unwrap();
     auto composition = Composition::create(session, root).unwrap();
     Showcase showcase{composition, WindowBar{app}, !frameless};
+    Option<ShowcaseSmoke> smoke;
+    if (run_smoke) {
+        smoke = Some(ShowcaseSmoke{});
+        showcase.page = Page::Button;
+    }
     composition
-        .set_content([owner = compose::borrow(showcase), smoke](CompositionContext &) -> Element {
-            return showcase_content(owner, smoke);
-        })
+        .set_content(
+            [owner = compose::borrow(showcase)](CompositionContext &) -> Element { return showcase_content(owner); })
         .unwrap();
     session.input().set_navigation([&](EventRouter &router, const InputEvent &event) {
         if (event.type == EventType::KeyDown && event.key == vui::Key::Escape && !event.repeat) {
@@ -711,156 +566,8 @@ auto showcase::run(int argc, char **argv) -> int {
         }
     });
 
-    const ref<str> smoke_actions[]{
-        "Open navigation drawer"_str,
-        "Styles"_str,
-        "Open navigation drawer"_str,
-        "Close navigation drawer"_str,
-        "Components"_str,
-        "Button"_str,
-        "Favorite"_str,
-        "Switch icon"_str,
-        "Filled"_str,
-        "Dark mode"_str,
-        "Search icons"_str,
-        "Toggle favorites"_str,
-        "Large, disabled"_str,
-        "Toggle filter"_str,
-        "List"_str,
-        "More actions"_str,
-        "Download"_str,
-        "Components"_str,
-        "Split button"_str,
-        "Open export options"_str,
-        "Export as PDF"_str,
-        "Components"_str,
-        "Segmented buttons"_str,
-        "Week"_str,
-        "Include archived"_str,
-        "Components"_str,
-        "FAB"_str,
-        "Create note"_str,
-        "Collapse extended FAB"_str,
-        "Expand extended FAB"_str,
-        "FAB menu"_str,
-        "New document"_str,
-        "Collapse extended FAB"_str,
-        "Components"_str,
-        "FAB"_str,
-        "Collapse extended FAB"_str,
-        "Components"_str,
-        "Dialog"_str,
-        "Remove favorite"_str,
-        "Remove from favorites"_str,
-        "Keyboard shortcuts"_str,
-        "Done"_str,
-        "Components"_str,
-        "Menu"_str,
-        "View options"_str,
-        "Compact"_str,
-        "Show status bar"_str,
-        "Apply view"_str,
-        "Edit menu"_str,
-        "Find in document"_str,
-        "Document actions"_str,
-        "Duplicate"_str,
-        "Sort files"_str,
-        "Last edited"_str,
-        "Components"_str,
-        "Loading & Progress"_str,
-        "Components"_str,
-        "Slider"_str,
-        "Components"_str,
-        "Switch"_str,
-        "Wi-Fi"_str,
-        "Bluetooth"_str,
-        "Notifications"_str,
-        "Disabled on"_str,
-        "Data saver"_str,
-        "Right-to-left"_str,
-        "Components"_str,
-        "Chips"_str,
-        "Open calendar"_str,
-        "Outdoor"_str,
-        "Remove Lin"_str,
-        "Near me"_str,
-        "Components"_str,
-        "Checkbox"_str,
-        "Remember device"_str,
-        "Select all"_str,
-        "Photos"_str,
-        "Include metadata"_str,
-        "Unavailable option"_str,
-        "Components"_str,
-        "Radio button"_str,
-        "Balanced"_str,
-        "Unavailable mode"_str,
-        "Components"_str,
-        "Top app bar"_str,
-        "Save reading queue"_str,
-        "Show favorites"_str,
-        "Search books"_str,
-        "Close search"_str,
-        "Components"_str,
-        "Styles"_str,
-        "Color"_str,
-        "Blue"_str,
-        "Tonal Spot"_str,
-        "Vibrant"_str,
-        "Light mode"_str,
-        "Dark mode"_str,
-        "Styles"_str,
-        "Elevation"_str,
-        "Styles"_str,
-        "Typography"_str,
-        "Styles"_str,
-        "Shape"_str,
-        "Circle"_str,
-        "Square"_str,
-        "Styles"_str,
-        "Motion"_str,
-        "Emphasized decelerate"_str,
-        "Extra long 4"_str,
-        "Play preview"_str,
-        "Move springs"_str,
-        "Reverse springs"_str,
-        "Swap content"_str,
-        "Fade through"_str,
-        "Swap content"_str,
-        "Shared axis"_str,
-        "Y axis"_str,
-        "Swap content"_str,
-        "Styles"_str,
-        "Components"_str,
-        "Expand navigation rail"_str,
-        "Styles"_str,
-        "Collapse navigation rail"_str,
-        "Components"_str,
-        "Light mode"_str,
-        "Dark mode"_str,
-        "Top app bar"_str,
-        "Components"_str,
-        "Open navigation drawer"_str,
-        "Styles"_str,
-        "Open navigation drawer"_str,
-        "Close navigation drawer"_str,
-        "Components"_str,
-        "Light mode"_str,
-        "Dark mode"_str,
-        "Top app bar"_str,
-        "Components"_str,
-        "Switch"_str,
-        "Components"_str,
-    };
-    constexpr unsigned smoke_action_count = sizeof(smoke_actions) / sizeof(smoke_actions[0]);
-    constexpr unsigned compact_navigation_start = smoke_action_count - 11;
-    constexpr unsigned inline_navigation_start = compact_navigation_start - 8;
-    unsigned smoke_step{};
-    bool smoke_passed{}, animating{}, smoke_scroll_wrapped{}, observe_icon_frames{true};
-    Option<UiId> resize_scroll, drawer_return_focus;
-    Serial surface_generation{}, last_action_revision{};
-    auto action_started = rstd::time::Instant::now();
-    IconFrames icon_frames;
+    bool smoke_passed{}, animating{};
+    Serial surface_generation{};
     auto hooks = callback_hooks(
         [&](const HostEvents &events) -> Result<empty, UiError> {
             const auto size = events.surface.logical_size;
@@ -889,336 +596,49 @@ auto showcase::run(int argc, char **argv) -> int {
             return Ok(empty{});
         },
         [&](const FrameEvent &event) -> Result<empty, UiError> {
-            if (!smoke || event.type != FrameEventType::GpuComplete)
+            if (!smoke || smoke_passed)
                 return Ok(empty{});
-            auto view = event.completed_view();
-            if (!view || view->identity().surface_generation != surface_generation)
+            const auto frame = event.completed_view();
+            if (!frame || frame->identity().surface_generation != surface_generation)
                 return Ok(empty{});
-            if (observe_icon_frames)
-                icon_frames.observe(*view);
-            const bool reverse_springs = showcase.page == Page::Motion && smoke_step < smoke_action_count &&
-                                         smoke_actions[smoke_step] == "Reverse springs"_str &&
-                                         showcase.motion_demo.spring_in_flight();
-            if (animating && !reverse_springs) {
-                app.request_redraw();
-                return Ok(empty{});
-            }
-            if (view->identity().ui_revision <= last_action_revision)
-                return Ok(empty{});
-            if (smoke_step < smoke_action_count) {
-                const auto mode = navigation_layout(showcase.size.width);
-                const bool resize_inline =
-                    smoke_step == inline_navigation_start && mode != NavigationLayout::InlineRail;
-                const bool resize_compact = smoke_step == compact_navigation_start && mode != NavigationLayout::Compact;
-                if (resize_inline || resize_compact) {
-                    if (!resize_scroll) {
-                        resize_scroll = Some(rstd_try(showcase.page_scroll.id(), Err(UiError::InvalidId)));
-                        rstd_try(app.resize(resize_inline ? 1000 : 520, Index(initial_size.height)),
-                                 Err(UiError::InvalidValue));
-                    } else if (action_started.elapsed().as_millis().to_primitive() >= 2000) {
-                        eprintln("Showcase did not resize for navigation action {}", smoke_step + 1);
-                        return Err(UiError::InvalidValue);
-                    }
-                    app.request_redraw();
-                    return Ok(empty{});
-                }
-                if (resize_scroll) {
-                    const auto scroll = rstd_try(showcase.page_scroll.id(), Err(UiError::InvalidId));
-                    if (scroll != *resize_scroll) {
-                        eprintln("Showcase replaced the scroll node during navigation resize");
-                        return Err(UiError::InvalidId);
-                    }
-                    resize_scroll = None();
-                }
-                if (smoke_step == 0 || smoke_step == inline_navigation_start ||
-                    smoke_step == compact_navigation_start) {
-                    const auto selected =
-                        find_button(session, "Components"_str, true, Some(true), Some(SemanticsRole::RadioButton));
-                    const auto tree = session.semantics().snapshot();
-                    const auto *destination = selected ? tree.get(*selected) : nullptr;
-                    const auto scroll = rstd_try(showcase.page_scroll.id(), Err(UiError::InvalidId));
-                    const auto metrics = rstd_try(ScrollView::metrics(ui, scroll));
-                    const auto snapshot = session.input().snapshot();
-                    if (!snapshot)
-                        return Err(UiError::InvalidId);
-                    const auto viewport = rstd_try(snapshot->local_to_surface(scroll), Err(UiError::InvalidId));
-                    const auto scroll_origin = viewport.map({0, 0});
-                    const auto rail_width = mode == NavigationLayout::Compact ? Scalar(0) : showcase_rail_width;
-                    const auto bar = showcase.page_bar.id();
-                    if (bar.is_ok() != (mode == NavigationLayout::Compact) ||
-                        __builtin_fabs(scroll_origin.y - showcase.top_height()) > .01 ||
-                        __builtin_fabs(scroll_origin.x - rail_width) > .01) {
-                        eprintln("Showcase navigation and app bar overlap at width {}", showcase.size.width);
-                        return Err(UiError::InvalidValue);
-                    }
-                    println("Showcase navigation at width {} rail={} app_bar={} content_y={}", showcase.size.width,
-                            rail_width > 0, bar.is_ok(), scroll_origin.y);
-                    const auto positioned =
-                        destination &&
-                        (mode != NavigationLayout::Compact
-                             ? destination->bounds.x + destination->bounds.width <= showcase_rail_width &&
-                                   destination->bounds.y >= showcase.top_height()
-                             : destination->bounds.y >= showcase.top_height() + metrics.viewport.height - .01);
-                    if (!positioned) {
-                        eprintln("Showcase navigation destination is outside its rail or bottom bar");
-                        return Err(UiError::InvalidValue);
-                    }
-                    if (rail_width > 0) {
-                        const auto toggle =
-                            find_button(session, mode == NavigationLayout::InlineRail ? "Expand navigation rail"_str
-                                                                                      : "Open navigation drawer"_str);
-                        const auto *menu = toggle ? tree.get(*toggle) : nullptr;
-                        if (!menu || __builtin_fabs(menu->bounds.x + menu->bounds.width / 2 - rail_width / 2) > .01 ||
-                            menu->bounds.y < showcase.top_height()) {
-                            eprintln("Showcase menu button is outside the rail");
-                            return Err(UiError::InvalidValue);
-                        }
-                    }
-                }
-                const auto action = smoke_actions[smoke_step];
-                if (action == "Save reading queue"_str || action == "Show favorites"_str ||
-                    action == "Search books"_str)
-                    rstd_try(expect_button(session, "Save reading queue"_str, true,
-                                           Some(action != "Save reading queue"_str), Some(SemanticsRole::Checkbox)));
-                if (action == "Components"_str && showcase.page == Page::TopAppBar &&
-                    mode != NavigationLayout::ModalRail)
-                    rstd_try(expect_button(session, "Save reading queue"_str, true, Some(false),
-                                           Some(SemanticsRole::Checkbox)));
-                const bool has_title_bar = showcase.shows_app_bar() || showcase.shows_window_bar();
-                const bool scrolling_heading = has_title_bar && showcase.page == Page::TopAppBar &&
-                                               (action == "Search books"_str ||
-                                                (action == "Components"_str && mode != NavigationLayout::ModalRail));
-                const auto heading_progress = has_title_bar ? showcase.app_bar_scroll.progress().overlap_fraction : 0;
-                if (scrolling_heading && heading_progress == 0) {
-                    const auto scroll = rstd_try(showcase.page_scroll.id(), Err(UiError::InvalidId));
-                    rstd_try(ScrollView::set_offset(ui, scroll, {0, 40}));
-                    app.request_redraw();
-                    return Ok(empty{});
-                }
-                if (scrolling_heading || action == "Show favorites"_str || smoke_step == compact_navigation_start) {
-                    const auto title = page_title(showcase.page);
-                    const auto tree = session.semantics().snapshot();
-                    unsigned title_count{};
-                    bool title_in_bar{};
-                    Scalar title_opacity{};
-                    const auto snapshot = session.input().snapshot();
-                    for (const auto &node : tree.nodes()) {
-                        if (node.properties.role != SemanticsRole::Text || node.properties.label.as_str() != title)
-                            continue;
-                        ++title_count;
-                        title_in_bar |= node.bounds.y < showcase.top_height();
-                        if (snapshot)
-                            if (const auto *visual = snapshot->get(node.id.node))
-                                title_opacity = visual->properties.opacity;
-                    }
-                    if (title_count != 1 || title_in_bar != (heading_progress >= .5) ||
-                        (scrolling_heading && heading_progress < 1 &&
-                         !(title_in_bar && title_opacity > 0 && title_opacity < 1))) {
-                        eprintln("Showcase page title {} transition is invalid at {}", title, heading_progress);
-                        return Err(UiError::InvalidValue);
-                    }
-                }
-                if (!is_top_level(showcase.page) && (find_button(session, "Open navigation drawer"_str) ||
-                                                     find_button(session, "Expand navigation rail"_str) ||
-                                                     find_button(session, "Collapse navigation rail"_str)))
-                    return Err(UiError::InvalidValue);
-                if (action == "Close search"_str) {
-                    bool editor_focused{};
-                    const auto tree = session.semantics().snapshot();
-                    for (const auto &node : tree.nodes())
-                        editor_focused |= node.focused && node.properties.role == SemanticsRole::TextField &&
-                                          node.properties.label.as_str() == "Search the library"_str;
-                    if (!editor_focused)
-                        return Err(UiError::InvalidValue);
-                }
-                if (action == "Components"_str && showcase.page == Page::TopAppBar &&
-                    showcase.app_bars_demo.scroll_progress().collapsed_fraction < 1) {
-                    if (action_started.elapsed().as_millis().to_primitive() >= 2000)
-                        return Err(UiError::InvalidValue);
-                    const auto viewport =
-                        rstd_try(showcase.app_bars_demo.scroll_viewport().id(), Err(UiError::InvalidId));
-                    rstd_try(ScrollView::set_offset(ui, viewport, {0, 100}));
-                    app.request_redraw();
-                    return Ok(empty{});
-                }
-                if (action == "Styles"_str && showcase.rail_expanded && mode == NavigationLayout::InlineRail) {
-                    const auto scroll = rstd_try(showcase.page_scroll.id(), Err(UiError::InvalidId));
-                    const auto metrics = rstd_try(ScrollView::metrics(ui, scroll));
-                    if (__builtin_fabs(metrics.viewport.width - (showcase.size.width - showcase_expanded_rail_width)) >
-                        1)
-                        return Err(UiError::InvalidValue);
-                }
-                if (showcase.drawer_open) {
-                    const auto rail = rstd_try(showcase.drawer_sheet.id(), Err(UiError::InvalidId));
-                    const auto snapshot = session.input().snapshot();
-                    const auto *sheet = snapshot ? snapshot->get(rail) : nullptr;
-                    if (!sheet)
-                        return Err(UiError::InvalidId);
-                    const auto transform = rstd_try(snapshot->local_to_surface(rail));
-                    const auto &bounds = sheet->layout_bounds;
-                    if (__builtin_fabs(transform.map({bounds.x, bounds.y}).y) > .01 ||
-                        __builtin_fabs(bounds.height - showcase.size.height) > .01 ||
-                        find_button(session, "Close window"_str)) {
-                        eprintln("Showcase drawer does not cover the window");
-                        return Err(UiError::InvalidValue);
-                    }
-                    const auto close = find_button(session, "Close navigation drawer"_str);
-                    if (!close || session.input().focused()) {
-                        eprintln("Showcase drawer assigned focus before keyboard navigation");
-                        return Err(UiError::InvalidValue);
-                    }
-                    if (action == "Close navigation drawer"_str) {
-                        const auto first =
-                            find_button(session, "Components"_str, true, {}, Some(SemanticsRole::RadioButton));
-                        if (!first)
-                            return Err(UiError::InvalidId);
-                        rstd_try(session.input().move_focus(FocusDirection::Next), Err(UiError::InvalidValue));
-                        if (session.input().focused() != Some(UiId(close->node)))
-                            return Err(UiError::InvalidValue);
-                        rstd_try(session.input().move_focus(FocusDirection::Next), Err(UiError::InvalidValue));
-                        if (session.input().focused() != Some(UiId(first->node)))
-                            return Err(UiError::InvalidValue);
-                        rstd_try(session.input().move_focus(FocusDirection::Previous), Err(UiError::InvalidValue));
-                        if (session.input().focused() != Some(UiId(close->node)))
-                            return Err(UiError::InvalidValue);
-                    }
-                } else if (drawer_return_focus) {
-                    if (session.input().focused() != drawer_return_focus) {
-                        eprintln("Showcase drawer did not restore its trigger focus");
-                        return Err(UiError::InvalidValue);
-                    }
-                    drawer_return_focus = None();
-                }
-                if (action == "Search icons"_str)
-                    observe_icon_frames = false;
-                const bool disabled_sample = action == "Large, disabled"_str || action == "Disabled on"_str ||
-                                             action == "Unavailable option"_str || action == "Unavailable mode"_str;
-                const auto back = !is_top_level(showcase.page) && !showcase.drawer_open &&
-                                  ((action == "Components"_str && parent_page(showcase.page) == Page::Components) ||
-                                   (action == "Styles"_str && parent_page(showcase.page) == Page::Styles));
-                const auto target = find_button(session, action, !disabled_sample, {},
-                                                back ? Some(SemanticsRole::Button) : None<SemanticsRole>());
-                if (!target) {
-                    if (action_started.elapsed().as_millis().to_primitive() < 2000) {
-                        const auto viewport = rstd_try(showcase.page_scroll.id(), Err(UiError::InvalidId));
-                        const auto metrics = rstd_try(ScrollView::metrics(ui, viewport));
-                        if (metrics.offset.y < metrics.maximum.y) {
-                            const auto next = min(metrics.maximum.y, metrics.offset.y + metrics.viewport.height / 2);
-                            rstd_try(ScrollView::set_offset(ui, viewport, {0, next}));
-                        } else if (!smoke_scroll_wrapped && metrics.offset.y > 0) {
-                            smoke_scroll_wrapped = true;
-                            rstd_try(ScrollView::set_offset(ui, viewport, {0, 0}));
-                        }
-                        app.request_redraw();
-                        return Ok(empty{});
-                    }
-                    eprintln("showcase could not find {} on page {}", action, unsigned(showcase.page));
-                    return Err(UiError::InvalidValue);
-                }
-                if (action == "Export as PDF"_str)
-                    rstd_try(expect_button(session, "Open export options"_str, true, Some(true)));
-                if (action == "Toggle favorites"_str || action == "Toggle filter"_str)
-                    rstd_try(expect_button(session, action, true, Some(false), Some(SemanticsRole::Checkbox)));
-                if (action == "Include archived"_str) {
-                    rstd_try(expect_button(session, "Week"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
-                    rstd_try(expect_button(session, "Month"_str, false, Some(false), Some(SemanticsRole::RadioButton)));
-                    rstd_try(expect_button(session, action, true, Some(false), Some(SemanticsRole::Checkbox)));
-                }
-                if (action == "New document"_str)
-                    rstd_try(expect_button(session, "FAB menu"_str, true, Some(true)));
-                if (showcase.page == Page::Menu && action == "Compact"_str) {
-                    rstd_try(
-                        expect_button(session, "Comfortable"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
-                    rstd_try(expect_button(session, action, true, Some(false), Some(SemanticsRole::RadioButton)));
-                }
-                if (action == "Show status bar"_str) {
-                    rstd_try(expect_button(session, "Compact"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
-                    rstd_try(expect_button(session, action, true, Some(false), Some(SemanticsRole::Checkbox)));
-                }
-                if (action == "Apply view"_str)
-                    rstd_try(
-                        expect_button(session, "Show status bar"_str, true, Some(true), Some(SemanticsRole::Checkbox)));
-                if (action == "Find in document"_str)
-                    rstd_try(expect_button(session, "Undo"_str, false));
-                if (showcase.page == Page::Switch && action == "Wi-Fi"_str) {
-                    rstd_try(expect_button(session, "Wi-Fi"_str, true, Some(true), Some(SemanticsRole::Switch)));
-                    rstd_try(expect_button(session, "Bluetooth"_str, true, Some(false), Some(SemanticsRole::Switch)));
-                }
-                if (showcase.page == Page::Switch && smoke_step + 1 == smoke_action_count) {
-                    rstd_try(expect_button(session, "Wi-Fi"_str, true, Some(false), Some(SemanticsRole::Switch)));
-                    rstd_try(expect_button(session, "Bluetooth"_str, true, Some(true), Some(SemanticsRole::Switch)));
-                }
-                if (showcase.page == Page::Checkbox && action == "Select all"_str) {
-                    const auto semantics = session.semantics().snapshot();
-                    const auto *node = semantics.get(*target);
-                    if (!node || !node->properties.indeterminate || node->properties.checked)
-                        return Err(UiError::InvalidValue);
-                }
-                if (showcase.page == Page::RadioButton && action == "Balanced"_str)
-                    rstd_try(expect_button(session, "Fast"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
-                if (showcase.page == Page::Menu && action == "Duplicate"_str)
-                    rstd_try(expect_button(session, "Delete"_str, false));
-                if (showcase.page == Page::Menu && action == "Last edited"_str) {
-                    rstd_try(expect_button(session, "Name"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
-                    rstd_try(expect_button(session, action, true, Some(false), Some(SemanticsRole::RadioButton)));
-                }
-                if (action == "Styles"_str && showcase.page == Page::Components)
-                    rstd_try(
-                        expect_button(session, "Components"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
-                if (showcase.page == Page::Styles)
-                    rstd_try(expect_button(session, "Styles"_str, true, Some(true), Some(SemanticsRole::RadioButton)));
-                if (action == "Open navigation drawer"_str)
-                    drawer_return_focus = session.input().focused();
-                auto performed = session.semantics().perform(*target, SemanticsAction::Activate);
-                if (performed.is_err()) {
-                    const auto error = performed.unwrap_err();
-                    eprintln("showcase activation failed for {} on page {} with input error {}", action,
-                             unsigned(showcase.page), unsigned(error));
-                    return Err(UiError::InvalidValue);
-                }
-                if (performed.unwrap() == disabled_sample) {
-                    if (action_started.elapsed().as_millis().to_primitive() < 2000) {
-                        app.request_redraw();
-                        return Ok(empty{});
-                    }
-                    eprintln("showcase activation rejected for {} on page {}", action, unsigned(showcase.page));
-                    return Err(UiError::InvalidValue);
-                }
-                if (!disabled_sample)
-                    last_action_revision = view->identity().ui_revision;
-                action_started = rstd::time::Instant::now();
-                smoke_scroll_wrapped = false;
-                ++smoke_step;
-                println("Showcase action {}/{} {}", smoke_step, smoke_action_count, action);
-                app.request_redraw();
-            } else {
-                const auto &states = *showcase.states;
-                const auto buttons = smoke_state(states.buttons);
-                const auto split = smoke_state(states.split_buttons);
-                const auto segmented = smoke_state(states.segmented_buttons);
-                const auto popup = smoke_state(states.popups);
-                const auto switches = smoke_state(states.switches);
-                const auto color = smoke_state(states.color);
-                const auto shapes = smoke_state(states.shapes);
-                const auto &b = buttons.value();
-                const auto &p = popup.value();
-                const auto &s = switches.value();
-                smoke_passed =
-                    showcase.page == Page::Components && !showcase.drawer_open && !showcase.rail_expanded &&
-                    showcase.dark && b.clicks == 1 && b.icon_modes.favorite && b.icon_modes.alternate &&
-                    icon_frames.passed() && b.icon_clicks == 1 && b.icon_buttons.icon_checked == 1 &&
-                    b.icon_buttons.checked == 1 && split.value().exported_pdf && !split.value().export_expanded &&
-                    segmented.value().selected == 1 && segmented.value().archived && b.groups.selected == 1 &&
-                    b.groups.last_action == "Download"_str && p.favorite_removed && p.shortcuts_closed &&
-                    p.edit_action == "Find in document"_str && p.applied_layout == Some(Index(1)) &&
-                    p.show_status_bar && p.command_action == "Document duplicated"_str && p.sort_order == 1 &&
-                    !s.wifi && s.bluetooth && !s.notifications && !s.data_saver && s.mirrored &&
-                    smoke_state(states.chips).value().passed() && smoke_state(states.selection).value().passed() &&
-                    smoke_state(states.app_bars).value().passed() && color.value().seed == usize(1) &&
-                    color.value().variant == usize(2) && shapes.value().from == MaterialShape::Square &&
-                    !shapes.value().open && showcase.motion_demo.passed();
+            const auto action =
+                rstd_try(smoke->advance(*frame, animating, session, showcase.size, showcase.top_height(),
+                                        showcase.page_scroll, showcase.page_bar));
+            switch (action) {
+            case SmokeAction::FillFavorite:
+            case SmokeAction::SwitchIcon:
+                if (!showcase.states)
+                    return Err(UiError::InvalidId);
+                rstd_try(showcase.states->buttons.update([action](ButtonDemo next) {
+                    if (action == SmokeAction::FillFavorite)
+                        next.icon_modes.favorite = true;
+                    else
+                        next.icon_modes.alternate = true;
+                    return next;
+                }),
+                         Err(UiError::InvalidValue));
+                break;
+            case SmokeAction::DarkTheme:
+                showcase.dark = true;
+                composition.invalidate();
+                break;
+            case SmokeAction::ShowHome:
+                showcase.navigate(Page::Components);
+                break;
+            case SmokeAction::ResizeWide:
+                rstd_try(app.resize(1000, Index(initial_size.height)), Err(UiError::InvalidValue));
+                break;
+            case SmokeAction::ResizeCompact:
+                rstd_try(app.resize(520, Index(initial_size.height)), Err(UiError::InvalidValue));
+                break;
+            case SmokeAction::Close:
+                smoke_passed = true;
                 app.request_close();
+                return Ok(empty{});
+            case SmokeAction::Wait:
+                break;
             }
+            app.request_redraw();
             return Ok(empty{});
         },
         [] { return true; });
@@ -1227,10 +647,5 @@ auto showcase::run(int argc, char **argv) -> int {
         eprintln("run failed stage={}", unsigned(run.unwrap_err().stage));
         return 1;
     }
-    if (smoke) {
-        println("Showcase fill paths={} fixed box={} crossfade={} final icon={} filled={} search={} recolored={}",
-                icon_frames.fill_paths.len(), icon_frames.fixed_fill_box, icon_frames.crossfade, icon_frames.switched,
-                icon_frames.filled, icon_frames.search, icon_frames.recolored);
-    }
-    return smoke && !smoke_passed ? 1 : 0;
+    return run_smoke && !smoke_passed ? 1 : 0;
 }

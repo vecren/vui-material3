@@ -101,15 +101,10 @@ constexpr Contact contacts[]{
 
 export namespace showcase {
 struct ChipsDemo {
-    unsigned calendar_opens{}, selected_contacts{1}, visible_contacts{7};
+    unsigned selected_contacts{1}, visible_contacts{7};
     bool indoor{true}, outdoor{}, available{};
     ref<str> last_action{""_str};
     friend auto operator==(const ChipsDemo &, const ChipsDemo &) -> bool = default;
-
-    auto passed() const -> bool {
-        return calendar_opens == 1 && outdoor && visible_contacts == 5 && selected_contacts == 1 &&
-               last_action == "Near me"_str;
-    }
 };
 
 [[vui::compose]]
@@ -137,7 +132,6 @@ auto chips_page(const Theme &theme, Scalar width, State<ChipsDemo> demo) -> Elem
     auto calendar = assist_chip({.label = "Open calendar"_Str, .leading = Some(icon(symbols::arrow_forward()))},
                                 ClickAction{[demo] {
                                     demo.update([](ChipsDemo next) {
-                                            ++next.calendar_opens;
                                             next.last_action = "Calendar opened"_str;
                                             return next;
                                         })

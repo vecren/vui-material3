@@ -55,10 +55,6 @@ struct SelectionDemo {
     unsigned file_choices{1};
     unsigned radio_choice{};
     friend auto operator==(const SelectionDemo &, const SelectionDemo &) -> bool = default;
-
-    auto passed() const -> bool {
-        return remember_device && file_choices == 6 && include_metadata && radio_choice == 1;
-    }
 };
 
 [[vui::compose]]
