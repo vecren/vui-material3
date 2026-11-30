@@ -131,6 +131,16 @@ struct CardArtwork {
             canvas.fill(Shape::capsule({35, 64, 63, 6}), on_accent);
             rstd_try(draw_symbol(canvas, symbols::arrow_back(), {32, 33}, 16, on_accent));
             return draw_symbol(canvas, symbols::search(), {130, 33}, 16, on_accent);
+        case Page::Tabs:
+            canvas.fill(Shape::rounded_rect({16, 24, 148, 64}, 10), on_accent);
+            canvas.fill(Shape::capsule({20, 70, 140, 1}), accent);
+            canvas.fill(Shape::rounded_rect({29, 67, 28, 4}, {2, 2, 0, 0}), accent);
+            canvas.fill(Shape::capsule({31, 58, 24, 3}), accent);
+            canvas.fill(Shape::capsule({78, 58, 24, 3}), accent);
+            canvas.fill(Shape::capsule({125, 58, 24, 3}), accent);
+            rstd_try(draw_symbol(canvas, symbols::home(), {35, 33}, 16, accent));
+            rstd_try(draw_symbol(canvas, symbols::favorite(), {82, 33}, 16, accent));
+            return draw_symbol(canvas, symbols::settings(), {129, 33}, 16, accent);
         case Page::Components:
         case Page::Styles:
         case Page::Color:
@@ -200,6 +210,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
         {Page::Checkbox, colors.primary_container, colors.primary, colors.on_primary},
         {Page::RadioButton, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::TopAppBar, colors.secondary_container, colors.secondary, colors.on_secondary},
+        {Page::Tabs, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
     };
     constexpr Scalar gap = 12;
     const auto card_width = (width - gap) / 2;

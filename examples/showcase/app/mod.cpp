@@ -365,6 +365,8 @@ struct Showcase {
             return radio_page(theme, width, state.selection);
         case Page::TopAppBar:
             return app_bars_page(theme, width, state.app_bars, compose::borrow(app_bars_demo));
+        case Page::Tabs:
+            return tabs_page(theme, width);
         case Page::Styles:
             return styles_page(
                 theme, width, ClickAction{[this] { navigate(Page::Color); }},

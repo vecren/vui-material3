@@ -29,6 +29,7 @@ enum class Page {
     Checkbox,
     RadioButton,
     TopAppBar,
+    Tabs,
 };
 
 constexpr auto page_title(Page page) -> ref<str> {
@@ -73,6 +74,8 @@ constexpr auto page_title(Page page) -> ref<str> {
         return "Radio button"_str;
     case Page::TopAppBar:
         return "Top app bar"_str;
+    case Page::Tabs:
+        return "Tabs"_str;
     }
     return ""_str;
 }
