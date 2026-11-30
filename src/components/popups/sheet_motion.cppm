@@ -26,15 +26,15 @@ struct SheetTransition {
     compose::State<bool> retained;
     bool visible;
     Scalar target;
-    compose::NodeRef default_focus;
 
-    auto clone() const -> SheetTransition { return {frame.clone(), retained, visible, target, default_focus}; }
+    auto clone() const -> SheetTransition { return {frame.clone(), retained, visible, target}; }
 };
 
 [[vui::compose]]
 auto sheet_transition(Scalar target, bool enter_from_hidden, compose::ContentFor<const SheetTransition &> render,
                       source_location source) -> Element;
 auto with_sheet_motion(Element stage, const SheetTransition &transition, MotionScheme scheme) -> Element;
+[[vui::compose]]
 auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Action<void(PopupCloseReason)> dismiss,
                          const SheetModalOptions &options, source_location source) -> Element;
 }
