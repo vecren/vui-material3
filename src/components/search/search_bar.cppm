@@ -33,6 +33,10 @@ struct SearchBarOptions {
 [[vui::compose]]
 auto search_bar(const TextEdit &query, const NodeRef &anchor, ClickAction open, SearchSlots slots = {},
                 SearchBarOptions options = {}, source_location source = source_location::current()) -> Element;
+
+[[vui::compose]]
+auto search_bar(const TextEdit &query, compose::Action<void(ref<str>)> submit, SearchSlots slots = {},
+                SearchBarOptions options = {}, source_location source = source_location::current()) -> Element;
 }
 
 export template <>

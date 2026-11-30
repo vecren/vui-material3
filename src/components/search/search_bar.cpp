@@ -80,4 +80,79 @@ auto search_bar(const TextEdit &query, const NodeRef &anchor, ClickAction open, 
     return stack({with_semantics(rstd::move(bar), rstd::move(semantics))}, source)
         .style(NodeStyleBuilder{}.width(search_bar_default_width).hit_self(false).build());
 }
+
+auto search_bar(const TextEdit &query, compose::Action<void(ref<str>)> submit, SearchSlots slots,
+                SearchBarOptions options, source_location source) -> Element {
+    require(query.options().single_line, "search query must use a single line"_str, source);
+    const auto theme = require(current_theme(), source);
+    const auto focus = *require(remember<FocusRequester>([] { return FocusRequester{}; }).get());
+    const auto value = compose::read(query.value()).value();
+    const auto placeholder = slots.placeholder.is_empty() ? "Search"_str : slots.placeholder.as_str();
+    auto format = theme.typography.get(InputTextFont).format();
+    format.wrap = TextWrap::None;
+    if (options.right_to_left)
+        format.alignment = TextAlignment::Right;
+    const auto primary = theme.colors.primary;
+    const auto color = [&](ColorRole role) {
+        return options.enabled ? theme.colors.get(role) : muted(theme.colors.on_surface, .38f);
+    };
+    auto field = basic_text_field(
+        query,
+        {.appearance = {.format = format,
+                        .text = color(InputTextColor),
+                        .placeholder = color(SupportingTextColor),
+                        .selection = primary.modulate({.4f, .4f, .4f, .4f}),
+                        .caret = primary,
+                        .composition = primary,
+                        .caret_width = 2,
+                        .caret_blink_rate = 1},
+         .placeholder = String::make(placeholder),
+         .semantic_label = slots.semantic_label.is_empty() ? String::make(placeholder) : slots.semantic_label.clone(),
+         .read_only = !options.enabled,
+         .max_lines = 1,
+         .input_action = TextInputAction::Search,
+         .submitted = Some(TextFieldSubmitAction{
+             [submit](const TextEditState &state) { submit(state.text.text()); }})},
+        source)
+        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch)
+                   .enabled(options.enabled).build());
+    field = focus_requester(rstd::move(field), focus);
+    auto leading = slots.leading
+                       ? slots.leading->compose(compose::Key{"search-input-leading"_str},
+                                                {color(LeadingIconColor), IconSize, options.enabled}, source)
+                       : search_symbol(SearchGlyph::Search, IconSize, color(LeadingIconColor));
+    Vec<Element> actions;
+    if (options.enabled && !value.display.text()->is_empty()) {
+        actions.push(icon_button(
+            "Clear search"_Str,
+            ButtonSlot{[ink = color(TrailingIconColor)](const ButtonContentScope &scope) {
+                return search_symbol(SearchGlyph::Clear, scope.icon_size, ink);
+            }},
+            ClickAction{[model = query.clone(), focus]() mutable {
+                model.cancel_composition().unwrap();
+                model.set_text(""_str).unwrap();
+                (void)focus.request_focus();
+            }}));
+    }
+    if (slots.trailing)
+        actions.push(slots.trailing->compose(compose::Key{"search-input-trailing"_str},
+                                             {color(TrailingIconColor), IconSize, options.enabled}, source));
+    Option<Element> trailing;
+    if (!actions.is_empty())
+        trailing = Some(row(rstd::move(actions)));
+    auto header = search_header(rstd::move(field), Some(rstd::move(leading)), rstd::move(trailing),
+                                ContainerHeight, options.right_to_left, source);
+    auto body = focus_properties(
+        rstd::move(header).style(
+            NodeStyleBuilder{}
+                .horizontal(Alignment::Stretch)
+                .height(ContainerHeight)
+                .background(theme.colors.get(ContainerColor))
+                .radius(ContainerHeight / 2)
+                .hit_self(false)
+                .build()),
+        {.retain_on_pointer_press_inside = true});
+    return stack({rstd::move(body)}, source)
+        .style(NodeStyleBuilder{}.width(search_bar_default_width).hit_self(false).build());
+}
 }
