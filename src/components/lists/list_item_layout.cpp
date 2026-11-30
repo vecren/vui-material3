@@ -25,17 +25,36 @@ auto reduce(Option<Scalar> limit, Scalar used) -> Option<Scalar> {
 }
 
 struct ListItemLayout {
-    Insets padding;
+    Option<Insets> padding_override;
     ListItemAlignment alignment;
     bool right_to_left;
+    ListItemVariant variant;
     Scalar supporting_multiline_height;
     Option<usize> indices[PartCount];
 
+    auto baseline() const -> bool { return variant == ListItemVariant::Baseline; }
+
+    auto three_line(Scalar supporting_height) const -> bool {
+        return (indices[Overline] && indices[Supporting]) || supporting_height > supporting_multiline_height;
+    }
+
+    auto padding(bool three_lines) const -> Insets {
+        if (padding_override)
+            return *padding_override;
+        if (baseline()) {
+            const Scalar vertical = three_lines ? 12 : 8;
+            return {16, vertical, 16, vertical};
+        }
+        return {ItemLeadingSpace, ItemTopSpace, ItemTrailingSpace, ItemBottomSpace};
+    }
+
     auto columns() const -> unsigned { return unsigned(bool(indices[Leading])) + unsigned(bool(indices[Trailing])); }
+
+    auto spacing() const -> Scalar { return baseline() ? 16 : ItemBetweenSpace; }
 
     auto gap(Scalar remaining) const -> Scalar {
         const auto count = columns();
-        return count ? min(ItemBetweenSpace, remaining / Scalar(count)) : 0;
+        return count ? min(spacing(), remaining / Scalar(count)) : 0;
     }
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
@@ -45,15 +64,15 @@ struct ListItemLayout {
             return Ok(Size{});
         };
 
-        const auto horizontal_padding = padding.left + padding.right;
-        const auto vertical_padding = padding.top + padding.bottom;
+        const auto initial_padding = padding(three_line(0));
+        const auto horizontal_padding = initial_padding.left + initial_padding.right;
         LayoutConstraints room{reduce(limits.max_width, horizontal_padding),
-                               reduce(limits.max_height, vertical_padding)};
+                               reduce(limits.max_height, initial_padding.top + initial_padding.bottom)};
         const auto leading = rstd_try(measure(Leading, room));
         room.max_width = reduce(room.max_width, leading.width);
         const auto trailing = rstd_try(measure(Trailing, room));
         room.max_width = reduce(room.max_width, trailing.width);
-        const auto gaps = (room.max_width ? gap(*room.max_width) : ItemBetweenSpace) * Scalar(columns());
+        const auto gaps = (room.max_width ? gap(*room.max_width) : spacing()) * Scalar(columns());
         room.max_width = reduce(room.max_width, gaps);
 
         Size main;
@@ -67,17 +86,17 @@ struct ListItemLayout {
                 supporting_height = size.height;
         }
 
-        const auto minimum_height =
-            (indices[Overline] && indices[Supporting]) || supporting_height > supporting_multiline_height
-                ? ItemThreeLineContainerHeight
-            : indices[Overline] || indices[Supporting] ? ItemTwoLineContainerHeight
-                                                       : ItemOneLineContainerHeight;
+        const bool three_lines = three_line(supporting_height);
+        const auto insets = padding(three_lines);
+        const auto minimum_height = three_lines                                ? ItemThreeLineContainerHeight
+                                    : indices[Overline] || indices[Supporting] ? ItemTwoLineContainerHeight
+                                                                               : ItemOneLineContainerHeight;
         const auto natural_width = horizontal_padding + leading.width + gaps + main.width + trailing.width;
         const auto width = limits.max_width && !context.measuring_intrinsics()
                                ? *limits.max_width
                                : max(limits.min_width, min(natural_width, limits.max_width.unwrap_or(natural_width)));
         const auto height = max(max(limits.min_height, minimum_height),
-                                vertical_padding + max(main.height, max(leading.height, trailing.height)));
+                                insets.top + insets.bottom + max(main.height, max(leading.height, trailing.height)));
         return Ok(Size{width, min(height, limits.max_height.unwrap_or(height))});
     }
 
@@ -87,10 +106,12 @@ struct ListItemLayout {
             if (const auto index = indices[part])
                 measured[part] = rstd_try(context.desired_child(*index));
 
-        const auto left = min(padding.left, size.width);
-        const auto right = min(padding.right, size.width - left);
-        const auto top = min(padding.top, size.height);
-        const auto bottom = min(padding.bottom, size.height - top);
+        const bool three_lines = three_line(measured[Supporting].height);
+        const auto insets = padding(three_lines);
+        const auto left = min(insets.left, size.width);
+        const auto right = min(insets.right, size.width - left);
+        const auto top = min(insets.top, size.height);
+        const auto bottom = min(insets.bottom, size.height - top);
         const auto inner_width = max(Scalar(0), size.width - left - right);
         const auto inner_height = max(Scalar(0), size.height - top - bottom);
         const auto leading_width = min(inner_width, measured[Leading].width);
@@ -100,12 +121,12 @@ struct ListItemLayout {
         const auto text_start = leading_width + (indices[Leading] ? spacing : 0);
         const auto text_width = max(Scalar(0), remaining - Scalar(columns()) * spacing);
 
+        const bool auto_center = baseline() ? !three_lines : inner_height < center_limit;
         auto vertical = [&](Scalar height) -> Scalar {
             const auto free_space = max(Scalar(0), inner_height - height);
             if (alignment == ListItemAlignment::Bottom)
                 return top + free_space;
-            if (alignment == ListItemAlignment::Center ||
-                (alignment == ListItemAlignment::Auto && inner_height < center_limit))
+            if (alignment == ListItemAlignment::Center || (alignment == ListItemAlignment::Auto && auto_center))
                 return top + free_space / 2;
             return top;
         };
@@ -148,9 +169,10 @@ struct ListItemLayout {
 }
 
 auto list_item_layout(Element headline, Option<Element> overline, Option<Element> supporting, Option<Element> leading,
-                      Option<Element> trailing, Insets padding, ListItemAlignment alignment, bool right_to_left,
-                      Scalar supporting_multiline_height, source_location source) -> Element {
-    ListItemLayout layout{padding, alignment, right_to_left, supporting_multiline_height, {}};
+                      Option<Element> trailing, const ListItemOptions &options, Scalar supporting_multiline_height,
+                      source_location source) -> Element {
+    ListItemLayout layout{options.padding, options.vertical_alignment,  options.right_to_left,
+                          options.variant, supporting_multiline_height, {}};
     Vec<Element> children;
     auto push = [&](Part part, Option<Element> child, ref<str> key) {
         if (!child)

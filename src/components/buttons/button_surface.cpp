@@ -164,7 +164,8 @@ struct SurfaceOptions {
 
 auto rounded_shapes(const ButtonShapes &shapes) -> bool {
     return shapes.normal.kind == ShapeKind::RoundedRectangle && shapes.pressed.kind == ShapeKind::RoundedRectangle &&
-           (!shapes.hovered || shapes.hovered->kind == ShapeKind::RoundedRectangle);
+           (!shapes.hovered || shapes.hovered->kind == ShapeKind::RoundedRectangle) &&
+           (!shapes.focused || shapes.focused->kind == ShapeKind::RoundedRectangle);
 }
 
 } // namespace
@@ -189,7 +190,7 @@ struct ButtonSurfaceState {
     Tween lift, layer, colors;
     Option<Kind> last;
     Option<Scalar> applied_z_index;
-    SpringTransition press_shape, hover_shape, focus_ring, shape_change, selection_progress{1};
+    SpringTransition press_shape, hover_shape, focus_shape, focus_ring, shape_change, selection_progress{1};
     CornerRadii previous_radii;
     Color previous_fill, previous_border;
     Serial time{};
@@ -197,7 +198,8 @@ struct ButtonSurfaceState {
     auto now() const -> Serial { return max(time, session->document().animation_sample_time().unwrap_or(time)); }
     auto running(Serial now) const -> bool {
         if (lift.running(now) || layer.running(now) || press_shape.running(now) ||
-            (config.shapes.hovered && hover_shape.running(now)) || focus_ring.running(now) ||
+            (config.shapes.hovered && hover_shape.running(now)) ||
+            (config.shapes.focused && focus_shape.running(now)) || focus_ring.running(now) ||
             shape_change.running(now) || selection_progress.running(now) || colors.running(now))
             return true;
         for (auto &ripple : ripples)
@@ -251,8 +253,9 @@ struct ButtonSurfaceState {
         layer.set(config.enabled ? alpha : 0, time, snap ? 0 : (alpha == FocusOpacity ? 45 : 15) * ms);
         const auto &shapes = config.shapes;
         const bool snap_shape = snap || !rounded_shapes(shapes);
-        const bool changes_on_press =
-            shapes.normal != shapes.pressed || (shapes.hovered && *shapes.hovered != shapes.pressed);
+        const bool changes_on_press = shapes.normal != shapes.pressed ||
+                                      (shapes.hovered && *shapes.hovered != shapes.pressed) ||
+                                      (shapes.focused && *shapes.focused != shapes.pressed);
         retarget_shape(press_shape, config.enabled && pressed ? 1 : 0, time, config.motion.default_effects,
                        snap_shape || !changes_on_press);
         if (shapes.hovered)
@@ -260,6 +263,11 @@ struct ButtonSurfaceState {
                            config.motion.default_effects, snap_shape || shapes.normal == *shapes.hovered);
         else
             hover_shape.snap(0, time);
+        if (shapes.focused)
+            retarget_shape(focus_shape, config.enabled && focused ? 1 : 0, time, config.motion.fast_spatial,
+                           snap_shape || (shapes.normal == *shapes.focused && !shapes.hovered));
+        else
+            focus_shape.snap(0, time);
         auto show_ring = config.enabled && config.indication.focus == ButtonFocusIndication::InsetRing;
         retarget_shape(focus_ring, show_ring && focused ? 1 : 0, time,
                        focused ? config.motion.fast_spatial : config.motion.fast_effects, snap || !show_ring);
@@ -460,6 +468,8 @@ struct ButtonSurfaceState {
         if (!rounded_shapes(shapes)) {
             if (press_shape.target() > 0)
                 return shapes.pressed.resolve(container, config.right_to_left);
+            if (shapes.focused && focus_shape.target() > 0)
+                return shapes.focused->resolve(container, config.right_to_left);
             if (shapes.hovered && hover_shape.target() > 0)
                 return shapes.hovered->resolve(container, config.right_to_left);
             return normal;
@@ -467,6 +477,8 @@ struct ButtonSurfaceState {
         auto radii = normal.radii;
         if (const auto hover = shapes.hovered ? shape_progress(hover_shape, time) : 0; hover > 0)
             radii = mix_radii(radii, shapes.hovered->resolve(container, config.right_to_left).radii, hover);
+        if (const auto focus = shapes.focused ? shape_progress(focus_shape, time) : 0; focus > 0)
+            radii = mix_radii(radii, shapes.focused->resolve(container, config.right_to_left).radii, focus);
         if (const auto press = shape_progress(press_shape, time); press > 0)
             radii = mix_radii(radii, shapes.pressed.resolve(container, config.right_to_left).radii, press);
         return Shape::rounded_rect(container, radii);

@@ -125,6 +125,59 @@ auto standard_items(const Theme &theme, Scalar width) -> Element {
 }
 
 [[vui::compose]]
+auto baseline_items(const Theme &theme, Scalar width) -> Element {
+    const ListItemOptions style{.variant = ListItemVariant::Baseline};
+    auto one = list_item({.headline = "Downloads"_Str, .leading = Some(item_icon(symbols::arrow_forward()))}, style);
+    auto inset = list_item_divider({.inset = true, .variant = ListItemVariant::Baseline});
+    auto two = list_item({.headline = "Recent files"_Str,
+                          .supporting = "Updated today"_Str,
+                          .leading = Some(item_icon(symbols::favorite()))},
+                         style);
+    auto full_width = list_item_divider();
+    auto three = list_item({.headline = "Shared library"_Str,
+                            .overline = "COLLECTION"_Str,
+                            .supporting = "Files shared with your team"_Str,
+                            .leading = Some(avatar(theme))},
+                           style);
+    return list_preview(
+        "Classic with dividers"_str,
+        column({rstd::move(one), rstd::move(inset), rstd::move(two), rstd::move(full_width), rstd::move(three)}), theme,
+        width);
+}
+
+[[vui::compose]]
+auto expandable_items(const Theme &theme, Scalar width) -> Element {
+    constexpr ref<str> channels[]{"Project updates"_str, "Reminders"_str, "Shared files"_str};
+    auto expanded = compose::state(false);
+    auto channels_enabled = compose::state(1u);
+    const bool open = compose::read(expanded.value()).value();
+    const auto enabled = compose::read(channels_enabled.value()).value();
+    const Index child_count = open ? sizeof(channels) / sizeof(*channels) : 0;
+    Vec<Element> rows;
+    rows.push(list_item({.headline = "Notifications"_Str,
+                         .leading = Some(item_icon(symbols::settings())),
+                         .trailing = Some(item_icon(open ? symbols::expand_more() : symbols::chevron_right())),
+                         .state_description = open ? "Expanded"_Str : "Collapsed"_Str},
+                        ClickAction{[expanded, open] { expanded.set(!open).unwrap(); }},
+                        {.segment = list_item_segment(0, child_count + 1)})
+                  .key(compose::Key{"notifications"_str}));
+    for (Index index{}; index < child_count; ++index) {
+        const auto bit = 1u << index;
+        const bool checked = (enabled & bit) != 0;
+        auto mark =
+            ListItemSlot{[checked] [[vui::compose]] (const ListItemScope &) -> Element { return checkbox(checked); }};
+        auto changed = Action<void(bool)>{[channels_enabled, bit](bool next) {
+            channels_enabled.update([bit, next](unsigned value) { return next ? value | bit : value & ~bit; }).unwrap();
+        }};
+        rows.push(toggleable_list_item({.headline = String::make(channels[index]), .trailing = Some(rstd::move(mark))},
+                                       checked, rstd::move(changed),
+                                       {.segment = list_item_segment(index + 1, child_count + 1)})
+                      .key(compose::Key{Serial(index)}));
+    }
+    return list_preview("Expandable"_str, column(rstd::move(rows)).gap(list_item_segment_gap()), theme, width);
+}
+
+[[vui::compose]]
 auto single_selection(const Theme &theme, Scalar width) -> Element {
     constexpr ref<str> choices[]{"System default"_str, "Compact"_str, "Comfortable"_str};
     constexpr Index count = sizeof(choices) / sizeof(*choices);
@@ -197,13 +250,20 @@ auto list_items_page(const Theme &theme, Scalar width) -> Element {
     constexpr Scalar gap = 12;
     const bool wide = width >= 560;
     const auto selection_width = wide ? (width - gap) / 2 : width;
-    auto standard = standard_items(theme, width);
+    const bool compare_side_by_side = width >= 760;
+    const auto comparison_width = compare_side_by_side ? (width - gap) / 2 : width;
+    auto standard = standard_items(theme, comparison_width);
+    auto baseline = baseline_items(theme, comparison_width);
+    auto comparison = native(compare_side_by_side ? LayoutKind::Row : LayoutKind::Column,
+                             elements({rstd::move(standard), rstd::move(baseline)}))
+                          .gap(compare_side_by_side ? gap : 20);
     auto single = single_selection(theme, selection_width);
     auto multiple = multiple_selection(theme, selection_width);
     auto selections =
         native(wide ? LayoutKind::Row : LayoutKind::Column, elements({rstd::move(single), rstd::move(multiple)}))
             .gap(gap);
+    auto expandable = expandable_items(theme, width);
     auto lazy = lazy_items(theme, width);
-    return column({rstd::move(standard), rstd::move(selections), rstd::move(lazy)}).gap(20);
+    return column({rstd::move(comparison), rstd::move(selections), rstd::move(expandable), rstd::move(lazy)}).gap(20);
 }
 }

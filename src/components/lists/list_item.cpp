@@ -49,6 +49,50 @@ struct ListItemSurface {
     }
 };
 
+struct ListItemDividerSurface {
+    using State = ListItemDividerSurface;
+    Color color;
+    Scalar left, right;
+
+    friend auto operator==(const ListItemDividerSurface &, const ListItemDividerSurface &) -> bool = default;
+
+    auto create() const -> State { return *this; }
+    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+        if (state != *this) {
+            rstd_try(context.document().invalidate_paint(context.target()),
+                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
+            state = *this;
+        }
+        return Ok(empty{});
+    }
+    auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
+        auto &paint = context.paint();
+        const auto size = paint.size();
+        if (size.width > left + right)
+            paint.canvas().fill(Shape::rectangle({left, 0, size.width - left - right, size.height}), color);
+        return Ok(empty{});
+    }
+};
+
+struct ListItemDividerLayout {
+    auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
+        const auto width =
+            context.measuring_intrinsics() ? limits.min_width : limits.max_width.unwrap_or(limits.min_width);
+        const auto height = rstd::cmp::max(limits.min_height, tokens::DividerTokens::Thickness);
+        return Ok(Size{width, rstd::cmp::min(height, limits.max_height.unwrap_or(height))});
+    }
+
+    auto arrange(LayoutArrangeContext &, Size) -> Result<empty, UiError> { return Ok(empty{}); }
+
+    auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
+        const auto node =
+            previous ? context.edit().existing(*previous) : context.edit().create(LayoutKind::Custom, style);
+        context.style(node, style);
+        context.edit().layout(node, *this);
+        return Ok(node);
+    }
+};
+
 auto scope(const Theme &theme, Color color, TypographyRole typography, Index maximum_lines, Scalar icon_size,
            bool right_to_left) -> ListItemScope {
     auto format = theme.typography.get(typography).format();
@@ -70,17 +114,20 @@ auto slot(const Option<ListItemSlot> &custom, ref<str> default_text, ref<str> id
 
 auto make_list_item(ListItemSlots slots, Option<ClickAction> clicked, SemanticsRole role, Option<bool> checked,
                     ListItemOptions options, source_location source) -> Element {
-    const auto padding =
-        options.padding.unwrap_or(Insets{ItemLeadingSpace, ItemTopSpace, ItemTrailingSpace, ItemBottomSpace});
-    require(padding.valid(), "list item padding is invalid"_str, source);
+    require(!options.padding || options.padding->valid(), "list item padding is invalid"_str, source);
     require(unsigned(options.segment) <= unsigned(ListItemSegment::Last), "list item segment is invalid"_str, source);
     require(unsigned(options.vertical_alignment) <= unsigned(ListItemAlignment::Bottom),
             "list item alignment is invalid"_str, source);
+    require(unsigned(options.variant) <= unsigned(ListItemVariant::Baseline), "list item variant is invalid"_str,
+            source);
     const auto theme = require(current_theme(), source);
     const auto colors = options.colors.unwrap_or(list_item_colors(theme, options.segment != ListItemSegment::None));
-    const auto shapes = options.shapes.unwrap_or(list_item_shapes(theme, options.segment));
+    const auto shapes = options.shapes.unwrap_or(list_item_shapes(theme, options.segment, options.variant));
+    const bool expressive = options.variant == ListItemVariant::Expressive;
     const bool selected = checked.unwrap_or(false);
-    const auto &palette = options.enabled ? (selected ? colors.selected : colors.normal) : colors.disabled;
+    const auto &palette = options.enabled                        ? (selected ? colors.selected : colors.normal)
+                          : selected && colors.selected_disabled ? *colors.selected_disabled
+                                                                 : colors.disabled;
     const auto rtl = options.right_to_left;
     auto headline = slot(slots.headline_content, slots.headline.as_str(), "headline"_str,
                          scope(theme, palette.headline, ItemLabelTextFont, 1, 0, rtl), source);
@@ -88,22 +135,25 @@ auto make_list_item(ListItemSlots slots, Option<ClickAction> clicked, SemanticsR
                          scope(theme, palette.overline, ItemOverlineFont, 1, 0, rtl), source);
     auto supporting = slot(slots.supporting_content, slots.supporting.as_str(), "supporting"_str,
                            scope(theme, palette.supporting, ItemSupportingTextFont, 2, 0, rtl), source);
-    auto leading =
-        slot(slots.leading, ""_str, "leading"_str,
-             scope(theme, palette.leading, ItemLabelTextFont, 1, ItemLeadingIconExpressiveSize, rtl), source);
-    auto trailing = slot(slots.trailing, slots.trailing_text.as_str(), "trailing"_str,
-                         scope(theme, slots.trailing ? palette.trailing : palette.trailing_text,
-                               ItemTrailingSupportingTextFont, 1, ItemTrailingIconExpressiveSize, rtl),
-                         source);
+    auto leading = slot(slots.leading, ""_str, "leading"_str,
+                        scope(theme, palette.leading, ItemLabelTextFont, 1,
+                              expressive ? ItemLeadingIconExpressiveSize : ItemLeadingIconSize, rtl),
+                        source);
+    auto trailing =
+        slot(slots.trailing, slots.trailing_text.as_str(), "trailing"_str,
+             scope(theme, slots.trailing ? palette.trailing : palette.trailing_text, ItemTrailingSupportingTextFont, 1,
+                   expressive ? ItemTrailingIconExpressiveSize : ItemTrailingIconSize, rtl),
+             source);
     const auto supporting_multiline_height =
         slots.supporting_content ? Scalar(30) : Scalar(1.5) * theme.typography.get(ItemSupportingTextFont).line_height;
-    auto content = list_item_layout(headline.unwrap_or(Element{}), rstd::move(overline), rstd::move(supporting),
-                                    rstd::move(leading), rstd::move(trailing), padding, options.vertical_alignment, rtl,
-                                    supporting_multiline_height, source);
+    auto content =
+        list_item_layout(headline.unwrap_or(Element{}), rstd::move(overline), rstd::move(supporting),
+                         rstd::move(leading), rstd::move(trailing), options, supporting_multiline_height, source);
     const auto shape = selected ? shapes.selected : shapes.normal;
     SemanticsProperties semantics = clicked ? Button::default_semantics() : SemanticsProperties{};
     semantics.role = role;
     semantics.label = rstd::move(slots.headline);
+    semantics.value = rstd::move(slots.state_description);
     semantics.merge_descendants = true;
     semantics.checked = checked;
     if (!clicked) {
@@ -130,7 +180,9 @@ auto make_list_item(ListItemSlots slots, Option<ClickAction> clicked, SemanticsR
                             .minimum_interactive_size = 48};
     auto interactive = button_surface(
         rstd::move(content), clicked.unwrap(), style,
-        {shape, shapes.pressed, Some(ShapeSpec(selected ? shape : shapes.hovered))}, theme.motion,
+        {shape, shapes.pressed, selected ? None<ShapeSpec>() : Some(ShapeSpec(shapes.hovered)),
+         selected ? None<ShapeSpec>() : shapes.focused},
+        theme.motion,
         {.enabled = options.enabled, .indication = {.focus = ButtonFocusIndication::InsetRing}, .right_to_left = rtl},
         source, true, {}, {}, Alignment::Stretch);
     return with_semantics(rstd::move(interactive), rstd::move(semantics));
@@ -166,10 +218,24 @@ auto list_item_colors(const Theme &theme, bool segmented) -> ListItemColors {
                      faded(colors.get(ItemDisabledLeadingIconColor), ItemDisabledLeadingIconOpacity),
                      faded(colors.get(ItemDisabledTrailingIconColor), ItemDisabledTrailingIconOpacity),
                      faded(colors.get(ItemDisabledSupportingTextColor), ItemDisabledSupportingTextOpacity)},
+        .selected_disabled = Some(ListItemPalette{
+            faded(colors.get(ItemSelectedDisabledContainerColor), ItemSelectedDisabledContainerOpacity),
+            faded(colors.get(ItemSelectedDisabledLabelTextColor), ItemSelectedDisabledLabelTextOpacity),
+            faded(colors.get(ItemSelectedDisabledOverlineColor), ItemSelectedDisabledOverlineOpacity),
+            faded(colors.get(ItemSelectedDisabledSupportingTextColor), ItemSelectedDisabledSupportingTextOpacity),
+            faded(colors.get(ItemSelectedDisabledLeadingIconColor), ItemSelectedDisabledLeadingIconOpacity),
+            faded(colors.get(ItemSelectedDisabledTrailingIconColor), ItemSelectedDisabledTrailingIconOpacity),
+            faded(colors.get(ItemSelectedDisabledTrailingSupportingTextColor),
+                  ItemSelectedDisabledTrailingSupportingTextOpacity),
+        }),
     };
 }
 
-auto list_item_shapes(const Theme &theme, ListItemSegment segment) -> ListItemShapes {
+auto list_item_shapes(const Theme &theme, ListItemSegment segment, ListItemVariant variant) -> ListItemShapes {
+    if (variant == ListItemVariant::Baseline) {
+        const auto square = theme.shapes.get(ItemContainerShape);
+        return {square, square, square, square, None()};
+    }
     auto resting = theme.shapes.get(ItemContainerExpressiveShape);
     const auto outer = theme.shapes.get(ContainerShape);
     if (resting.kind == ShapeKind::RoundedRectangle && outer.kind == ShapeKind::RoundedRectangle &&
@@ -185,7 +251,21 @@ auto list_item_shapes(const Theme &theme, ListItemSegment segment) -> ListItemSh
     }
     return {resting, theme.shapes.get(ItemSelectedContainerExpressiveShape),
             theme.shapes.get(ItemPressedContainerExpressiveShape),
-            theme.shapes.get(ItemHoveredContainerExpressiveShape)};
+            theme.shapes.get(ItemHoveredContainerExpressiveShape),
+            Some(theme.shapes.get(ItemFocusedContainerExpressiveShape))};
+}
+
+auto list_item_divider(ListItemDividerOptions options, source_location source) -> Element {
+    const auto theme = require(current_theme(), source);
+    const auto color = options.color.unwrap_or(theme.colors.get(tokens::DividerTokens::Color));
+    const auto leading = options.inset ? DividerLeadingSpace : 0;
+    const auto trailing =
+        options.inset ? (options.variant == ListItemVariant::Baseline ? 24 : DividerTrailingSpace) : 0;
+    return element(ListItemDividerLayout{}, {}, source)
+        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_test_visible(false).build())
+        .behavior(compose::Key{"list-item-divider"_str},
+                  ListItemDividerSurface{color, options.right_to_left ? trailing : leading,
+                                         options.right_to_left ? leading : trailing});
 }
 
 auto list_item(ListItemSlots slots, ListItemOptions options, source_location source) -> Element {

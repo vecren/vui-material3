@@ -8,6 +8,7 @@ using vui::compose::Element;
 export namespace vui::material3 {
 enum class ListItemAlignment { Auto, Top, Center, Bottom };
 enum class ListItemSegment { None, Single, First, Middle, Last };
+enum class ListItemVariant { Expressive, Baseline };
 
 struct ListItemScope {
     Color color;
@@ -19,6 +20,7 @@ using ListItemSlot = ContentFor<const ListItemScope &>;
 struct [[pmacro::derive("rstd::Clone")]] ListItemSlots {
     String headline, overline, supporting, trailing_text;
     Option<ListItemSlot> leading, trailing, headline_content, overline_content, supporting_content;
+    String state_description;
 };
 
 struct ListItemPalette {
@@ -27,10 +29,12 @@ struct ListItemPalette {
 
 struct ListItemColors {
     ListItemPalette normal, selected, disabled;
+    Option<ListItemPalette> selected_disabled;
 };
 
 struct ListItemShapes {
     ShapeSpec normal, selected, pressed, hovered;
+    Option<ShapeSpec> focused;
 };
 
 struct ListItemOptions {
@@ -40,12 +44,24 @@ struct ListItemOptions {
     Option<Insets> padding;
     Option<ListItemColors> colors;
     Option<ListItemShapes> shapes;
+    ListItemVariant variant{ListItemVariant::Expressive};
+};
+
+struct ListItemDividerOptions {
+    bool inset{}, right_to_left{};
+    ListItemVariant variant{ListItemVariant::Expressive};
+    Option<Color> color;
 };
 
 auto list_item_segment(Index index, Index count) -> ListItemSegment;
 auto list_item_segment_gap() -> Scalar;
 auto list_item_colors(const Theme &theme, bool segmented = false) -> ListItemColors;
-auto list_item_shapes(const Theme &theme, ListItemSegment segment = ListItemSegment::None) -> ListItemShapes;
+auto list_item_shapes(const Theme &theme, ListItemSegment segment = ListItemSegment::None,
+                      ListItemVariant variant = ListItemVariant::Expressive) -> ListItemShapes;
+
+[[vui::compose]]
+auto list_item_divider(ListItemDividerOptions options = {}, source_location source = source_location::current())
+    -> Element;
 
 [[vui::compose]]
 auto list_item(ListItemSlots slots, ListItemOptions options = {}, source_location source = source_location::current())

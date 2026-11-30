@@ -17,6 +17,7 @@ struct ButtonShapes {
     ButtonShape normal;
     ButtonShape pressed{ButtonShape::rounded(8)};
     Option<ButtonShape> hovered{};
+    Option<ButtonShape> focused{};
     friend auto operator==(const ButtonShapes &, const ButtonShapes &) -> bool = default;
 };
 
