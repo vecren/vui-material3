@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :components.popups.snackbar;
 import :components.popups.popup_surface;
+import :components.popups.tooltip_host;
 import :components.buttons.icon_button;
 import :icons.vector_icons;
 import vui.material3.tokens.components;
@@ -184,13 +185,20 @@ auto snackbar(const SnackbarData &data, SnackbarOptions options, source_location
     if (data.request.with_dismiss_action) {
         auto style = icon_button_style(theme);
         style.content = dismiss_color;
-        slots.dismiss = Some(icon_button(
+        auto close = icon_button(
             String::make("Dismiss"_str), ButtonSlot{[](const ButtonContentScope &scope) {
                 return vui::compose::require(
                     symbol(VectorIcon{slice<IconPathSegment>::from_array(close_icon)}, IconSize, scope.color),
                     [](UiError error) { return ComposeError(ComposeStage::Evaluation, Some(error)); });
             }},
-            data.dismiss, {.style = Some(style), .right_to_left = options.right_to_left}));
+            data.dismiss, {.style = Some(style), .right_to_left = options.right_to_left});
+        auto described = tooltip_box(
+            rstd::move(close),
+            TooltipContent{[rtl = options.right_to_left] [[vui::compose]] (const TooltipScope &) -> Element {
+                return plain_tooltip(String::make("Dismiss"_str), {.right_to_left = rtl});
+            }},
+            {.right_to_left = options.right_to_left});
+        slots.dismiss = Some(rstd::move(described));
     }
     options.action_on_new_line |= data.request.action_on_new_line;
     return snackbar_face(rstd::move(slots), options, theme, source);

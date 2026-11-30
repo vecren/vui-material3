@@ -93,6 +93,12 @@ struct CardArtwork {
             canvas.fill(Shape::capsule({116, 76, 15, 4}), on_accent);
             canvas.fill(Shape::circle({151, 78}, 3), on_accent);
             break;
+        case Page::Tooltip:
+            canvas.fill(Shape::rounded_rect({25, 16, 130, 80}, 12), on_accent);
+            canvas.fill(Shape::rounded_rect({42, 27, 96, 24}, 4), accent);
+            canvas.fill(Shape::capsule({56, 37, 68, 4}), on_accent);
+            canvas.border(Shape::circle({90, 72}, 16), 1.5, accent);
+            return draw_symbol(canvas, symbols::favorite(), {81, 63}, 18, accent);
         case Page::Indicators:
             canvas.fill(Shape::circle({90, 38}, 31), accent);
             canvas.save();
@@ -233,6 +239,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
         {Page::Dialog, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::Menu, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::Snackbar, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
+        {Page::Tooltip, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::Indicators, colors.primary_container, colors.primary, colors.on_primary},
         {Page::Slider, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::Scrollbar, colors.primary_container, colors.primary, colors.on_primary},

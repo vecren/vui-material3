@@ -33,6 +33,7 @@ enum class Page {
     Scrollbar,
     Lists,
     Snackbar,
+    Tooltip,
 };
 
 constexpr auto page_title(Page page) -> ref<str> {
@@ -53,6 +54,8 @@ constexpr auto page_title(Page page) -> ref<str> {
         return "Menu"_str;
     case Page::Snackbar:
         return "Snackbar"_str;
+    case Page::Tooltip:
+        return "Tooltip"_str;
     case Page::Styles:
         return "Styles"_str;
     case Page::Color:

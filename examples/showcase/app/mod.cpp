@@ -354,6 +354,8 @@ struct Showcase {
             return menu_page(theme, width, state.popups, compose::borrow(popups));
         case Page::Snackbar:
             return snackbar_page(theme, width, state.snackbar);
+        case Page::Tooltip:
+            return tooltip_page(theme, width);
         case Page::Indicators:
             return indicators_page(theme, width, state.indicators);
         case Page::Slider:
@@ -514,7 +516,9 @@ auto showcase_content(Borrowed<Showcase> owner) -> Element {
         return Ok(empty{});
     });
     return with_theme(owner->dark ? dark_theme() : light_theme(),
-                      Content{[owner, state] { return owner->screen(state); }});
+                      Content{[owner, state] [[vui::compose]] () -> Element {
+                          return tooltip_host(Content{[owner, state] { return owner->screen(state); }});
+                      }});
 }
 
 } // namespace
