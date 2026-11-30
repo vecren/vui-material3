@@ -29,4 +29,8 @@ auto button_surface(Element content, ClickAction clicked, ButtonStyle style, But
                     Option<Scalar> resting_z_index = {}, Option<ButtonWidthReveal> width_reveal = {},
                     Alignment content_alignment = Alignment::Center, Option<ButtonContentFrame> content_frame = {})
     -> Element;
+
+auto container_surface(Element content, Option<ClickAction> clicked, ButtonStyle style, ShapeSpec shape,
+                       MotionScheme motion, const ButtonOptions &options, Option<Scalar> elevation_override,
+                       source_location source) -> Element;
 }

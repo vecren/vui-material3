@@ -6,6 +6,7 @@ export import :pages.buttons.fab_buttons;
 export import :pages.buttons.icon_motion;
 export import :pages.buttons.icon_toggle_buttons;
 export import :pages.buttons.split_segmented_buttons;
+export import :pages.cards.cards_page;
 export import :pages.inputs.chips_page;
 export import :pages.inputs.scrollbars_page;
 export import :pages.inputs.selection_page;

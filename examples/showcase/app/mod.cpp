@@ -376,6 +376,8 @@ struct Showcase {
             return tabs_page(theme, width);
         case Page::Lists:
             return list_items_page(theme, width);
+        case Page::Cards:
+            return cards_page(theme, width);
         case Page::Styles:
             return styles_page(
                 theme, width, ClickAction{[this] { navigate(Page::Color); }},

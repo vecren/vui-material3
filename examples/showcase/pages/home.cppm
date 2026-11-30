@@ -176,6 +176,13 @@ struct CardArtwork {
             canvas.fill(Shape::capsule({56, 59, 42, 3}), on_accent);
             canvas.fill(Shape::capsule({56, 81, 76, 4}), accent);
             return draw_symbol(canvas, symbols::check(), {128, 49}, 14, on_accent);
+        case Page::Cards:
+            canvas.border(Shape::rounded_rect({96, 48, 63, 44}, 8), 1.5, accent);
+            canvas.fill(Shape::rounded_rect({71, 21, 69, 47}, 8), on_accent);
+            canvas.fill(Shape::rounded_rect({20, 36, 79, 57}, 8), accent);
+            canvas.fill(Shape::rounded_rect({30, 45, 59, 23}, 3), on_accent);
+            canvas.fill(Shape::capsule({31, 77, 36, 4}), on_accent);
+            break;
         case Page::Components:
         case Page::Styles:
         case Page::Color:
@@ -250,6 +257,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
         {Page::TopAppBar, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::Tabs, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::Lists, colors.primary_container, colors.primary, colors.on_primary},
+        {Page::Cards, colors.secondary_container, colors.secondary, colors.on_secondary},
     };
     constexpr Scalar gap = 12;
     const auto card_width = (width - gap) / 2;

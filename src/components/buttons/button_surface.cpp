@@ -151,6 +151,8 @@ struct SurfaceOptions {
     Option<Scalar> resting_z_index;
     Option<ButtonWidthReveal> width_reveal;
     Option<ButtonContentFrame> content_frame;
+    bool fill_bounds{}, interactive{true};
+    Option<Scalar> elevation_override;
 
     auto copy() const -> SurfaceOptions {
         return {style,           shapes,
@@ -158,7 +160,8 @@ struct SurfaceOptions {
                 indication,      enabled,
                 right_to_left,   animate_configuration,
                 resting_z_index, width_reveal,
-                content_frame};
+                content_frame,   fill_bounds,
+                interactive,     elevation_override};
     }
 };
 
@@ -209,22 +212,24 @@ struct ButtonSurfaceState {
     }
     void wake();
     void repaint() { (void)session->document().invalidate_paint(target); }
-    void retarget(bool snap = false) {
+    void retarget(bool snap = false, bool changed_elevation_override = false) {
         time = now();
         const auto before = last;
         last = active.is_empty() ? None<Kind>() : Some(Kind(active[active.len() - usize(1)].kind));
         const auto &e = config.style.elevation;
         const auto kind = last.unwrap_or(Kind::Cancel);
-        const auto elevation = !config.enabled            ? e.disabled
-                               : kind == Kind::Press      ? e.pressed
-                               : kind == Kind::HoverEnter ? e.hovered
-                               : kind == Kind::Focus      ? e.focused
-                                                          : e.normal;
-        const auto duration = snap || !config.enabled                    ? 0
-                              : last || before == Some(Kind::HoverEnter) ? 120 * ms
-                              : before                                   ? 150 * ms
-                                                                         : 0;
-        lift.set(elevation, time, duration, last ? Interpolation::Incoming : Interpolation::Outgoing);
+        const auto elevation = !config.enabled             ? e.disabled
+                               : config.elevation_override ? *config.elevation_override
+                               : kind == Kind::Press       ? e.pressed
+                               : kind == Kind::HoverEnter  ? e.hovered
+                               : kind == Kind::Focus       ? e.focused
+                                                           : e.normal;
+        const auto incoming = last || config.elevation_override;
+        const auto duration = snap || !config.enabled                        ? 0
+                              : incoming || before == Some(Kind::HoverEnter) ? 120 * ms
+                              : before || changed_elevation_override         ? 150 * ms
+                                                                             : 0;
+        lift.set(elevation, time, duration, incoming ? Interpolation::Incoming : Interpolation::Outgoing);
 
         bool pressed{}, hovered{}, focused{}, found_layer{};
         Scalar alpha{}, interaction_z_index{};
@@ -337,12 +342,14 @@ struct ButtonSurfaceState {
                              (config.source && options.source && !config.source->same_instance(*options.source));
         const auto enabling = !config.enabled && options.enabled;
         const auto disabling = config.enabled && !options.enabled;
-        if (!changed && !enabling && !disabling && config.style == options.style && config.shapes == options.shapes &&
-            config.motion == options.motion && config.indication == options.indication &&
-            config.right_to_left == options.right_to_left &&
+        const auto changed_elevation_override = config.elevation_override != options.elevation_override;
+        if (!changed && !enabling && !disabling && !changed_elevation_override && config.style == options.style &&
+            config.shapes == options.shapes && config.motion == options.motion &&
+            config.indication == options.indication && config.right_to_left == options.right_to_left &&
             config.animate_configuration == options.animate_configuration &&
             config.resting_z_index == options.resting_z_index && config.width_reveal == options.width_reveal &&
-            config.content_frame == options.content_frame)
+            config.content_frame == options.content_frame && config.fill_bounds == options.fill_bounds &&
+            config.interactive == options.interactive)
             return Ok(empty{});
         time = now();
         const auto &before = config.style;
@@ -352,12 +359,12 @@ struct ButtonSurfaceState {
                 frame->selected = None();
             return frame;
         };
-        const bool layout_changed = before.minimum_width != after.minimum_width ||
-                                    before.minimum_interactive_size != after.minimum_interactive_size ||
-                                    before.container_height != after.container_height ||
-                                    before.content_padding != after.content_padding ||
-                                    config.width_reveal != options.width_reveal ||
-                                    frame_geometry(config.content_frame) != frame_geometry(options.content_frame);
+        const bool layout_changed =
+            before.minimum_width != after.minimum_width ||
+            before.minimum_interactive_size != after.minimum_interactive_size ||
+            before.container_height != after.container_height || before.content_padding != after.content_padding ||
+            config.fill_bounds != options.fill_bounds || config.width_reveal != options.width_reveal ||
+            frame_geometry(config.content_frame) != frame_geometry(options.content_frame);
         const bool animate = options.animate_configuration && config.enabled && options.enabled;
         if (config.shapes != options.shapes || config.right_to_left != options.right_to_left) {
             const auto current = outline();
@@ -377,13 +384,13 @@ struct ButtonSurfaceState {
         if (changed || disabling)
             unlink();
         config = options.copy();
-        if ((changed || enabling) && config.enabled)
+        if ((changed || enabling) && config.enabled && config.interactive)
             rstd_try(link());
         if (!config.indication.press)
             ripples.clear();
         if (layout_changed)
             (void)session->document().invalidate_layout(target);
-        retarget(disabling || enabling || changed);
+        retarget(disabling || enabling || changed, changed_elevation_override);
         return Ok(empty{});
     }
     auto sample_frame(MotionContext &context) -> Result<MotionStatus, MotionError> {
@@ -429,10 +436,12 @@ struct ButtonSurfaceState {
         auto visible = [target = style.minimum_interactive_size](Scalar allocated, Scalar natural) {
             return allocated > target ? allocated : min(allocated, natural);
         };
-        const auto width = config.width_reveal
+        const auto width = config.fill_bounds || config.width_reveal
                                ? size.width
                                : visible(size.width, max(style.minimum_width, desired.width + horizontal));
-        const auto height = visible(size.height, max(style.container_height, desired.height + vertical));
+        const auto height = config.fill_bounds
+                                ? size.height
+                                : visible(size.height, max(style.container_height, desired.height + vertical));
         auto content_extent = [](Scalar extent, Scalar inset, Scalar measured) {
             // Subtracting padding from an exact fit can round below the measured extent.
             return extent == measured + inset ? measured : max(Scalar{}, extent - inset);
@@ -596,17 +605,20 @@ struct ButtonSurface {
         state.session = &context.session();
         state.target = context.target();
         state.receiver = receiver;
-        state.input = rstd_try(Button::on_interaction(context.document(), context.target(),
-                                                      [receiver](UiDocument &document, const ButtonInteraction &event) {
-                                                          if (auto self = receiver.upgrade())
-                                                              self->get()->relay(document, event);
-                                                      }),
-                               Err(ComposeError(ComposeStage::Effect, _e.ui)));
-        if (state.config.enabled) {
-            rstd_try(state.link(), [&state](ComposeError error) {
-                state.input.disconnect();
-                return Err(rstd::move(error));
-            });
+        if (state.config.interactive) {
+            state.input =
+                rstd_try(Button::on_interaction(context.document(), context.target(),
+                                                [receiver](UiDocument &document, const ButtonInteraction &event) {
+                                                    if (auto self = receiver.upgrade())
+                                                        self->get()->relay(document, event);
+                                                }),
+                         Err(ComposeError(ComposeStage::Effect, _e.ui)));
+            if (state.config.enabled) {
+                rstd_try(state.link(), [&state](ComposeError error) {
+                    state.input.disconnect();
+                    return Err(rstd::move(error));
+                });
+            }
         }
         state.retarget(true);
         return Ok(EffectLease([receiver] {
@@ -646,5 +658,38 @@ auto button_surface(Element content, ClickAction clicked, ButtonStyle style, But
                   ButtonSurface{{style, shapes, motion, rstd::move(interactions), options.indication, options.enabled,
                                  options.right_to_left, animate_configuration, resting_z_index, width_reveal,
                                  content_frame}});
+}
+
+auto container_surface(Element content, Option<ClickAction> clicked, ButtonStyle style, ShapeSpec shape,
+                       MotionScheme motion, const ButtonOptions &options, Option<Scalar> elevation_override,
+                       source_location source) -> Element {
+    const auto interactive = clicked.is_some();
+    auto interactions = interactive && options.interaction_source
+                            ? Some(ButtonInteractionSource(*options.interaction_source))
+                            : None<ButtonInteractionSource>();
+    auto aligned =
+        stack({rstd::move(content)}, source)
+            .style(
+                NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build());
+    auto node = interactive ? pressable(rstd::move(aligned), clicked.unwrap(), {.focus_on_press = false}, source)
+                            : stack({rstd::move(aligned)}, source);
+    return rstd::move(node)
+        .style(NodeStyleBuilder{}
+                   .horizontal(Alignment::Stretch)
+                   .vertical(Alignment::Stretch)
+                   .enabled(options.enabled)
+                   .build())
+        .behavior(compose::Key{interactive ? "material3-interactive-container"_str : "material3-passive-container"_str},
+                  ButtonSurface{{.style = style,
+                                 .shapes = {shape, shape},
+                                 .motion = motion,
+                                 .source = rstd::move(interactions),
+                                 .indication = options.indication,
+                                 .enabled = options.enabled,
+                                 .right_to_left = options.right_to_left,
+                                 .animate_configuration = true,
+                                 .fill_bounds = true,
+                                 .interactive = interactive,
+                                 .elevation_override = elevation_override}});
 }
 } // namespace vui::material3
