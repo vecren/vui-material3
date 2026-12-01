@@ -31,6 +31,10 @@ struct TextFieldSlots {
     }
 };
 
+struct TextFieldInputOptions {
+    bool secure{};
+};
+
 struct [[pmacro::derive("rstd::Clone")]] TextFieldOptions {
     TextFieldVariant variant{TextFieldVariant::Filled};
     bool enabled{true}, read_only{}, right_to_left{}, is_error{};
@@ -38,6 +42,7 @@ struct [[pmacro::derive("rstd::Clone")]] TextFieldOptions {
     TextInputAction input_action{};
     // Submits committed text from an editable single-line model.
     Option<compose::TextFieldSubmitAction> submitted;
+    TextFieldInputOptions input;
 };
 
 [[vui::compose]]

@@ -121,7 +121,8 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
                                     .min_lines = multiline ? options.min_lines : Index(1),
                                     .max_lines = max_lines,
                                     .input_action = options.input_action,
-                                    .submitted = options.submitted.take()},
+                                    .submitted = options.submitted.take(),
+                                    .secure = options.input.secure},
                                    source);
     editor = rstd::move(editor).style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).build());
     editor = on_focus_changed(focus_requester(rstd::move(editor), focus),
