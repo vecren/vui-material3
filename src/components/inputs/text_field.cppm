@@ -32,6 +32,7 @@ struct TextFieldSlots {
 };
 
 struct TextFieldInputOptions {
+    // Secure input requires a single-line TextEdit.
     bool secure{};
 };
 
