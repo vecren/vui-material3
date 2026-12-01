@@ -171,6 +171,25 @@ auto expressive_light_color_scheme() -> ColorScheme {
     return colors;
 }
 
+auto interpolate_color_scheme(const ColorScheme &from, const ColorScheme &to, Scalar amount) -> ColorScheme {
+    if (f64(amount).is_nan() || amount <= 0)
+        return from;
+    if (amount >= 1)
+        return to;
+
+    const auto lerp = [amount, remaining = 1 - amount](Color a, Color b) -> Color {
+        return {float(remaining * a.r + amount * b.r), float(remaining * a.g + amount * b.g),
+                float(remaining * a.b + amount * b.b), float(remaining * a.a + amount * b.a)};
+    };
+    ColorScheme scheme;
+    for (unsigned index = 0; index < unsigned(ColorRole::Count); ++index) {
+        const auto member = color_member(ColorRole(index));
+        scheme.*member = lerp(from.*member, to.*member);
+    }
+    scheme.shadow = lerp(from.shadow, to.shadow);
+    return scheme;
+}
+
 namespace {
 struct ContentRole {
     ColorRole background;

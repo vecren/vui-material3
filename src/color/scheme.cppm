@@ -81,6 +81,8 @@ auto color_scheme_from_seed(Color seed, SeedColorSchemeOptions options = {}) -> 
 auto light_color_scheme() -> ColorScheme;
 auto dark_color_scheme() -> ColorScheme;
 auto expressive_light_color_scheme() -> ColorScheme;
+// Interpolates linear premultiplied colors. Amount is clamped to [0, 1], with NaN treated as 0.
+auto interpolate_color_scheme(const ColorScheme &from, const ColorScheme &to, Scalar amount) -> ColorScheme;
 auto content_color_for(const ColorScheme &scheme, ColorRole background) -> Option<Color>;
 auto content_color_for(const ColorScheme &scheme, Color background) -> Option<Color>;
 auto surface_color_at_elevation(const ColorScheme &scheme, Scalar elevation) -> Color;
