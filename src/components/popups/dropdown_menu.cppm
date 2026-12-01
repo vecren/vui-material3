@@ -9,13 +9,15 @@ using vui::compose::Element;
 using vui::compose::NodeRef;
 
 export namespace vui::material3 {
+enum class MenuAnchorPosition { Below, Above, Left, Right, Start, End };
+
 struct DropdownMenuOptions {
     Point offset;
-    bool right_to_left{}, align_end{};
+    bool right_to_left{};
     EscapePolicy escape{EscapePolicy::RequestClose};
     OutsidePressPolicy outside_press{OutsidePressPolicy::RequestClose};
     Option<Scalar> max_height;
-    bool prefer_above{};
+    MenuAnchorPosition anchor_position{MenuAnchorPosition::Below};
 };
 
 struct MenuPosition {
