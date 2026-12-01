@@ -149,6 +149,7 @@ auto search_bar(const TextEdit &query, compose::Action<void(ref<str>)> submit, S
                 .height(ContainerHeight)
                 .background(theme.colors.get(ContainerColor))
                 .radius(ContainerHeight / 2)
+                .enabled(options.enabled)
                 .hit_self(false)
                 .build()),
         {.retain_on_pointer_press_inside = true});
