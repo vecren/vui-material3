@@ -15,6 +15,7 @@ struct DropdownMenuOptions {
     EscapePolicy escape{EscapePolicy::RequestClose};
     OutsidePressPolicy outside_press{OutsidePressPolicy::RequestClose};
     Option<Scalar> max_height;
+    bool prefer_above{};
 };
 
 struct MenuPosition {

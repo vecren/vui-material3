@@ -82,15 +82,18 @@ auto menu_coordinate(slice<Scalar> candidates, Scalar start, Scalar extent, Scal
     return min(high, max(low, candidates[candidates.len() - usize(1)] + offset));
 }
 
-auto menu_position(Rect anchor, Rect area, Size content, Point offset, bool rtl, bool align_end) -> Point {
+auto menu_position(Rect anchor, Rect area, Size content, Point offset, bool rtl, bool align_end, bool prefer_above)
+    -> Point {
     const auto left = anchor.x;
     const auto right = anchor.x + anchor.width - content.width;
     const auto prefer_right = rtl != align_end;
     const auto near_left = anchor.x + anchor.width / 2 < area.x + area.width / 2;
     const Scalar horizontal[]{prefer_right ? right : left, prefer_right ? left : right,
                               near_left ? area.x : area.x + area.width - content.width};
+    const auto below = anchor.y + anchor.height;
+    const auto above = anchor.y - content.height;
     const auto near_top = anchor.y + anchor.height / 2 < area.y + area.height / 2;
-    const Scalar vertical[]{anchor.y + anchor.height, anchor.y - content.height, anchor.y - content.height / 2,
+    const Scalar vertical[]{prefer_above ? above : below, prefer_above ? below : above, anchor.y - content.height / 2,
                             near_top ? area.y : area.y + area.height - content.height};
     return {menu_coordinate(slice<Scalar>::from_array(horizontal), area.x, area.width, content.width, 0,
                             rtl ? -offset.x : offset.x),
@@ -471,7 +474,8 @@ auto legacy_dropdown_menu_content(Vec<Element> items, LegacyDropdownMenuOptions 
 
 namespace {
 auto menu_popup_options(NodeRef anchor, Point offset, bool right_to_left, bool align_end, EscapePolicy escape,
-                        OutsidePressPolicy outside_press) -> ComposeResult<compose::PopupOptions> {
+                        OutsidePressPolicy outside_press, bool prefer_above = false)
+    -> ComposeResult<compose::PopupOptions> {
     if (!finite(offset.x) || !finite(offset.y))
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     compose::PopupOptions popup_options;
@@ -479,9 +483,9 @@ auto menu_popup_options(NodeRef anchor, Point offset, bool right_to_left, bool a
     popup_options.escape = escape;
     popup_options.outside_press = outside_press;
     popup_options.placement = Some(PopupPlacement{
-        rstd::move(anchor),
-        Action<Point(Rect, Rect, Size)>{[offset, right_to_left, align_end](Rect bounds, Rect area, Size size) {
-            return menu_position(bounds, area, size, offset, right_to_left, align_end);
+        rstd::move(anchor), Action<Point(Rect, Rect, Size)>{[offset, right_to_left, align_end,
+                                                             prefer_above](Rect bounds, Rect area, Size size) {
+            return menu_position(bounds, area, size, offset, right_to_left, align_end, prefer_above);
         }}});
     return Ok(rstd::move(popup_options));
 }
@@ -522,9 +526,9 @@ auto dropdown_menu(bool expanded, NodeRef anchor, Vec<Element> groups,
 
 auto dropdown_menu(bool expanded, NodeRef anchor, Content groups, Action<void(PopupCloseReason)> on_dismiss_request,
                    DropdownMenuOptions options, source_location source) -> Element {
-    auto placement =
-        vui::compose::require(menu_popup_options(rstd::move(anchor), options.offset, options.right_to_left,
-                                                 options.align_end, options.escape, options.outside_press));
+    auto placement = vui::compose::require(menu_popup_options(rstd::move(anchor), options.offset, options.right_to_left,
+                                                              options.align_end, options.escape, options.outside_press,
+                                                              options.prefer_above));
     auto menu =
         expressive_dropdown_menu_content(groups.compose(compose::Key{"groups"_str}), options.max_height, source);
     return animate_dropdown_menu(expanded, rstd::move(menu), rstd::move(placement), rstd::move(on_dismiss_request));
