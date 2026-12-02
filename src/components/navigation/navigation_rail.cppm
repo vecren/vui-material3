@@ -35,6 +35,10 @@ struct [[pmacro::derive("rstd::Clone")]] WideNavigationRailOptions {
     Scalar top_padding{tokens::NavigationRailCollapsedTokens::TopSpace};
     bool right_to_left{}, modal{};
     WideNavigationRailArrangement arrangement{WideNavigationRailArrangement::Top};
+    // Bottom-aligned content outside the destination count.
+    Option<Element> footer;
+    // When unset, arrangement also applies when collapsed.
+    Option<WideNavigationRailArrangement> collapsed_arrangement;
 };
 
 struct [[pmacro::derive("rstd::Clone")]] WideNavigationRailItemOptions {

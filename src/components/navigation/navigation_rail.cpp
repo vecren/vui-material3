@@ -138,21 +138,13 @@ struct WideRailLayout {
     Option<Scalar> expanded_width;
     ShapeSpec shape;
     SpringSpec motion;
-    WideNavigationRailArrangement arrangement;
-    bool header, expanded, right_to_left;
+    WideNavigationRailArrangement arrangement, collapsed_arrangement;
+    bool header, footer, expanded, right_to_left;
 
     auto target_spacing() const -> Scalar { return expanded ? Scalar(0) : ItemVerticalSpace; }
 
     auto item_spacing() const -> Scalar {
         return max(Scalar(0), min(ItemVerticalSpace, frame->spacing.sample(frame->time).value));
-    }
-
-    auto gap_before(usize index, Scalar header_height, Scalar gap) const -> Scalar {
-        if (index == usize())
-            return 0;
-        if (header && index == usize(1))
-            return header_height > 0 ? HeaderSpaceMinimum : Scalar(0);
-        return gap;
     }
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
@@ -167,19 +159,27 @@ struct WideRailLayout {
         const auto gap = intrinsic || !frame->initialized ? target_spacing() : item_spacing();
         const auto item_height =
             wide_item_minimum_height + (ContainerHeight - wide_item_minimum_height) * (gap / ItemVerticalSpace);
-        Scalar occupied{}, header_height{};
-        for (usize index{}; index < context.child_count(); ++index) {
-            occupied += gap_before(index, header_height, gap);
-            auto height =
+        Scalar occupied{};
+        auto measure_child = [&](usize index, Scalar minimum_height) -> Result<empty, UiError> {
+            const auto height =
                 limits.max_height ? Some(max(Scalar(0), *limits.max_height - vertical - occupied)) : None<Scalar>();
-            const bool is_header = header && index == usize();
-            const auto min_height = is_header ? Scalar(0) : min(item_height, height.unwrap_or(item_height));
+            const auto min_height = height ? min(minimum_height, *height) : minimum_height;
             const auto child = rstd_try(context.measure_child(index, {Some(Scalar(inner)), height, 0, min_height}));
-            if (is_header)
-                header_height = child.height;
             occupied += child.height;
             if (fit_contents)
                 desired = max(desired, child.width);
+            return Ok(empty{});
+        };
+        const auto first_item = header ? usize(1) : usize();
+        const auto item_end = context.child_count() - usize(footer ? 1 : 0);
+        if (header)
+            rstd_try(measure_child(usize(), 0));
+        const auto first_gap = occupied > 0 ? HeaderSpaceMinimum : Scalar(0);
+        if (footer)
+            rstd_try(measure_child(item_end, 0));
+        for (auto index = first_item; index < item_end; ++index) {
+            occupied += index == first_item ? first_gap : gap;
+            rstd_try(measure_child(index, item_height));
         }
         if (!intrinsic)
             rstd_try(frame.get()->retarget({desired, target_spacing(), motion}));
@@ -200,38 +200,55 @@ struct WideRailLayout {
         const auto available = size.width - start - end;
         const auto top = min(insets.top + top_padding, size.height);
         const auto bottom = max(top, size.height - insets.bottom);
-        auto place = [&](usize index, Size desired, Scalar y) {
+        auto place = [&](usize index, Size desired, Scalar y, Scalar limit) {
             const auto width = min(available, desired.width);
             const auto x = right_to_left ? size.width - start - width : start;
-            return context.arrange_child(index, {x, y, width, min(bottom - y, desired.height)});
+            return context.arrange_child(index, {x, y, width, min(limit - y, desired.height)});
         };
 
-        Scalar origin = top;
-        usize first_item{};
-        const auto count = context.child_count();
+        const auto first_item = header ? usize(1) : usize();
+        const auto item_end = context.child_count() - usize(footer ? 1 : 0);
+        auto origin = top;
         if (header) {
             const auto desired = rstd_try(context.desired_child(usize()));
-            rstd_try(place(usize(), desired, top));
-            first_item = usize(1);
-            if (desired.height > 0)
-                origin = min(bottom, top + desired.height + HeaderSpaceMinimum);
+            rstd_try(place(usize(), desired, top, bottom));
+            origin = min(bottom, top + desired.height);
         }
+        auto items_bottom = bottom;
+        Size footer_size{};
+        if (footer) {
+            footer_size = rstd_try(context.desired_child(item_end));
+            items_bottom = max(origin, bottom - footer_size.height);
+        }
+        if (origin > top)
+            origin = min(items_bottom, origin + HeaderSpaceMinimum);
 
         const auto gap = item_spacing();
-        if (arrangement != WideNavigationRailArrangement::Top && count > first_item) {
-            Scalar occupied = gap * Scalar((count - first_item - usize(1)).to_primitive());
-            for (auto index = first_item; index < count; ++index)
+        if (item_end > first_item && (arrangement != WideNavigationRailArrangement::Top ||
+                                      collapsed_arrangement != WideNavigationRailArrangement::Top)) {
+            Scalar occupied = gap * Scalar((item_end - first_item - usize(1)).to_primitive());
+            for (auto index = first_item; index < item_end; ++index)
                 occupied += rstd_try(context.desired_child(index)).height;
-            const auto aligned = arrangement == WideNavigationRailArrangement::Center
-                                     ? (insets.top + bottom - occupied) / 2
-                                     : bottom - occupied;
-            origin = max(origin, aligned);
+            const auto latest = items_bottom - occupied;
+            const auto aligned = [&](WideNavigationRailArrangement value) {
+                if (value == WideNavigationRailArrangement::Top)
+                    return origin;
+                const auto y =
+                    value == WideNavigationRailArrangement::Center ? (insets.top + bottom - occupied) / 2 : latest;
+                return max(origin, min(y, latest));
+            };
+            const auto expanded_origin = aligned(arrangement);
+            const auto collapsed_origin =
+                arrangement == collapsed_arrangement ? expanded_origin : aligned(collapsed_arrangement);
+            origin = expanded_origin + (collapsed_origin - expanded_origin) * (gap / ItemVerticalSpace);
         }
-        for (auto index = first_item; index < count; ++index) {
+        for (auto index = first_item; index < item_end; ++index) {
             const auto desired = rstd_try(context.desired_child(index));
-            rstd_try(place(index, desired, origin));
-            origin = min(bottom, origin + desired.height + gap);
+            rstd_try(place(index, desired, origin, items_bottom));
+            origin = min(items_bottom, origin + desired.height + gap);
         }
+        if (footer)
+            return place(item_end, footer_size, items_bottom, bottom);
         return Ok(empty{});
     }
 
@@ -423,12 +440,14 @@ auto navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAct
 auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailOptions options, source_location source)
     -> Element {
     const auto fixed = options.expanded_width.unwrap_or(Expanded::ContainerWidthMinimum);
+    const auto collapsed_arrangement = options.collapsed_arrangement.unwrap_or(options.arrangement);
     if (!options.insets.valid() ||
         !finite(Expanded::ContainerWidthMaximum + options.insets.left + options.insets.right) ||
         !finite(options.insets.top + options.top_padding + options.insets.bottom) || options.top_padding < 0 ||
         !finite(fixed) || fixed < Expanded::ContainerWidthMinimum || fixed > Expanded::ContainerWidthMaximum ||
         (options.container_color && !options.container_color->valid()) || items.len() > usize(~Index{}) ||
-        unsigned(options.arrangement) > unsigned(WideNavigationRailArrangement::Bottom))
+        unsigned(options.arrangement) > unsigned(WideNavigationRailArrangement::Bottom) ||
+        unsigned(collapsed_arrangement) > unsigned(WideNavigationRailArrangement::Bottom))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     const auto theme = vui::compose::require(current_theme());
@@ -444,10 +463,16 @@ auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailO
         items.insert(usize(), stack({rstd::move(*options.header)})
                                   .style(NodeStyleBuilder{}.hit_self(false).build())
                                   .key(compose::Key{"wide-navigation-rail-header"_str}));
+    const bool has_footer = options.footer.is_some();
+    if (has_footer)
+        items.push(stack({rstd::move(*options.footer)})
+                       .style(NodeStyleBuilder{}.hit_self(false).build())
+                       .key(compose::Key{"wide-navigation-rail-footer"_str}));
     const auto state = compose::remember<Rc<WideRailSize>>([] { return rstd::rc::make_rc<WideRailSize>(); });
     auto frame = vui::compose::require(state.get())->clone();
     auto rail = element(WideRailLayout{frame.clone(), options.insets, options.top_padding, options.expanded_width,
-                                       shape, motion, options.arrangement, has_header, expanded, options.right_to_left},
+                                       shape, motion, options.arrangement, collapsed_arrangement, has_header,
+                                       has_footer, expanded, options.right_to_left},
                         rstd::move(items), source)
                     .style(NodeStyleBuilder{}.background(color).vertical(Alignment::Stretch).hit_self(false).build())
                     .behavior(compose::Key{"wide-navigation-rail-motion"_str}, WideRailMotion{rstd::move(frame)});
