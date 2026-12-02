@@ -65,6 +65,7 @@ struct [[pmacro::derive("rstd::Clone")]] SliderOptions {
     SliderLabelVisibility label_visibility{SliderLabelVisibility::Default};
     Option<Action<String(Scalar)>> format_value;
     bool centered{}, enabled{true};
+    compose::SliderInteractionCallbacks interaction;
 };
 
 struct [[pmacro::derive("rstd::Clone")]] RangeSliderSlots {
@@ -78,6 +79,7 @@ struct [[pmacro::derive("rstd::Clone")]] RangeSliderOptions {
     RangeSliderSlots slots;
     Option<NodeRef> reference;
     bool enabled{true};
+    compose::SliderInteractionCallbacks interaction;
 };
 
 using ValueAction = Action<void(Scalar)>;

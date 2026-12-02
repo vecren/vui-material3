@@ -417,7 +417,8 @@ auto slider(String label, Scalar value, ValueAction changed, SliderOptions optio
                                      : thumb_element({reference, style, options.variant, vertical, false,
                                                       options.enabled, RangeSliderThumb::End});
     auto control =
-        compose::slider(rstd::move(track), rstd::move(thumb), value, rstd::move(changed), options.input, label, source)
+        compose::slider(rstd::move(track), rstd::move(thumb), value, rstd::move(changed), options.input, label,
+                        rstd::move(options.interaction), source)
             .style(NodeStyleBuilder{}
                        .min_height(vertical ? 0 : 48)
                        .min_width(vertical ? 48 : 0)
@@ -451,7 +452,7 @@ auto range_slider(String label, SliderRange values, RangeValueAction changed, Ra
                    : thumb_element({reference, style, SliderVariant::Expressive, vertical, true, options.enabled,
                                     RangeSliderThumb::End});
     return compose::range_slider(rstd::move(track), rstd::move(start), rstd::move(end), values, rstd::move(changed),
-                                 options.input, label, source)
+                                 options.input, label, rstd::move(options.interaction), source)
         .style(NodeStyleBuilder{}
                    .min_height(vertical ? 0 : 48)
                    .min_width(vertical ? 48 : 0)
