@@ -43,7 +43,7 @@ auto shifted(Point point, Point direction, Scalar amount) -> Point {
 struct ProgressStyle {
     Scalar thickness, gap, stop, amplitude, wavelength;
     Color color, track, stop_color;
-    bool circular, mirror;
+    bool circular, wavy, mirror;
     friend auto operator==(const ProgressStyle &, const ProgressStyle &) -> bool = default;
 };
 
@@ -151,6 +151,8 @@ auto stroke(Canvas &canvas, const Centerline &curve, Segment segment, Scalar rad
 auto linear_cap_center(Scalar x, Scalar width, Scalar radius) -> Scalar { return max(radius, min(x, width - radius)); }
 
 auto flat_line_shape(Segment segment, Scalar radius, Scalar width, Scalar middle) -> Shape {
+    if (width < 2 * radius)
+        return Shape::rectangle({segment.begin, middle - radius, segment.end - segment.begin, 2 * radius});
     const auto start = linear_cap_center(segment.begin, width, radius);
     const auto end = linear_cap_center(segment.end, width, radius);
     return Shape::capsule({start - radius, middle - radius, end - start + 2 * radius, 2 * radius});
@@ -208,12 +210,14 @@ auto fill_buffered_track(Canvas &canvas, Shape track, Color color, const Progres
 auto draw_linear(Canvas &canvas, Size size, const ProgressPose &pose) -> Result<empty, UiError> {
     const auto &style = pose.style;
     const auto width = size.width, middle = size.height / 2;
-    const auto radius = min(style.thickness / 2, min(middle, width / 2));
-    if (radius <= 0)
+    const auto stroke_radius = min(style.thickness / 2, middle);
+    const auto radius = style.wavy ? min(stroke_radius, width / 2) : stroke_radius;
+    if (width <= 0 || radius <= 0)
         return Ok(empty{});
     const auto amplitude = min(pose.amplitude, middle - radius);
     const auto phase = turn * Scalar(pose.elapsed % wave_period) / wave_period;
-    const auto spacing = style.gap + 2 * radius;
+    const bool round_cap = width >= 2 * radius;
+    const auto spacing = style.gap + (round_cap ? 2 * radius : 0);
     const auto active = [&](Segment segment) {
         return wave_line(canvas, segment, radius, style.color, width, middle, amplitude, style.wavelength, phase);
     };
@@ -229,7 +233,7 @@ auto draw_linear(Canvas &canvas, Size size, const ProgressPose &pose) -> Result<
         if (pose.buffer && track.nonempty()) {
             auto active_limit = end;
             const auto visible = amplitude > 0 ? linear_wave_visible(progress, radius) : progress.nonempty();
-            if (visible && style.color.a != 0) {
+            if (round_cap && visible && style.color.a != 0) {
                 const auto center = linear_cap_center(end, width, radius);
                 // A nondegenerate wavy cap can reach as far as its cubic control hull.
                 const auto outset = amplitude > 0 && center > radius
@@ -244,10 +248,16 @@ auto draw_linear(Canvas &canvas, Size size, const ProgressPose &pose) -> Result<
         }
         if (result.is_ok())
             result = active(progress);
-        const auto stop = min(style.stop, radius * 2);
-        const auto offset = min(6., radius - stop / 2);
-        if (result.is_ok() && stop > 0 && end + radius < width - offset - stop)
-            canvas.fill(Shape::circle({width - offset - stop / 2, middle}, stop / 2), style.stop_color);
+        auto stop = min(style.stop, min(width, radius * 2));
+        const auto offset = style.wavy ? (stop == 2 * radius ? 0 : radius / 2)
+                                       : min(6., min(radius, width / 2) - stop / 2);
+        auto stop_start = width - offset - stop;
+        if (style.wavy && end + radius > stop_start) {
+            stop -= end + radius - stop_start;
+            stop_start = end + radius;
+        }
+        if (result.is_ok() && stop > 0)
+            canvas.fill(Shape::circle({stop_start + stop / 2, middle}, stop / 2), style.stop_color);
         if (style.mirror)
             canvas.restore();
         return result;
@@ -478,8 +488,8 @@ auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, sourc
         wavelength <= 0 || !color.valid() || !track.valid() || !stop_color.valid())
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    const ProgressStyle style{thickness, gap,   stop,       amplitude, wavelength,
-                              color,     track, stop_color, circular,  options.right_to_left};
+    const ProgressStyle style{thickness, gap,   stop,       amplitude, wavelength,          color,
+                              track,     stop_color, circular, wavy,  options.right_to_left};
     const auto buffer = !circular && options.progress ? normalized_buffer(options.buffer) : Option<ProgressBuffer>{};
     auto element = native(LayoutKind::Leaf, {}, source)
                        .style(NodeStyleBuilder{}.width(extent).height(height).hit_test_visible(false).build())
