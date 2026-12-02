@@ -242,9 +242,9 @@ auto make_navigation_bar(Vec<Element> items, NavigationBarOptions options, bool 
 
 auto navigation_item_semantics(ref<str> label, bool selected) -> SemanticsProperties {
     auto semantics = Button::default_semantics();
-    semantics.role = SemanticsRole::RadioButton;
+    semantics.role = SemanticsRole::Tab;
     semantics.label = String::make(label);
-    semantics.checked = Some(bool(selected));
+    semantics.selected = Some(bool(selected));
     return semantics;
 }
 } // namespace

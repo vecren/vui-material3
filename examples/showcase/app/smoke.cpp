@@ -82,7 +82,7 @@ auto ShowcaseSmoke::check_layout(UiSession &session, Size size, Scalar header_he
     const auto semantics = session.semantics().snapshot();
     unsigned active_destinations{};
     for (const auto &node : semantics.nodes()) {
-        if (node.properties.role != SemanticsRole::RadioButton || node.properties.checked != Some(true))
+        if (node.properties.role != SemanticsRole::Tab || node.properties.selected != Some(true))
             continue;
         const auto bounds = node.bounds;
         const bool aligned = compact ? bounds.y >= origin.y + viewport.height - .01

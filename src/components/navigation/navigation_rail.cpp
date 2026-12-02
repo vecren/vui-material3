@@ -431,9 +431,9 @@ auto navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAct
                                Some(ButtonContentFrame{.width = Some(Scalar(ActiveIndicatorWidth)),
                                                        .height = Some(Scalar(indicator_height))}));
     auto semantics = Button::default_semantics();
-    semantics.role = SemanticsRole::RadioButton;
+    semantics.role = SemanticsRole::Tab;
     semantics.label = String::make(label);
-    semantics.checked = Some(bool(selected));
+    semantics.selected = Some(bool(selected));
     return with_semantics(rstd::move(item), rstd::move(semantics));
 }
 
@@ -551,9 +551,9 @@ auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, Cli
                                 .right_to_left = options.right_to_left},
                                source, true, {}, {}, alignment, Some(frame));
     auto semantics = Button::default_semantics();
-    semantics.role = SemanticsRole::RadioButton;
+    semantics.role = SemanticsRole::Tab;
     semantics.label = String::make(label);
-    semantics.checked = Some(bool(selected));
+    semantics.selected = Some(bool(selected));
     return with_semantics(rstd::move(item), rstd::move(semantics));
 }
 
