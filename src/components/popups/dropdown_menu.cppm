@@ -11,12 +11,15 @@ using vui::compose::NodeRef;
 export namespace vui::material3 {
 enum class MenuAnchorPosition { Below, Above, Left, Right, Start, End };
 
-struct DropdownMenuOptions {
+struct [[pmacro::derive("rstd::Clone")]] DropdownMenuOptions {
     Point offset;
     bool right_to_left{};
     EscapePolicy escape{EscapePolicy::RequestClose};
     OutsidePressPolicy outside_press{OutsidePressPolicy::RequestClose};
     Option<Scalar> max_height;
+    // A nonmodal panel placed beside an item in its parent menu's overlays.
+    bool submenu{};
+    Option<NodeRef> initial_focus;
     MenuAnchorPosition anchor_position{MenuAnchorPosition::Below};
 };
 
@@ -42,12 +45,15 @@ struct [[pmacro::derive("rstd::Clone")]] DropdownMenuItemSlots {
     Option<ButtonSlot> selected_leading;
 };
 
-struct DropdownMenuItemOptions {
+struct [[pmacro::derive("rstd::Clone")]] DropdownMenuItemOptions {
     bool enabled{true}, right_to_left{};
     Option<bool> checked, selected;
     MenuPosition position;
     Option<ShapeSpec> shape, selected_shape;
     MenuColorStyle colors{MenuColorStyle::Standard};
+    // Targets the interactive item rather than its surrounding inset.
+    Option<NodeRef> reference;
+    Option<compose::FocusRequester> focus_requester;
 };
 
 struct LegacyDropdownMenuOptions {
@@ -77,6 +83,10 @@ auto dropdown_menu(bool expanded, NodeRef anchor, Vec<Element> groups,
 auto dropdown_menu(bool expanded, NodeRef anchor, compose::Content groups,
                    Action<void(PopupCloseReason)> on_dismiss_request, DropdownMenuOptions options = {},
                    source_location source = source_location::current()) -> Element;
+[[vui::compose]]
+auto dropdown_menu_with_overlays(bool expanded, NodeRef anchor, compose::Content groups, Vec<Element> overlays,
+                                 Action<void(PopupCloseReason)> on_dismiss_request, DropdownMenuOptions options = {},
+                                 source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options = {},
                          source_location source = source_location::current()) -> Element;

@@ -151,12 +151,14 @@ struct AnimateMenu {
 
 } // namespace
 
-auto animate_dropdown_menu(bool expanded, Element menu, compose::PopupOptions options,
-                           Action<void(PopupCloseReason)> on_dismiss_request) -> Element {
+auto animate_dropdown_menu(bool expanded, Element menu, Vec<Element> overlays, compose::PopupOptions options,
+                           Action<void(PopupCloseReason)> on_dismiss_request, source_location source) -> Element {
     auto retained = compose::state(false);
     const auto shown = compose::read(retained.value()).value();
     if (!expanded && !shown)
         return native(LayoutKind::Leaf).style(NodeStyleBuilder{}.visible(false).hit_test_visible(false).build());
+    if (!expanded)
+        overlays.clear();
     if (expanded && !shown)
         compose::on_commit([retained](CommittedContext &) { return retained.set(true); });
 
@@ -182,12 +184,12 @@ auto animate_dropdown_menu(bool expanded, Element menu, compose::PopupOptions op
                         .style(NodeStyleBuilder{}.hit_self(false).enabled(expanded).build())
                         .behavior(compose::Key{"menu-reveal"_str},
                                   AnimateMenu{retained, rstd::move(pivot), theme.motion, expanded, rstd::move(visual)});
-    return popup(
-        rstd::move(animated),
+    return popup_with_overlays(
+        rstd::move(animated), rstd::move(overlays),
         [expanded, on_dismiss_request](PopupCloseReason reason) {
             if (expanded)
                 on_dismiss_request(reason);
         },
-        rstd::move(placed));
+        rstd::move(placed), source);
 }
 } // namespace vui::material3

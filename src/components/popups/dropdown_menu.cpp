@@ -83,13 +83,33 @@ auto menu_coordinate(slice<Scalar> candidates, Scalar start, Scalar extent, Scal
     return min(high, max(low, candidates[candidates.len() - usize(1)] + offset));
 }
 
+auto submenu_position(Rect anchor, Rect area, Size content, Point offset, bool rtl) -> Point {
+    const auto dx = rtl ? -offset.x : offset.x;
+    const auto left = anchor.x - content.width + dx;
+    const auto right = anchor.x + anchor.width + dx;
+    const auto preferred = rtl ? left : right;
+    const auto alternate = rtl ? right : left;
+    const auto edge = area.x + area.width;
+    const auto y = anchor.y + offset.y;
+    if (preferred >= area.x && preferred <= edge - content.width)
+        return {preferred, y};
+    const auto visible_width = [&](Scalar x) {
+        return max(Scalar(0), min(x + content.width, edge) - max(x, area.x));
+    };
+    return {visible_width(alternate) > visible_width(preferred) ? alternate : preferred, y};
+}
+
 struct MenuPlacement {
     Point offset;
     bool right_to_left{}, align_end{};
     MenuAnchorPosition anchor_position{MenuAnchorPosition::Below};
     Scalar horizontal_margin{};
+    bool submenu{};
 
     auto operator()(Rect anchor, Rect area, Size content) const -> Point {
+        if (submenu)
+            return submenu_position(anchor, area, content, offset, right_to_left);
+
         const auto anchor_right = anchor.x + anchor.width;
         const auto anchor_bottom = anchor.y + anchor.height;
         const auto window_x =
@@ -250,7 +270,8 @@ auto menu_inset(Element content, Insets padding, source_location source) -> Elem
 }
 
 auto menu_item(DropdownMenuItemSlots slots, ClickAction clicked, MenuItemPresentation appearance, const Theme &theme,
-               source_location source) -> Element {
+               source_location source, Option<NodeRef> reference = {}, Option<compose::FocusRequester> focus = {})
+    -> Element {
     const auto label_align = appearance.right_to_left ? Alignment::End : Alignment::Start;
     const auto text_style =
         NodeStyleBuilder{}.horizontal(label_align).vertical(Alignment::Center).hit_test_visible(false).build();
@@ -316,6 +337,10 @@ auto menu_item(DropdownMenuItemSlots slots, ClickAction clicked, MenuItemPresent
                                 .right_to_left = appearance.right_to_left},
                                source, appearance.expressive, {}, {}, Alignment::Stretch)
                     .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).enabled(appearance.enabled).build());
+    if (reference)
+        item = rstd::move(item).reference(*reference);
+    if (focus)
+        item = focus_requester(rstd::move(item), *focus);
     auto accessible = with_semantics(rstd::move(item), rstd::move(semantics));
     if (!appearance.expressive)
         return accessible;
@@ -505,6 +530,10 @@ auto menu_popup_options(NodeRef anchor, MenuPlacement placement, EscapePolicy es
     popup_options.backdrop = {0, 0, 0, 0};
     popup_options.escape = escape;
     popup_options.outside_press = outside_press;
+    if (placement.submenu) {
+        popup_options.modal = false;
+        popup_options.restore_focus = RestoreFocus::None;
+    }
     popup_options.placement = Some(PopupPlacement{rstd::move(anchor), Action<Point(Rect, Rect, Size)>{placement}});
     return Ok(rstd::move(popup_options));
 }
@@ -546,15 +575,26 @@ auto dropdown_menu(bool expanded, NodeRef anchor, Vec<Element> groups,
 
 auto dropdown_menu(bool expanded, NodeRef anchor, Content groups, Action<void(PopupCloseReason)> on_dismiss_request,
                    DropdownMenuOptions options, source_location source) -> Element {
+    return dropdown_menu_with_overlays(expanded, rstd::move(anchor), rstd::move(groups), {},
+                                       rstd::move(on_dismiss_request), rstd::move(options), source);
+}
+
+auto dropdown_menu_with_overlays(bool expanded, NodeRef anchor, Content groups, Vec<Element> overlays,
+                                 Action<void(PopupCloseReason)> on_dismiss_request, DropdownMenuOptions options,
+                                 source_location source) -> Element {
     const MenuPlacement position{.offset = options.offset,
                                  .right_to_left = options.right_to_left,
                                  .anchor_position = options.anchor_position,
-                                 .horizontal_margin = expressive_menu_horizontal_margin};
+                                 .horizontal_margin = expressive_menu_horizontal_margin,
+                                 .submenu = options.submenu};
     auto placement =
         vui::compose::require(menu_popup_options(rstd::move(anchor), position, options.escape, options.outside_press));
+    if (expanded)
+        placement.initial_focus = rstd::move(options.initial_focus);
     auto menu =
         expressive_dropdown_menu_content(groups.compose(compose::Key{"groups"_str}), options.max_height, source);
-    return animate_dropdown_menu(expanded, rstd::move(menu), rstd::move(placement), rstd::move(on_dismiss_request));
+    return animate_dropdown_menu(expanded, rstd::move(menu), rstd::move(overlays), rstd::move(placement),
+                                 rstd::move(on_dismiss_request), source);
 }
 
 auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options, source_location source) -> Element {
@@ -686,6 +726,6 @@ auto dropdown_menu_item(DropdownMenuItemSlots slots, ClickAction clicked, Dropdo
                       SegmentedMenuTokens::ItemLeadingIconSize, SegmentedMenuTokens::ItemTrailingIconSize,
                       expressive_item_icon_spacing, options.enabled, options.right_to_left, options.checked,
                       options.selected, true},
-                     theme, source);
+                     theme, source, rstd::move(options.reference), rstd::move(options.focus_requester));
 }
 } // namespace vui::material3
