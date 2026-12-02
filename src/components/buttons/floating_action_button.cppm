@@ -42,6 +42,12 @@ struct FloatingActionButtonVisibilityOptions {
     Point hidden_offset{};
     // An explicit duration uses linear motion. Zero snaps; unset uses the theme springs.
     Option<Serial> duration_ns;
+    Alignment horizontal_origin{Alignment::Center}, vertical_origin{Alignment::Center};
+    bool right_to_left{};
+    Option<SpringSpec> scale_spring, alpha_spring;
+
+    friend auto operator==(const FloatingActionButtonVisibilityOptions &, const FloatingActionButtonVisibilityOptions &)
+        -> bool = default;
 };
 
 [[vui::compose]]

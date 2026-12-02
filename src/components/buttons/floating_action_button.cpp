@@ -17,7 +17,7 @@ using rstd::rc::Weak;
 
 namespace vui::material3 {
 struct FabVisibilityMotionState {
-    compose::State<bool> retained;
+    compose::State<bool> layout_active;
     FloatingActionButtonVisibilityOptions options;
     MotionScheme scheme;
     SpringTransition spatial, effects;
@@ -27,7 +27,7 @@ struct FabVisibilityMotionState {
     Size size;
     Serial time{}, started{};
     Scalar from_spatial, from_effects;
-    bool visible;
+    bool visible, occupies_space;
 
     auto amount(const SpringTransition &spring, Scalar from, Serial now) const -> Scalar {
         if (!options.duration_ns)
@@ -47,10 +47,11 @@ struct FabVisibilityMotionState {
                 effects.snap(from_effects, now);
             }
             const Scalar target = next ? 1 : 0;
-            spatial.retarget(target, now, scheme.fast_spatial);
-            effects.retarget(target, now, scheme.fast_effects);
+            spatial.retarget(target, now, config.scale_spring.unwrap_or(scheme.fast_spatial));
+            effects.retarget(target, now, config.alpha_spring.unwrap_or(scheme.fast_effects));
         }
         visible = next;
+        occupies_space |= next;
         options = config;
         this->scheme = scheme;
         time = started = now;
@@ -62,30 +63,42 @@ struct FabVisibilityMotionState {
         const auto hidden = 1 - spatial_amount;
         const auto opacity = min(Scalar(1), max(Scalar(0), amount(effects, from_effects, time)));
         const auto scale = max(Scalar(0), options.hidden_scale + (1 - options.hidden_scale) * spatial_amount);
+        const auto origin = [](Scalar size, Alignment alignment) {
+            return alignment == Alignment::Center ? size / 2 : alignment == Alignment::End ? size : 0;
+        };
+        const auto x = origin(size.width, options.horizontal_origin);
+        const auto y = origin(size.height, options.vertical_origin);
         PresentationBatch frame;
-        frame.transform(visual, {scale, 0, 0, scale, (1 - scale) * (size.width / 2) + options.hidden_offset.x * hidden,
-                                 (1 - scale) * (size.height / 2) + options.hidden_offset.y * hidden});
+        frame.transform(visual,
+                        {scale, 0, 0, scale,
+                         (1 - scale) * (options.right_to_left ? size.width - x : x) + options.hidden_offset.x * hidden,
+                         (1 - scale) * y + options.hidden_offset.y * hidden});
         frame.opacity(visual, opacity);
         rstd_try(context.write(presentation, frame));
 
         constexpr Serial interval = 8'333'333;
         auto delay = interval;
-        bool running;
+        bool scale_running, alpha_running;
         if (options.duration_ns) {
             const auto duration = *options.duration_ns;
             const auto remaining = duration - min(duration, time - started);
             const auto target = visible ? Scalar(1) : Scalar(0);
-            running = remaining && (from_spatial != target || from_effects != target);
+            scale_running = remaining && from_spatial != target;
+            alpha_running = remaining && from_effects != target;
             delay = min(delay, remaining);
         } else {
-            running = spatial.running(time) || effects.running(time);
+            scale_running = spatial.running(time);
+            alpha_running = effects.running(time);
         }
-        if (running) {
+        if (!visible && !alpha_running && occupies_space) {
+            if (layout_active.set(false).is_err())
+                return Err(MotionError::Unavailable);
+            occupies_space = false;
+        }
+        if (scale_running || alpha_running) {
             rstd_try(context.request_tick(time + min(delay, ~Serial{} - time)));
             return Ok(MotionStatus::Running);
         }
-        if (!visible && retained.set(false).is_err())
-            return Err(MotionError::Unavailable);
         return Ok(MotionStatus::Idle);
     }
 };
@@ -276,31 +289,46 @@ namespace vui::material3 {
 using namespace tokens;
 namespace {
 struct FabVisibilityAnchor {
+    bool occupies_space;
+
+    auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
+        const auto size = rstd_try(context.measure_child(usize(), {limits.max_width, limits.max_height}));
+        return Ok(occupies_space ? size : Size{});
+    }
+
+    auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
+        if (!occupies_space)
+            size = rstd_try(context.desired_child(usize()));
+        return context.arrange_child(usize(), {0, 0, size.width, size.height});
+    }
+
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
         style.hit_self = false;
-        auto node = previous ? context.edit().existing(*previous) : context.edit().create(LayoutKind::Stack, style);
+        auto node = previous ? context.edit().existing(*previous) : context.edit().create(LayoutKind::Custom, style);
         context.style(node, style);
+        context.edit().layout(node, *this);
         return Ok(node);
     }
 };
 
 struct FabVisibilityMotion {
     using State = FabVisibilityMotionState;
-    compose::State<bool> retained;
+    compose::State<bool> layout_active;
     FloatingActionButtonVisibilityOptions options;
     MotionScheme scheme;
-    bool visible, initially_visible;
+    bool visible;
 
     auto create() const -> State {
-        const Scalar initial = initially_visible ? 1 : 0;
-        return {.retained = retained,
+        const Scalar initial = visible ? 1 : 0;
+        return {.layout_active = layout_active,
                 .options = options,
                 .scheme = scheme,
                 .spatial = SpringTransition(initial),
                 .effects = SpringTransition(initial),
                 .from_spatial = initial,
                 .from_effects = initial,
-                .visible = initially_visible};
+                .visible = visible,
+                .occupies_space = visible};
     }
 
     auto retarget(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
@@ -320,15 +348,15 @@ struct FabVisibilityMotion {
         state.presentation =
             rstd_try(document.take_over(slice<PropertyKey>::from_array(properties), TakeoverPolicy::RejectOccupied),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        if (initially_visible && visible) {
+        if (visible) {
             PresentationBatch initial;
             initial.opacity(state.visual, 1);
             rstd_try(document.write_presentation(state.presentation, initial),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
+        } else {
+            rstd_try(state.layout_active.set(false));
         }
         state.driver = rstd_try(motion.bind(receiver), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        if (visible != initially_visible)
-            rstd_try(retarget(state, context));
         auto geometry =
             rstd_try(document.on_geometry_changed(state.visual, state.visual,
                                                   [receiver, &motion](const Option<RelativeGeometry> &value) {
@@ -353,9 +381,7 @@ struct FabVisibilityMotion {
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
         if (!state.driver.binding.alive())
             return Ok(empty{});
-        if (visible == state.visible && options.duration_ns == state.options.duration_ns &&
-            options.hidden_scale == state.options.hidden_scale &&
-            options.hidden_offset == state.options.hidden_offset && scheme == state.scheme)
+        if (visible == state.visible && options == state.options && scheme == state.scheme)
             return Ok(empty{});
         return retarget(state, context);
     }
@@ -779,23 +805,29 @@ auto floating_action_button(String label, ButtonSlot content, ClickAction clicke
 auto animate_floating_action_button(bool visible, Element button, FloatingActionButtonVisibilityOptions options,
                                     source_location source) -> Element {
     if (!finite(options.hidden_scale) || options.hidden_scale < 0 || options.hidden_scale > 1 ||
-        !finite(options.hidden_offset.x) || !finite(options.hidden_offset.y))
+        !finite(options.hidden_offset.x) || !finite(options.hidden_offset.y) ||
+        options.horizontal_origin == Alignment::Stretch || options.vertical_origin == Alignment::Stretch ||
+        (options.scale_spring && !options.scale_spring->valid()) ||
+        (options.alpha_spring && !options.alpha_spring->valid()))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    auto retained = compose::state(visible);
-    const auto mounted = compose::read(retained.value()).value();
-    if (visible && !mounted)
-        compose::on_commit([retained](CommittedContext &) { return retained.set(true); });
-    Vec<Element> children;
-    if (visible || mounted) {
-        const auto scheme = options.duration_ns ? MotionScheme{} : vui::compose::require(current_theme()).motion;
-        auto visual =
-            stack({rstd::move(button)}, source)
-                .style(NodeStyleBuilder{}.hit_self(false).enabled(visible).hit_test_visible(visible).opacity(0).build())
-                .behavior(compose::Key{"fab-visibility"_str},
-                          FabVisibilityMotion{retained, options, scheme, visible, mounted});
-        children.push(with_semantics(rstd::move(visual), {.exclude_subtree = !visible}));
-    }
-    return element(FabVisibilityAnchor{}, rstd::move(children), source);
+    auto layout_active = compose::state(visible);
+    const auto active = compose::read(layout_active.value()).value();
+    if (visible && !active)
+        compose::on_commit([layout_active](CommittedContext &) { return layout_active.set(true); });
+    const bool occupies_space = visible || active;
+    const auto scheme = options.duration_ns ? MotionScheme{} : vui::compose::require(current_theme()).motion;
+    auto visual =
+        stack({rstd::move(button)}, source)
+            .style(NodeStyleBuilder{}
+                       .hit_self(false)
+                       .visible(occupies_space)
+                       .enabled(visible)
+                       .hit_test_visible(visible)
+                       .opacity(0)
+                       .build())
+            .behavior(compose::Key{"fab-visibility"_str}, FabVisibilityMotion{layout_active, options, scheme, visible});
+    return element(FabVisibilityAnchor{occupies_space},
+                   elements({with_semantics(rstd::move(visual), {.exclude_subtree = !visible})}), source);
 }
 
 auto extended_floating_action_button(ButtonSlots slots, ClickAction clicked, bool expanded,
