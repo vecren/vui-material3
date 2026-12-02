@@ -37,6 +37,17 @@ auto extended_floating_action_button(ButtonSlots slots, ClickAction clicked, boo
                                      FloatingActionButtonOptions options = {},
                                      source_location source = source_location::current()) -> Element;
 
+struct FloatingActionButtonVisibilityOptions {
+    Scalar hidden_scale{0.2};
+    Point hidden_offset{};
+    // An explicit duration uses linear motion. Zero snaps; unset uses the theme springs.
+    Option<Serial> duration_ns;
+};
+
+[[vui::compose]]
+auto animate_floating_action_button(bool visible, Element button, FloatingActionButtonVisibilityOptions options = {},
+                                    source_location source = source_location::current()) -> Element;
+
 struct ToggleFloatingActionButtonScope {
     ButtonContentScope content;
     Scalar checked_progress;

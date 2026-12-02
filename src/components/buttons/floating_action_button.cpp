@@ -16,6 +16,80 @@ using rstd::cmp::min;
 using rstd::rc::Weak;
 
 namespace vui::material3 {
+struct FabVisibilityMotionState {
+    compose::State<bool> retained;
+    FloatingActionButtonVisibilityOptions options;
+    MotionScheme scheme;
+    SpringTransition spatial, effects;
+    MotionRegistration driver;
+    PresentationLease presentation;
+    UiId visual;
+    Size size;
+    Serial time{}, started{};
+    Scalar from_spatial, from_effects;
+    bool visible;
+
+    auto amount(const SpringTransition &spring, Scalar from, Serial now) const -> Scalar {
+        if (!options.duration_ns)
+            return spring.sample(now).value;
+        const auto duration = *options.duration_ns;
+        const auto target = visible ? Scalar(1) : Scalar(0);
+        const auto elapsed = now - started;
+        return elapsed >= duration ? target : from + (target - from) * (Scalar(elapsed) / Scalar(duration));
+    }
+
+    void retarget(bool next, FloatingActionButtonVisibilityOptions config, MotionScheme scheme, Serial now) {
+        from_spatial = amount(spatial, from_spatial, now);
+        from_effects = amount(effects, from_effects, now);
+        if (!config.duration_ns) {
+            if (options.duration_ns) {
+                spatial.snap(from_spatial, now);
+                effects.snap(from_effects, now);
+            }
+            const Scalar target = next ? 1 : 0;
+            spatial.retarget(target, now, scheme.fast_spatial);
+            effects.retarget(target, now, scheme.fast_effects);
+        }
+        visible = next;
+        options = config;
+        this->scheme = scheme;
+        time = started = now;
+    }
+
+    auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
+        time = max(time, context.now_ns());
+        const auto spatial_amount = amount(spatial, from_spatial, time);
+        const auto hidden = 1 - spatial_amount;
+        const auto opacity = min(Scalar(1), max(Scalar(0), amount(effects, from_effects, time)));
+        const auto scale = max(Scalar(0), options.hidden_scale + (1 - options.hidden_scale) * spatial_amount);
+        PresentationBatch frame;
+        frame.transform(visual, {scale, 0, 0, scale, (1 - scale) * (size.width / 2) + options.hidden_offset.x * hidden,
+                                 (1 - scale) * (size.height / 2) + options.hidden_offset.y * hidden});
+        frame.opacity(visual, opacity);
+        rstd_try(context.write(presentation, frame));
+
+        constexpr Serial interval = 8'333'333;
+        auto delay = interval;
+        bool running;
+        if (options.duration_ns) {
+            const auto duration = *options.duration_ns;
+            const auto remaining = duration - min(duration, time - started);
+            const auto target = visible ? Scalar(1) : Scalar(0);
+            running = remaining && (from_spatial != target || from_effects != target);
+            delay = min(delay, remaining);
+        } else {
+            running = spatial.running(time) || effects.running(time);
+        }
+        if (running) {
+            rstd_try(context.request_tick(time + min(delay, ~Serial{} - time)));
+            return Ok(MotionStatus::Running);
+        }
+        if (!visible && retained.set(false).is_err())
+            return Err(MotionError::Unavailable);
+        return Ok(MotionStatus::Idle);
+    }
+};
+
 struct FabMotionState {
     compose::State<Scalar> progress;
     SpringTransition spring;
@@ -164,10 +238,16 @@ struct FabMenuMotionState {
 }
 
 namespace rstd {
+using vui::material3::FabVisibilityMotionState;
 using vui::material3::FabMotionState;
 using vui::material3::FabMenuMotionState;
 using vui::material3::FabRevealState;
 
+template <> struct Impl<vui::MotionDriver, FabVisibilityMotionState> : ImplBase<FabVisibilityMotionState> {
+    auto sample(vui::MotionContext &context, vui::FrameTiming) -> Result<vui::MotionStatus, vui::MotionError> {
+        return self().sample(context);
+    }
+};
 template <> struct Impl<vui::MotionDriver, FabMotionState> : ImplBase<FabMotionState> {
     auto sample(vui::MotionContext &context, vui::FrameTiming) -> Result<vui::MotionStatus, vui::MotionError> {
         return self().sample(context);
@@ -195,6 +275,92 @@ template <> struct Impl<vui::DrawModifier, FabRevealState> : ImplBase<FabRevealS
 namespace vui::material3 {
 using namespace tokens;
 namespace {
+struct FabVisibilityAnchor {
+    auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
+        style.hit_self = false;
+        auto node = previous ? context.edit().existing(*previous) : context.edit().create(LayoutKind::Stack, style);
+        context.style(node, style);
+        return Ok(node);
+    }
+};
+
+struct FabVisibilityMotion {
+    using State = FabVisibilityMotionState;
+    compose::State<bool> retained;
+    FloatingActionButtonVisibilityOptions options;
+    MotionScheme scheme;
+    bool visible, initially_visible;
+
+    auto create() const -> State {
+        const Scalar initial = initially_visible ? 1 : 0;
+        return {.retained = retained,
+                .options = options,
+                .scheme = scheme,
+                .spatial = SpringTransition(initial),
+                .effects = SpringTransition(initial),
+                .from_spatial = initial,
+                .from_effects = initial,
+                .visible = initially_visible};
+    }
+
+    auto retarget(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+        const auto now = max(state.time, context.document().animation_sample_time().unwrap_or(state.time));
+        state.retarget(visible, options, scheme, now);
+        rstd_try(context.session().motion().request(state.driver.id),
+                 Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
+        return Ok(empty{});
+    }
+
+    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
+        auto &document = context.document();
+        auto &motion = context.session().motion();
+        state.visual = context.target();
+        const PropertyKey properties[]{{state.visual, PresentationProperty::Transform},
+                                       {state.visual, PresentationProperty::Opacity}};
+        state.presentation =
+            rstd_try(document.take_over(slice<PropertyKey>::from_array(properties), TakeoverPolicy::RejectOccupied),
+                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
+        if (initially_visible && visible) {
+            PresentationBatch initial;
+            initial.opacity(state.visual, 1);
+            rstd_try(document.write_presentation(state.presentation, initial),
+                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
+        }
+        state.driver = rstd_try(motion.bind(receiver), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+        if (visible != initially_visible)
+            rstd_try(retarget(state, context));
+        auto geometry =
+            rstd_try(document.on_geometry_changed(state.visual, state.visual,
+                                                  [receiver, &motion](const Option<RelativeGeometry> &value) {
+                                                      auto live = receiver.upgrade();
+                                                      if (!live || !value)
+                                                          return;
+                                                      auto &state = *live->get();
+                                                      const Size size{value->bounds.width, value->bounds.height};
+                                                      if (state.size != size) {
+                                                          state.size = size;
+                                                          (void)motion.request(state.driver.id);
+                                                      }
+                                                  }),
+                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
+        return Ok(EffectLease([receiver, geometry = rstd::move(geometry)]() mutable {
+            geometry.disconnect();
+            if (auto live = receiver.upgrade())
+                live->get()->driver.binding.disconnect();
+        }));
+    }
+
+    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+        if (!state.driver.binding.alive())
+            return Ok(empty{});
+        if (visible == state.visible && options.duration_ns == state.options.duration_ns &&
+            options.hidden_scale == state.options.hidden_scale &&
+            options.hidden_offset == state.options.hidden_offset && scheme == state.scheme)
+            return Ok(empty{});
+        return retarget(state, context);
+    }
+};
+
 struct FabMotion {
     using State = FabMotionState;
     compose::State<Scalar> progress;
@@ -608,6 +774,28 @@ auto floating_action_button(String label, ButtonSlot content, ClickAction clicke
     auto icon = content.compose(compose::Key{"icon"_str}, scope_for(theme, options, style, metrics));
     return fab(icon_box(rstd::move(icon), metrics.icon), label, rstd::move(clicked), style, shape, theme, options,
                source);
+}
+
+auto animate_floating_action_button(bool visible, Element button, FloatingActionButtonVisibilityOptions options,
+                                    source_location source) -> Element {
+    if (!finite(options.hidden_scale) || options.hidden_scale < 0 || options.hidden_scale > 1 ||
+        !finite(options.hidden_offset.x) || !finite(options.hidden_offset.y))
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+    auto retained = compose::state(visible);
+    const auto mounted = compose::read(retained.value()).value();
+    if (visible && !mounted)
+        compose::on_commit([retained](CommittedContext &) { return retained.set(true); });
+    Vec<Element> children;
+    if (visible || mounted) {
+        const auto scheme = options.duration_ns ? MotionScheme{} : vui::compose::require(current_theme()).motion;
+        auto visual =
+            stack({rstd::move(button)}, source)
+                .style(NodeStyleBuilder{}.hit_self(false).enabled(visible).hit_test_visible(visible).opacity(0).build())
+                .behavior(compose::Key{"fab-visibility"_str},
+                          FabVisibilityMotion{retained, options, scheme, visible, mounted});
+        children.push(with_semantics(rstd::move(visual), {.exclude_subtree = !visible}));
+    }
+    return element(FabVisibilityAnchor{}, rstd::move(children), source);
 }
 
 auto extended_floating_action_button(ButtonSlots slots, ClickAction clicked, bool expanded,
