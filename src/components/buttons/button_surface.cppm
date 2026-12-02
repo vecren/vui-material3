@@ -21,6 +21,15 @@ struct ButtonSelectionMotion {
     auto operator==(const ButtonSelectionMotion &) const -> bool = default;
 };
 
+struct ButtonSelectionLabel {
+    compose::NodeRef node;
+    Scalar top_adjustment;
+
+    auto operator==(const ButtonSelectionLabel &other) const -> bool {
+        return top_adjustment == other.top_adjustment && node.link().get() == other.node.link().get();
+    }
+};
+
 struct ButtonContentFrame {
     Option<Scalar> width, height;
     Alignment vertical_content_alignment{Alignment::Center};
@@ -34,7 +43,8 @@ struct ButtonContentFrame {
 auto button_surface(Element content, ClickAction clicked, ButtonStyle style, ButtonShapes shapes, MotionScheme motion,
                     const ButtonOptions &options, source_location source, bool animate_configuration = true,
                     Option<Scalar> resting_z_index = {}, Option<ButtonWidthReveal> width_reveal = {},
-                    Alignment content_alignment = Alignment::Center, Option<ButtonContentFrame> content_frame = {})
+                    Alignment content_alignment = Alignment::Center, Option<ButtonContentFrame> content_frame = {},
+                    Option<ButtonSelectionLabel> selection_label = {})
     -> Element;
 
 auto container_surface(Element content, Option<ClickAction> clicked, ButtonStyle style, ShapeSpec shape,

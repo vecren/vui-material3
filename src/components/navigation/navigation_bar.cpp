@@ -287,12 +287,20 @@ auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickActi
                                 .horizontal(Alignment::Center)
                                 .hit_test_visible(false)
                                 .build()));
-    if (!label.is_empty() && (options.always_show_label || selected)) {
+    Option<ButtonSelectionLabel> selection_label;
+    if (!label.is_empty()) {
         const auto color = options.enabled ? label_color : disabled(colors.get(ItemInactiveLabelTextColor));
         const ButtonContentScope label_scope{color, format, ItemIconSize, label_gap};
         auto caption = options.label_content ? options.label_content->compose(compose::Key{"label"_str}, label_scope)
                                              : text(label).format(format).color(color);
-        content.push(stack({rstd::move(caption)}).style(centered));
+        auto caption_box = stack({rstd::move(caption)}).style(centered);
+        if (!options.always_show_label) {
+            auto reference = compose::node();
+            caption_box = rstd::move(caption_box).reference(reference);
+            selection_label = Some(ButtonSelectionLabel{rstd::move(reference),
+                                                        (ActiveIndicatorHeight - ItemIconSize) / 4});
+        }
+        content.push(rstd::move(caption_box));
     }
     auto face = with_semantics(column(rstd::move(content)).style(centered).gap(label_gap), {.exclude_subtree = true});
     auto style = button_style(theme, ButtonVariant::Text);
@@ -311,7 +319,7 @@ auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickActi
     });
     auto item = button_surface(rstd::move(face), rstd::move(activated), style, {shape, shape}, theme.motion,
                                {.enabled = options.enabled, .indication = {.focus = ButtonFocusIndication::InsetRing}},
-                               source, true, {}, {}, Alignment::Center, frame);
+                               source, true, {}, {}, Alignment::Center, frame, rstd::move(selection_label));
     return with_semantics(rstd::move(item), navigation_item_semantics(label, selected));
 }
 
