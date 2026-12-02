@@ -177,6 +177,7 @@ auto basic_alert_dialog(Element content, Action<void(PopupCloseReason)> on_dismi
 
 auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dismiss_request,
                   const DialogOptions &options, source_location source) -> Element {
+    vui::compose::require(!(slots.text && slots.body), "alert dialog text and body are mutually exclusive"_str, source);
     if (!finite(options.tonal_elevation) || options.tonal_elevation < 0 || !valid_color(options.container_color) ||
         !valid_color(options.icon_color) || !valid_color(options.title_color) || !valid_color(options.text_color))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
@@ -196,13 +197,17 @@ auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dism
                                                     foreground(options.title_color, HeadlineColor, HeadlineFont)),
                                "title"_str));
     const auto header_count = children.len();
-    if (slots.text) {
-        auto content = slots.text->compose(compose::Key{"text"_str},
-                                           foreground(options.text_color, SupportingTextColor, SupportingTextFont));
-        children.push(
-            scroll_view(slot_box(rstd::move(content), "text-content"_str),
-                        {.motion = {.enabled = true}, .viewport_layout = {.fit_width = true, .fit_height = true}})
-                .key(compose::Key{"text"_str}));
+    if (slots.text || slots.body) {
+        const auto style = foreground(options.text_color, SupportingTextColor, SupportingTextFont);
+        if (slots.text) {
+            auto content = slots.text->compose(compose::Key{"text"_str}, style);
+            children.push(
+                scroll_view(slot_box(rstd::move(content), "text-content"_str),
+                            {.motion = {.enabled = true}, .viewport_layout = {.fit_width = true, .fit_height = true}})
+                    .key(compose::Key{"text"_str}));
+        } else {
+            children.push(slots.body->compose(compose::Key{"body"_str}, style));
+        }
     }
 
     Vec<Element> actions;

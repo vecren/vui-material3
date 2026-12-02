@@ -31,6 +31,8 @@ struct [[pmacro::derive("rstd::Clone")]] AlertDialogSlots {
     Element confirm;
     Option<Element> dismiss;
     Option<DialogSlot> icon, title, text;
+    // Mutually exclusive with text. The caller owns any scrolling.
+    Option<DialogSlot> body;
 };
 
 [[vui::compose]]
