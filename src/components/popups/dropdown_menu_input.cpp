@@ -85,6 +85,7 @@ auto effect_error(InputError cause) -> ComposeError {
 struct MenuInput {
     using State = MenuInputState;
     DropdownMenuInputOptions options;
+    bool dismiss_keys{};
 
     auto copy_options() const -> DropdownMenuInputOptions {
         return {options.hover.clone(), options.navigate.clone(), options.navigation_key, options.hover_delay_ns};
@@ -129,14 +130,17 @@ struct MenuInput {
         for (auto phase : {RoutePhase::Target, RoutePhase::Bubble})
             rstd_try(input.on(
                          target, EventType::KeyDown, guard,
-                         [weak = weak.clone()](EventContext &context, const RoutedEvent &event) {
+                         [weak = weak.clone(), dismiss_keys = dismiss_keys](EventContext &context,
+                                                                          const RoutedEvent &event) {
                              const auto &key = event.input;
                              if (context.default_prevented() || key.repeat || key.modifiers.alt ||
                                  key.modifiers.control || key.modifiers.meta || key.modifiers.shift)
                                  return;
                              auto live = weak.upgrade();
-                             if (!live || !live->get()->options.navigate ||
-                                 key.key != live->get()->options.navigation_key)
+                             if (!live || !live->get()->options.navigate)
+                                 return;
+                             if (key.key != live->get()->options.navigation_key &&
+                                 !(dismiss_keys && (key.key == Key::Escape || key.key == Key::Cancel)))
                                  return;
                              context.prevent_default();
                              context.stop_propagation();
@@ -152,5 +156,10 @@ struct MenuInput {
 
 auto dropdown_menu_input(Element item, DropdownMenuInputOptions options) -> Element {
     return rstd::move(item).behavior(compose::Key{"dropdown-menu-input"_str}, MenuInput{rstd::move(options)});
+}
+
+auto dropdown_menu_back(Element menu, ClickAction close, Key back_key) -> Element {
+    return rstd::move(menu).behavior(compose::Key{"dropdown-menu-back"_str},
+                                    MenuInput{{.navigate = Some(rstd::move(close)), .navigation_key = back_key}, true});
 }
 }

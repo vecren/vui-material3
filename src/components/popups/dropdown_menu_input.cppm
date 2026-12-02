@@ -14,3 +14,7 @@ struct DropdownMenuInputOptions {
 // Hover activation is cancelled on leave or when the item stops accepting pointers.
 auto dropdown_menu_input(Element item, DropdownMenuInputOptions options) -> Element;
 }
+
+namespace vui::material3 {
+auto dropdown_menu_back(Element menu, ClickAction close, Key back_key) -> Element;
+}
