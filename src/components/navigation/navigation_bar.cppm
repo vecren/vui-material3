@@ -20,6 +20,7 @@ struct NavigationBarOptions {
 struct [[pmacro::derive("rstd::Clone")]] NavigationBarItemOptions {
     bool enabled{true}, always_show_label{true};
     Option<ButtonSlot> label_content;
+    Option<Scalar> indicator_width;
 };
 
 struct [[pmacro::derive("rstd::Clone")]] ShortNavigationBarItemOptions {

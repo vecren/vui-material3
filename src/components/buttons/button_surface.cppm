@@ -15,11 +15,18 @@ struct ButtonWidthReveal {
     auto operator==(const ButtonWidthReveal &) const -> bool = default;
 };
 
+struct ButtonSelectionMotion {
+    SpringSpec spatial, effects;
+
+    auto operator==(const ButtonSelectionMotion &) const -> bool = default;
+};
+
 struct ButtonContentFrame {
     Option<Scalar> width, height;
     Alignment vertical_content_alignment{Alignment::Center};
     // When set, selection drives the container fill apart from the interaction shape.
     Option<bool> selected;
+    Option<ButtonSelectionMotion> selection_motion;
 
     auto operator==(const ButtonContentFrame &) const -> bool = default;
 };

@@ -195,6 +195,7 @@ struct ButtonSurfaceState {
     Option<Kind> last;
     Option<Scalar> applied_z_index;
     SpringTransition press_shape, hover_shape, focus_shape, focus_ring, shape_change, selection_progress{1};
+    SpringTransition selection_alpha{1};
     CornerRadii previous_radii;
     Color previous_fill, previous_border;
     Serial time{};
@@ -204,7 +205,8 @@ struct ButtonSurfaceState {
         if (lift.running(now) || layer.running(now) || press_shape.running(now) ||
             (config.shapes.hovered && hover_shape.running(now)) ||
             (config.shapes.focused && focus_shape.running(now)) || focus_ring.running(now) ||
-            shape_change.running(now) || selection_progress.running(now) || colors.running(now))
+            shape_change.running(now) || selection_progress.running(now) || selection_alpha.running(now) ||
+            colors.running(now))
             return true;
         for (auto &ripple : ripples)
             if (ripple.moving(now))
@@ -278,8 +280,16 @@ struct ButtonSurfaceState {
         retarget_shape(focus_ring, show_ring && focused ? 1 : 0, time,
                        focused ? config.motion.fast_spatial : config.motion.fast_effects, snap || !show_ring);
         const auto selected = config.content_frame ? config.content_frame->selected : None<bool>();
-        retarget_shape(selection_progress, !selected || *selected ? 1 : 0, time, config.motion.default_spatial,
-                       snap || !config.animate_configuration || !selected);
+        const auto selection_motion =
+            config.content_frame ? config.content_frame->selection_motion : None<ButtonSelectionMotion>();
+        const Scalar selection_target = !selected || *selected ? 1 : 0;
+        const auto snap_selection = snap || !config.animate_configuration || !selected;
+        retarget_shape(selection_progress, selection_target, time,
+                       selection_motion ? selection_motion->spatial : config.motion.default_spatial, snap_selection);
+        if (selection_motion)
+            retarget_shape(selection_alpha, selection_target, time, selection_motion->effects, snap_selection);
+        else
+            selection_alpha.snap(selection_target, time);
         repaint();
         wake();
     }
@@ -356,8 +366,10 @@ struct ButtonSurfaceState {
         const auto &before = config.style;
         const auto &after = options.style;
         auto frame_geometry = [](Option<ButtonContentFrame> frame) {
-            if (frame)
+            if (frame) {
                 frame->selected = None();
+                frame->selection_motion = None();
+            }
             return frame;
         };
         const bool layout_changed =
@@ -521,17 +533,21 @@ struct ButtonSurfaceState {
             canvas.shadow(silhouette,
                           {.color = style.shadow_color, .offset = {0, elevation}, .sigma = .75 * elevation});
         const auto selection = shape_progress(selection_progress, time);
+        const auto alpha = config.content_frame && config.content_frame->selection_motion
+                               ? shape_progress(selection_alpha, time)
+                               : selection;
+        const auto fill = opacity(fill_color(), float(alpha));
         const auto state_opacity = config.enabled ? float(layer.value(time)) : 0.f;
         if (selection == 1) {
-            const auto background = state_layer_color(fill_color(), style.content, state_opacity);
+            const auto background = state_layer_color(fill, style.content, state_opacity);
             if (background.a > 0)
                 canvas.fill(silhouette, background);
         } else {
             auto bounds = container;
             bounds.width *= selection;
             bounds.x += (container.width - bounds.width) / 2;
-            if (const auto background = opacity(fill_color(), float(selection)); background.a > 0)
-                canvas.fill(config.shapes.normal.resolve(bounds, config.right_to_left), background);
+            if (bounds.width > 0 && fill.a > 0)
+                canvas.fill(config.shapes.normal.resolve(bounds, config.right_to_left), fill);
             if (state_opacity > 0)
                 canvas.fill(silhouette, opacity(style.content, state_opacity));
         }

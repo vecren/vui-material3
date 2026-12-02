@@ -257,6 +257,9 @@ auto navigation_bar(Vec<Element> items, NavigationBarOptions options, source_loc
 
 auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
                          NavigationBarItemOptions options, source_location source) -> Element {
+    const auto indicator_width = options.indicator_width.unwrap_or(ActiveIndicatorWidth);
+    if (!finite(indicator_width) || indicator_width <= 0)
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     const auto theme = vui::compose::require(current_theme());
     const auto &colors = theme.colors;
     const auto icon_color = colors.get(selected ? ItemActiveIconColor : ItemInactiveIconColor);
@@ -264,7 +267,6 @@ auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickActi
     auto format = theme.typography.get(LabelTextFont).format();
     format.max_lines = 1;
     format.overflow = TextOverflow::Ellipsis;
-    const auto indicator = selected ? colors.get(ItemActiveIndicatorColor) : Color{0, 0, 0, 0};
     const auto centered =
         NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center).hit_test_visible(false).build();
     const ButtonContentScope icon_scope{options.enabled ? icon_color : disabled(colors.get(ItemInactiveIconColor)),
@@ -298,14 +300,18 @@ auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickActi
     style.container_height = TallContainerHeight;
     style.content_padding = {0, 0, 0, 0};
     style.content = colors.get(ItemInactiveIconColor);
-    style.container = indicator;
-    style.disabled_container = indicator;
+    style.container = colors.get(ItemActiveIndicatorColor);
+    style.disabled_container = style.container;
     const auto shape = ButtonShape::rounded(ActiveIndicatorHeight / 2);
+    const auto frame = Some(ButtonContentFrame{
+        .width = Some(Scalar(indicator_width)),
+        .height = Some(Scalar(ActiveIndicatorHeight)),
+        .selected = Some(bool(selected)),
+        .selection_motion = Some(ButtonSelectionMotion{theme.motion.fast_spatial, theme.motion.default_effects}),
+    });
     auto item = button_surface(rstd::move(face), rstd::move(activated), style, {shape, shape}, theme.motion,
                                {.enabled = options.enabled, .indication = {.focus = ButtonFocusIndication::InsetRing}},
-                               source, true, {}, {}, Alignment::Center,
-                               Some(ButtonContentFrame{.width = Some(Scalar(ActiveIndicatorWidth)),
-                                                       .height = Some(Scalar(ActiveIndicatorHeight))}));
+                               source, true, {}, {}, Alignment::Center, frame);
     return with_semantics(rstd::move(item), navigation_item_semantics(label, selected));
 }
 
