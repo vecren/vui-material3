@@ -1,4 +1,5 @@
 export module vui.material3:components.navigation.window_title_bar;
+import :icons.vector_icons;
 import vui.compose;
 import vui.compose.window_caption;
 
@@ -6,6 +7,17 @@ using namespace rstd::prelude;
 
 export namespace vui::material3 {
 inline constexpr Scalar window_title_bar_height = 36;
+
+struct [[pmacro::derive("rstd::Clone")]] WindowTitleBarAction {
+    String label;
+    VectorIcon icon;
+    compose::Action<void()> activate;
+};
+
+[[vui::compose]]
+auto window_title_bar(String title, Scalar width, const compose::WindowCaptionControls &controls,
+                      Vec<WindowTitleBarAction> actions, source_location source = source_location::current())
+    -> compose::Element;
 
 [[vui::compose]]
 auto window_title_bar(String title, Scalar width, const compose::WindowCaptionControls &controls,

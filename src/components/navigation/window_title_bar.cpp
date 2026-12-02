@@ -1,6 +1,8 @@
 module vui.material3;
 import :components.navigation.window_title_bar;
 import :components.buttons.button;
+import :components.popups.tooltip_host;
+import :components.popups.tooltip;
 import :icons.vector_icons;
 import vui.compose.window_caption;
 
@@ -61,8 +63,8 @@ auto glyph(WindowCaptionAction action) -> CaptionGlyph {
     rstd::unreachable();
 }
 
-auto caption_button(const WindowCaptionButton &control, const Theme &theme) -> Element {
-    const auto [label, key, icon] = glyph(control.action);
+auto caption_button(ref<str> label, VectorIcon icon, ClickAction activate, bool enabled, const Theme &theme)
+    -> Element {
     auto style = button_style(theme, ButtonVariant::Text);
     style.minimum_width = button_width;
     style.minimum_interactive_size = button_height;
@@ -70,34 +72,50 @@ auto caption_button(const WindowCaptionButton &control, const Theme &theme) -> E
     style.content_padding = {8, 0, 8, 0};
     style.radius = 6;
     style.content = theme.colors.on_surface_variant;
-    auto result = button({.label = String::make(label),
-                          .content = Some(ButtonSlot{[icon](const ButtonContentScope &scope) {
-                              return symbol(icon, 16, scope.color).unwrap();
-                          }})},
-                         ClickAction(control.activate),
-                         {.variant = ButtonVariant::Text,
-                          .enabled = control.enabled,
-                          .style = Some(style),
-                          .indication = {.focus = ButtonFocusIndication::InsetRing}})
-                      .key(compose::Key{key});
-    if (control.reference)
-        return rstd::move(result).reference(*control.reference);
-    return result;
+    return button({.label = String::make(label), .content = Some(ButtonSlot{[icon](const ButtonContentScope &scope) {
+                                                     return symbol(icon, 16, scope.color).unwrap();
+                                                 }})},
+                  rstd::move(activate),
+                  {.variant = ButtonVariant::Text,
+                   .enabled = enabled,
+                   .style = Some(style),
+                   .indication = {.focus = ButtonFocusIndication::InsetRing}});
 }
 } // namespace
 
 auto window_title_bar(String title, Scalar width, const WindowCaptionControls &controls, source_location source)
     -> Element {
+    return window_title_bar(rstd::move(title), width, controls, Vec<WindowTitleBarAction>{}, source);
+}
+
+auto window_title_bar(String title, Scalar width, const WindowCaptionControls &controls,
+                      Vec<WindowTitleBarAction> app_actions, source_location source) -> Element {
     const auto theme = require(current_theme());
     const auto content_width = rstd::cmp::max(Scalar(0), width - 2 * inset);
     const auto items = controls.buttons ? controls.buttons->as_slice() : slice<WindowCaptionButton>{};
-    const auto reserved = Scalar(items.len().to_primitive()) * (button_width + button_gap);
+    const auto reserved = Scalar((items.len() + app_actions.len()).to_primitive()) * (button_width + button_gap);
     auto format = theme.typography.get(TypographyRole::TitleSmall).format();
     format.max_lines = 1;
     format.overflow = TextOverflow::Ellipsis;
     Vec<Element> buttons;
-    for (const auto &control : items)
-        buttons.push(caption_button(control, theme));
+    for (const auto &action : app_actions.as_slice()) {
+        auto key = compose::Key{action.label.as_str()};
+        auto group = compose::group(key);
+        auto button = caption_button(action.label.as_str(), action.icon, action.activate, true, theme);
+        buttons.push(tooltip_box(rstd::move(button),
+                                 TooltipContent{[label = action.label.clone()](const TooltipScope &) {
+                                     return plain_tooltip(label.clone());
+                                 }},
+                                 {.placement = TooltipPlacement::Below})
+                         .key(key));
+    }
+    for (const auto &control : items) {
+        const auto [label, key, icon] = glyph(control.action);
+        auto button = caption_button(label, icon, control.activate, control.enabled, theme).key(compose::Key{key});
+        if (control.reference)
+            button = rstd::move(button).reference(*control.reference);
+        buttons.push(rstd::move(button));
+    }
     auto actions = row(rstd::move(buttons))
                        .style(NodeStyleBuilder{}
                                   .horizontal(Alignment::End)
