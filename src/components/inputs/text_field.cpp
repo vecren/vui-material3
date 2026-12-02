@@ -86,7 +86,8 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
     const auto edited = compose::read(model.value()).value();
     const auto focused = compose::state(false);
     const auto hovered = compose::state(false);
-    const auto focus = *require(compose::remember<FocusRequester>([] { return FocusRequester{}; }).get(), source);
+    const auto local_focus = compose::remember<FocusRequester>([] { return FocusRequester{}; });
+    const auto focus = options.focus_requester ? *options.focus_requester : *require(local_focus.get(), source);
     const auto has_focus = options.enabled && compose::read(focused.value()).value();
     const auto has_hover = options.enabled && compose::read(hovered.value()).value();
     const auto empty_value = edited.display.text()->is_empty();
@@ -102,6 +103,8 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
     const bool multiline = !model.options().single_line;
     const auto max_lines = multiline ? options.max_lines : Index(1);
     const auto support = error && !slots.error.is_empty() ? slots.error.as_str() : slots.supporting.as_str();
+    const auto &semantic_label =
+        !slots.semantic_label.is_empty() ? slots.semantic_label : (has_label ? slots.label : slots.placeholder);
     auto editor_format = typography_for(body, multiline);
     if (options.right_to_left)
         editor_format.alignment = TextAlignment::Right;
@@ -116,7 +119,7 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
                                                    .caret_width = 2,
                                                    .caret_blink_rate = 1},
                                     .placeholder = affixes ? slots.placeholder.clone() : String{},
-                                    .semantic_label = has_label ? slots.label.clone() : slots.placeholder.clone(),
+                                    .semantic_label = semantic_label.clone(),
                                     .read_only = options.read_only,
                                     .min_lines = multiline ? options.min_lines : Index(1),
                                     .max_lines = max_lines,

@@ -18,6 +18,8 @@ using TextFieldContent = ContentFor<const TextFieldContentScope &>;
 struct TextFieldSlots {
     String label, placeholder, prefix, suffix, supporting, error;
     Option<TextFieldContent> leading, trailing;
+    // Nonempty text overrides the editor's accessible label without adding visual content.
+    String semantic_label;
 
     auto clone() const -> TextFieldSlots {
         return {label.clone(),
@@ -27,7 +29,8 @@ struct TextFieldSlots {
                 supporting.clone(),
                 error.clone(),
                 leading ? Some(TextFieldContent(*leading)) : None<TextFieldContent>(),
-                trailing ? Some(TextFieldContent(*trailing)) : None<TextFieldContent>()};
+                trailing ? Some(TextFieldContent(*trailing)) : None<TextFieldContent>(),
+                semantic_label.clone()};
     }
 };
 
@@ -44,6 +47,8 @@ struct [[pmacro::derive("rstd::Clone")]] TextFieldOptions {
     // Submits committed text from an editable single-line model.
     Option<compose::TextFieldSubmitAction> submitted;
     TextFieldInputOptions input;
+    // When set, attaches this requester to the native editor instead of the local one.
+    Option<compose::FocusRequester> focus_requester;
 };
 
 [[vui::compose]]
