@@ -21,6 +21,7 @@ struct [[pmacro::derive("rstd::Clone")]] ListItemSlots {
     String headline, overline, supporting, trailing_text;
     Option<ListItemSlot> leading, trailing, headline_content, overline_content, supporting_content;
     String state_description;
+    Option<ListItemSlot> footer;
 };
 
 struct ListItemPalette {

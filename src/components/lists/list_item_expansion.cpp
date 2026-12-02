@@ -17,25 +17,58 @@ struct ListExpansionMotionState {
     Rc<Scalar> progress;
     compose::State<bool> mounted;
     SpringTransition spring;
+    Option<Serial> duration_ns;
+    Scalar from, target;
+    Serial started{};
     MotionRegistration binding;
     UiDocument *document{};
     UiId node;
     Serial time{};
 
+    auto amount_at(Serial now) const -> Scalar {
+        if (!duration_ns)
+            return min(Scalar(1), max(Scalar(0), spring.sample(now).value));
+        const auto elapsed = now - started;
+        if (elapsed >= *duration_ns)
+            return target;
+        return from + (target - from) * (Scalar(elapsed) / Scalar(*duration_ns));
+    }
+
+    auto retarget(Scalar next, Serial now, SpringSpec spec, Option<Serial> duration) -> bool {
+        if (duration) {
+            if (next == target && duration == duration_ns)
+                return false;
+            from = amount_at(now);
+            started = now;
+        } else {
+            if (duration_ns)
+                spring.snap(amount_at(now), now);
+            if (!spring.retarget(next, now, spec) && !duration_ns)
+                return false;
+        }
+        target = next;
+        duration_ns = duration;
+        time = now;
+        return true;
+    }
+
     auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
         time = max(time, context.now_ns());
-        const auto amount = min(Scalar(1), max(Scalar(0), spring.sample(time).value));
+        const auto amount = amount_at(time);
         if (amount != *progress) {
             *progress.get() = amount;
             rstd_try(document->invalidate_layout(node), Err(MotionError::Unavailable));
         }
-        if (!spring.running(time)) {
-            if (spring.target() == 0)
+        const auto remaining = duration_ns ? *duration_ns - min(*duration_ns, time - started) : Serial{};
+        const bool running = duration_ns ? from != target && remaining != 0 : spring.running(time);
+        if (!running) {
+            if (target == 0)
                 rstd_try(mounted.set(false), Err(MotionError::Unavailable));
             return Ok(MotionStatus::Idle);
         }
         constexpr Serial interval = 8'333'333;
-        rstd_try(context.request_tick(time + min(interval, ~Serial{} - time)));
+        const auto delay = duration_ns ? min(interval, remaining) : interval;
+        rstd_try(context.request_tick(time + min(delay, ~Serial{} - time)));
         return Ok(MotionStatus::Running);
     }
 };
@@ -58,9 +91,13 @@ struct ListExpansionMotion {
     Rc<Scalar> progress;
     compose::State<bool> mounted;
     SpringSpec motion;
+    Option<Serial> duration_ns;
     bool expanded;
 
-    auto create() const -> State { return {progress.clone(), mounted, SpringTransition(expanded ? 1 : 0)}; }
+    auto create() const -> State {
+        const Scalar initial = expanded ? 1 : 0;
+        return {progress.clone(), mounted, SpringTransition(initial), duration_ns, initial, initial};
+    }
 
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
         state.binding = rstd_try(context.session().motion().bind(receiver),
@@ -77,11 +114,10 @@ struct ListExpansionMotion {
         if (!state.document)
             return Ok(empty{});
         const auto time = max(state.time, context.document().animation_sample_time().unwrap_or(state.time));
-        if (!state.spring.retarget(expanded ? 1 : 0, time, motion))
+        if (!state.retarget(expanded ? 1 : 0, time, motion, duration_ns))
             return Ok(empty{});
         if (expanded)
             rstd_try(mounted.set(true));
-        state.time = time;
         rstd_try(context.session().motion().request(state.binding.id),
                  Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
         return Ok(empty{});
@@ -90,6 +126,7 @@ struct ListExpansionMotion {
 
 struct ListExpansionLayout {
     Rc<Scalar> progress;
+    Alignment alignment;
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
         if (context.child_count() == usize())
@@ -103,7 +140,8 @@ struct ListExpansionLayout {
         if (context.child_count() == usize())
             return context.set_clip({});
         const auto content = rstd_try(context.desired_child(usize()));
-        const auto y = min(Scalar(0), size.height - content.height);
+        const auto overflow = min(Scalar(0), size.height - content.height);
+        const auto y = alignment == Alignment::Start ? 0 : alignment == Alignment::Center ? overflow / 2 : overflow;
         rstd_try(context.arrange_child(usize(), {0, y, size.width, content.height}));
         const bool clipped = size.height < content.height;
         return context.set_clip({clipped, Shape::rectangle({0, 0, size.width, size.height})});
@@ -117,9 +155,13 @@ struct ListExpansionLayout {
         return Ok(node);
     }
 };
-}
 
-auto list_item_expansion(bool expanded, Content content, source_location source) -> Element {
+[[vui::compose]]
+auto make_list_item_expansion(bool expanded, Content content, ListItemExpansionOptions options, source_location source)
+    -> Element {
+    require(options.alignment == Alignment::Start || options.alignment == Alignment::Center ||
+                options.alignment == Alignment::End,
+            "list item expansion alignment is invalid"_str, source);
     const auto mounted = compose::state(expanded);
     const bool retained = compose::read(mounted.value()).value();
     const auto progress = require(remember<Rc<Scalar>>([expanded] {
@@ -138,9 +180,20 @@ auto list_item_expansion(bool expanded, Content content, source_location source)
                                    .build());
         children.push(expanded ? rstd::move(body) : with_semantics(rstd::move(body), {.exclude_subtree = true}));
     }
-    return element(ListExpansionLayout{progress.clone()}, rstd::move(children), source)
+    return element(ListExpansionLayout{progress.clone(), options.alignment}, rstd::move(children), source)
         .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build())
         .behavior(compose::Key{"list-expansion-motion"_str},
-                  ListExpansionMotion{progress.clone(), mounted, theme.motion.fast_spatial, expanded});
+                  ListExpansionMotion{progress.clone(), mounted, theme.motion.fast_spatial, options.duration_ns,
+                                      expanded});
+}
+}
+
+auto list_item_expansion(bool expanded, Content content, source_location source) -> Element {
+    return make_list_item_expansion(expanded, rstd::move(content), {}, source);
+}
+
+auto list_item_expansion(bool expanded, Content content, ListItemExpansionOptions options, source_location source)
+    -> Element {
+    return make_list_item_expansion(expanded, rstd::move(content), options, source);
 }
 }

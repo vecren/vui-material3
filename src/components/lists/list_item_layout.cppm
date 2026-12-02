@@ -6,6 +6,6 @@ using vui::compose::Element;
 
 namespace vui::material3 {
 auto list_item_layout(Element headline, Option<Element> overline, Option<Element> supporting, Option<Element> leading,
-                      Option<Element> trailing, const ListItemOptions &options, Scalar supporting_multiline_height,
-                      source_location source) -> Element;
+                      Option<Element> trailing, Option<Element> footer, const ListItemOptions &options,
+                      Scalar supporting_multiline_height, source_location source) -> Element;
 }

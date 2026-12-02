@@ -144,12 +144,18 @@ auto make_list_item(ListItemSlots slots, Option<ClickAction> clicked, SemanticsR
              scope(theme, slots.trailing ? palette.trailing : palette.trailing_text, ItemTrailingSupportingTextFont, 1,
                    expressive ? ItemTrailingIconExpressiveSize : ItemTrailingIconSize, rtl),
              source);
+    Option<Element> footer;
+    if (slots.footer)
+        footer = Some(slots.footer->compose(compose::Key{"footer"_str},
+                                            scope(theme, palette.supporting, ItemSupportingTextFont, 0, 0, rtl),
+                                            source));
     const auto supporting_multiline_height =
         slots.supporting_content ? Scalar(30) : Scalar(1.5) * theme.typography.get(ItemSupportingTextFont).line_height;
     options.trailing_fill_height &= bool(slots.trailing);
     auto content =
         list_item_layout(headline.unwrap_or(Element{}), rstd::move(overline), rstd::move(supporting),
-                         rstd::move(leading), rstd::move(trailing), options, supporting_multiline_height, source);
+                         rstd::move(leading), rstd::move(trailing), rstd::move(footer), options,
+                         supporting_multiline_height, source);
     const auto shape = selected ? shapes.selected : shapes.normal;
     SemanticsProperties semantics = clicked ? Button::default_semantics() : SemanticsProperties{};
     semantics.role = role;

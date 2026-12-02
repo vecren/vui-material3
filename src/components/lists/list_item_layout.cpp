@@ -15,8 +15,9 @@ namespace vui::material3 {
 namespace {
 using namespace tokens::ListTokens;
 
-enum Part { Leading, Trailing, Overline, Headline, Supporting, PartCount };
+enum Part { Leading, Trailing, Overline, Headline, Supporting, Footer, PartCount };
 constexpr Part main_parts[]{Overline, Headline, Supporting};
+constexpr Scalar footer_gap = 4;
 constexpr Scalar center_limit =
     (ItemTwoLineContainerHeight + ItemThreeLineContainerHeight) / 2 - ItemTopSpace - ItemBottomSpace;
 
@@ -67,7 +68,8 @@ struct ListItemLayout {
 
         const auto initial_padding = padding(three_line(0));
         const auto horizontal_padding = initial_padding.left + initial_padding.right;
-        LayoutConstraints room{reduce(limits.max_width, horizontal_padding),
+        const auto inner_width = reduce(limits.max_width, horizontal_padding);
+        LayoutConstraints room{inner_width,
                                reduce(limits.max_height, initial_padding.top + initial_padding.bottom)};
         const auto leading = rstd_try(measure(Leading, room));
         room.max_width = reduce(room.max_width, leading.width);
@@ -93,14 +95,21 @@ struct ListItemLayout {
         const auto minimum_height = three_lines                                ? ItemThreeLineContainerHeight
                                     : indices[Overline] || indices[Supporting] ? ItemTwoLineContainerHeight
                                                                                : ItemOneLineContainerHeight;
-        const auto natural_width = horizontal_padding + leading.width + gaps + main.width + trailing.width;
-        const auto width = limits.max_width && !context.measuring_intrinsics()
-                               ? *limits.max_width
-                               : max(limits.min_width, min(natural_width, limits.max_width.unwrap_or(natural_width)));
         const auto vertical_padding = insets.top + insets.bottom;
         const auto main_height = vertical_padding + max(main.height, leading.height);
         const auto trailing_height = trailing.height + (trailing_fill_height ? 0 : vertical_padding);
-        const auto height = max(max(limits.min_height, minimum_height), max(main_height, trailing_height));
+        const auto row_height = max(minimum_height, max(main_height, trailing_height));
+        // A full-height trailing slot already occupies the row's bottom padding.
+        const auto footer_inset = trailing_fill_height ? insets.bottom : 0;
+        const auto footer =
+            rstd_try(measure(Footer, {inner_width, reduce(limits.max_height, row_height + footer_inset + footer_gap)}));
+        const auto natural_width = max(horizontal_padding + leading.width + gaps + main.width + trailing.width,
+                                       horizontal_padding + footer.width);
+        const auto width = limits.max_width && !context.measuring_intrinsics()
+                               ? *limits.max_width
+                               : max(limits.min_width, min(natural_width, limits.max_width.unwrap_or(natural_width)));
+        const auto footer_extent = footer.height > 0 ? footer_gap + footer.height + footer_inset : 0;
+        const auto height = max(limits.min_height, row_height + footer_extent);
         return Ok(Size{width, min(height, limits.max_height.unwrap_or(height))});
     }
 
@@ -118,6 +127,11 @@ struct ListItemLayout {
         const auto bottom = min(insets.bottom, size.height - top);
         const auto inner_width = max(Scalar(0), size.width - left - right);
         const auto inner_height = max(Scalar(0), size.height - top - bottom);
+        const auto footer_height = min(measured[Footer].height, max(Scalar(0), inner_height - footer_gap));
+        const auto footer_inset = trailing_fill_height ? bottom : 0;
+        const auto footer_extent = footer_height > 0 ? footer_gap + footer_height + footer_inset : 0;
+        const auto row_height = size.height - footer_extent;
+        const auto row_inner_height = max(Scalar(0), inner_height - footer_extent);
         const auto leading_width = min(inner_width, measured[Leading].width);
         const auto trailing_width = min(inner_width - leading_width, measured[Trailing].width);
         const auto remaining = max(Scalar(0), inner_width - leading_width - trailing_width);
@@ -125,9 +139,9 @@ struct ListItemLayout {
         const auto text_start = leading_width + (indices[Leading] ? spacing : 0);
         const auto text_width = max(Scalar(0), remaining - Scalar(columns()) * spacing);
 
-        const bool auto_center = baseline() ? !three_lines : inner_height < center_limit;
+        const bool auto_center = baseline() ? !three_lines : row_inner_height < center_limit;
         auto vertical = [&](Scalar height) -> Scalar {
-            const auto free_space = max(Scalar(0), inner_height - height);
+            const auto free_space = max(Scalar(0), row_inner_height - height);
             if (alignment == ListItemAlignment::Bottom)
                 return top + free_space;
             if (alignment == ListItemAlignment::Center || (alignment == ListItemAlignment::Auto && auto_center))
@@ -142,12 +156,12 @@ struct ListItemLayout {
             return Ok(empty{});
         };
 
-        const auto leading_height = min(inner_height, measured[Leading].height);
-        const auto trailing_height = min(inner_height, measured[Trailing].height);
+        const auto leading_height = min(row_inner_height, measured[Leading].height);
+        const auto trailing_height = min(row_inner_height, measured[Trailing].height);
         rstd_try(place(Leading, 0, vertical(leading_height), leading_width, leading_height));
         if (trailing_fill_height && indices[Trailing]) {
             const auto x = right_to_left ? left : left + inner_width - trailing_width;
-            const Rect slot{x, 0, trailing_width, size.height};
+            const Rect slot{x, 0, trailing_width, row_height};
             rstd_try(context.place_child(*indices[Trailing], {slot, {slot.width, slot.height}, {}}));
         } else {
             rstd_try(place(Trailing, inner_width - trailing_width, vertical(trailing_height), trailing_width,
@@ -155,7 +169,7 @@ struct ListItemLayout {
         }
 
         const auto main_height =
-            min(inner_height, measured[Overline].height + measured[Headline].height + measured[Supporting].height);
+            min(row_inner_height, measured[Overline].height + measured[Headline].height + measured[Supporting].height);
         auto y = vertical(main_height);
         auto height_left = main_height;
         for (const auto part : main_parts) {
@@ -165,7 +179,7 @@ struct ListItemLayout {
             y += height;
             height_left -= height;
         }
-        return Ok(empty{});
+        return place(Footer, 0, size.height - bottom - footer_height, inner_width, footer_height);
     }
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
@@ -197,8 +211,8 @@ struct TrailingFillLayout {
 }
 
 auto list_item_layout(Element headline, Option<Element> overline, Option<Element> supporting, Option<Element> leading,
-                      Option<Element> trailing, const ListItemOptions &options, Scalar supporting_multiline_height,
-                      source_location source) -> Element {
+                      Option<Element> trailing, Option<Element> footer, const ListItemOptions &options,
+                      Scalar supporting_multiline_height, source_location source) -> Element {
     ListItemLayout layout{options.padding,
                           options.vertical_alignment,
                           options.right_to_left,
@@ -215,13 +229,17 @@ auto list_item_layout(Element headline, Option<Element> overline, Option<Element
         auto slot = part == Trailing && options.trailing_fill_height
                         ? element(TrailingFillLayout{}, rstd::move(body), source)
                         : stack(rstd::move(body), source);
-        children.push(rstd::move(slot).style(NodeStyleBuilder{}.hit_self(false).build()).key(compose::Key{key}));
+        auto style = NodeStyleBuilder{}.hit_self(false);
+        if (part == Footer)
+            style.horizontal(Alignment::Stretch);
+        children.push(rstd::move(slot).style(style.build()).key(compose::Key{key}));
     };
     push(Leading, rstd::move(leading), "leading"_str);
     push(Trailing, rstd::move(trailing), "trailing"_str);
     push(Overline, rstd::move(overline), "overline"_str);
     push(Headline, Some(rstd::move(headline)), "headline"_str);
     push(Supporting, rstd::move(supporting), "supporting"_str);
+    push(Footer, rstd::move(footer), "footer"_str);
     return element(layout, rstd::move(children), source)
         .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build());
 }
