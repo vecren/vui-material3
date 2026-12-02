@@ -28,6 +28,14 @@ constexpr unsigned max_wave_cycles = 64;
 constexpr unsigned max_curve_steps = 512;
 
 auto unit(Scalar value) -> Scalar { return max(0., min(value, 1.)); }
+auto normalized_buffer(Option<ProgressBuffer> buffer) -> Option<ProgressBuffer> {
+    if (!buffer || !finite(buffer->begin) || !finite(buffer->end) || !buffer->color.valid() || buffer->color.a == 0)
+        return None();
+    buffer->begin = unit(buffer->begin);
+    buffer->end = unit(buffer->end);
+    return buffer->begin < buffer->end ? buffer : Option<ProgressBuffer>{};
+}
+
 auto shifted(Point point, Point direction, Scalar amount) -> Point {
     return {point.x + direction.x * amount, point.y + direction.y * amount};
 }
@@ -42,6 +50,7 @@ struct ProgressStyle {
 struct ProgressPose {
     ProgressStyle style;
     Option<Scalar> progress;
+    Option<ProgressBuffer> buffer;
     Scalar amplitude{};
     Serial elapsed{};
 };
@@ -139,24 +148,31 @@ auto stroke(Canvas &canvas, const Centerline &curve, Segment segment, Scalar rad
     return Ok(empty{});
 }
 
-void flat_line(Canvas &canvas, Segment segment, Scalar radius, Color color, Scalar width, Scalar middle) {
-    if (!segment.nonempty() || color.a == 0)
-        return;
-    const auto inset = [=](Scalar x) { return max(radius, min(x, width - radius)); };
-    const auto start = inset(segment.begin);
-    const auto end = inset(segment.end);
-    canvas.fill(Shape::capsule({start - radius, middle - radius, end - start + 2 * radius, 2 * radius}), color);
+auto linear_cap_center(Scalar x, Scalar width, Scalar radius) -> Scalar { return max(radius, min(x, width - radius)); }
+
+auto flat_line_shape(Segment segment, Scalar radius, Scalar width, Scalar middle) -> Shape {
+    const auto start = linear_cap_center(segment.begin, width, radius);
+    const auto end = linear_cap_center(segment.end, width, radius);
+    return Shape::capsule({start - radius, middle - radius, end - start + 2 * radius, 2 * radius});
 }
+
+void flat_line(Canvas &canvas, Segment segment, Scalar radius, Color color, Scalar width, Scalar middle) {
+    if (segment.nonempty() && color.a != 0)
+        canvas.fill(flat_line_shape(segment, radius, width, middle), color);
+}
+
+auto linear_wave_visible(Segment segment, Scalar radius) -> bool { return segment.nonempty() && segment.end >= radius; }
 
 auto wave_line(Canvas &canvas, Segment segment, Scalar radius, Color color, Scalar width, Scalar middle,
                Scalar amplitude, Scalar wavelength, Scalar phase) -> Result<empty, UiError> {
-    if (amplitude <= 0 || segment.end < radius || !segment.nonempty()) {
-        if (amplitude <= 0)
-            flat_line(canvas, segment, radius, color, width, middle);
+    if (amplitude <= 0) {
+        flat_line(canvas, segment, radius, color, width, middle);
         return Ok(empty{});
     }
-    const auto inset = [=](Scalar x) { return max(radius, min(x, width - radius)); };
-    const auto begin = inset(segment.begin), end = inset(segment.end);
+    if (!linear_wave_visible(segment, radius))
+        return Ok(empty{});
+    const auto begin = linear_cap_center(segment.begin, width, radius);
+    const auto end = linear_cap_center(segment.end, width, radius);
     const auto frequency = turn / max(wavelength, width / max_wave_cycles);
     const Centerline curve{{0, middle}, amplitude, frequency, phase};
     if (begin == end) {
@@ -168,6 +184,25 @@ auto wave_line(Canvas &canvas, Segment segment, Scalar radius, Color color, Scal
 
 auto line_progress(Scalar time, Scalar delay, Scalar duration) -> Scalar {
     return MotionTokens::EasingEmphasizedAccelerateCubicBezier.sample(unit((time - delay) / duration));
+}
+
+auto fill_buffered_track(Canvas &canvas, Shape track, Color color, const ProgressBuffer &buffer, Scalar width,
+                         Scalar active_limit) -> Result<empty, UiError> {
+    const auto begin = max(buffer.begin, unit(active_limit / width));
+    if (buffer.end <= max(begin, track.bounds.x / width)) {
+        if (color.a != 0)
+            canvas.fill(track, color);
+        return Ok(empty{});
+    }
+    const auto keep = 1 - buffer.color.a;
+    const Color tinted{buffer.color.r + color.r * keep, buffer.color.g + color.g * keep,
+                       buffer.color.b + color.b * keep, buffer.color.a + color.a * keep};
+    // The two hard stops color one capsule without introducing inner caps or overlapping edges.
+    const GradientStop stops[]{{begin, color}, {begin, tinted}, {buffer.end, tinted}, {buffer.end, color}};
+    auto gradient =
+        rstd_try(Gradient::linear({0, 0}, {width, 0}, slice<GradientStop>::from_raw_parts(stops, usize(4))));
+    canvas.fill(track, GradientPaint(rstd::move(gradient)));
+    return Ok(empty{});
 }
 
 auto draw_linear(Canvas &canvas, Size size, const ProgressPose &pose) -> Result<empty, UiError> {
@@ -188,8 +223,27 @@ auto draw_linear(Canvas &canvas, Size size, const ProgressPose &pose) -> Result<
     }
     if (pose.progress) {
         const auto end = *pose.progress * width;
-        flat_line(canvas, {end + min(end, spacing), width}, radius, style.track, width, middle);
-        auto result = active({0, end});
+        const Segment progress{0, end};
+        const Segment track{end + min(end, spacing), width};
+        auto result = Result<empty, UiError>(Ok(empty{}));
+        if (pose.buffer && track.nonempty()) {
+            auto active_limit = end;
+            const auto visible = amplitude > 0 ? linear_wave_visible(progress, radius) : progress.nonempty();
+            if (visible && style.color.a != 0) {
+                const auto center = linear_cap_center(end, width, radius);
+                // A nondegenerate wavy cap can reach as far as its cubic control hull.
+                const auto outset = amplitude > 0 && center > radius
+                                        ? radius * f64(1.).hypot(f64(tangent_control)).to_primitive()
+                                        : radius;
+                active_limit = max(end, center + outset);
+            }
+            result = fill_buffered_track(canvas, flat_line_shape(track, radius, width, middle), style.track,
+                                         *pose.buffer, width, active_limit);
+        } else {
+            flat_line(canvas, track, radius, style.track, width, middle);
+        }
+        if (result.is_ok())
+            result = active(progress);
         const auto stop = min(style.stop, radius * 2);
         const auto offset = min(6., radius - stop / 2);
         if (result.is_ok() && stop > 0 && end + radius < width - offset - stop)
@@ -324,35 +378,41 @@ struct IndicatorPaint {
 
     ProgressStyle style;
     Option<Scalar> progress;
+    Option<ProgressBuffer> buffer;
     bool animate;
 
     auto create() const -> State {
         const auto amp = target_amplitude(style, progress);
         const Serial elapsed = (!animate && !progress && !style.circular) ? 625'000'000 : 0;
-        return {{style, progress, amp, elapsed}, animate, amp, amp};
+        return {{style, progress, buffer, amp, elapsed}, animate, amp, amp};
     }
 
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
-        if (state.pose.style == style && state.pose.progress == progress && state.animate == animate)
+        const auto motion_inputs_changed =
+            state.pose.style != style || state.pose.progress != progress || state.animate != animate;
+        if (!motion_inputs_changed && state.pose.buffer == buffer)
             return Ok(empty{});
-        const auto was_moving = state.moving();
-        state.pose.style = style;
-        state.pose.progress = progress;
-        state.animate = animate;
-        const auto amplitude = target_amplitude(style, progress);
-        if (amplitude != state.to_amplitude) {
-            state.from_amplitude = state.pose.amplitude;
-            state.to_amplitude = amplitude;
-            state.amplitude_age = 0;
-            if (!animate)
-                state.pose.amplitude = amplitude;
+        state.pose.buffer = buffer;
+        if (motion_inputs_changed) {
+            const auto was_moving = state.moving();
+            state.pose.style = style;
+            state.pose.progress = progress;
+            state.animate = animate;
+            const auto amplitude = target_amplitude(style, progress);
+            if (amplitude != state.to_amplitude) {
+                state.from_amplitude = state.pose.amplitude;
+                state.to_amplitude = amplitude;
+                state.amplitude_age = 0;
+                if (!animate)
+                    state.pose.amplitude = amplitude;
+            }
+            const auto moving = state.moving();
+            if (!moving || !was_moving)
+                state.sampled = None();
+            if (moving && state.motion.value)
+                rstd_try(context.session().motion().request(state.motion),
+                         Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
         }
-        const auto moving = state.moving();
-        if (!moving || !was_moving)
-            state.sampled = None();
-        if (moving && state.motion.value)
-            rstd_try(context.session().motion().request(state.motion),
-                     Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
         rstd_try(context.document().invalidate_paint(context.target()),
                  Err(ComposeError(ComposeStage::Effect, Some(_e))));
         return Ok(empty{});
@@ -420,10 +480,11 @@ auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, sourc
 
     const ProgressStyle style{thickness, gap,   stop,       amplitude, wavelength,
                               color,     track, stop_color, circular,  options.right_to_left};
-    auto element =
-        native(LayoutKind::Leaf, {}, source)
-            .style(NodeStyleBuilder{}.width(extent).height(height).hit_test_visible(false).build())
-            .behavior(compose::Key{"material3-progress"_str}, IndicatorPaint{style, options.progress, options.animate});
+    const auto buffer = !circular && options.progress ? normalized_buffer(options.buffer) : Option<ProgressBuffer>{};
+    auto element = native(LayoutKind::Leaf, {}, source)
+                       .style(NodeStyleBuilder{}.width(extent).height(height).hit_test_visible(false).build())
+                       .behavior(compose::Key{"material3-progress"_str},
+                                 IndicatorPaint{style, options.progress, buffer, options.animate});
     return with_semantics(rstd::move(element), {.role = SemanticsRole::ProgressBar,
                                                 .label = String::make(options.label),
                                                 .progress = Some(SemanticsProgress{.value = options.progress})});
