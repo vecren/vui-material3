@@ -102,38 +102,30 @@ auto slots_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_s
     auto leading = button(
         ButtonSlots{
             .label = "Search"_Str,
-            .leading = Some(ButtonSlot{[](const ButtonContentScope &scope) {
-                return symbol(symbols::search(), scope.icon_size, scope.color).unwrap();
-            }}),
+            .leading = Some(button_icon_slot(symbols::search())),
         },
         sample_action(on_sample, "Search"_str));
     auto trailing = button(
         ButtonSlots{
             .label = "Continue"_Str,
-            .trailing = Some(ButtonSlot{[](const ButtonContentScope &scope) {
-                return symbol(symbols::arrow_forward(), scope.icon_size, scope.color).unwrap();
-            }}),
+            .trailing = Some(button_icon_slot(symbols::arrow_forward())),
         },
         sample_action(on_sample, "Continue"_str), {.variant = ButtonVariant::Outlined});
-    auto custom = button(
-        ButtonSlots{
-            .label = "Accent"_Str,
-            .content = Some(ButtonSlot{[accent = theme.colors.tertiary](const ButtonContentScope &scope) {
-                auto swatch = native(LayoutKind::Leaf)
-                                  .style(NodeStyleBuilder{}
-                                             .width(12)
-                                             .height(12)
-                                             .radius(6)
-                                             .background(accent)
-                                             .vertical(Alignment::Center)
-                                             .hit_test_visible(false)
-                                             .build());
-                return compose::Row{rstd::move(swatch),
-                                    text("Accent"_str).format(scope.text_style.view()).color(scope.color)}
-                    .gap(scope.icon_spacing);
-            }}),
-        },
-        sample_action(on_sample, "Accent"_str), {.variant = ButtonVariant::FilledTonal});
+    auto custom = button("Accent"_Str,
+                         [accent = theme.colors.tertiary](const ButtonContentScope &scope) {
+                             auto swatch = native(LayoutKind::Leaf)
+                                               .style(NodeStyleBuilder{}
+                                                          .width(12)
+                                                          .height(12)
+                                                          .radius(6)
+                                                          .background(accent)
+                                                          .hit_test_visible(false)
+                                                          .build());
+                             return compose::Row{rstd::move(swatch), scope.text("Accent"_str)}
+                                 .gap(scope.icon_spacing)
+                                 .linear_layout({.cross_axis_alignment = Some(Alignment::Center)});
+                         },
+                         sample_action(on_sample, "Accent"_str), {.variant = ButtonVariant::FilledTonal});
     if (width - padding * 2 >= 370)
         return panel(compose::Row{rstd::move(leading), rstd::move(trailing), rstd::move(custom)}.gap(12), theme, width,
                      padding);
