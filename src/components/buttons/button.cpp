@@ -174,14 +174,10 @@ auto button_label(const ButtonSlots &slots, const ButtonContentScope &scope) -> 
             .layout(LayoutStyle{.vertical = Alignment::Center})
             .hit_self(false);
 
-    return text(slots.label)
-        .format(scope.text_style.view())
-        .color(scope.color)
-        .layout(LayoutStyle{.horizontal = Alignment::Center, .vertical = Alignment::Center})
-        .hit_test_visible(false);
+    return scope.text(slots.label);
 }
 
-auto button_icon(const ButtonSlot &slot, const ButtonContentScope &scope) -> Element {
+auto button_icon_frame(const ButtonSlot &slot, const ButtonContentScope &scope) -> Element {
     return compose::Stack{slot.compose(compose::Key{"icon"_str}, scope)}
         .layout(LayoutStyle{.width = Some(Scalar(scope.icon_size)),
                             .height = Some(Scalar(scope.icon_size)),
@@ -189,6 +185,24 @@ auto button_icon(const ButtonSlot &slot, const ButtonContentScope &scope) -> Ele
         .hit_self(false);
 }
 } // namespace
+
+auto ButtonContentScope::text(ref<str> label, source_location source) const -> Element {
+    return compose::text(label, source)
+        .format(text_style.view())
+        .color(color)
+        .layout(LayoutStyle{.horizontal = Alignment::Center, .vertical = Alignment::Center})
+        .hit_test_visible(false);
+}
+
+auto ButtonContentScope::icon(VectorIcon icon, ButtonIconOptions options) const -> Element {
+    return compose::require(
+        symbol(icon, options.size ? *options.size : icon_size, options.color ? *options.color : color, options.fill),
+        [](UiError error) { return ComposeError(ComposeStage::Evaluation, Some(error)); });
+}
+
+auto button_icon_slot(VectorIcon icon, ButtonIconOptions options) -> ButtonSlot {
+    return ButtonSlot{[icon, options](const ButtonContentScope &scope) { return scope.icon(icon, options); }};
+}
 
 auto button_metrics(const Theme &theme, ButtonSize size, bool leading_icon, bool trailing_icon, bool precision_pointer)
     -> ButtonMetrics {
@@ -339,7 +353,7 @@ auto button_content(ButtonSlots slots, const ButtonContentScope &scope, bool rig
     Vec<Element> children;
     auto append_icon = [&](const Option<ButtonSlot> &slot, ref<str> role) {
         if (slot)
-            children.push(button_icon(*slot, scope).key(compose::Key{role}));
+            children.push(button_icon_frame(*slot, scope).key(compose::Key{role}));
     };
     if (right_to_left)
         append_icon(slots.trailing, "trailing"_str);
@@ -362,5 +376,11 @@ auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options, sourc
     auto content = button_content(rstd::move(slots), resolved.content_scope, options.right_to_left);
     auto result = button_surface(rstd::move(content), rstd::move(clicked), rstd::move(resolved.surface), options, source);
     return with_semantics(rstd::move(result), rstd::move(semantics));
+}
+
+auto button(String label, ButtonSlot content, ClickAction clicked, ButtonOptions options, source_location source)
+    -> Element {
+    return button(ButtonSlots{.label = rstd::move(label), .content = Some(rstd::move(content))}, rstd::move(clicked),
+                  rstd::move(options), source);
 }
 } // namespace vui::material3

@@ -1,4 +1,5 @@
 export module vui.material3:components.buttons.button;
+import :icons.vector_icons;
 import :styles.theme;
 
 using namespace rstd::prelude;
@@ -98,12 +99,22 @@ struct [[pmacro::derive("rstd::Clone")]] ButtonOptions {
 
 using ClickAction = Action<void()>;
 using ButtonContent = ContentFor<Color>;
+struct ButtonIconOptions {
+    Option<Scalar> size;
+    Option<Color> color;
+    Scalar fill{};
+};
 struct ButtonContentScope {
     Color color;
     TextFormatValue text_style;
     Scalar icon_size, icon_spacing;
+
+    auto text(ref<str> label, source_location source = source_location::current()) const -> Element;
+    auto icon(VectorIcon icon, ButtonIconOptions options = {}) const -> Element;
 };
 using ButtonSlot = ContentFor<const ButtonContentScope &>;
+auto button_icon_slot(VectorIcon icon, ButtonIconOptions options = {}) -> ButtonSlot;
+
 struct [[pmacro::derive("rstd::Clone")]] ButtonSlots {
     String label;
     Option<ButtonSlot> leading, trailing, content;
@@ -128,4 +139,22 @@ auto button(String label, ClickAction clicked, ButtonOptions options = {},
 [[vui::compose]]
 auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options = {},
             source_location source = source_location::current()) -> Element;
+[[vui::compose]]
+auto button(String label, ButtonSlot content, ClickAction clicked, ButtonOptions options = {},
+            source_location source = source_location::current()) -> Element;
+
+template <class F>
+    requires(
+        requires(F &content, const ButtonContentScope &scope) {
+            { content(scope) } -> rstd::mtp::convertible_to<Element>;
+        } ||
+        requires(F &content, compose::CompositionContext &context, const ButtonContentScope &scope) {
+            { content(context, scope) } -> rstd::mtp::convertible_to<Element>;
+        })
+auto button(String label,
+            [[clang::annotate("vui.compose.content.v2"), clang::annotate("vui.compose.deferred.v2")]] F content,
+            ClickAction clicked, ButtonOptions options = {}, source_location source = source_location::current())
+    -> Element {
+    return button(rstd::move(label), ButtonSlot{rstd::move(content)}, rstd::move(clicked), rstd::move(options), source);
+}
 }
