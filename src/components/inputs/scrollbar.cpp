@@ -24,7 +24,10 @@ auto valid_style(const ScrollbarStyle &style) -> bool {
            finite(style.maximum_thumb_fraction) && style.maximum_thumb_fraction >= 0 &&
            style.maximum_thumb_fraction <= 1 && finite(style.main_axis_inset) && style.main_axis_inset >= 0 &&
            finite(style.cross_axis_inset) && style.cross_axis_inset >= 0 && finite(style.idle_thickness) &&
-           style.idle_thickness >= 0;
+           style.idle_thickness >= 0 &&
+           (!style.thumb_cross_padding ||
+            (finite(*style.thumb_cross_padding) && *style.thumb_cross_padding >= 0 &&
+             *style.thumb_cross_padding <= style.thickness / 2));
 }
 
 struct ScrollbarOverlayLayout {
@@ -68,15 +71,17 @@ struct ScrollbarOverlayLayout {
 struct ScrollbarAppearance {
     Color track, thumb;
     Scalar thickness;
-    bool hit, vertical, align_start;
+    bool hit, vertical, align_start, centered;
 
     auto bounds(Size size) const -> Rect {
         if (vertical) {
             const auto width = min(thickness, size.width);
-            return {align_start ? 0 : size.width - width, 0, width, size.height};
+            const auto space = size.width - width;
+            return {centered ? space / 2 : align_start ? 0 : space, 0, width, size.height};
         }
         const auto height = min(thickness, size.height);
-        return {0, size.height - height, size.width, height};
+        const auto space = size.height - height;
+        return {0, centered ? space / 2 : space, size.width, height};
     }
 
     auto operator==(const ScrollbarAppearance &) const -> bool = default;
@@ -130,9 +135,10 @@ struct ScrollbarPresentation {
                            : status.thumb_pressed ? style.pressed_thumb
                            : status.thumb_hovered ? style.hovered_thumb
                                                   : style.thumb;
-        const auto thickness = interactive && !held() ? min(style.idle_thickness, style.thickness) : style.thickness;
+        const auto maximum = style.thickness - 2 * (style.thumb_cross_padding ? *style.thumb_cross_padding : 0);
+        const auto thickness = interactive && !held() ? min(style.idle_thickness, maximum) : maximum;
         return {alpha(style.track, amount), alpha(color, amount), thickness, interactive && amount > 0, vertical,
-                vertical && right_to_left};
+                vertical && right_to_left, style.thumb_cross_padding.is_some()};
     }
 
     auto paint(PaintContext &context) -> Result<empty, UiError> {
@@ -158,7 +164,8 @@ struct ScrollbarPresentation {
         if (!published || published->hit != next.hit)
             rstd_try(document.set_interaction(rail, next.hit, true, false));
         const auto bounds_changed = !published || published->thickness != next.thickness ||
-                                    published->vertical != next.vertical || published->align_start != next.align_start;
+                                    published->vertical != next.vertical || published->align_start != next.align_start ||
+                                    published->centered != next.centered;
         if (next.track.a > 0 || (published && published->track.a > 0)) {
             if (bounds_changed || published->track != next.track)
                 rstd_try(document.invalidate_paint(rail));
