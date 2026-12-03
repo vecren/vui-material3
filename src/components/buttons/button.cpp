@@ -108,13 +108,11 @@ auto default_button_theme() -> const Theme & {
 }
 
 struct ResolvedButton {
-    ButtonStyle style;
-    ButtonShapes shapes;
-    ButtonContentScope content;
-    MotionScheme motion;
+    ButtonSurfaceSpec surface;
+    ButtonContentScope content_scope;
 };
 
-auto resolve(const ButtonOptions &options, bool leading = false, bool trailing = false)
+auto resolve_button(const ButtonOptions &options, bool leading = false, bool trailing = false)
     -> ComposeResult<ResolvedButton> {
     const auto size = options.size ? *options.size : ButtonSize::Small;
     if (unsigned(size) > unsigned(ButtonSize::ExtraLarge))
@@ -161,27 +159,34 @@ auto resolve(const ButtonOptions &options, bool leading = false, bool trailing =
         text_style.direction = TextDirection::RightToLeft;
     const auto color = options.enabled ? style.content : style.disabled_content;
     const auto icon_size = options.size || options.shapes ? metrics.icon_size : BaselineButtonTokens::IconSize;
-    return Ok(ResolvedButton{style, shapes, {color, text_style, icon_size, metrics.icon_spacing}, active_theme.motion});
+    return Ok(ResolvedButton{
+        .surface = {.style = style, .shapes = shapes, .motion = active_theme.motion, .animate_configuration = false},
+        .content_scope = {.color = color,
+                          .text_style = text_style,
+                          .icon_size = icon_size,
+                          .icon_spacing = metrics.icon_spacing},
+    });
 }
 
-auto button_label(ref<str> label, const ButtonContentScope &scope) -> Element {
-    return text(label)
+auto button_label(const ButtonSlots &slots, const ButtonContentScope &scope) -> Element {
+    if (slots.content)
+        return compose::Row{slots.content->compose(compose::Key{"content"_str}, scope)}
+            .layout(LayoutStyle{.vertical = Alignment::Center})
+            .hit_self(false);
+
+    return text(slots.label)
         .format(scope.text_style.view())
         .color(scope.color)
-        .style(NodeStyleBuilder{}
-                   .horizontal(Alignment::Center)
-                   .vertical(Alignment::Center)
-                   .hit_test_visible(false)
-                   .build());
+        .layout(LayoutStyle{.horizontal = Alignment::Center, .vertical = Alignment::Center})
+        .hit_test_visible(false);
 }
 
-auto icon(const ButtonSlot &slot, const ButtonContentScope &scope) -> Element {
-    return compose::Stack{slot.compose(compose::Key{"icon"_str}, scope)}.style(NodeStyleBuilder{}
-                                                                                   .width(scope.icon_size)
-                                                                                   .height(scope.icon_size)
-                                                                                   .vertical(Alignment::Center)
-                                                                                   .hit_self(false)
-                                                                                   .build());
+auto button_icon(const ButtonSlot &slot, const ButtonContentScope &scope) -> Element {
+    return compose::Stack{slot.compose(compose::Key{"icon"_str}, scope)}
+        .layout(LayoutStyle{.width = Some(Scalar(scope.icon_size)),
+                            .height = Some(Scalar(scope.icon_size)),
+                            .vertical = Alignment::Center})
+        .hit_self(false);
 }
 } // namespace
 
@@ -315,16 +320,14 @@ auto button_style(const Theme &theme, ButtonVariant variant) -> ButtonStyle {
 }
 
 auto button(Element content, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
-    const auto resolved = vui::compose::require(resolve(options));
-    return button_surface(rstd::move(content), rstd::move(clicked), resolved.style, resolved.shapes, resolved.motion,
-                          options, source, false);
+    auto resolved = vui::compose::require(resolve_button(options));
+    return button_surface(rstd::move(content), rstd::move(clicked), rstd::move(resolved.surface), options, source);
 }
 
 auto button(ButtonContent content, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
-    const auto resolved = vui::compose::require(resolve(options));
-    auto face = content.compose(compose::Key{"content"_str}, resolved.content.color);
-    return button_surface(rstd::move(face), rstd::move(clicked), resolved.style, resolved.shapes, resolved.motion,
-                          options, source, false);
+    auto resolved = vui::compose::require(resolve_button(options));
+    auto face = content.compose(compose::Key{"content"_str}, resolved.content_scope.color);
+    return button_surface(rstd::move(face), rstd::move(clicked), rstd::move(resolved.surface), options, source);
 }
 
 auto button(String label, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
@@ -332,32 +335,32 @@ auto button(String label, ClickAction clicked, ButtonOptions options, source_loc
 }
 
 auto button_content(ButtonSlots slots, const ButtonContentScope &scope, bool right_to_left) -> Element {
-    auto label = slots.content ? compose::Row{slots.content->compose(compose::Key{"content"_str}, scope)}.style(
-                                     NodeStyleBuilder{}.vertical(Alignment::Center).hit_self(false).build())
-                               : button_label(slots.label, scope);
-    auto &first = right_to_left ? slots.trailing : slots.leading;
-    auto &last = right_to_left ? slots.leading : slots.trailing;
-    Vec<Element> content;
-    if (first)
-        content.push(icon(*first, scope).key(compose::Key{right_to_left ? "trailing"_str : "leading"_str}));
-    content.push(rstd::move(label).key(compose::Key{"label"_str}));
-    if (last)
-        content.push(icon(*last, scope).key(compose::Key{right_to_left ? "leading"_str : "trailing"_str}));
-    return compose::Row{rstd::move(content)}.style(NodeStyleBuilder{}
-                                                       .gap(scope.icon_spacing)
-                                                       .vertical(Alignment::Center)
-                                                       .horizontal(Alignment::Center)
-                                                       .hit_self(false)
-                                                       .build());
+    auto label = button_label(slots, scope);
+    Vec<Element> children;
+    auto append_icon = [&](const Option<ButtonSlot> &slot, ref<str> role) {
+        if (slot)
+            children.push(button_icon(*slot, scope).key(compose::Key{role}));
+    };
+    if (right_to_left)
+        append_icon(slots.trailing, "trailing"_str);
+    else
+        append_icon(slots.leading, "leading"_str);
+    children.push(rstd::move(label).key(compose::Key{"label"_str}));
+    if (right_to_left)
+        append_icon(slots.leading, "leading"_str);
+    else
+        append_icon(slots.trailing, "trailing"_str);
+    return compose::Row{rstd::move(children)}
+        .layout(LayoutStyle{.gap = scope.icon_spacing, .horizontal = Alignment::Center, .vertical = Alignment::Center})
+        .hit_self(false);
 }
 
 auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
-    const auto resolved = vui::compose::require(resolve(options, slots.leading.is_some(), slots.trailing.is_some()));
+    auto resolved = vui::compose::require(resolve_button(options, slots.leading.is_some(), slots.trailing.is_some()));
     auto semantics = Button::default_semantics();
     semantics.label = String::make(slots.label);
-    auto result =
-        button_surface(button_content(rstd::move(slots), resolved.content, options.right_to_left), rstd::move(clicked),
-                       resolved.style, resolved.shapes, resolved.motion, options, source, false);
+    auto content = button_content(rstd::move(slots), resolved.content_scope, options.right_to_left);
+    auto result = button_surface(rstd::move(content), rstd::move(clicked), rstd::move(resolved.surface), options, source);
     return with_semantics(rstd::move(result), rstd::move(semantics));
 }
 } // namespace vui::material3

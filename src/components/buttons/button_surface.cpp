@@ -142,30 +142,23 @@ struct Ripple {
     }
 };
 
-struct SurfaceOptions {
-    ButtonStyle style;
-    ButtonShapes shapes;
-    MotionScheme motion;
+struct SurfaceConfig {
+    ButtonSurfaceSpec spec;
     Option<ButtonInteractionSource> source;
     ButtonIndication indication;
-    bool enabled, right_to_left, animate_configuration;
-    Option<Scalar> resting_z_index;
-    Option<ButtonWidthReveal> width_reveal;
-    Option<ButtonContentFrame> content_frame;
-    Option<ButtonSelectionLabel> selection_label;
+    bool enabled, right_to_left;
     bool fill_bounds{}, interactive{true};
     Option<Scalar> elevation_override;
 
-    auto copy() const -> SurfaceOptions {
-        return {style,           shapes,
-                motion,          source ? Some(ButtonInteractionSource(*source)) : None<ButtonInteractionSource>(),
-                indication,      enabled,
-                right_to_left,   animate_configuration,
-                resting_z_index, width_reveal,
-                content_frame,
-                selection_label ? Some(ButtonSelectionLabel(*selection_label)) : None<ButtonSelectionLabel>(),
-                fill_bounds,
-                interactive,     elevation_override};
+    auto copy() const -> SurfaceConfig {
+        return {.spec = spec.copy(),
+                .source = source ? Some(ButtonInteractionSource(*source)) : None<ButtonInteractionSource>(),
+                .indication = indication,
+                .enabled = enabled,
+                .right_to_left = right_to_left,
+                .fill_bounds = fill_bounds,
+                .interactive = interactive,
+                .elevation_override = elevation_override};
     }
 };
 
@@ -177,6 +170,18 @@ auto rounded_shapes(const ButtonShapes &shapes) -> bool {
 
 } // namespace
 
+auto ButtonSurfaceSpec::copy() const -> ButtonSurfaceSpec {
+    return {.style = style,
+            .shapes = shapes,
+            .motion = motion,
+            .animate_configuration = animate_configuration,
+            .resting_z_index = resting_z_index,
+            .width_reveal = width_reveal,
+            .content_frame = content_frame,
+            .selection_label = selection_label ? Some(ButtonSelectionLabel(*selection_label))
+                                               : None<ButtonSelectionLabel>()};
+}
+
 auto state_layer_color(Color background, Color content, float amount) -> Color {
     const auto tint = opacity(content, amount);
     const auto keep = 1 - tint.a;
@@ -185,7 +190,7 @@ auto state_layer_color(Color background, Color content, float amount) -> Color {
 }
 
 struct ButtonSurfaceState {
-    SurfaceOptions config;
+    SurfaceConfig config;
     UiSession *session{};
     UiId target;
     Weak<ButtonSurfaceState> receiver;
@@ -207,11 +212,11 @@ struct ButtonSurfaceState {
 
     auto now() const -> Serial { return max(time, session->document().animation_sample_time().unwrap_or(time)); }
     auto running(Serial now) const -> bool {
+        const auto &shapes = config.spec.shapes;
         if (lift.running(now) || layer.running(now) || press_shape.running(now) ||
-            (config.shapes.hovered && hover_shape.running(now)) ||
-            (config.shapes.focused && focus_shape.running(now)) || focus_ring.running(now) ||
-            shape_change.running(now) || selection_progress.running(now) || selection_alpha.running(now) ||
-            colors.running(now))
+            (shapes.hovered && hover_shape.running(now)) || (shapes.focused && focus_shape.running(now)) ||
+            focus_ring.running(now) || shape_change.running(now) || selection_progress.running(now) ||
+            selection_alpha.running(now) || colors.running(now))
             return true;
         for (auto &ripple : ripples)
             if (ripple.moving(now))
@@ -221,7 +226,7 @@ struct ButtonSurfaceState {
     void wake();
     void repaint() { (void)session->document().invalidate_paint(target); }
     auto present_selection() -> Result<empty, UiError> {
-        const auto &label = config.selection_label;
+        const auto &label = config.spec.selection_label;
         if (!label && !selection_label_node)
             return Ok(empty{});
 
@@ -254,7 +259,8 @@ struct ButtonSurfaceState {
         time = now();
         const auto before = last;
         last = active.is_empty() ? None<Kind>() : Some(Kind(active[active.len() - usize(1)].kind));
-        const auto &e = config.style.elevation;
+        const auto &spec = config.spec;
+        const auto &e = spec.style.elevation;
         const auto kind = last.unwrap_or(Kind::Cancel);
         const auto elevation = !config.enabled             ? e.disabled
                                : config.elevation_override ? *config.elevation_override
@@ -276,7 +282,7 @@ struct ButtonSurfaceState {
             pressed |= type == Kind::Press;
             hovered |= type == Kind::HoverEnter;
             focused |= type == Kind::Focus;
-            if (config.resting_z_index && (type == Kind::Press || type == Kind::Focus))
+            if (spec.resting_z_index && (type == Kind::Press || type == Kind::Focus))
                 interaction_z_index += 1;
             if (!found_layer && type == Kind::HoverEnter && config.indication.hover) {
                 alpha = HoverOpacity;
@@ -287,40 +293,40 @@ struct ButtonSurfaceState {
                 found_layer = true;
             }
         }
-        if (config.resting_z_index) {
-            const auto z_index = *config.resting_z_index + (config.enabled ? interaction_z_index : 0);
+        if (spec.resting_z_index) {
+            const auto z_index = *spec.resting_z_index + (config.enabled ? interaction_z_index : 0);
             const auto next = Some(Scalar(z_index));
             if (applied_z_index != next && session->document().set_z_index(target, z_index).is_ok())
                 applied_z_index = next;
         }
         layer.set(config.enabled ? alpha : 0, time, snap ? 0 : (alpha == FocusOpacity ? 45 : 15) * ms);
-        const auto &shapes = config.shapes;
+        const auto &shapes = spec.shapes;
         const bool snap_shape = snap || !rounded_shapes(shapes);
         const bool changes_on_press = shapes.normal != shapes.pressed ||
                                       (shapes.hovered && *shapes.hovered != shapes.pressed) ||
                                       (shapes.focused && *shapes.focused != shapes.pressed);
-        retarget_shape(press_shape, config.enabled && pressed ? 1 : 0, time, config.motion.default_effects,
+        retarget_shape(press_shape, config.enabled && pressed ? 1 : 0, time, spec.motion.default_effects,
                        snap_shape || !changes_on_press);
         if (shapes.hovered)
             retarget_shape(hover_shape, config.enabled && config.indication.hover && hovered ? 1 : 0, time,
-                           config.motion.default_effects, snap_shape || shapes.normal == *shapes.hovered);
+                           spec.motion.default_effects, snap_shape || shapes.normal == *shapes.hovered);
         else
             hover_shape.snap(0, time);
         if (shapes.focused)
-            retarget_shape(focus_shape, config.enabled && focused ? 1 : 0, time, config.motion.fast_spatial,
+            retarget_shape(focus_shape, config.enabled && focused ? 1 : 0, time, spec.motion.fast_spatial,
                            snap_shape || (shapes.normal == *shapes.focused && !shapes.hovered));
         else
             focus_shape.snap(0, time);
         auto show_ring = config.enabled && config.indication.focus == ButtonFocusIndication::InsetRing;
         retarget_shape(focus_ring, show_ring && focused ? 1 : 0, time,
-                       focused ? config.motion.fast_spatial : config.motion.fast_effects, snap || !show_ring);
-        const auto selected = config.content_frame ? config.content_frame->selected : None<bool>();
+                       focused ? spec.motion.fast_spatial : spec.motion.fast_effects, snap || !show_ring);
+        const auto selected = spec.content_frame ? spec.content_frame->selected : None<bool>();
         const auto selection_motion =
-            config.content_frame ? config.content_frame->selection_motion : None<ButtonSelectionMotion>();
+            spec.content_frame ? spec.content_frame->selection_motion : None<ButtonSelectionMotion>();
         const Scalar selection_target = !selected || *selected ? 1 : 0;
-        const auto snap_selection = snap || !config.animate_configuration || !selected;
+        const auto snap_selection = snap || !spec.animate_configuration || !selected;
         retarget_shape(selection_progress, selection_target, time,
-                       selection_motion ? selection_motion->spatial : config.motion.default_spatial, snap_selection);
+                       selection_motion ? selection_motion->spatial : spec.motion.default_spatial, snap_selection);
         if (selection_motion)
             retarget_shape(selection_alpha, selection_target, time, selection_motion->effects, snap_selection);
         else
@@ -381,7 +387,7 @@ struct ButtonSurfaceState {
         }
         return Ok(empty{});
     }
-    auto update(const SurfaceOptions &options) -> ComposeResult<ModifierChange> {
+    auto update(const SurfaceConfig &options) -> ComposeResult<ModifierChange> {
         if (!session) {
             config = options.copy();
             return Ok(ModifierChange::None);
@@ -391,18 +397,15 @@ struct ButtonSurfaceState {
         const auto enabling = !config.enabled && options.enabled;
         const auto disabling = config.enabled && !options.enabled;
         const auto changed_elevation_override = config.elevation_override != options.elevation_override;
-        if (!changed && !enabling && !disabling && !changed_elevation_override && config.style == options.style &&
-            config.shapes == options.shapes && config.motion == options.motion &&
+        const auto &current_spec = config.spec;
+        const auto &next_spec = options.spec;
+        if (!changed && !enabling && !disabling && !changed_elevation_override && current_spec == next_spec &&
             config.indication == options.indication && config.right_to_left == options.right_to_left &&
-            config.animate_configuration == options.animate_configuration &&
-            config.resting_z_index == options.resting_z_index && config.width_reveal == options.width_reveal &&
-            config.content_frame == options.content_frame && config.selection_label == options.selection_label &&
-            config.fill_bounds == options.fill_bounds &&
-            config.interactive == options.interactive)
+            config.fill_bounds == options.fill_bounds && config.interactive == options.interactive)
             return Ok(ModifierChange::None);
         time = now();
-        const auto &before = config.style;
-        const auto &after = options.style;
+        const auto &before = current_spec.style;
+        const auto &after = next_spec.style;
         auto frame_geometry = [](Option<ButtonContentFrame> frame) {
             if (frame) {
                 frame->selected = None();
@@ -414,18 +417,18 @@ struct ButtonSurfaceState {
             before.minimum_width != after.minimum_width ||
             before.minimum_interactive_size != after.minimum_interactive_size ||
             before.container_height != after.container_height || before.content_padding != after.content_padding ||
-            config.fill_bounds != options.fill_bounds || config.width_reveal != options.width_reveal ||
-            frame_geometry(config.content_frame) != frame_geometry(options.content_frame) ||
-            config.selection_label != options.selection_label;
-        const bool animate = options.animate_configuration && config.enabled && options.enabled;
-        if (config.shapes != options.shapes || config.right_to_left != options.right_to_left) {
+            config.fill_bounds != options.fill_bounds || current_spec.width_reveal != next_spec.width_reveal ||
+            frame_geometry(current_spec.content_frame) != frame_geometry(next_spec.content_frame) ||
+            current_spec.selection_label != next_spec.selection_label;
+        const bool animate = next_spec.animate_configuration && config.enabled && options.enabled;
+        if (current_spec.shapes != next_spec.shapes || config.right_to_left != options.right_to_left) {
             const auto current = outline();
             const bool interpolate =
-                animate && current.kind == ShapeKind::RoundedRectangle && rounded_shapes(options.shapes);
+                animate && current.kind == ShapeKind::RoundedRectangle && rounded_shapes(next_spec.shapes);
             previous_radii = current.radii;
             shape_change.snap(interpolate ? 0 : 1, time);
             if (interpolate)
-                shape_change.retarget(1, time, options.motion.fast_spatial);
+                shape_change.retarget(1, time, next_spec.motion.fast_spatial);
         }
         if (before.container != after.container || before.outline != after.outline || enabling || disabling) {
             previous_fill = fill_color();
@@ -459,7 +462,8 @@ struct ButtonSurfaceState {
         return Ok(MotionStatus::Running);
     }
     auto measure(ModifierMeasureContext &context, LayoutConstraints constraints) -> Result<Size, UiError> {
-        const auto &style = config.style;
+        const auto &spec = config.spec;
+        const auto &style = spec.style;
         const auto &padding = style.content_padding;
         const auto horizontal = padding.left + padding.right;
         const auto vertical = padding.top + padding.bottom;
@@ -471,8 +475,8 @@ struct ButtonSurfaceState {
             inset(constraints.max_height, vertical),
         }));
         auto width = max(max(style.minimum_width, style.minimum_interactive_size), content.width + horizontal);
-        if (config.width_reveal)
-            width *= config.width_reveal->fraction;
+        if (spec.width_reveal)
+            width *= spec.width_reveal->fraction;
         width = max(constraints.min_width, width);
         const auto height = max(max(style.container_height, style.minimum_interactive_size),
                                 max(constraints.min_height, content.height + vertical));
@@ -480,7 +484,8 @@ struct ButtonSurfaceState {
                        min(height, constraints.max_height.unwrap_or(height))});
     }
     auto arrange(ModifierArrangeContext &context, Size size) -> Result<empty, UiError> {
-        const auto &style = config.style;
+        const auto &spec = config.spec;
+        const auto &style = spec.style;
         const auto &padding = style.content_padding;
         const auto desired = context.desired_content();
         const auto horizontal = padding.left + padding.right;
@@ -488,7 +493,7 @@ struct ButtonSurfaceState {
         auto visible = [target = style.minimum_interactive_size](Scalar allocated, Scalar natural) {
             return allocated > target ? allocated : min(allocated, natural);
         };
-        const auto width = config.fill_bounds || config.width_reveal
+        const auto width = config.fill_bounds || spec.width_reveal
                                ? size.width
                                : visible(size.width, max(style.minimum_width, desired.width + horizontal));
         const auto height = config.fill_bounds
@@ -500,10 +505,10 @@ struct ButtonSurfaceState {
         };
         const Rect body{(size.width - width) / 2, (size.height - height) / 2, width, height};
         container = body;
-        if (config.width_reveal) {
+        if (spec.width_reveal) {
             const auto full_width = max(style.minimum_width, desired.width + horizontal);
             const auto spare = width - full_width;
-            const auto alignment = config.width_reveal->alignment;
+            const auto alignment = spec.width_reveal->alignment;
             const auto x = alignment == Alignment::End ? spare : alignment == Alignment::Center ? spare / 2 : 0;
             const Rect slot{body.x + x + padding.left, body.y + min(padding.top, height), full_width - horizontal,
                             content_extent(height, vertical, desired.height)};
@@ -513,16 +518,16 @@ struct ButtonSurfaceState {
                         content_extent(width, horizontal, desired.width),
                         content_extent(height, vertical, desired.height)};
         Transform placement;
-        if (config.content_frame) {
-            const auto &frame = *config.content_frame;
+        if (spec.content_frame) {
+            const auto &frame = *spec.content_frame;
             const auto block_height = min(desired.height, slot.height);
             const auto frame_width = min(frame.width ? *frame.width : desired.width, slot.width);
             const auto block_offset =
                 frame.vertical_content_alignment == Alignment::Start ? 0 : (slot.height - block_height) / 2;
             container = {slot.x + (slot.width - frame_width) / 2, slot.y + block_offset, frame_width,
                          min(frame.height ? *frame.height : block_height, block_height)};
-            if (config.selection_label) {
-                const auto selected_top = max(Scalar(0), block_offset - config.selection_label->top_adjustment);
+            if (spec.selection_label) {
+                const auto selected_top = max(Scalar(0), block_offset - spec.selection_label->top_adjustment);
                 const auto centered_top = (slot.height - container.height) / 2;
                 const auto top = mix_value(centered_top, selected_top, selection_position);
                 placement.ty = top - block_offset;
@@ -532,7 +537,7 @@ struct ButtonSurfaceState {
         return context.place_content({slot, {slot.width, slot.height}, placement});
     }
     auto target_outline() const -> Shape {
-        const auto &shapes = config.shapes;
+        const auto &shapes = config.spec.shapes;
         const auto normal = shapes.normal.resolve(container, config.right_to_left);
         if (!rounded_shapes(shapes)) {
             if (press_shape.target() > 0)
@@ -560,27 +565,28 @@ struct ButtonSurfaceState {
         return target;
     }
     auto fill_color() const -> Color {
+        const auto &style = config.spec.style;
         if (!config.enabled)
-            return config.style.disabled_container;
-        return colors.running(time) ? mix_color(previous_fill, config.style.container, colors.value(time))
-                                    : config.style.container;
+            return style.disabled_container;
+        return colors.running(time) ? mix_color(previous_fill, style.container, colors.value(time)) : style.container;
     }
     auto border_color() const -> Color {
-        const auto &style = config.style;
+        const auto &style = config.spec.style;
         if (!config.enabled)
             return style.disabled_outline ? *style.disabled_outline : opacity(style.outline, .10f);
         return colors.running(time) ? mix_color(previous_border, style.outline, colors.value(time)) : style.outline;
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         auto &canvas = context.paint().canvas();
-        const auto &style = config.style;
+        const auto &spec = config.spec;
+        const auto &style = spec.style;
         const auto silhouette = outline();
         const auto elevation = lift.value(time);
         if (elevation > 0)
             canvas.shadow(silhouette,
                           {.color = style.shadow_color, .offset = {0, elevation}, .sigma = .75 * elevation});
-        const auto selection = config.selection_label ? selection_position : shape_progress(selection_progress, time);
-        const auto alpha = config.content_frame && config.content_frame->selection_motion
+        const auto selection = spec.selection_label ? selection_position : shape_progress(selection_progress, time);
+        const auto alpha = spec.content_frame && spec.content_frame->selection_motion
                                ? shape_progress(selection_alpha, time)
                                : selection;
         const auto fill = opacity(fill_color(), float(alpha));
@@ -594,15 +600,15 @@ struct ButtonSurfaceState {
             bounds.width *= selection;
             bounds.x += (container.width - bounds.width) / 2;
             if (bounds.width > 0 && fill.a > 0)
-                canvas.fill(config.shapes.normal.resolve(bounds, config.right_to_left), fill);
+                canvas.fill(spec.shapes.normal.resolve(bounds, config.right_to_left), fill);
             if (state_opacity > 0)
                 canvas.fill(silhouette, opacity(style.content, state_opacity));
         }
-        if (config.content_frame)
+        if (spec.content_frame)
             rstd_try(context.draw_content());
         canvas.save();
         canvas.clip(silhouette);
-        auto painted = config.content_frame ? Result<empty, UiError>(Ok(empty{})) : context.draw_content();
+        auto painted = spec.content_frame ? Result<empty, UiError>(Ok(empty{})) : context.draw_content();
         if (config.enabled) {
             if (auto weight = shape_progress(focus_ring, time); weight > 0) {
                 if (style.focus_inner)
@@ -661,10 +667,10 @@ void ButtonSurfaceState::wake() {
 namespace {
 struct ButtonSurface {
     using State = ButtonSurfaceState;
-    SurfaceOptions options;
+    SurfaceConfig config;
 
-    auto create() const -> State { return {options.copy()}; }
-    auto update(State &state, BehaviorContext &) const -> ComposeResult<ModifierChange> { return state.update(options); }
+    auto create() const -> State { return {.config = config.copy()}; }
+    auto update(State &state, BehaviorContext &) const -> ComposeResult<ModifierChange> { return state.update(config); }
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
         state.session = &context.session();
         state.target = context.target();
@@ -704,24 +710,38 @@ auto ButtonInteractionSource::emit(UiDocument &document, const ButtonInteraction
     return events.get()->emit(document, interaction);
 }
 
+auto button_surface(Element content, ClickAction clicked, ButtonSurfaceSpec spec, const ButtonOptions &options,
+                    source_location source, Alignment content_alignment) -> Element {
+    auto interactions = options.interaction_source ? Some(ButtonInteractionSource(*options.interaction_source))
+                                                   : None<ButtonInteractionSource>();
+    const auto vertical = spec.content_frame ? spec.content_frame->vertical_content_alignment : Alignment::Center;
+    auto aligned = compose::Stack{rstd::move(content)}
+                       .layout(LayoutStyle{.horizontal = content_alignment, .vertical = vertical})
+                       .hit_self(false);
+    return pressable(rstd::move(aligned), rstd::move(clicked), {.focus_on_press = false}, source)
+        .style(NodeStyleBuilder{}.enabled(options.enabled).build())
+        .behavior(compose::Key{"material3-button-surface"_str},
+                  ButtonSurface{{.spec = rstd::move(spec),
+                                 .source = rstd::move(interactions),
+                                 .indication = options.indication,
+                                 .enabled = options.enabled,
+                                 .right_to_left = options.right_to_left}});
+}
+
 auto button_surface(Element content, ClickAction clicked, ButtonStyle style, ButtonShapes shapes, MotionScheme motion,
                     const ButtonOptions &options, source_location source, bool animate_configuration,
                     Option<Scalar> resting_z_index, Option<ButtonWidthReveal> width_reveal, Alignment content_alignment,
                     Option<ButtonContentFrame> content_frame, Option<ButtonSelectionLabel> selection_label) -> Element {
-    auto interactions = options.interaction_source ? Some(ButtonInteractionSource(*options.interaction_source))
-                                                   : None<ButtonInteractionSource>();
-    auto aligned = compose::Stack{rstd::move(content)}.style(
-        NodeStyleBuilder{}
-            .horizontal(content_alignment)
-            .vertical(content_frame ? content_frame->vertical_content_alignment : Alignment::Center)
-            .hit_self(false)
-            .build());
-    return pressable(rstd::move(aligned), rstd::move(clicked), {.focus_on_press = false}, source)
-        .style(NodeStyleBuilder{}.enabled(options.enabled).build())
-        .behavior(compose::Key{"material3-button-surface"_str},
-                  ButtonSurface{{style, shapes, motion, rstd::move(interactions), options.indication, options.enabled,
-                                 options.right_to_left, animate_configuration, resting_z_index, width_reveal,
-                                 content_frame, rstd::move(selection_label)}});
+    return button_surface(rstd::move(content), rstd::move(clicked),
+                          {.style = style,
+                           .shapes = shapes,
+                           .motion = motion,
+                           .animate_configuration = animate_configuration,
+                           .resting_z_index = resting_z_index,
+                           .width_reveal = width_reveal,
+                           .content_frame = content_frame,
+                           .selection_label = rstd::move(selection_label)},
+                          options, source, content_alignment);
 }
 
 auto container_surface(Element content, Option<ClickAction> clicked, ButtonStyle style, ShapeSpec shape,
@@ -743,14 +763,11 @@ auto container_surface(Element content, Option<ClickAction> clicked, ButtonStyle
                    .enabled(options.enabled)
                    .build())
         .behavior(compose::Key{interactive ? "material3-interactive-container"_str : "material3-passive-container"_str},
-                  ButtonSurface{{.style = style,
-                                 .shapes = {shape, shape},
-                                 .motion = motion,
+                  ButtonSurface{{.spec = {.style = style, .shapes = {shape, shape}, .motion = motion},
                                  .source = rstd::move(interactions),
                                  .indication = options.indication,
                                  .enabled = options.enabled,
                                  .right_to_left = options.right_to_left,
-                                 .animate_configuration = true,
                                  .fill_bounds = true,
                                  .interactive = interactive,
                                  .elevation_override = elevation_override}});
