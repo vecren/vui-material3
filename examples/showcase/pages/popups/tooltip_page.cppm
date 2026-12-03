@@ -11,7 +11,8 @@ using namespace rstd::literals;
 namespace showcase {
 namespace {
 auto sample(ref<str> title, Element content, const Theme &theme, Scalar width) -> Element {
-    return column({label(title, theme, TypographyRole::TitleMedium), panel(rstd::move(content), theme, width, 16)})
+    return compose::Column{label(title, theme, TypographyRole::TitleMedium),
+                           panel(rstd::move(content), theme, width, 16)}
         .gap(8);
 }
 
@@ -43,10 +44,10 @@ auto tooltip_page(const Theme &theme, Scalar width) -> Element {
                              TooltipContent{[favorite_label] [[vui::compose]] (const TooltipScope &) -> Element {
                                  return plain_tooltip(String::make(favorite_label));
                              }});
-    auto plain_row =
-        row({rstd::move(plain), center_in_row(label("Hover, focus, or touch and hold"_str, theme,
-                                                    TypographyRole::BodyMedium, theme.colors.on_surface_variant))})
-            .gap(8);
+    auto plain_row = compose::Row{rstd::move(plain),
+                                  center_in_row(label("Hover, focus, or touch and hold"_str, theme,
+                                                      TypographyRole::BodyMedium, theme.colors.on_surface_variant))}
+                         .gap(8);
 
     auto details_seen = compose::state(false);
     auto details = button("Offline files"_Str, ClickAction{[details_seen] { (void)details_seen.set(true); }},
@@ -68,9 +69,10 @@ auto tooltip_page(const Theme &theme, Scalar width) -> Element {
         }},
         {.placement = TooltipPlacement::Below, .interactive = true});
     auto rich_row =
-        row({rstd::move(rich),
-             center_in_row(label(compose::read(details_seen.value()).value() ? "Details reviewed"_str : "Storage"_str,
-                                 theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant))})
+        compose::Row{
+            rstd::move(rich),
+            center_in_row(label(compose::read(details_seen.value()).value() ? "Details reviewed"_str : "Storage"_str,
+                                theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant))}
             .gap(12);
 
     auto above = positioned_tooltip("Above"_str, TooltipPlacement::Above, feedback);
@@ -79,12 +81,13 @@ auto tooltip_page(const Theme &theme, Scalar width) -> Element {
     auto controls = native(width >= 390 ? LayoutKind::Row : LayoutKind::Column,
                            elements({rstd::move(above), rstd::move(below), rstd::move(end)}))
                         .gap(8);
-    auto placement = column({rstd::move(controls), label(compose::read(feedback.value()).value(), theme,
-                                                         TypographyRole::BodyMedium, theme.colors.on_surface_variant)})
-                         .gap(8);
-    return column({sample("Plain"_str, rstd::move(plain_row), theme, width),
-                   sample("Rich"_str, rstd::move(rich_row), theme, width),
-                   sample("Placement"_str, rstd::move(placement), theme, width)})
+    auto placement =
+        compose::Column{rstd::move(controls), label(compose::read(feedback.value()).value(), theme,
+                                                    TypographyRole::BodyMedium, theme.colors.on_surface_variant)}
+            .gap(8);
+    return compose::Column{sample("Plain"_str, rstd::move(plain_row), theme, width),
+                           sample("Rich"_str, rstd::move(rich_row), theme, width),
+                           sample("Placement"_str, rstd::move(placement), theme, width)}
         .gap(18);
 }
 } // namespace showcase

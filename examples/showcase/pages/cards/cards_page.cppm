@@ -71,8 +71,8 @@ namespace {
 auto frame(Scalar width, Scalar height) -> NodeStyle { return NodeStyleBuilder{}.width(width).height(height).build(); }
 
 auto caption(ref<str> value, const Theme &theme, Color color) -> Element {
-    return stack({label(value, theme, TypographyRole::TitleSmall, color)})
-        .style(NodeStyleBuilder{}.padding(16).vertical(Alignment::Center).hit_self(false).build());
+    return compose::Stack{label(value, theme, TypographyRole::TitleSmall, color)}.style(
+        NodeStyleBuilder{}.padding(16).vertical(Alignment::Center).hit_self(false).build());
 }
 
 auto group(Scalar width, Vec<Element> cards) -> Element {
@@ -80,7 +80,7 @@ auto group(Scalar width, Vec<Element> cards) -> Element {
 }
 
 auto section(ref<str> title, Element content, const Theme &theme) -> Element {
-    return column({label(title, theme, TypographyRole::TitleMedium), rstd::move(content)}).gap(10);
+    return compose::Column{label(title, theme, TypographyRole::TitleMedium), rstd::move(content)}.gap(10);
 }
 
 [[vui::compose]]
@@ -117,10 +117,10 @@ auto listening_card(const Theme &theme, Scalar width) -> Element {
                                    ? label("5 h 18 min this week"_str, theme, TypographyRole::BodyMedium, scope.color)
                                    : label("Monday to Sunday"_str, theme, TypographyRole::BodyMedium, scope.color));
                     words.push(rstd::move(action));
-                    auto summary =
-                        column(rstd::move(words)).gap(6).style(NodeStyleBuilder{}.padding(16).hit_self(false).build());
-                    return column({rstd::move(chart), rstd::move(summary)})
-                        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build());
+                    auto summary = compose::Column{rstd::move(words)}.gap(6).style(
+                        NodeStyleBuilder{}.padding(16).hit_self(false).build());
+                    return compose::Column{rstd::move(chart), rstd::move(summary)}.style(
+                        NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build());
                 }},
                 {.variant = CardVariant::Outlined, .style = Some(rstd::move(style))})
         .style(NodeStyleBuilder{}.width(width).build());
@@ -163,14 +163,14 @@ auto cards_page(const Theme &theme, Scalar width) -> Element {
             .style(frame(card_width, 88));
     auto interactions = group(width, elements({rstd::move(clickable), rstd::move(disabled), rstd::move(toggle)}));
     auto interaction_demo =
-        column({rstd::move(interactions), label(compose::read(result.value()).value(), theme,
-                                                TypographyRole::BodyMedium, theme.colors.on_surface_variant)})
+        compose::Column{rstd::move(interactions), label(compose::read(result.value()).value(), theme,
+                                                        TypographyRole::BodyMedium, theme.colors.on_surface_variant)}
             .gap(10);
 
     auto custom = listening_card(theme, width);
-    return column({section("Variants"_str, rstd::move(variants), theme),
-                   section("Interaction"_str, rstd::move(interaction_demo), theme),
-                   section("Custom content"_str, rstd::move(custom), theme)})
+    return compose::Column{section("Variants"_str, rstd::move(variants), theme),
+                           section("Interaction"_str, rstd::move(interaction_demo), theme),
+                           section("Custom content"_str, rstd::move(custom), theme)}
         .gap(22);
 }
 } // namespace showcase

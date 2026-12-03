@@ -13,13 +13,14 @@ namespace {
 constexpr Scalar preview_padding = 12;
 
 auto preview_panel(Element body, const Theme &theme, Scalar width) -> Element {
-    auto content =
-        stack({rstd::move(body)}).style(NodeStyleBuilder{}.width(width - 2 * preview_padding).hit_self(false).build());
+    auto content = compose::Stack{rstd::move(body)}.style(
+        NodeStyleBuilder{}.width(width - 2 * preview_padding).hit_self(false).build());
     return panel(rstd::move(content), theme, width, preview_padding);
 }
 
 auto list_preview(ref<str> title, Element body, const Theme &theme, Scalar width) -> Element {
-    return column({label(title, theme, TypographyRole::TitleMedium), preview_panel(rstd::move(body), theme, width)})
+    return compose::Column{label(title, theme, TypographyRole::TitleMedium),
+                           preview_panel(rstd::move(body), theme, width)}
         .gap(8);
 }
 
@@ -41,8 +42,8 @@ auto avatar(const Theme &theme) -> ListItemSlot {
                                        .vertical(Alignment::Center)
                                        .hit_test_visible(false)
                                        .build());
-        return stack({rstd::move(initials)})
-            .style(NodeStyleBuilder{}.width(40).height(40).radius(20).background(background).hit_self(false).build());
+        return compose::Stack{rstd::move(initials)}.style(
+            NodeStyleBuilder{}.width(40).height(40).radius(20).background(background).hit_self(false).build());
     }};
 }
 
@@ -120,8 +121,8 @@ auto standard_items(const Theme &theme, Scalar width) -> Element {
                                  .trailing = Some(rstd::move(toggle))},
                                 ClickAction{[opened, details_opened] { opened.set(!details_opened).unwrap(); }});
     return list_preview("Standard"_str,
-                        column({rstd::move(one), rstd::move(two), rstd::move(three), rstd::move(action_row)}), theme,
-                        width);
+                        compose::Column{rstd::move(one), rstd::move(two), rstd::move(three), rstd::move(action_row)},
+                        theme, width);
 }
 
 [[vui::compose]]
@@ -141,8 +142,8 @@ auto baseline_items(const Theme &theme, Scalar width) -> Element {
                            style);
     return list_preview(
         "Classic with dividers"_str,
-        column({rstd::move(one), rstd::move(inset), rstd::move(two), rstd::move(full_width), rstd::move(three)}), theme,
-        width);
+        compose::Column{rstd::move(one), rstd::move(inset), rstd::move(two), rstd::move(full_width), rstd::move(three)},
+        theme, width);
 }
 
 [[vui::compose]]
@@ -166,7 +167,7 @@ auto notification_channels(compose::State<unsigned> channels_enabled) -> Element
     }
     auto spacer =
         native(LayoutKind::Leaf).style(NodeStyleBuilder{}.height(list_item_segment_gap()).hit_self(false).build());
-    return column({rstd::move(spacer), column(rstd::move(rows)).gap(list_item_segment_gap())});
+    return compose::Column{rstd::move(spacer), compose::Column{rstd::move(rows)}.gap(list_item_segment_gap())};
 }
 
 [[vui::compose]]
@@ -183,7 +184,7 @@ auto expandable_items(const Theme &theme, Scalar width) -> Element {
     auto body = list_item_expansion(open, Content{[channels_enabled] [[vui::compose]] () -> Element {
                                         return notification_channels(channels_enabled);
                                     }});
-    return list_preview("Expandable"_str, column({rstd::move(heading), rstd::move(body)}), theme, width);
+    return list_preview("Expandable"_str, compose::Column{rstd::move(heading), rstd::move(body)}, theme, width);
 }
 
 auto favorite_action(ref<str> label, compose::State<bool> state, bool selected) -> ListItemSlot {
@@ -211,7 +212,8 @@ auto trailing_action_items(const Theme &theme, Scalar width) -> Element {
          .supporting = "Map, photos and route details"_Str,
          .trailing = Some(favorite_action("Favorite field notes"_str, notes, compose::read(notes.value()).value()))},
         options);
-    return list_preview("Trailing actions"_str, column({rstd::move(one), rstd::move(three)}).gap(2), theme, width);
+    return list_preview("Trailing actions"_str, compose::Column{rstd::move(one), rstd::move(three)}.gap(2), theme,
+                        width);
 }
 
 [[vui::compose]]
@@ -231,7 +233,8 @@ auto single_selection(const Theme &theme, Scalar width) -> Element {
                       .key(compose::Key{Serial(index)}));
     }
     return list_preview("Single selection"_str,
-                        radio_group(column(rstd::move(rows)).gap(list_item_segment_gap()), count), theme, width);
+                        radio_group(compose::Column{rstd::move(rows)}.gap(list_item_segment_gap()), count), theme,
+                        width);
 }
 
 [[vui::compose]]
@@ -256,7 +259,8 @@ auto multiple_selection(const Theme &theme, Scalar width) -> Element {
                                        {.enabled = enabled, .segment = list_item_segment(index, count)})
                       .key(compose::Key{Serial(index)}));
     }
-    return list_preview("Multiple selection"_str, column(rstd::move(rows)).gap(list_item_segment_gap()), theme, width);
+    return list_preview("Multiple selection"_str, compose::Column{rstd::move(rows)}.gap(list_item_segment_gap()), theme,
+                        width);
 }
 
 [[vui::compose]]
@@ -302,8 +306,8 @@ auto list_items_page(const Theme &theme, Scalar width) -> Element {
     auto expandable = expandable_items(theme, width);
     auto actions = trailing_action_items(theme, width);
     auto lazy = lazy_items(theme, width);
-    return column({rstd::move(comparison), rstd::move(selections), rstd::move(expandable), rstd::move(actions),
-                   rstd::move(lazy)})
+    return compose::Column{rstd::move(comparison), rstd::move(selections), rstd::move(expandable), rstd::move(actions),
+                           rstd::move(lazy)}
         .gap(20);
 }
 }

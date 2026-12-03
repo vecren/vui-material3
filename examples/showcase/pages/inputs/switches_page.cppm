@@ -14,13 +14,10 @@ using namespace rstd::literals;
 namespace showcase {
 namespace {
 auto switch_row(ref<str> name, Element control, const Theme &theme, Scalar width) -> Element {
-    return stack({center_in_row(label(name, theme, TypographyRole::BodyLarge)),
-                  stack({rstd::move(control)})
-                      .style(NodeStyleBuilder{}
-                                 .horizontal(Alignment::End)
-                                 .vertical(Alignment::Center)
-                                 .hit_self(false)
-                                 .build())})
+    return compose::Stack{
+        center_in_row(label(name, theme, TypographyRole::BodyLarge)),
+        compose::Stack{rstd::move(control)}.style(
+            NodeStyleBuilder{}.horizontal(Alignment::End).vertical(Alignment::Center).hit_self(false).build())}
         .style(NodeStyleBuilder{}.width(width).min_height(48).hit_self(false).build());
 }
 
@@ -74,18 +71,18 @@ auto switches_page(const Theme &theme, Scalar width, State<SwitchDemo> demo) -> 
     auto rtl = switch_sample("Right-to-left"_str, selection.mirrored, change(&SwitchDemo::mirrored), theme, row_width,
                              {.right_to_left = true});
 
-    return column({
-                      label("Standard"_str, theme, TypographyRole::TitleMedium),
-                      panel(column({rstd::move(wifi_row), rstd::move(bluetooth_row)}), theme, width, padding),
-                      label("Thumb icon"_str, theme, TypographyRole::TitleMedium),
-                      panel(rstd::move(notification_row), theme, width, padding),
-                      label("Disabled"_str, theme, TypographyRole::TitleMedium),
-                      panel(column({switch_row("Disabled on"_str, rstd::move(disabled_on), theme, row_width),
-                                    switch_row("Disabled off"_str, rstd::move(disabled_off), theme, row_width)}),
-                            theme, width, padding),
-                      label("Color and direction"_str, theme, TypographyRole::TitleMedium),
-                      panel(column({rstd::move(custom), rstd::move(rtl)}), theme, width, padding),
-                  })
+    return compose::Column{
+        label("Standard"_str, theme, TypographyRole::TitleMedium),
+        panel(compose::Column{rstd::move(wifi_row), rstd::move(bluetooth_row)}, theme, width, padding),
+        label("Thumb icon"_str, theme, TypographyRole::TitleMedium),
+        panel(rstd::move(notification_row), theme, width, padding),
+        label("Disabled"_str, theme, TypographyRole::TitleMedium),
+        panel(compose::Column{switch_row("Disabled on"_str, rstd::move(disabled_on), theme, row_width),
+                              switch_row("Disabled off"_str, rstd::move(disabled_off), theme, row_width)},
+              theme, width, padding),
+        label("Color and direction"_str, theme, TypographyRole::TitleMedium),
+        panel(compose::Column{rstd::move(custom), rstd::move(rtl)}, theme, width, padding),
+    }
         .gap(10);
 }
 }

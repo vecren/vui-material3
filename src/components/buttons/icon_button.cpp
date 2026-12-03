@@ -163,14 +163,14 @@ auto make_icon_button(ref<str> label, ButtonSlot content, ClickAction clicked, I
     const auto color = options.enabled ? style.content : style.disabled_content;
     const ButtonContentScope scope{color, button_metrics(active, options.size).typography.format(), metrics.icon_size,
                                    0};
-    auto icon = stack({content.compose(compose::Key{"icon"_str}, scope)})
-                    .style(NodeStyleBuilder{}
-                               .width(metrics.icon_size)
-                               .height(metrics.icon_size)
-                               .horizontal(Alignment::Center)
-                               .vertical(Alignment::Center)
-                               .hit_self(false)
-                               .build());
+    auto icon =
+        compose::Stack{content.compose(compose::Key{"icon"_str}, scope)}.style(NodeStyleBuilder{}
+                                                                                   .width(metrics.icon_size)
+                                                                                   .height(metrics.icon_size)
+                                                                                   .horizontal(Alignment::Center)
+                                                                                   .vertical(Alignment::Center)
+                                                                                   .hit_self(false)
+                                                                                   .build());
     auto element = button_surface(rstd::move(icon), rstd::move(clicked), style, {target, shapes.pressed}, active.motion,
                                   {.enabled = options.enabled,
                                    .interaction_source = rstd::move(options.interaction_source),

@@ -164,8 +164,8 @@ auto icons_panel(const Theme &theme, Scalar width, Scalar padding, IconModes mod
             }}),
         },
         rstd::move(switch_icon), {.variant = ButtonVariant::FilledTonal, .size = Some(ButtonSize::Medium)});
-    auto content = width - padding * 2 >= 350 ? row({rstd::move(favorite), rstd::move(swap)}).gap(12)
-                                              : column({rstd::move(favorite), rstd::move(swap)}).gap(8);
+    auto content = width - padding * 2 >= 350 ? compose::Row{rstd::move(favorite), rstd::move(swap)}.gap(12)
+                                              : compose::Column{rstd::move(favorite), rstd::move(swap)}.gap(8);
     return panel(rstd::move(content), theme, width, padding);
 }
 } // namespace showcase

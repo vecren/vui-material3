@@ -240,7 +240,7 @@ auto easing_caption(const EasingChoice &choice, const Theme &theme) -> ButtonSlo
                            .format(format)
                            .color(scope.color)
                            .style(NodeStyleBuilder{}.horizontal(Alignment::Center).hit_test_visible(false).build());
-        return column({rstd::move(thumbnail), rstd::move(caption)}).gap(2);
+        return compose::Column{rstd::move(thumbnail), rstd::move(caption)}.gap(2);
     }};
 }
 
@@ -263,7 +263,7 @@ auto choice_group(const Theme &theme, ref<str> title, Vec<SegmentedButtonItem> i
                                                           .selected_style = Some(choice_style(theme, true, height)),
                                                           .unselected_style = Some(choice_style(theme, false, height)),
                                                       });
-    return column({label(title, theme, TypographyRole::LabelLarge), rstd::move(choices)}).gap(2);
+    return compose::Column{label(title, theme, TypographyRole::LabelLarge), rstd::move(choices)}.gap(2);
 }
 
 auto easing_choices(const Theme &theme, MotionEasing selected, Action<void(MotionEasing)> select) -> Element {
@@ -297,7 +297,7 @@ auto easing_choices(const Theme &theme, MotionEasing selected, Action<void(Motio
                                            {.show_default_icon = false,
                                             .selected_style = Some(choice_style(theme, true, 54)),
                                             .unselected_style = Some(choice_style(theme, false, 54))}));
-    return column(rstd::move(groups)).gap(8);
+    return compose::Column{rstd::move(groups)}.gap(8);
 }
 
 auto duration_choices(const Theme &theme, const TimingSelection &selected, Action<void(Index, Index)> select)
@@ -322,7 +322,7 @@ auto duration_choices(const Theme &theme, const TimingSelection &selected, Actio
         }};
         groups.push(choice_group(theme, duration_groups[family], rstd::move(items), rstd::move(changed)));
     }
-    return column(rstd::move(groups)).gap(8);
+    return compose::Column{rstd::move(groups)}.gap(8);
 }
 } // namespace
 
@@ -346,13 +346,13 @@ auto panel_content(const Theme &theme, Scalar width, const Rc<TimingPreview> &pr
                               }},
                               {.style = Some(play_style)});
     auto duration = rstd::format("{} ms", selected.duration());
-    auto current = column({
+    auto current = compose::Column{
         label(easing_name(selected.easing), theme, TypographyRole::TitleSmall),
         label(duration.as_str(), theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant),
-    });
-    auto control =
-        row({center_in_row(rstd::move(current), Some(Scalar(available - 136))), center_in_row(rstd::move(play_button))})
-            .gap(8);
+    };
+    auto control = compose::Row{center_in_row(rstd::move(current), Some(Scalar(available - 136))),
+                                center_in_row(rstd::move(play_button))}
+                       .gap(8);
     auto change_easing = Action<void(MotionEasing)>{[preview = preview.clone(), selection](MotionEasing value) mutable {
         auto next = preview->selection;
         if (next.easing == value)
@@ -377,19 +377,20 @@ auto panel_content(const Theme &theme, Scalar width, const Rc<TimingPreview> &pr
     auto pickers =
         native(wide ? LayoutKind::Row : LayoutKind::Column,
                elements({
-                   column({label("Easing"_str, theme, TypographyRole::TitleMedium), rstd::move(easing)})
-                       .style(picker_style),
-                   column({label("Duration (ms)"_str, theme, TypographyRole::TitleMedium), rstd::move(times)})
+                   compose::Column{label("Easing"_str, theme, TypographyRole::TitleMedium), rstd::move(easing)}.style(
+                       picker_style),
+                   compose::Column{label("Duration (ms)"_str, theme, TypographyRole::TitleMedium), rstd::move(times)}
                        .style(picker_style),
                }))
             .gap(gap);
-    return panel(column({
-                            rstd::move(control),
-                            plot(theme, available, 136, preview, false),
-                            rstd::move(pickers),
-                        })
-                     .gap(gap),
-                 theme, width, padding);
+    return panel(
+        compose::Column{
+            rstd::move(control),
+            plot(theme, available, 136, preview, false),
+            rstd::move(pickers),
+        }
+            .gap(gap),
+        theme, width, padding);
 }
 } // namespace timing
 } // namespace showcase

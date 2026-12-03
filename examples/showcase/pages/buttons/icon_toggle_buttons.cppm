@@ -29,7 +29,8 @@ auto icon_slot(VectorIcon icon, Scalar fill = 0) -> ButtonSlot {
 }
 
 auto section(ref<str> title, Element examples, const Theme &theme, Scalar width, Scalar padding) -> Element {
-    return column({label(title, theme, TypographyRole::TitleLarge), panel(rstd::move(examples), theme, width, padding)})
+    return compose::Column{label(title, theme, TypographyRole::TitleLarge),
+                           panel(rstd::move(examples), theme, width, padding)}
         .gap(10);
 }
 
@@ -56,7 +57,7 @@ auto icon_samples(IconToggleButtonsState state, ToggleSample on_toggle, ClickAct
                                         Action<void(bool)>{[index, on_toggle](bool next) { on_toggle(index, next); }},
                                         {.variant = sample.variant}));
     }
-    return column({row(rstd::move(commands)).gap(8), row(rstd::move(toggles)).gap(8)}).gap(8);
+    return compose::Column{compose::Row{rstd::move(commands)}.gap(8), compose::Row{rstd::move(toggles)}.gap(8)}.gap(8);
 }
 
 auto animated_icon_samples(const Theme &theme, IconToggleButtonsState state, ToggleSample on_toggle,
@@ -70,7 +71,7 @@ auto animated_icon_samples(const Theme &theme, IconToggleButtonsState state, Tog
         icon_toggle_button("Animated favorite"_Str, icon_slot(symbols::favorite(), checked ? 1 : 0), checked,
                            Action<void(bool)>{[on_toggle](bool value) { on_toggle(toggle_index, value); }},
                            {.variant = IconButtonVariant::FilledTonal, .shapes = Some(IconButtonShapes(shapes))});
-    return row({rstd::move(search), rstd::move(favorite)}).gap(8);
+    return compose::Row{rstd::move(search), rstd::move(favorite)}.gap(8);
 }
 
 auto icon_sizes(Scalar width, ClickAction on_click) -> Element {
@@ -90,28 +91,28 @@ auto icon_sizes(Scalar width, ClickAction on_click) -> Element {
                            .size = ButtonSize::Large,
                            .width = IconButtonWidth::Narrow});
     auto xl = icon_button("Extra large, custom slot"_Str, ButtonSlot{[](const ButtonContentScope &scope) {
-                              return row({native(LayoutKind::Leaf)
-                                              .style(NodeStyleBuilder{}
-                                                         .width(scope.icon_size / 3)
-                                                         .height(scope.icon_size / 3)
-                                                         .radius(scope.icon_size / 6)
-                                                         .background(scope.color)
-                                                         .build()),
-                                          native(LayoutKind::Leaf)
-                                              .style(NodeStyleBuilder{}
-                                                         .width(scope.icon_size / 3)
-                                                         .height(scope.icon_size / 3)
-                                                         .radius(scope.icon_size / 6)
-                                                         .background(scope.color)
-                                                         .build())})
+                              return compose::Row{native(LayoutKind::Leaf)
+                                                      .style(NodeStyleBuilder{}
+                                                                 .width(scope.icon_size / 3)
+                                                                 .height(scope.icon_size / 3)
+                                                                 .radius(scope.icon_size / 6)
+                                                                 .background(scope.color)
+                                                                 .build()),
+                                                  native(LayoutKind::Leaf)
+                                                      .style(NodeStyleBuilder{}
+                                                                 .width(scope.icon_size / 3)
+                                                                 .height(scope.icon_size / 3)
+                                                                 .radius(scope.icon_size / 6)
+                                                                 .background(scope.color)
+                                                                 .build())}
                                   .gap(scope.icon_size / 6);
                           }},
                           on_click, {.variant = IconButtonVariant::Outlined, .size = ButtonSize::ExtraLarge});
     if (width >= 480)
-        return row({rstd::move(xs), rstd::move(sm), rstd::move(md), rstd::move(lg), rstd::move(xl)}).gap(10);
-    auto small = row({rstd::move(xs), rstd::move(sm), rstd::move(md)}).gap(8);
-    auto large = row({rstd::move(lg), rstd::move(xl)}).gap(8);
-    return column({rstd::move(small), rstd::move(large)}).gap(8);
+        return compose::Row{rstd::move(xs), rstd::move(sm), rstd::move(md), rstd::move(lg), rstd::move(xl)}.gap(10);
+    auto small = compose::Row{rstd::move(xs), rstd::move(sm), rstd::move(md)}.gap(8);
+    auto large = compose::Row{rstd::move(lg), rstd::move(xl)}.gap(8);
+    return compose::Column{rstd::move(small), rstd::move(large)}.gap(8);
 }
 
 auto toggle_samples(Scalar width, IconToggleButtonsState state, ToggleSample on_toggle) -> Element {
@@ -138,11 +139,11 @@ auto toggle_samples(Scalar width, IconToggleButtonsState state, ToggleSample on_
             {.variant = sample.variant}));
     }
     if (width >= 690)
-        return row(rstd::move(buttons)).gap(8);
+        return compose::Row{rstd::move(buttons)}.gap(8);
     if (width < 340)
-        return column(rstd::move(buttons)).gap(8);
-    return column({row({rstd::move(buttons[usize(0)]), rstd::move(buttons[usize(1)])}).gap(8),
-                   row({rstd::move(buttons[usize(2)]), rstd::move(buttons[usize(3)])}).gap(8)})
+        return compose::Column{rstd::move(buttons)}.gap(8);
+    return compose::Column{compose::Row{rstd::move(buttons[usize(0)]), rstd::move(buttons[usize(1)])}.gap(8),
+                           compose::Row{rstd::move(buttons[usize(2)]), rstd::move(buttons[usize(3)])}.gap(8)}
         .gap(8);
 }
 } // namespace
@@ -158,12 +159,12 @@ auto icon_toggle_button_examples(const Theme &theme, Scalar width, IconToggleBut
     auto animated = animated_icon_samples(theme, state, rstd::move(on_icon_toggle), on_icon_click);
     auto sizes = icon_sizes(inner, rstd::move(on_icon_click));
     auto toggles = toggle_samples(inner, state, rstd::move(on_toggle));
-    return column({
-                      section("Icon buttons"_str, rstd::move(icons), theme, width, padding),
-                      section("Animated icon buttons"_str, rstd::move(animated), theme, width, padding),
-                      section("Icon sizes and widths"_str, rstd::move(sizes), theme, width, padding),
-                      section("Toggle buttons"_str, rstd::move(toggles), theme, width, padding),
-                  })
+    return compose::Column{
+        section("Icon buttons"_str, rstd::move(icons), theme, width, padding),
+        section("Animated icon buttons"_str, rstd::move(animated), theme, width, padding),
+        section("Icon sizes and widths"_str, rstd::move(sizes), theme, width, padding),
+        section("Toggle buttons"_str, rstd::move(toggles), theme, width, padding),
+    }
         .gap(22);
 }
 } // namespace showcase

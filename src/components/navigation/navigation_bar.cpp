@@ -271,29 +271,28 @@ auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickActi
         NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center).hit_test_visible(false).build();
     const ButtonContentScope icon_scope{options.enabled ? icon_color : disabled(colors.get(ItemInactiveIconColor)),
                                         format, ItemIconSize, label_gap};
-    auto glyph = stack({icon.compose(compose::Key{"icon"_str}, icon_scope)})
-                     .style(NodeStyleBuilder{}
-                                .width(ItemIconSize)
-                                .height(ItemIconSize)
-                                .horizontal(Alignment::Center)
-                                .vertical(Alignment::Center)
-                                .hit_test_visible(false)
-                                .build());
+    auto glyph =
+        compose::Stack{icon.compose(compose::Key{"icon"_str}, icon_scope)}.style(NodeStyleBuilder{}
+                                                                                     .width(ItemIconSize)
+                                                                                     .height(ItemIconSize)
+                                                                                     .horizontal(Alignment::Center)
+                                                                                     .vertical(Alignment::Center)
+                                                                                     .hit_test_visible(false)
+                                                                                     .build());
     Vec<Element> content;
-    content.push(stack({rstd::move(glyph)})
-                     .style(NodeStyleBuilder{}
-                                .width(ActiveIndicatorWidth)
-                                .height(ActiveIndicatorHeight)
-                                .horizontal(Alignment::Center)
-                                .hit_test_visible(false)
-                                .build()));
+    content.push(compose::Stack{rstd::move(glyph)}.style(NodeStyleBuilder{}
+                                                             .width(ActiveIndicatorWidth)
+                                                             .height(ActiveIndicatorHeight)
+                                                             .horizontal(Alignment::Center)
+                                                             .hit_test_visible(false)
+                                                             .build()));
     Option<ButtonSelectionLabel> selection_label;
     if (!label.is_empty()) {
         const auto color = options.enabled ? label_color : disabled(colors.get(ItemInactiveLabelTextColor));
         const ButtonContentScope label_scope{color, format, ItemIconSize, label_gap};
         auto caption = options.label_content ? options.label_content->compose(compose::Key{"label"_str}, label_scope)
                                              : text(label).format(format).color(color);
-        auto caption_box = stack({rstd::move(caption)}).style(centered);
+        auto caption_box = compose::Stack{rstd::move(caption)}.style(centered);
         if (!options.always_show_label) {
             auto reference = compose::node();
             caption_box = rstd::move(caption_box).reference(reference);
@@ -302,7 +301,8 @@ auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickActi
         }
         content.push(rstd::move(caption_box));
     }
-    auto face = with_semantics(column(rstd::move(content)).style(centered).gap(label_gap), {.exclude_subtree = true});
+    auto face =
+        with_semantics(compose::Column{rstd::move(content)}.style(centered).gap(label_gap), {.exclude_subtree = true});
     auto style = button_style(theme, ButtonVariant::Text);
     style.minimum_width = ActiveIndicatorWidth;
     style.container_height = TallContainerHeight;
@@ -349,12 +349,12 @@ auto short_navigation_bar_item(String label, ButtonSlot icon, bool selected, Cli
     const auto gap = horizontal ? ItemActiveIndicatorIconLabelSpace : label_gap;
     const auto centered =
         NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center).hit_test_visible(false).build();
-    auto glyph = stack({icon.compose(compose::Key{"icon"_str}, {icon_color, format, ItemIconSize, gap})})
-                     .style(NodeStyleBuilder(centered).width(ItemIconSize).height(ItemIconSize).build());
+    auto glyph = compose::Stack{icon.compose(compose::Key{"icon"_str}, {icon_color, format, ItemIconSize, gap})}.style(
+        NodeStyleBuilder(centered).width(ItemIconSize).height(ItemIconSize).build());
     const auto indicator_height = start_icon ? HorizontalItem::ActiveIndicatorHeight : ActiveIndicatorHeight;
     if (!horizontal)
-        glyph = stack({rstd::move(glyph)})
-                    .style(NodeStyleBuilder(centered).width(ActiveIndicatorWidth).height(indicator_height).build());
+        glyph = compose::Stack{rstd::move(glyph)}.style(
+            NodeStyleBuilder(centered).width(ActiveIndicatorWidth).height(indicator_height).build());
     Vec<Element> parts;
     parts.push(rstd::move(glyph));
     if (has_label) {

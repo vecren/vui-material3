@@ -80,29 +80,28 @@ auto samples(const Theme &theme, slice<Sample> items, Scalar width, unsigned col
     const auto tile_width = min(Scalar(96), max(Scalar(50), cell - 32));
     Vec<Element> lines, line;
     for (const auto &sample : items) {
-        auto art = stack({tile(theme, sample, tile_width, tile_height)})
-                       .style(NodeStyleBuilder{}.width(cell).height(106).padding(10).hit_self(false).build());
+        auto art = compose::Stack{tile(theme, sample, tile_width, tile_height)}.style(
+            NodeStyleBuilder{}.width(cell).height(106).padding(10).hit_self(false).build());
         auto caption = label(sample.title, theme, TypographyRole::LabelMedium)
                            .style(NodeStyleBuilder{}.horizontal(Alignment::Center).hit_test_visible(false).build());
-        auto title =
-            stack({rstd::move(caption)}).style(NodeStyleBuilder{}.width(cell).height(22).hit_self(false).build());
-        line.push(column({rstd::move(art), rstd::move(title)}).key(compose::Key{sample.title}));
+        auto title = compose::Stack{rstd::move(caption)}.style(
+            NodeStyleBuilder{}.width(cell).height(22).hit_self(false).build());
+        line.push(compose::Column{rstd::move(art), rstd::move(title)}.key(compose::Key{sample.title}));
         if (line.len() == usize(columns)) {
-            lines.push(row(rstd::move(line)).gap(gap));
+            lines.push(compose::Row{rstd::move(line)}.gap(gap));
             line = Vec<Element>{};
         }
     }
     if (!line.is_empty())
-        lines.push(row(rstd::move(line)).gap(gap));
-    return column(rstd::move(lines))
-        .style(NodeStyleBuilder{}
-                   .width(width)
-                   .padding(inset)
-                   .gap(10)
-                   .radius(theme.shapes.large.radii.top_left)
-                   .background(theme.colors.surface_container)
-                   .hit_self(false)
-                   .build());
+        lines.push(compose::Row{rstd::move(line)}.gap(gap));
+    return compose::Column{rstd::move(lines)}.style(NodeStyleBuilder{}
+                                                        .width(width)
+                                                        .padding(inset)
+                                                        .gap(10)
+                                                        .radius(theme.shapes.large.radii.top_left)
+                                                        .background(theme.colors.surface_container)
+                                                        .hit_self(false)
+                                                        .build());
 }
 
 auto comparison(const Theme &theme, Scalar width, unsigned columns, bool tonal) -> Element {
@@ -114,7 +113,7 @@ auto comparison(const Theme &theme, Scalar width, unsigned columns, bool tonal) 
         items.push({level.title, theme.shapes.medium, fill, tonal ? Level0 : level.elevation, border});
     }
     auto title = label(tonal ? "Tonal elevation"_str : "Shadow elevation"_str, theme, TypographyRole::TitleLarge);
-    return column({rstd::move(title), samples(theme, items.as_slice(), width, columns)}).gap(10);
+    return compose::Column{rstd::move(title), samples(theme, items.as_slice(), width, columns)}.gap(10);
 }
 }
 }
@@ -124,10 +123,10 @@ auto elevation_artwork(const Theme &theme, Scalar width) -> Element {
     const auto tile_width = min(Scalar(60), width / 5);
     Vec<Element> children;
     for (const auto level : {Level0, Level2, Level3})
-        children.push(stack({tile(theme, {"Elevation"_str, theme.shapes.medium, theme.colors.surface_bright, level},
-                                  tile_width, 36)})
+        children.push(compose::Stack{
+            tile(theme, {"Elevation"_str, theme.shapes.medium, theme.colors.surface_bright, level}, tile_width, 36)}
                           .style(NodeStyleBuilder{}.width(width / 3).height(56).padding(3).hit_self(false).build()));
-    return row(rstd::move(children));
+    return compose::Row{rstd::move(children)};
 }
 
 auto elevation_page(const Theme &theme, Scalar width) -> Element {
@@ -147,15 +146,16 @@ auto elevation_page(const Theme &theme, Scalar width) -> Element {
         {"Top only"_str, theme.shapes.get(ShapeRole::CornerExtraLargeTop), fill, Level3},
         {"Full"_str, theme.shapes.full, fill, Level3},
     };
-    auto shapes = column({
-                             label("Corners at 6 dp"_str, theme, TypographyRole::TitleLarge),
-                             samples(theme, slice<Sample>::from_array(corners), width, wide ? 6 : columns),
-                         })
-                      .gap(10);
-    return column({
-                      rstd::move(elevations),
-                      rstd::move(shapes),
-                  })
+    auto shapes =
+        compose::Column{
+            label("Corners at 6 dp"_str, theme, TypographyRole::TitleLarge),
+            samples(theme, slice<Sample>::from_array(corners), width, wide ? 6 : columns),
+        }
+            .gap(10);
+    return compose::Column{
+        rstd::move(elevations),
+        rstd::move(shapes),
+    }
         .gap(20);
 }
 }

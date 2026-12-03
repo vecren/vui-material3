@@ -288,7 +288,8 @@ struct Showcase {
         if (!modal && !shows_window_bar()) {
             auto mode = theme_button(theme, dark, toggle_theme());
             header =
-                column({rstd::move(header), center_navigation_control(rstd::move(mode), showcase_rail_width)}).gap(4);
+                compose::Column{rstd::move(header), center_navigation_control(rstd::move(mode), showcase_rail_width)}
+                    .gap(4);
         }
         return wide_navigation_rail(rstd::move(items), expanded,
                                     {.header = Some(rstd::move(header)),
@@ -334,10 +335,10 @@ struct Showcase {
         auto format = theme.typography.get(TypographyRole::TitleSmall).format();
         format.max_lines = 1;
         format.overflow = TextOverflow::Ellipsis;
-        auto title = stack({scrolling_title("Vui Material 3"_str, format, theme.colors.on_surface, 1 - overlap,
-                                            -16 * overlap, overlap < .5),
-                            scrolling_title(page_title(page), format, theme.colors.on_surface, overlap,
-                                            16 * (1 - overlap), overlap >= .5)})
+        auto title = compose::Stack{scrolling_title("Vui Material 3"_str, format, theme.colors.on_surface, 1 - overlap,
+                                                    -16 * overlap, overlap < .5),
+                                    scrolling_title(page_title(page), format, theme.colors.on_surface, overlap,
+                                                    16 * (1 - overlap), overlap >= .5)}
                          .style(NodeStyleBuilder{}.hit_self(false).build());
         auto mode = theme_button(theme, dark, toggle_theme(), true);
         return {Some(rstd::move(title)), Some(rstd::move(mode))};
@@ -436,13 +437,10 @@ struct Showcase {
                         const auto progress = fade_title ? compose::read(overlap.value()).value() : Scalar(0);
                         return scrolling_title(title, format, color, 1 - progress, 0, progress < .5);
                     }}.compose(compose::Key{"page-heading"_str});
-                auto content = column({rstd::move(heading), rstd::move(body)}).gap(22);
-                return stack({stack({rstd::move(content)})
-                                  .style(NodeStyleBuilder{}
-                                             .width(width)
-                                             .horizontal(Alignment::Center)
-                                             .hit_self(false)
-                                             .build())})
+                auto content = compose::Column{rstd::move(heading), rstd::move(body)}.gap(22);
+                return compose::Stack{
+                    compose::Stack{rstd::move(content)}.style(
+                        NodeStyleBuilder{}.width(width).horizontal(Alignment::Center).hit_self(false).build())}
                     .style(NodeStyleBuilder{}.width(viewport_width).padding(margin).hit_self(false).build());
             });
         const auto top_level = is_top_level(page);
@@ -457,19 +455,14 @@ struct Showcase {
                                                      overlap.set(scroll.progress().overlap_fraction).unwrap();
                                                  }});
         if (page == Page::Snackbar) {
-            auto host = stack({snackbar_host(state.snackbar)})
-                            .style(NodeStyleBuilder{}
-                                       .horizontal(Alignment::Center)
-                                       .vertical(Alignment::End)
-                                       .padding(12)
-                                       .hit_self(false)
-                                       .build());
-            scrolling = stack({rstd::move(scrolling), rstd::move(host)})
-                            .style(NodeStyleBuilder{}
-                                       .horizontal(Alignment::Stretch)
-                                       .vertical(Alignment::Stretch)
-                                       .hit_self(false)
-                                       .build());
+            auto host = compose::Stack{snackbar_host(state.snackbar)}.style(NodeStyleBuilder{}
+                                                                                .horizontal(Alignment::Center)
+                                                                                .vertical(Alignment::End)
+                                                                                .padding(12)
+                                                                                .hit_self(false)
+                                                                                .build());
+            scrolling = compose::Stack{rstd::move(scrolling), rstd::move(host)}.style(
+                NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build());
         }
         Vec<Element> sections;
         if (shows_window_bar()) {
@@ -503,7 +496,7 @@ struct Showcase {
                           .style(NodeStyleBuilder{}.width(size.width).height(viewport_height).hit_self(false).build())
                           .key(compose::Key{"navigation-viewport"_str}));
         auto surface =
-            column(rstd::move(sections))
+            compose::Column{rstd::move(sections)}
                 .style(
                     NodeStyleBuilder{}.width(size.width).height(size.height).background(theme.colors.surface).build())
                 .reference(window_viewport);
@@ -642,7 +635,7 @@ auto showcase::run(int argc, char **argv) -> int {
     auto &ui = session.document();
     auto fonts = Box<SystemTextService>::make();
     ui.set_text_service(Box<TextService>::from_raw(rstd::move(fonts).into_raw().template cast<TextService>())).unwrap();
-    auto root = ui.create<Stack>().unwrap();
+    auto root = ui.create<vui::Stack>().unwrap();
     ui.mount(root).unwrap();
     auto composition = Composition::create(session, root).unwrap();
     Showcase showcase{composition, WindowBar{app}, !frameless};

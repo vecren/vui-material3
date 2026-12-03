@@ -151,7 +151,7 @@ auto card_face(Element content, Option<ClickAction> clicked, Option<bool> checke
         .container_height = 0,
         .minimum_interactive_size = clickable ? Scalar(48) : Scalar(0)};
     auto body =
-        column({rstd::move(content)}, source)
+        compose::Column{{rstd::move(content)}, source}
             .style(
                 NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build())
             .behavior(compose::Key{"material3-card-decoration"_str},
@@ -170,7 +170,7 @@ auto card_face(Element content, Option<ClickAction> clicked, Option<bool> checke
         }
         face = with_semantics(rstd::move(face), rstd::move(semantics));
     }
-    return stack({rstd::move(face)}, source).style(NodeStyleBuilder{}.hit_self(false).build());
+    return compose::Stack{{rstd::move(face)}, source}.style(NodeStyleBuilder{}.hit_self(false).build());
 }
 
 auto toggle_action(bool checked, Action<void(bool)> changed) -> ClickAction {

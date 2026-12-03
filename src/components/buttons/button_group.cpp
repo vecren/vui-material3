@@ -41,13 +41,12 @@ constexpr auto overflow_icon = [](const ButtonContentScope &scope) -> Element {
                                     .background(scope.color)
                                     .hit_test_visible(false)
                                     .build());
-    return column({dot, dot, dot})
-        .style(NodeStyleBuilder{}
-                   .gap(scope.icon_size / 8)
-                   .horizontal(Alignment::Center)
-                   .vertical(Alignment::Center)
-                   .hit_test_visible(false)
-                   .build());
+    return compose::Column{dot, dot, dot}.style(NodeStyleBuilder{}
+                                                    .gap(scope.icon_size / 8)
+                                                    .horizontal(Alignment::Center)
+                                                    .vertical(Alignment::Center)
+                                                    .hit_test_visible(false)
+                                                    .build());
 };
 
 auto item_label_format(const Theme &theme) -> TextFormatValue {
@@ -497,8 +496,9 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> El
     const auto extent = min(edge, menu_max_width);
     const auto menu_edge = options.right_to_left ? Alignment::Start : Alignment::End;
     auto menu = legacy_dropdown_menu_content(rstd::move(entries), {.right_to_left = options.right_to_left});
-    auto aligned = stack({rstd::move(menu)}).style(NodeStyleBuilder{}.horizontal(menu_edge).hit_self(false).build());
-    auto anchored = stack({rstd::move(aligned)}).style(NodeStyleBuilder{}.width(extent).hit_self(false).build());
+    auto aligned =
+        compose::Stack{rstd::move(menu)}.style(NodeStyleBuilder{}.horizontal(menu_edge).hit_self(false).build());
+    auto anchored = compose::Stack{rstd::move(aligned)}.style(NodeStyleBuilder{}.width(extent).hit_self(false).build());
     compose::PopupOptions popup_options;
     popup_options.backdrop = {0, 0, 0, 0};
     auto row_height = overflow_width;

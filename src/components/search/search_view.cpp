@@ -201,7 +201,7 @@ auto search_trailing(Option<Element> clear, Option<Element> custom, bool rtl, so
         children.push(clear.unwrap().key(compose::Key{"search-clear"_str}));
     if (!rtl)
         children.push(rstd::move(action));
-    return Some(row(rstd::move(children), source).style(NodeStyleBuilder{}.hit_self(false).build()));
+    return Some(compose::Row{rstd::move(children), source}.style(NodeStyleBuilder{}.hit_self(false).build()));
 }
 } // namespace
 
@@ -219,7 +219,7 @@ auto search_view(bool expanded, const NodeRef &anchor, const TextEdit &query, Co
                                              slots = rstd::move(slots), options,
                                              source] [[vui::compose]] (const SheetTransition &transition) -> Element {
             if (!transition.visible)
-                return stack({}, source).style(stretch().hit_self(false).build());
+                return compose::Stack{{}, source}.style(stretch().hit_self(false).build());
 
             const auto editor = compose::node();
             const auto theme = require(current_theme(), source);
@@ -283,8 +283,8 @@ auto search_view(bool expanded, const NodeRef &anchor, const TextEdit &query, Co
             auto line =
                 native(LayoutKind::Leaf)
                     .style(stretch().background(theme.colors.get(View::DividerColor)).hit_test_visible(false).build());
-            auto results = stack({content.compose(compose::Key{"search-results"_str}, source)}, source)
-                               .style(stretch().hit_self(false).build());
+            auto results = compose::Stack{{content.compose(compose::Key{"search-results"_str}, source)}, source}.style(
+                stretch().hit_self(false).build());
             auto pane = element(SearchLayoutNode{SearchPane{geometry.clone(), transition.frame.clone(), header_height}},
                                 elements({rstd::move(header), rstd::move(line), rstd::move(results)}), source)
                             .style(stretch().enabled(open).hit_test_visible(open).build());

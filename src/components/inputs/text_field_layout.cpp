@@ -388,6 +388,6 @@ auto text_field_layout(Vec<Element> children, TextFieldParts parts, const TextFi
                     .behavior(compose::Key{"material3-text-field-decoration"_str},
                               FieldDecoration{geometry.clone(), presentation, focus, hovered});
     body = focus_properties(rstd::move(body), {.retain_on_pointer_press_inside = true});
-    return stack({rstd::move(body)}, source).style(NodeStyleBuilder{}.hit_self(false).build());
+    return compose::Stack{{rstd::move(body)}, source}.style(NodeStyleBuilder{}.hit_self(false).build());
 }
 }

@@ -342,7 +342,8 @@ auto thumb_element(ThumbPaint thumb) -> Element {
 }
 
 template <class Scope> auto slider_part(const ContentFor<const Scope &> &slot, const Scope &scope) -> Element {
-    return stack({slot.compose(compose::Key{"content"_str}, scope)}).style(NodeStyleBuilder{}.hit_self(false).build());
+    return compose::Stack{slot.compose(compose::Key{"content"_str}, scope)}.style(
+        NodeStyleBuilder{}.hit_self(false).build());
 }
 }
 

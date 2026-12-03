@@ -45,13 +45,13 @@ auto variants_group(const Theme &theme, Scalar width, bool across, bool enabled,
                            });
         examples.push(center_in_row(rstd::move(item), Some(Scalar(cell_width))));
     }
-    auto items = across ? row(rstd::move(examples)).gap(8) : column(rstd::move(examples)).gap(5);
-    return column({
-                      stack({label(enabled ? "Enabled"_str : "Disabled"_str, theme, TypographyRole::LabelLarge,
-                                   theme.colors.on_surface_variant)})
-                          .style(NodeStyleBuilder{}.width(width).padding(4).hit_self(false).build()),
-                      rstd::move(items),
-                  })
+    auto items = across ? compose::Row{rstd::move(examples)}.gap(8) : compose::Column{rstd::move(examples)}.gap(5);
+    return compose::Column{
+        compose::Stack{label(enabled ? "Enabled"_str : "Disabled"_str, theme, TypographyRole::LabelLarge,
+                             theme.colors.on_surface_variant)}
+            .style(NodeStyleBuilder{}.width(width).padding(4).hit_self(false).build()),
+        rstd::move(items),
+    }
         .gap(6);
 }
 
@@ -61,8 +61,8 @@ auto variants_panel(const Theme &theme, Scalar width, Scalar padding, OnSample o
     const auto group_width = across ? inner : (inner - 16) / 2;
     auto enabled = variants_group(theme, group_width, across, true, on_sample);
     auto disabled = variants_group(theme, group_width, across, false, on_sample);
-    auto content = across ? column({rstd::move(enabled), rstd::move(disabled)}).gap(18)
-                          : row({rstd::move(enabled), rstd::move(disabled)}).gap(16);
+    auto content = across ? compose::Column{rstd::move(enabled), rstd::move(disabled)}.gap(18)
+                          : compose::Row{rstd::move(enabled), rstd::move(disabled)}.gap(16);
     return panel(rstd::move(content), theme, width, padding);
 }
 
@@ -89,12 +89,13 @@ auto sizes_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_s
     auto xl = size_sample(theme, {"XL"_str, ButtonSize::ExtraLarge}, on_sample);
     const auto inner = width - padding * 2;
     if (inner >= 520)
-        return panel(row({rstd::move(xs), rstd::move(sm), rstd::move(md), rstd::move(lg), rstd::move(xl)}).gap(10),
-                     theme, width, padding);
-    auto small = row({rstd::move(xs), rstd::move(sm), rstd::move(md)}).gap(8);
-    auto large =
-        inner >= 310 ? row({rstd::move(lg), rstd::move(xl)}).gap(8) : column({rstd::move(lg), rstd::move(xl)}).gap(8);
-    return panel(column({rstd::move(small), rstd::move(large)}).gap(8), theme, width, padding);
+        return panel(
+            compose::Row{rstd::move(xs), rstd::move(sm), rstd::move(md), rstd::move(lg), rstd::move(xl)}.gap(10), theme,
+            width, padding);
+    auto small = compose::Row{rstd::move(xs), rstd::move(sm), rstd::move(md)}.gap(8);
+    auto large = inner >= 310 ? compose::Row{rstd::move(lg), rstd::move(xl)}.gap(8)
+                              : compose::Column{rstd::move(lg), rstd::move(xl)}.gap(8);
+    return panel(compose::Column{rstd::move(small), rstd::move(large)}.gap(8), theme, width, padding);
 }
 
 auto slots_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_sample) -> Element {
@@ -127,15 +128,17 @@ auto slots_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_s
                                              .vertical(Alignment::Center)
                                              .hit_test_visible(false)
                                              .build());
-                return row({rstd::move(swatch), text("Accent"_str).format(scope.text_style.view()).color(scope.color)})
+                return compose::Row{rstd::move(swatch),
+                                    text("Accent"_str).format(scope.text_style.view()).color(scope.color)}
                     .gap(scope.icon_spacing);
             }}),
         },
         sample_action(on_sample, "Accent"_str), {.variant = ButtonVariant::FilledTonal});
     if (width - padding * 2 >= 370)
-        return panel(row({rstd::move(leading), rstd::move(trailing), rstd::move(custom)}).gap(12), theme, width,
+        return panel(compose::Row{rstd::move(leading), rstd::move(trailing), rstd::move(custom)}.gap(12), theme, width,
                      padding);
-    return panel(column({rstd::move(leading), rstd::move(trailing), rstd::move(custom)}).gap(6), theme, width, padding);
+    return panel(compose::Column{rstd::move(leading), rstd::move(trailing), rstd::move(custom)}.gap(6), theme, width,
+                 padding);
 }
 
 auto button_page(const Theme &theme, Scalar width, unsigned clicks, ref<str> last_click, IconModes mode,
@@ -147,18 +150,16 @@ auto button_page(const Theme &theme, Scalar width, unsigned clicks, ref<str> las
     auto icons = icons_panel(theme, width, padding, mode, rstd::move(favorite), rstd::move(swap_icon));
     auto count = clicks == 0 ? String::make("No clicks yet"_str) : format("{} ({})", last_click, clicks);
     auto status =
-        stack({label(count.as_str(), theme, TypographyRole::LabelMedium, theme.colors.on_surface_variant)})
+        compose::Stack{label(count.as_str(), theme, TypographyRole::LabelMedium, theme.colors.on_surface_variant)}
             .style(NodeStyleBuilder{}.horizontal(Alignment::End).vertical(Alignment::Center).hit_self(false).build());
-    auto heading = stack({label("Variants"_str, theme, TypographyRole::TitleLarge), rstd::move(status)})
-                       .style(NodeStyleBuilder{}.width(width).hit_self(false).build());
-    return column(
-               {
-                   column({label("Icon motion"_str, theme, TypographyRole::TitleLarge), rstd::move(icons)}).gap(10),
-                   column({rstd::move(heading), rstd::move(variants)}).gap(10),
-                   column({label("Expressive sizes"_str, theme, TypographyRole::TitleLarge), rstd::move(sizes)})
-                       .gap(10),
-                   column({label("Content slots"_str, theme, TypographyRole::TitleLarge), rstd::move(slots)}).gap(10),
-               })
+    auto heading = compose::Stack{label("Variants"_str, theme, TypographyRole::TitleLarge), rstd::move(status)}.style(
+        NodeStyleBuilder{}.width(width).hit_self(false).build());
+    return compose::Column{
+        compose::Column{label("Icon motion"_str, theme, TypographyRole::TitleLarge), rstd::move(icons)}.gap(10),
+        compose::Column{rstd::move(heading), rstd::move(variants)}.gap(10),
+        compose::Column{label("Expressive sizes"_str, theme, TypographyRole::TitleLarge), rstd::move(sizes)}.gap(10),
+        compose::Column{label("Content slots"_str, theme, TypographyRole::TitleLarge), rstd::move(slots)}.gap(10),
+    }
         .gap(22);
 }
 } // namespace
@@ -240,6 +241,6 @@ auto buttons_page(const Theme &theme, Scalar width, State<ButtonDemo> state) -> 
     }};
     auto grouped = button_group_examples(theme, width, demo.groups.selected, rstd::move(group_clicked),
                                          rstd::move(group_selected));
-    return column({rstd::move(standard), rstd::move(icons), rstd::move(grouped)}).gap(22);
+    return compose::Column{rstd::move(standard), rstd::move(icons), rstd::move(grouped)}.gap(22);
 }
 } // namespace showcase

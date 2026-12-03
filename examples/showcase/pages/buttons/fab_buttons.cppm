@@ -61,11 +61,11 @@ auto sample_panel(const Theme &theme, Scalar width, Scalar padding, ClickAction 
     auto medium = sample_fab(2, symbols::search(), clicked);
     auto large = sample_fab(3, symbols::favorite(), clicked);
     auto examples = width >= 390
-                        ? row({rstd::move(small), rstd::move(regular), rstd::move(medium), rstd::move(large)}).gap(16)
-                        : column({
-                                     row({rstd::move(small), rstd::move(regular)}).gap(14),
-                                     row({rstd::move(medium), rstd::move(large)}).gap(14),
-                                 })
+                        ? compose::Row{rstd::move(small), rstd::move(regular), rstd::move(medium), rstd::move(large)}.gap(16)
+                        : compose::Column{
+                                     compose::Row{rstd::move(small), rstd::move(regular)}.gap(14),
+                                     compose::Row{rstd::move(medium), rstd::move(large)}.gap(14),
+                                 }
                               .gap(14);
     return panel(rstd::move(examples), theme, width, padding);
 }
@@ -79,7 +79,8 @@ auto extended_panel(const Theme &theme, Scalar width, Scalar padding, bool expan
         {.size = FloatingActionButtonSize::Medium, .color = FloatingActionButtonColor::SecondaryContainer});
     auto control = vui::material3::button(expanded ? "Collapse extended FAB"_Str : "Expand extended FAB"_Str,
                                           rstd::move(toggle), {.variant = ButtonVariant::Text});
-    return panel(column({rstd::move(action), rstd::move(control), rstd::move(large)}).gap(12), theme, width, padding);
+    return panel(compose::Column{rstd::move(action), rstd::move(control), rstd::move(large)}.gap(12), theme, width,
+                 padding);
 }
 
 auto menu_panel(const Theme &theme, Scalar width, Scalar padding, bool expanded, Action<void(bool)> changed,
@@ -104,11 +105,10 @@ auto menu_panel(const Theme &theme, Scalar width, Scalar padding, bool expanded,
     items.push(rstd::move(favorites));
     auto menu = floating_action_button_menu(rstd::move(trigger), expanded, ClickAction{[changed] { changed(false); }},
                                             rstd::move(items));
-    auto anchored =
-        stack({rstd::move(menu)})
-            .style(NodeStyleBuilder{}.horizontal(Alignment::End).vertical(Alignment::End).hit_self(false).build());
-    auto demo = stack({rstd::move(anchored)})
-                    .style(NodeStyleBuilder{}.width(width - 2 * padding).height(184).hit_self(false).build());
+    auto anchored = compose::Stack{rstd::move(menu)}.style(
+        NodeStyleBuilder{}.horizontal(Alignment::End).vertical(Alignment::End).hit_self(false).build());
+    auto demo = compose::Stack{rstd::move(anchored)}.style(
+        NodeStyleBuilder{}.width(width - 2 * padding).height(184).hit_self(false).build());
     return panel(rstd::move(demo), theme, width, padding);
 }
 } // namespace
@@ -132,14 +132,14 @@ auto fab_buttons_page(const Theme &theme, Scalar width) -> Element {
     auto menu_demo = menu_panel(theme, width, padding, menu_open,
                                 Action<void(bool)>{[menu](bool value) { menu.set(value).unwrap(); }}, clicked);
     auto sections = elements({
-        column({label("Sizes"_str, theme, TypographyRole::TitleLarge), rstd::move(examples)}).gap(10),
-        column({label("Extended"_str, theme, TypographyRole::TitleLarge), rstd::move(extended)}).gap(10),
-        column({label("Menu"_str, theme, TypographyRole::TitleLarge), rstd::move(menu_demo)}).gap(10),
+        compose::Column{label("Sizes"_str, theme, TypographyRole::TitleLarge), rstd::move(examples)}.gap(10),
+        compose::Column{label("Extended"_str, theme, TypographyRole::TitleLarge), rstd::move(extended)}.gap(10),
+        compose::Column{label("Menu"_str, theme, TypographyRole::TitleLarge), rstd::move(menu_demo)}.gap(10),
     });
     if (actions) {
         auto count = rstd::format("{} actions", actions);
         sections.push(label(count.as_str(), theme, TypographyRole::LabelMedium));
     }
-    return column(rstd::move(sections)).gap(22);
+    return compose::Column{rstd::move(sections)}.gap(22);
 }
 } // namespace showcase

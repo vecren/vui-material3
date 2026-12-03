@@ -11,25 +11,24 @@ using rstd::cmp::min;
 namespace showcase {
 namespace {
 auto sample(ref<str> title, Element content, const Theme &theme) -> Element {
-    return column({label(title, theme, TypographyRole::TitleMedium), rstd::move(content)}).gap(8);
+    return compose::Column{label(title, theme, TypographyRole::TitleMedium), rstd::move(content)}.gap(8);
 }
 
 auto viewport(Element content, const Theme &theme, Scalar width, Scalar height) -> Element {
     constexpr Scalar radius = 24;
-    return stack({rstd::move(content)})
-        .style(NodeStyleBuilder{}
-                   .width(width)
-                   .height(height)
-                   .clip({true, Shape::rounded_rect({0, 0, width, height}, radius)})
-                   .background(theme.colors.surface_container_lowest)
-                   .hit_self(false)
-                   .build());
+    return compose::Stack{rstd::move(content)}.style(
+        NodeStyleBuilder{}
+            .width(width)
+            .height(height)
+            .clip({true, Shape::rounded_rect({0, 0, width, height}, radius)})
+            .background(theme.colors.surface_container_lowest)
+            .hit_self(false)
+            .build());
 }
 
 auto preview_body(ref<str> title, Element content, const Theme &theme) -> Element {
-    return column({label(title, theme, TypographyRole::TitleMedium), rstd::move(content)})
-        .gap(8)
-        .style(NodeStyleBuilder{}.padding(16).horizontal(Alignment::Stretch).hit_self(false).build());
+    return compose::Column{label(title, theme, TypographyRole::TitleMedium), rstd::move(content)}.gap(8).style(
+        NodeStyleBuilder{}.padding(16).horizontal(Alignment::Stretch).hit_self(false).build());
 }
 
 [[vui::compose]]
@@ -48,19 +47,20 @@ auto standard_bottom_example(const Theme &theme, Scalar width) -> Element {
                             ClickAction{[value] { (void)value.set(BottomSheetValue::PartiallyExpanded); }},
                             {.variant = ButtonVariant::Text}));
     }
-    auto body = preview_body("Playlist"_str, column(rstd::move(actions)).gap(6), theme);
+    auto body = preview_body("Playlist"_str, compose::Column{rstd::move(actions)}.gap(6), theme);
     auto content = Content{[theme, value, current, track_name] [[vui::compose]] () -> Element {
         const bool open = current == BottomSheetValue::Expanded;
         const auto next_value = open ? BottomSheetValue::PartiallyExpanded : BottomSheetValue::Expanded;
         auto toggle =
             button(String::make(open ? "Collapse"_str : "Expand"_str),
                    ClickAction{[value, next_value] { (void)value.set(next_value); }}, {.variant = ButtonVariant::Text});
-        auto header =
-            row({center_in_row(label("Now playing"_str, theme, TypographyRole::TitleMedium)), rstd::move(toggle)})
-                .gap(4);
+        auto header = compose::Row{center_in_row(label("Now playing"_str, theme, TypographyRole::TitleMedium)),
+                                   rstd::move(toggle)}
+                          .gap(4);
         auto hide = button("Hide player"_Str, ClickAction{[value] { (void)value.set(BottomSheetValue::Hidden); }},
                            {.variant = ButtonVariant::Text});
-        return column({rstd::move(header), label(track_name, theme, TypographyRole::HeadlineSmall), rstd::move(hide)})
+        return compose::Column{rstd::move(header), label(track_name, theme, TypographyRole::HeadlineSmall),
+                               rstd::move(hide)}
             .gap(6)
             .style(NodeStyleBuilder{}.padding(12).horizontal(Alignment::Stretch).hit_self(false).build());
     }};
@@ -77,7 +77,7 @@ auto filter_choice(ref<str> name, State<bool> state, const Theme &theme) -> Elem
                          Action<void(bool)>{[state](bool checked) { (void)state.set(checked); }});
     auto caption =
         with_semantics(center_in_row(label(name, theme, TypographyRole::BodyLarge)), {.exclude_subtree = true});
-    return row({rstd::move(mark), rstd::move(caption)}).gap(6);
+    return compose::Row{rstd::move(mark), rstd::move(caption)}.gap(6);
 }
 
 [[vui::compose]]
@@ -90,12 +90,13 @@ auto standard_side_example(const Theme &theme, Scalar width) -> Element {
                ClickAction{[opened, visible] { (void)opened.set(!visible); }}, {.variant = ButtonVariant::Outlined});
     auto status = label(compose::read(offline.value()).value() ? "Offline only"_str : "All items"_str, theme,
                         TypographyRole::BodyMedium, theme.colors.on_surface_variant);
-    auto body = preview_body("Library"_str, column({rstd::move(status), rstd::move(trigger)}).gap(8), theme);
+    auto body = preview_body("Library"_str, compose::Column{rstd::move(status), rstd::move(trigger)}.gap(8), theme);
     auto close = ClickAction{[opened] { (void)opened.set(false); }};
     auto content = Content{[theme, offline, close] [[vui::compose]] () -> Element {
         auto filter = filter_choice("Offline"_str, offline, theme);
         auto done = button("Done"_Str, close, {.variant = ButtonVariant::Text});
-        return column({label("Filters"_str, theme, TypographyRole::TitleLarge), rstd::move(filter), rstd::move(done)})
+        return compose::Column{label("Filters"_str, theme, TypographyRole::TitleLarge), rstd::move(filter),
+                               rstd::move(done)}
             .gap(8)
             .style(NodeStyleBuilder{}.padding(12).horizontal(Alignment::Stretch).hit_self(false).build());
     }};
@@ -109,8 +110,8 @@ auto save_sheet(const Theme &theme, ClickAction close) -> Element {
     auto favorites = button("Favorites"_Str, close, {.variant = ButtonVariant::FilledTonal});
     auto reading = button("Read later"_Str, close, {.variant = ButtonVariant::Outlined});
     auto cancel = button("Cancel"_Str, close, {.variant = ButtonVariant::Text});
-    return column({label("Save to collection"_str, theme, TypographyRole::HeadlineSmall), rstd::move(favorites),
-                   rstd::move(reading), rstd::move(cancel)})
+    return compose::Column{label("Save to collection"_str, theme, TypographyRole::HeadlineSmall), rstd::move(favorites),
+                           rstd::move(reading), rstd::move(cancel)}
         .gap(8)
         .style(NodeStyleBuilder{}.padding(20).horizontal(Alignment::Stretch).hit_self(false).build());
 }
@@ -123,8 +124,8 @@ auto filter_sheet(const Theme &theme, ClickAction close) -> Element {
     auto offline_choice = filter_choice("Offline"_str, offline, theme);
     auto apply = button("Apply filters"_Str, close);
     auto cancel = button("Cancel"_Str, close, {.variant = ButtonVariant::Text});
-    return column({label("Filters"_str, theme, TypographyRole::HeadlineSmall), rstd::move(starred_choice),
-                   rstd::move(offline_choice), rstd::move(apply), rstd::move(cancel)})
+    return compose::Column{label("Filters"_str, theme, TypographyRole::HeadlineSmall), rstd::move(starred_choice),
+                           rstd::move(offline_choice), rstd::move(apply), rstd::move(cancel)}
         .gap(8)
         .style(NodeStyleBuilder{}.padding(16).horizontal(Alignment::Stretch).hit_self(false).build());
 }
@@ -151,7 +152,7 @@ auto sheets_page(const Theme &theme, Scalar width, State<SheetShowcaseState> sta
     auto modals = sample("Modal sheets"_str, panel(rstd::move(buttons), theme, width, 16), theme);
     auto bottom = standard_bottom_example(theme, width);
     auto side = standard_side_example(theme, width);
-    return column({rstd::move(modals), rstd::move(bottom), rstd::move(side)}).gap(18);
+    return compose::Column{rstd::move(modals), rstd::move(bottom), rstd::move(side)}.gap(18);
 }
 
 [[vui::compose]]

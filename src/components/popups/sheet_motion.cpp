@@ -181,7 +181,7 @@ auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Actio
     const auto fill =
         NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build();
     if (!transition.visible)
-        return stack({}, source).style(fill);
+        return compose::Stack{{}, source}.style(fill);
     const auto theme = require(current_theme());
     const bool open = transition.target > 0;
     auto pane_focus = compose::node();
@@ -213,6 +213,6 @@ auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Actio
     auto scrim = native(LayoutKind::Leaf)
                      .style(NodeStyleBuilder(fill).hit_test_visible(false).build())
                      .behavior(compose::Key{"sheet-scrim"_str}, SheetScrim{transition.frame.clone(), color});
-    return stack({rstd::move(scrim), rstd::move(overlay)}, source).style(fill);
+    return compose::Stack{{rstd::move(scrim), rstd::move(overlay)}, source}.style(fill);
 }
 }

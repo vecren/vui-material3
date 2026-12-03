@@ -45,15 +45,15 @@ auto button_group_examples(const Theme &theme, Scalar width, unsigned selected, 
     constrained.push(button_group_item(compose::Key{4}, {.label = "Print"_Str}, action("Print"_str)));
     auto overflow = button_group(compose::Key{"overflow-examples"_str}, rstd::move(constrained))
                         .style(NodeStyleBuilder{}.width(min(Scalar(248), width - 32)).hit_self(false).build());
-    return column({
-                      label("Button groups"_str, theme, TypographyRole::TitleLarge),
-                      label("Standard"_str, theme, TypographyRole::TitleMedium),
-                      panel(rstd::move(standard), theme, width, 16),
-                      label("Connected"_str, theme, TypographyRole::TitleMedium),
-                      panel(rstd::move(connected), theme, width, 16),
-                      label("Overflow"_str, theme, TypographyRole::TitleMedium),
-                      panel(rstd::move(overflow), theme, width, 16),
-                  })
+    return compose::Column{
+        label("Button groups"_str, theme, TypographyRole::TitleLarge),
+        label("Standard"_str, theme, TypographyRole::TitleMedium),
+        panel(rstd::move(standard), theme, width, 16),
+        label("Connected"_str, theme, TypographyRole::TitleMedium),
+        panel(rstd::move(connected), theme, width, 16),
+        label("Overflow"_str, theme, TypographyRole::TitleMedium),
+        panel(rstd::move(overflow), theme, width, 16),
+    }
         .gap(12);
 }
 }

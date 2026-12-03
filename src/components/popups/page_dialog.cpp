@@ -86,7 +86,7 @@ struct PageDialogPane {
 };
 
 auto slot_box(Element content, ref<str> key) -> Element {
-    return stack({rstd::move(content)})
+    return compose::Stack{rstd::move(content)}
         .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build())
         .key(compose::Key{key});
 }

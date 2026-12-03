@@ -107,14 +107,13 @@ auto tile_art(Scalar width, Scalar height, TilePaint paint) -> Element {
 }
 
 auto tile(const Theme &theme, Scalar width, ref<str> name, Element art) -> Element {
-    auto preview = stack({rstd::move(art)})
-                       .style(NodeStyleBuilder{}
-                                  .width(width)
-                                  .height(72)
-                                  .radius(16)
-                                  .background(theme.colors.surface_container_low)
-                                  .hit_self(false)
-                                  .build());
+    auto preview = compose::Stack{rstd::move(art)}.style(NodeStyleBuilder{}
+                                                             .width(width)
+                                                             .height(72)
+                                                             .radius(16)
+                                                             .background(theme.colors.surface_container_low)
+                                                             .hit_self(false)
+                                                             .build());
     auto format = theme.typography.get(TypographyRole::LabelSmall).format();
     format.alignment = TextAlignment::Center;
     auto text = with_semantics(compose::text(name)
@@ -122,8 +121,8 @@ auto tile(const Theme &theme, Scalar width, ref<str> name, Element art) -> Eleme
                                    .color(theme.colors.on_surface)
                                    .style(NodeStyleBuilder{}.width(width).hit_test_visible(false).build()),
                                {.role = SemanticsRole::Text, .label = String::make(name)});
-    return column({rstd::move(preview), rstd::move(text)})
-        .style(NodeStyleBuilder{}.width(width).height(112).gap(6).hit_self(false).build());
+    return compose::Column{rstd::move(preview), rstd::move(text)}.style(
+        NodeStyleBuilder{}.width(width).height(112).gap(6).hit_self(false).build());
 }
 
 auto shape_grid(const Theme &theme, Scalar width, slice<Path> paths, bool expressive) -> Element {
@@ -134,7 +133,7 @@ auto shape_grid(const Theme &theme, Scalar width, slice<Path> paths, bool expres
     auto append = [&](Element entry) {
         entries.push(rstd::move(entry));
         if (entries.len() == usize(columns)) {
-            rows.push(row(rstd::move(entries)).gap(spacing));
+            rows.push(compose::Row{rstd::move(entries)}.gap(spacing));
             entries = {};
         }
     };
@@ -151,8 +150,8 @@ auto shape_grid(const Theme &theme, Scalar width, slice<Path> paths, bool expres
                                  {.color = theme.colors.primary, .shape = theme.shapes.get(entry.role)})));
     }
     if (!entries.is_empty())
-        rows.push(row(rstd::move(entries)).gap(spacing));
-    return column(rstd::move(rows)).gap(spacing);
+        rows.push(compose::Row{rstd::move(entries)}.gap(spacing));
+    return compose::Column{rstd::move(rows)}.gap(spacing);
 }
 }
 
@@ -277,7 +276,8 @@ auto animated_shape(Scalar width, Scalar height, Scalar extent, Color ink, Color
 export namespace showcase {
 auto shape_artwork(const Theme &theme, Scalar width) -> Element {
     auto path = vui::compose::require(preset_path(MaterialShape::SoftBurst));
-    return stack({tile_art(40, 40, {.color = theme.colors.on_tertiary_container, .path = Some(rstd::move(path))})})
+    return compose::Stack{
+        tile_art(40, 40, {.color = theme.colors.on_tertiary_container, .path = Some(rstd::move(path))})}
         .style(NodeStyleBuilder{}
                    .width(width)
                    .height(56)
@@ -339,8 +339,8 @@ class ShapeDemo {
                    }},
                    {.style = Some(style)});
         auto title = label(picker == ShapePicker::From ? "From"_str : "To"_str, theme, TypographyRole::LabelMedium);
-        return column({rstd::move(title),
-                       rstd::move(entry).reference(picker == ShapePicker::From ? from_anchor_ : to_anchor_)})
+        return compose::Column{rstd::move(title),
+                               rstd::move(entry).reference(picker == ShapePicker::From ? from_anchor_ : to_anchor_)}
             .gap(2);
     }
 
@@ -382,7 +382,7 @@ class ShapeDemo {
                                    })
                                    .unwrap();
                            }});
-        auto controls = column({rstd::move(pickers), rstd::move(scrub), rstd::move(play)}).gap(6);
+        auto controls = compose::Column{rstd::move(pickers), rstd::move(scrub), rstd::move(play)}.gap(6);
         auto inside = native(compact ? LayoutKind::Column : LayoutKind::Row,
                              elements({rstd::move(preview), rstd::move(controls)}))
                           .gap(gap);
@@ -440,13 +440,13 @@ class ShapeDemo {
         vui::compose::require(prepare(sample.from, sample.to));
         auto pair = morph_panel(theme, width, sample, state);
         auto section = [&](ref<str> title, Element content) {
-            return column({label(title, theme, TypographyRole::TitleLarge), rstd::move(content)}).gap(10);
+            return compose::Column{label(title, theme, TypographyRole::TitleLarge), rstd::move(content)}.gap(10);
         };
-        return column({
-                          section("Morph"_str, rstd::move(pair)),
-                          section("Expressive shapes"_str, shape_grid(theme, width, presets_.as_slice(), true)),
-                          section("Component corners"_str, shape_grid(theme, width, {}, false)),
-                      })
+        return compose::Column{
+            section("Morph"_str, rstd::move(pair)),
+            section("Expressive shapes"_str, shape_grid(theme, width, presets_.as_slice(), true)),
+            section("Component corners"_str, shape_grid(theme, width, {}, false)),
+        }
             .gap(20);
     }
 };

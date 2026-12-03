@@ -125,7 +125,7 @@ auto horizontal_example(const Theme &theme, ref<str> title, Scalar width, Carous
     -> Element {
     auto remembered = compose::remember<CarouselState>([initial] { return CarouselState(initial); });
     auto preview = study_carousel(*remembered.get().unwrap(), options, width);
-    return column({label(title, theme, TypographyRole::TitleMedium), rstd::move(preview)}).gap(8);
+    return compose::Column{label(title, theme, TypographyRole::TitleMedium), rstd::move(preview)}.gap(8);
 }
 
 [[vui::compose]]
@@ -137,8 +137,8 @@ auto full_screen_controls(const Theme &theme, CarouselState state) -> Element {
     auto next =
         button("Next"_Str, ClickAction{[state, current] { state.animate_scroll_to_item(current + 1).unwrap(); }},
                {.variant = ButtonVariant::Text, .enabled = current + 1 < study_count});
-    return row({center_in_row(label(studies[current].name, theme, TypographyRole::BodyMedium)), rstd::move(previous),
-                rstd::move(next)})
+    return compose::Row{center_in_row(label(studies[current].name, theme, TypographyRole::BodyMedium)),
+                        rstd::move(previous), rstd::move(next)}
         .style(NodeStyleBuilder{}.gap(4).hit_self(false).build());
 }
 
@@ -149,8 +149,8 @@ auto full_screen_example(const Theme &theme, Scalar width) -> Element {
     auto preview = study_carousel(
         state, {.variant = CarouselVariant::FullScreen, .orientation = CarouselOrientation::Vertical, .height = 260},
         width);
-    return column({label("Full-screen"_str, theme, TypographyRole::TitleMedium), rstd::move(preview),
-                   full_screen_controls(theme, state)})
+    return compose::Column{label("Full-screen"_str, theme, TypographyRole::TitleMedium), rstd::move(preview),
+                           full_screen_controls(theme, state)}
         .gap(8);
 }
 }
@@ -178,6 +178,6 @@ auto carousel_page(const Theme &theme, Scalar width) -> Element {
                                        {.variant = CarouselVariant::CenteredHero, .height = 184, .item_spacing = 8}, 1);
     auto browsing = native(direction, elements({rstd::move(multi_browse), rstd::move(uncontained)})).gap(gap);
     auto heroes = native(direction, elements({rstd::move(hero), rstd::move(centered)})).gap(gap);
-    return column({rstd::move(browsing), rstd::move(heroes), full_screen_example(theme, width)}).gap(24);
+    return compose::Column{rstd::move(browsing), rstd::move(heroes), full_screen_example(theme, width)}.gap(24);
 }
 }

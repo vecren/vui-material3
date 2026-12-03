@@ -77,8 +77,8 @@ auto search_bar(const TextEdit &query, const NodeRef &anchor, ClickAction open, 
     semantics.label = slots.semantic_label.is_empty() ? String::make(placeholder) : rstd::move(slots.semantic_label);
     semantics.value = String::make(committed);
     semantics.merge_descendants = true;
-    return stack({with_semantics(rstd::move(bar), rstd::move(semantics))}, source)
-        .style(NodeStyleBuilder{}.width(search_bar_default_width).hit_self(false).build());
+    return compose::Stack{{with_semantics(rstd::move(bar), rstd::move(semantics))}, source}.style(
+        NodeStyleBuilder{}.width(search_bar_default_width).hit_self(false).build());
 }
 
 auto search_bar(const TextEdit &query, compose::Action<void(ref<str>)> submit, SearchSlots slots,
@@ -139,7 +139,7 @@ auto search_bar(const TextEdit &query, compose::Action<void(ref<str>)> submit, S
                                              {color(TrailingIconColor), IconSize, options.enabled}, source));
     Option<Element> trailing;
     if (!actions.is_empty())
-        trailing = Some(row(rstd::move(actions)));
+        trailing = Some<Element>(compose::Row{rstd::move(actions)});
     auto header = search_header(rstd::move(field), Some(rstd::move(leading)), rstd::move(trailing),
                                 ContainerHeight, options.right_to_left, source);
     auto body = focus_properties(
@@ -153,7 +153,7 @@ auto search_bar(const TextEdit &query, compose::Action<void(ref<str>)> submit, S
                 .hit_self(false)
                 .build()),
         {.retain_on_pointer_press_inside = true});
-    return stack({rstd::move(body)}, source)
-        .style(NodeStyleBuilder{}.width(search_bar_default_width).hit_self(false).build());
+    return compose::Stack{{rstd::move(body)}, source}.style(
+        NodeStyleBuilder{}.width(search_bar_default_width).hit_self(false).build());
 }
 }

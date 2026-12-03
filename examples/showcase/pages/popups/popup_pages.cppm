@@ -96,7 +96,7 @@ auto dialog_page(const Theme &theme, Scalar width, State<PopupState> state) -> E
             label("Removed from favorites"_str, theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant));
     sections.push(label("Custom content"_str, theme, TypographyRole::TitleMedium));
     sections.push(panel(rstd::move(basic), theme, width, 16));
-    return column(rstd::move(sections)).gap(16);
+    return compose::Column{rstd::move(sections)}.gap(16);
 }
 
 [[vui::compose]]
@@ -148,12 +148,12 @@ auto menu_page(const Theme &theme, Scalar width, State<PopupState> state, Borrow
         {label("Vibrant"_str, theme, TypographyRole::TitleMedium), panel(rstd::move(sort), theme, sample_width, 16),
          label(sort_orders[menu.sort_order], theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant)});
     auto pair = [wide](Vec<Element> first, Vec<Element> second) {
-        auto cards = elements({column(rstd::move(first)).gap(8), column(rstd::move(second)).gap(8)});
-        return wide ? row(rstd::move(cards)).gap(gap) : column(rstd::move(cards)).gap(gap);
+        auto cards = elements({compose::Column{rstd::move(first)}.gap(8), compose::Column{rstd::move(second)}.gap(8)});
+        return wide ? compose::Row{rstd::move(cards)}.gap(gap) : compose::Column{rstd::move(cards)}.gap(gap);
     };
     sections.push(pair(rstd::move(expressive_parts), rstd::move(legacy_parts)).key(compose::Key{"menu-variants"_str}));
     sections.push(pair(rstd::move(divider_parts), rstd::move(vibrant_parts)).key(compose::Key{"menu-layouts"_str}));
-    return column(rstd::move(sections)).gap(16);
+    return compose::Column{rstd::move(sections)}.gap(16);
 }
 
 }
@@ -327,21 +327,22 @@ auto popup_overlays(const Theme &theme, State<PopupState> state, Borrowed<PopupD
                                    .unwrap();
                            }},
                            {.variant = ButtonVariant::Text});
-        auto content = column({
-                                  label("Keyboard shortcuts"_str, theme, TypographyRole::HeadlineSmall),
-                                  label("Tab   Next control"_str, theme, TypographyRole::BodyMedium),
-                                  label("Enter   Activate"_str, theme, TypographyRole::BodyMedium),
-                                  label("Esc   Close"_str, theme, TypographyRole::BodyMedium),
-                                  stack({rstd::move(done)})
-                                      .style(NodeStyleBuilder{}.horizontal(Alignment::End).hit_self(false).build()),
-                              })
-                           .style(NodeStyleBuilder{}
-                                      .padding(24)
-                                      .gap(10)
-                                      .background(theme.colors.surface_container_high)
-                                      .radius(28)
-                                      .horizontal(Alignment::Stretch)
-                                      .build());
+        auto content =
+            compose::Column{
+                label("Keyboard shortcuts"_str, theme, TypographyRole::HeadlineSmall),
+                label("Tab   Next control"_str, theme, TypographyRole::BodyMedium),
+                label("Enter   Activate"_str, theme, TypographyRole::BodyMedium),
+                label("Esc   Close"_str, theme, TypographyRole::BodyMedium),
+                compose::Stack{rstd::move(done)}.style(
+                    NodeStyleBuilder{}.horizontal(Alignment::End).hit_self(false).build()),
+            }
+                .style(NodeStyleBuilder{}
+                           .padding(24)
+                           .gap(10)
+                           .background(theme.colors.surface_container_high)
+                           .radius(28)
+                           .horizontal(Alignment::Stretch)
+                           .build());
         result.push(
             basic_alert_dialog(rstd::move(content), dismiss_requested).key(compose::Key{"shortcuts-dialog"_str}));
     }

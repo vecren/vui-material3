@@ -228,7 +228,7 @@ auto list_item_layout(Element headline, Option<Element> overline, Option<Element
         auto body = elements({child.unwrap()});
         auto slot = part == Trailing && options.trailing_fill_height
                         ? element(TrailingFillLayout{}, rstd::move(body), source)
-                        : stack(rstd::move(body), source);
+                        : compose::Stack{rstd::move(body), source};
         auto style = NodeStyleBuilder{}.hit_self(false);
         if (part == Footer)
             style.horizontal(Alignment::Stretch);

@@ -149,11 +149,9 @@ auto navigation_menu_button(const Theme &theme, ref<str> label, bool expanded, C
 }
 
 auto center_navigation_control(Element control, Scalar width) -> Element {
-    auto centered =
-        stack({rstd::move(control)})
-            .style(
-                NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center).hit_self(false).build());
-    return stack({rstd::move(centered)}).style(NodeStyleBuilder{}.width(width).hit_self(false).build());
+    auto centered = compose::Stack{rstd::move(control)}.style(
+        NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center).hit_self(false).build());
+    return compose::Stack{rstd::move(centered)}.style(NodeStyleBuilder{}.width(width).hit_self(false).build());
 }
 
 struct CaptionSlots {
@@ -211,14 +209,15 @@ class WindowBar {
             maximized_.is_some());
         auto close = window_button(theme, "Close window"_str, {slice<IconPathSegment>::from_array(close_icon)},
                                    ClickAction{[this] { app_.request_close(); }});
-        auto actions = row({rstd::move(minimize), rstd::move(maximize).reference(maximize_), rstd::move(close)}).gap(3);
+        auto actions =
+            compose::Row{rstd::move(minimize), rstd::move(maximize).reference(maximize_), rstd::move(close)}.gap(3);
         if (app_bar) {
             auto slots = rstd::move(app_bar).unwrap();
             if (slots.navigation) {
                 auto leading = rstd::move(slots.navigation).unwrap();
                 slots.navigation = Some(ButtonSlot{[control = rstd::move(leading), region = leading_,
                                                     navigation_width](const ButtonContentScope &scope) {
-                    auto button = stack({control.compose(compose::Key{"caption-leading"_str}, scope)})
+                    auto button = compose::Stack{control.compose(compose::Key{"caption-leading"_str}, scope)}
                                       .style(NodeStyleBuilder{}.hit_self(false).build())
                                       .reference(region);
                     return navigation_width > 0 ? center_navigation_control(rstd::move(button), navigation_width)
@@ -232,12 +231,12 @@ class WindowBar {
                 if (client_actions)
                     controls.push(client_actions->compose(compose::Key{"caption-actions"_str}, scope));
                 controls.push(Element(actions));
-                return row(rstd::move(controls)).gap(3).reference(region);
+                return compose::Row{rstd::move(controls)}.gap(3).reference(region);
             }});
             auto bar = top_app_bar(rstd::move(slots), {.insets = {app_bar_inset, 0, app_bar_inset, 0},
                                                        .collapsed_height = Some(Scalar(height)),
                                                        .overlap_fraction = overlap});
-            return stack({rstd::move(bar)})
+            return compose::Stack{rstd::move(bar)}
                 .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).height(height).hit_self(false).build())
                 .reference(bar_);
         }
@@ -247,22 +246,19 @@ class WindowBar {
         if (caption.actions)
             controls.push(rstd::move(caption.actions).unwrap());
         controls.push(rstd::move(actions).key(compose::Key{"native-window-actions"_str}));
-        auto content = stack({
-                                 center_in_row(rstd::move(title)),
-                                 stack({row(rstd::move(controls)).gap(3).reference(buttons_)})
-                                     .style(NodeStyleBuilder{}
-                                                .horizontal(Alignment::End)
-                                                .vertical(Alignment::Center)
-                                                .hit_self(false)
-                                                .build()),
-                             })
-                           .style(NodeStyleBuilder{}
-                                      .width(width - 24)
-                                      .height(height)
-                                      .horizontal(Alignment::Center)
-                                      .hit_self(false)
-                                      .build());
-        return stack({rstd::move(content)})
+        auto content =
+            compose::Stack{
+                center_in_row(rstd::move(title)),
+                compose::Stack{compose::Row{rstd::move(controls)}.gap(3).reference(buttons_)}.style(
+                    NodeStyleBuilder{}.horizontal(Alignment::End).vertical(Alignment::Center).hit_self(false).build()),
+            }
+                .style(NodeStyleBuilder{}
+                           .width(width - 24)
+                           .height(height)
+                           .horizontal(Alignment::Center)
+                           .hit_self(false)
+                           .build());
+        return compose::Stack{rstd::move(content)}
             .style(NodeStyleBuilder{}
                        .width(width)
                        .height(height)

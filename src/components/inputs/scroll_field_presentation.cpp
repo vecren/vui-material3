@@ -278,7 +278,7 @@ auto scroll_field_presentation(Vec<Element> items, long long first_page, Rc<Scal
     Vec<Element> children;
     auto page = Serial(first_page);
     for (auto &item : items) {
-        auto child = stack({rstd::move(item)}, source)
+        auto child = compose::Stack{{rstd::move(item)}, source}
                          .style(NodeStyleBuilder{}.enabled(false).hit_self(false).hit_test_visible(false).build())
                          .key(compose::Key{page++});
         children.push(with_semantics(rstd::move(child), {.exclude_subtree = true}));

@@ -19,11 +19,11 @@ auto vertical_content(const Theme &theme, slice<ref<str>> titles) -> Element {
     Vec<Element> entries;
     for (const auto title : titles) {
         auto leading = native(LayoutKind::Leaf).style(NodeStyleBuilder{}.width(12).hit_test_visible(false).build());
-        entries.push(row({rstd::move(leading), center_in_row(label(title, theme, TypographyRole::BodyMedium))})
+        entries.push(compose::Row{rstd::move(leading), center_in_row(label(title, theme, TypographyRole::BodyMedium))}
                          .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).height(40).hit_self(false).build())
                          .key(compose::Key{title}));
     }
-    return column(rstd::move(entries))
+    return compose::Column{rstd::move(entries)}
         .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build())
         .gap(2);
 }
@@ -31,7 +31,7 @@ auto vertical_content(const Theme &theme, slice<ref<str>> titles) -> Element {
 auto horizontal_content(const Theme &theme) -> Element {
     Vec<Element> entries;
     for (const auto title : topics) {
-        entries.push(row({center_in_row(label(title, theme, TypographyRole::LabelLarge))})
+        entries.push(compose::Row{center_in_row(label(title, theme, TypographyRole::LabelLarge))}
                          .style(NodeStyleBuilder{}
                                     .width(124)
                                     .height(68)
@@ -42,7 +42,7 @@ auto horizontal_content(const Theme &theme) -> Element {
                                     .build())
                          .key(compose::Key{title}));
     }
-    return row(rstd::move(entries)).style(NodeStyleBuilder{}.padding(8).hit_self(false).build()).gap(8);
+    return compose::Row{rstd::move(entries)}.style(NodeStyleBuilder{}.padding(8).hit_self(false).build()).gap(8);
 }
 
 [[vui::compose]]
@@ -59,17 +59,16 @@ auto scrollbar_sample(const Theme &theme, ref<str> title, Scalar width, Scalar h
                         .reference(viewport_ref);
     auto scrollbar = interactive ? interactive_scrollbar(rstd::move(viewport), viewport_ref, options)
                                  : non_interactive_scrollbar(rstd::move(viewport), viewport_ref, options);
-    auto frame = stack({rstd::move(scrollbar)})
-                     .style(NodeStyleBuilder{}
-                                .width(viewport_width)
-                                .height(height)
-                                .radius(radius)
-                                .clip({true, {0, 0, viewport_width, height}, radius})
-                                .background(theme.colors.surface_container_low)
-                                .hit_self(false)
-                                .build());
-    return panel(column({label(title, theme, TypographyRole::TitleMedium), rstd::move(frame)}).gap(spacing), theme,
-                 width, inset);
+    auto frame = compose::Stack{rstd::move(scrollbar)}.style(NodeStyleBuilder{}
+                                                                 .width(viewport_width)
+                                                                 .height(height)
+                                                                 .radius(radius)
+                                                                 .clip({true, {0, 0, viewport_width, height}, radius})
+                                                                 .background(theme.colors.surface_container_low)
+                                                                 .hit_self(false)
+                                                                 .build());
+    return panel(compose::Column{label(title, theme, TypographyRole::TitleMedium), rstd::move(frame)}.gap(spacing),
+                 theme, width, inset);
 }
 } // namespace
 } // namespace showcase
@@ -94,6 +93,6 @@ auto scrollbars_page(const Theme &theme, Scalar width) -> Element {
     auto no_overflow =
         scrollbar_sample(theme, "No overflow"_str, width, 48,
                          vertical_content(theme, slice<ref<str>>::from_array(short_list)), {.fade = false}, true);
-    return column({rstd::move(vertical), rstd::move(horizontal), rstd::move(no_overflow)}).gap(spacing);
+    return compose::Column{rstd::move(vertical), rstd::move(horizontal), rstd::move(no_overflow)}.gap(spacing);
 }
 } // namespace showcase

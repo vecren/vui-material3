@@ -76,7 +76,7 @@ auto example_section(const Theme &theme, Scalar width, State<SearchExample> acti
         auto status = rstd::format("Last search · {}", submitted.value());
         children.push(label(status.as_str(), theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant));
     }
-    return column(rstd::move(children)).gap(8);
+    return compose::Column{rstd::move(children)}.gap(8);
 }
 
 [[vui::compose]]
@@ -112,13 +112,14 @@ auto result_rows(const Theme &theme, SearchExample example, const SearchExampleS
             break;
     }
     const auto heading = rows.is_empty() ? "No matches"_str : needle->is_empty() ? "Suggestions"_str : "Results"_str;
-    auto caption = stack({label(heading, theme, TypographyRole::LabelMedium, theme.colors.on_surface_variant)})
-                       .style(NodeStyleBuilder{}.padding(16).horizontal(Alignment::Stretch).hit_self(false).build());
+    auto caption =
+        compose::Stack{label(heading, theme, TypographyRole::LabelMedium, theme.colors.on_surface_variant)}.style(
+            NodeStyleBuilder{}.padding(16).horizontal(Alignment::Stretch).hit_self(false).build());
     Vec<Element> children;
     children.push(rstd::move(caption));
     for (auto &item : rows)
         children.push(rstd::move(item));
-    return scroll_view(column(rstd::move(children)).style(body_style), {.motion = {.enabled = true}})
+    return scroll_view(compose::Column{rstd::move(children)}.style(body_style), {.motion = {.enabled = true}})
         .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).build());
 }
 
@@ -144,7 +145,7 @@ auto search_page(const Theme &theme, Scalar width, const SearchShowcaseState &st
     const auto bar_width = min(Scalar(480), width);
     auto full_screen = example_section(theme, bar_width, state.active, SearchExample::FullScreen, state.full_screen);
     auto docked = example_section(theme, bar_width, state.active, SearchExample::Docked, state.docked);
-    return column({rstd::move(full_screen), rstd::move(docked)}).gap(24);
+    return compose::Column{rstd::move(full_screen), rstd::move(docked)}.gap(24);
 }
 
 [[vui::compose]]

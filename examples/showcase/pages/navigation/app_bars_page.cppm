@@ -39,17 +39,16 @@ auto reading_queue_action() -> Element {
 auto preview(ref<str> caption, Element content, const Theme &theme, Scalar width, Scalar height) -> Element {
     constexpr Scalar radius = 16;
     const auto inner_width = width - 2 * preview_padding;
-    auto frame = stack({rstd::move(content)})
-                     .style(NodeStyleBuilder{}
-                                .width(inner_width)
-                                .height(height)
-                                .radius(radius)
-                                .clip({true, {0, 0, inner_width, height}, radius})
-                                .background(theme.colors.surface_container_low)
-                                .hit_self(false)
-                                .build());
-    return column({label(caption, theme, TypographyRole::TitleMedium),
-                   panel(rstd::move(frame), theme, width, preview_padding)})
+    auto frame = compose::Stack{rstd::move(content)}.style(NodeStyleBuilder{}
+                                                               .width(inner_width)
+                                                               .height(height)
+                                                               .radius(radius)
+                                                               .clip({true, {0, 0, inner_width, height}, radius})
+                                                               .background(theme.colors.surface_container_low)
+                                                               .hit_self(false)
+                                                               .build());
+    return compose::Column{label(caption, theme, TypographyRole::TitleMedium),
+                           panel(rstd::move(frame), theme, width, preview_padding)}
         .gap(8);
 }
 
@@ -63,7 +62,7 @@ auto search_entry(ref<str> query, const ButtonContentScope &scope, ClickAction o
     format.max_lines = 1;
     format.overflow = TextOverflow::Ellipsis;
     auto hint = text(query->is_empty() ? "Search books"_str : query).color(scope.color).format(format);
-    auto content = row({symbol(symbols::search(), 24, scope.color).unwrap(), center_in_row(rstd::move(hint))})
+    auto content = compose::Row{symbol(symbols::search(), 24, scope.color).unwrap(), center_in_row(rstd::move(hint))}
                        .gap(12)
                        .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_test_visible(false).build());
     const auto layer = scope.color.modulate({.12f, .12f, .12f, .12f});
@@ -135,7 +134,7 @@ auto books(const Theme &theme) -> Element {
     Vec<Element> entries;
     for (const auto title : titles) {
         auto inset = native(LayoutKind::Leaf).style(NodeStyleBuilder{}.width(16).hit_test_visible(false).build());
-        entries.push(row({rstd::move(inset), center_in_row(label(title, theme, TypographyRole::BodyLarge))})
+        entries.push(compose::Row{rstd::move(inset), center_in_row(label(title, theme, TypographyRole::BodyLarge))}
                          .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).height(48).hit_self(false).build())
                          .key(compose::Key{title}));
         if (title != titles[sizeof(titles) / sizeof(*titles) - 1])
@@ -147,7 +146,8 @@ auto books(const Theme &theme) -> Element {
                                         .hit_test_visible(false)
                                         .build()));
     }
-    return column(rstd::move(entries)).style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build());
+    return compose::Column{rstd::move(entries)}.style(
+        NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build());
 }
 }
 }
@@ -282,7 +282,8 @@ auto scrolling_sample(const Theme &theme, Scalar width, Borrowed<AppBarsDemo> ow
                                    .build())
                         .reference(owner->scroll_view_);
     auto content = with_top_app_bar_scroll(
-        column({rstd::move(bar), rstd::move(viewport)}), owner->scroll_view_, scroll, ClickAction{[scroll, fractions] {
+        compose::Column{rstd::move(bar), rstd::move(viewport)}, owner->scroll_view_, scroll,
+        ClickAction{[scroll, fractions] {
             const auto progress = scroll.progress();
             fractions.set({progress.collapsed_fraction, progress.overlap_fraction}).unwrap();
         }},
@@ -311,22 +312,19 @@ auto app_bars_page(const Theme &theme, Scalar width, State<AppBarsState> state, 
     auto medium_classic = top_app_bar({.title = "Authors"_Str}, medium_baseline);
     auto large_classic = top_app_bar({.title = "Collections"_Str}, large_baseline);
     const auto small_height = top_app_bar_collapsed_height();
-    return column(
-               {
-                   pair_samples(preview("Small"_str, rstd::move(small), theme, sample_width, small_height),
-                                preview("Center-aligned"_str, rstd::move(centered), theme, sample_width, small_height),
-                                paired),
-                   preview("Search"_str, rstd::move(search), theme, width,
-                           top_app_bar_collapsed_height(search_options)),
-                   rstd::move(scrolling),
-                   preview("Large flexible"_str, rstd::move(large), theme, width,
-                           top_app_bar_expanded_height(large_options, true)),
-                   pair_samples(preview("Medium (baseline)"_str, rstd::move(medium_classic), theme, sample_width,
-                                        top_app_bar_expanded_height(medium_baseline)),
-                                preview("Large (baseline)"_str, rstd::move(large_classic), theme, sample_width,
-                                        top_app_bar_expanded_height(large_baseline)),
-                                paired),
-               })
+    return compose::Column{
+        pair_samples(preview("Small"_str, rstd::move(small), theme, sample_width, small_height),
+                     preview("Center-aligned"_str, rstd::move(centered), theme, sample_width, small_height), paired),
+        preview("Search"_str, rstd::move(search), theme, width, top_app_bar_collapsed_height(search_options)),
+        rstd::move(scrolling),
+        preview("Large flexible"_str, rstd::move(large), theme, width,
+                top_app_bar_expanded_height(large_options, true)),
+        pair_samples(preview("Medium (baseline)"_str, rstd::move(medium_classic), theme, sample_width,
+                             top_app_bar_expanded_height(medium_baseline)),
+                     preview("Large (baseline)"_str, rstd::move(large_classic), theme, sample_width,
+                             top_app_bar_expanded_height(large_baseline)),
+                     paired),
+    }
         .gap(sample_gap);
 }
 }

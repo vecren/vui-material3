@@ -330,8 +330,8 @@ auto panel(Content content, bool open, bool modal, bool right, const SideSheetOp
     const auto color = options.container_color ? *options.container_color
                        : modal                 ? theme.colors.surface_container_low
                                                : theme.colors.surface;
-    auto padded =
-        stack({content.compose(compose::Key{"side-sheet-content"_str}, source)}, source).style(fill_style().build());
+    auto padded = compose::Stack{{content.compose(compose::Key{"side-sheet-content"_str}, source)}, source}.style(
+        fill_style().build());
     auto clipped =
         element(SideSheetNode{SideSurfaceClip{shape, options.right_to_left}}, elements({rstd::move(padded)}), source)
             .style(fill_style().build());
@@ -388,8 +388,8 @@ auto standard_side_sheet(Element body, bool open, Content sheet, ClickAction on_
                                              source] [[vui::compose]] (const SheetTransition &transition) -> Element {
             const auto theme = require(current_theme(), source);
             const bool right = right_edge(options.edge, options.right_to_left);
-            auto children =
-                elements({stack({body}, source).style(fill_style().build()).key(compose::Key{"side-sheet-body"_str})});
+            auto children = elements(
+                {compose::Stack{{body}, source}.style(fill_style().build()).key(compose::Key{"side-sheet-body"_str})});
             if (transition.visible)
                 children.push(panel(sheet, open, false, right, options, transition, theme, on_close_request, source));
             return with_sheet_motion(stage(rstd::move(children), true, right, options, transition, source), transition,

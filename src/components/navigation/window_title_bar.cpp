@@ -116,7 +116,7 @@ auto window_title_bar(String title, Scalar width, const WindowCaptionControls &c
             button = rstd::move(button).reference(*control.reference);
         buttons.push(rstd::move(button));
     }
-    auto actions = row(rstd::move(buttons))
+    auto actions = compose::Row{rstd::move(buttons)}
                        .style(NodeStyleBuilder{}
                                   .horizontal(Alignment::End)
                                   .vertical(Alignment::Center)
@@ -133,14 +133,13 @@ auto window_title_bar(String title, Scalar width, const WindowCaptionControls &c
                                   .vertical(Alignment::Center)
                                   .hit_self(false)
                                   .build());
-    auto content = stack({rstd::move(caption), rstd::move(actions)})
-                       .style(NodeStyleBuilder{}
-                                  .width(content_width)
-                                  .height(window_title_bar_height)
-                                  .horizontal(Alignment::Center)
-                                  .hit_self(false)
-                                  .build());
-    return stack({rstd::move(content)}, source)
+    auto content = compose::Stack{rstd::move(caption), rstd::move(actions)}.style(NodeStyleBuilder{}
+                                                                                      .width(content_width)
+                                                                                      .height(window_title_bar_height)
+                                                                                      .horizontal(Alignment::Center)
+                                                                                      .hit_self(false)
+                                                                                      .build());
+    return compose::Stack{{rstd::move(content)}, source}
         .style(NodeStyleBuilder{}
                    .width(width)
                    .height(window_title_bar_height)

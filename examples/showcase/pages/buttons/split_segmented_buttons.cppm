@@ -69,13 +69,13 @@ auto split_section(const Theme &theme, Scalar width, Scalar padding, const Split
         };
         auto pdf = button("Export as PDF"_Str, select_format(true), {.variant = ButtonVariant::Text});
         auto csv = button("Export as CSV"_Str, select_format(false), {.variant = ButtonVariant::Text});
-        content.push(row({rstd::move(pdf), rstd::move(csv)}).gap(6));
+        content.push(compose::Row{rstd::move(pdf), rstd::move(csv)}.gap(6));
     }
     if (demo.clicks || demo.exported_pdf) {
         auto message = demo.exported_pdf ? String::make("PDF selected"_str) : rstd::format("Actions {}", demo.clicks);
         content.push(label(message.as_str(), theme, TypographyRole::LabelMedium, theme.colors.on_surface_variant));
     }
-    return panel(column(rstd::move(content)).gap(8), theme, width, padding);
+    return panel(compose::Column{rstd::move(content)}.gap(8), theme, width, padding);
 }
 
 auto split_variants(const Theme &theme, Scalar width, Scalar padding, const SplitButtonDemo &demo,
@@ -91,10 +91,10 @@ auto split_variants(const Theme &theme, Scalar width, Scalar padding, const Spli
     auto build = action_choice("Build"_str, "Build options"_str, demo.build_expanded, &SplitButtonDemo::build_expanded,
                                state, {.variant = ButtonVariant::Elevated, .trailing_enabled = false});
     auto samples = width - padding * 2 >= 486
-                       ? row({center_in_row(rstd::move(share)), center_in_row(rstd::move(print)),
-                              center_in_row(rstd::move(build))})
+                       ? compose::Row{center_in_row(rstd::move(share)), center_in_row(rstd::move(print)),
+                                      center_in_row(rstd::move(build))}
                              .gap(12)
-                       : column({rstd::move(share), rstd::move(print), rstd::move(build)}).gap(8);
+                       : compose::Column{rstd::move(share), rstd::move(print), rstd::move(build)}.gap(8);
     return panel(rstd::move(samples), theme, width, padding);
 }
 } // namespace
@@ -107,11 +107,10 @@ auto split_buttons_page(const Theme &theme, Scalar width, State<SplitButtonDemo>
     const Scalar padding = width >= 460 ? 20 : 12;
     auto action = split_section(theme, width, padding, demo, state);
     auto variants = split_variants(theme, width, padding, demo, state);
-    return column({
-                      column({label("Action and options"_str, theme, TypographyRole::TitleLarge), rstd::move(action)})
-                          .gap(10),
-                      column({label("Variants"_str, theme, TypographyRole::TitleLarge), rstd::move(variants)}).gap(10),
-                  })
+    return compose::Column{
+        compose::Column{label("Action and options"_str, theme, TypographyRole::TitleLarge), rstd::move(action)}.gap(10),
+        compose::Column{label("Variants"_str, theme, TypographyRole::TitleLarge), rstd::move(variants)}.gap(10),
+    }
         .gap(22);
 }
 
@@ -169,14 +168,14 @@ auto segmented_buttons_page(const Theme &theme, Scalar width, State<SegmentedBut
                                                   })
                                                   .unwrap();
                                           }});
-    return column({
-                      column({label("Single selection"_str, theme, TypographyRole::TitleLarge),
-                              panel(rstd::move(single_row), theme, width, padding)})
-                          .gap(10),
-                      column({label("Multiple selection"_str, theme, TypographyRole::TitleLarge),
-                              panel(rstd::move(multi_row), theme, width, padding)})
-                          .gap(10),
-                  })
+    return compose::Column{
+        compose::Column{label("Single selection"_str, theme, TypographyRole::TitleLarge),
+                        panel(rstd::move(single_row), theme, width, padding)}
+            .gap(10),
+        compose::Column{label("Multiple selection"_str, theme, TypographyRole::TitleLarge),
+                        panel(rstd::move(multi_row), theme, width, padding)}
+            .gap(10),
+    }
         .gap(22);
 }
 } // namespace showcase

@@ -47,15 +47,14 @@ auto size_badge(const Theme &theme, ref<str> size) -> Element {
                                .vertical(Alignment::Center)
                                .hit_test_visible(false)
                                .build());
-    return stack({rstd::move(type)})
-        .style(NodeStyleBuilder{}
-                   .width(side)
-                   .height(side)
-                   .radius(5)
-                   .vertical(Alignment::Center)
-                   .background(theme.colors.tertiary_container)
-                   .hit_test_visible(false)
-                   .build());
+    return compose::Stack{rstd::move(type)}.style(NodeStyleBuilder{}
+                                                      .width(side)
+                                                      .height(side)
+                                                      .radius(5)
+                                                      .vertical(Alignment::Center)
+                                                      .background(theme.colors.tertiary_container)
+                                                      .hit_test_visible(false)
+                                                      .build());
 }
 
 auto specimen_card(const Theme &theme, const Specimen &specimen, TypographyRole role, Scalar width, ref<str> variant)
@@ -68,27 +67,21 @@ auto specimen_card(const Theme &theme, const Specimen &specimen, TypographyRole 
     auto badge = size_badge(theme, specimen.size);
     if (!variant.is_empty()) {
         auto name = label(variant, theme, LabelMedium, theme.colors.on_surface_variant);
-        caption = row({rstd::move(name), rstd::move(caption), rstd::move(badge)}).gap(8);
+        caption = compose::Row{rstd::move(name), rstd::move(caption), rstd::move(badge)}.gap(8);
     } else {
-        sample = row({rstd::move(sample), rstd::move(badge)}).gap(10);
+        sample = compose::Row{rstd::move(sample), rstd::move(badge)}.gap(10);
     }
-    auto content = column({rstd::move(caption), rstd::move(sample)})
-                       .style(NodeStyleBuilder{}
-                                  .padding(12)
-                                  .gap(8)
-                                  .horizontal(Alignment::Stretch)
-                                  .radius(7)
-                                  .background(theme.colors.surface_container_lowest)
-                                  .hit_self(false)
-                                  .build());
-    return stack({rstd::move(content)})
-        .style(NodeStyleBuilder{}
-                   .width(width)
-                   .padding(1)
-                   .radius(8)
-                   .background(theme.colors.tertiary)
-                   .hit_self(false)
-                   .build());
+    auto content = compose::Column{rstd::move(caption), rstd::move(sample)}.style(
+        NodeStyleBuilder{}
+            .padding(12)
+            .gap(8)
+            .horizontal(Alignment::Stretch)
+            .radius(7)
+            .background(theme.colors.surface_container_lowest)
+            .hit_self(false)
+            .build());
+    return compose::Stack{rstd::move(content)}.style(
+        NodeStyleBuilder{}.width(width).padding(1).radius(8).background(theme.colors.tertiary).hit_self(false).build());
 }
 }
 }
@@ -100,17 +93,15 @@ auto typography_artwork(const Theme &theme, Scalar width) -> Element {
     auto center = [](Element type) {
         return rstd::move(type).style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_test_visible(false).build());
     };
-    auto type =
-        row({center(rstd::move(standard)), center(rstd::move(emphasized))})
-            .style(NodeStyleBuilder{}.gap(14).horizontal(Alignment::Center).vertical(Alignment::Center).build());
-    return stack({rstd::move(type)})
-        .style(NodeStyleBuilder{}
-                   .width(width)
-                   .height(56)
-                   .radius(12)
-                   .background(theme.colors.secondary_container)
-                   .hit_self(false)
-                   .build());
+    auto type = compose::Row{center(rstd::move(standard)), center(rstd::move(emphasized))}.style(
+        NodeStyleBuilder{}.gap(14).horizontal(Alignment::Center).vertical(Alignment::Center).build());
+    return compose::Stack{rstd::move(type)}.style(NodeStyleBuilder{}
+                                                      .width(width)
+                                                      .height(56)
+                                                      .radius(12)
+                                                      .background(theme.colors.secondary_container)
+                                                      .hit_self(false)
+                                                      .build());
 }
 
 auto typography_page(const Theme &theme, Scalar width) -> Element {
@@ -121,10 +112,10 @@ auto typography_page(const Theme &theme, Scalar width) -> Element {
     if (paired) {
         Vec<Element> headings;
         for (const auto title : {standard_name, emphasized_name}) {
-            headings.push(stack({label(title, theme, TitleMedium)})
-                              .style(NodeStyleBuilder{}.width(card_width).hit_self(false).build()));
+            headings.push(compose::Stack{label(title, theme, TitleMedium)}.style(
+                NodeStyleBuilder{}.width(card_width).hit_self(false).build()));
         }
-        rows.push(row(rstd::move(headings)).gap(gap));
+        rows.push(compose::Row{rstd::move(headings)}.gap(gap));
     }
     for (const auto &specimen : specimens) {
         auto baseline = specimen_card(theme, specimen, specimen.standard, card_width, paired ? ""_str : standard_name);
@@ -134,10 +125,10 @@ auto typography_page(const Theme &theme, Scalar width) -> Element {
                          elements({rstd::move(baseline), rstd::move(expressive)}))
                       .gap(paired ? gap : 4));
     }
-    return column({
-                      label("Size / line height · weight"_str, theme, BodyMedium, theme.colors.on_surface_variant),
-                      column(rstd::move(rows)).gap(gap),
-                  })
+    return compose::Column{
+        label("Size / line height · weight"_str, theme, BodyMedium, theme.colors.on_surface_variant),
+        compose::Column{rstd::move(rows)}.gap(gap),
+    }
         .gap(12);
 }
 }

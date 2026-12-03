@@ -176,13 +176,12 @@ auto button_label(ref<str> label, const ButtonContentScope &scope) -> Element {
 }
 
 auto icon(const ButtonSlot &slot, const ButtonContentScope &scope) -> Element {
-    return stack({slot.compose(compose::Key{"icon"_str}, scope)})
-        .style(NodeStyleBuilder{}
-                   .width(scope.icon_size)
-                   .height(scope.icon_size)
-                   .vertical(Alignment::Center)
-                   .hit_self(false)
-                   .build());
+    return compose::Stack{slot.compose(compose::Key{"icon"_str}, scope)}.style(NodeStyleBuilder{}
+                                                                                   .width(scope.icon_size)
+                                                                                   .height(scope.icon_size)
+                                                                                   .vertical(Alignment::Center)
+                                                                                   .hit_self(false)
+                                                                                   .build());
 }
 } // namespace
 
@@ -333,8 +332,8 @@ auto button(String label, ClickAction clicked, ButtonOptions options, source_loc
 }
 
 auto button_content(ButtonSlots slots, const ButtonContentScope &scope, bool right_to_left) -> Element {
-    auto label = slots.content ? row({slots.content->compose(compose::Key{"content"_str}, scope)})
-                                     .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_self(false).build())
+    auto label = slots.content ? compose::Row{slots.content->compose(compose::Key{"content"_str}, scope)}.style(
+                                     NodeStyleBuilder{}.vertical(Alignment::Center).hit_self(false).build())
                                : button_label(slots.label, scope);
     auto &first = right_to_left ? slots.trailing : slots.leading;
     auto &last = right_to_left ? slots.leading : slots.trailing;
@@ -344,13 +343,12 @@ auto button_content(ButtonSlots slots, const ButtonContentScope &scope, bool rig
     content.push(rstd::move(label).key(compose::Key{"label"_str}));
     if (last)
         content.push(icon(*last, scope).key(compose::Key{right_to_left ? "leading"_str : "trailing"_str}));
-    return row(rstd::move(content))
-        .style(NodeStyleBuilder{}
-                   .gap(scope.icon_spacing)
-                   .vertical(Alignment::Center)
-                   .horizontal(Alignment::Center)
-                   .hit_self(false)
-                   .build());
+    return compose::Row{rstd::move(content)}.style(NodeStyleBuilder{}
+                                                       .gap(scope.icon_spacing)
+                                                       .vertical(Alignment::Center)
+                                                       .horizontal(Alignment::Center)
+                                                       .hit_self(false)
+                                                       .build());
 }
 
 auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options, source_location source) -> Element {

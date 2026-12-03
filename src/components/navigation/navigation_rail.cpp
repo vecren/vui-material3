@@ -378,7 +378,8 @@ auto navigation_rail(Vec<Element> items, NavigationRailOptions options, source_l
     semantics.collection = Some(SemanticsCollection{Some(Index(items.len().to_primitive())), Some(Index(1)), false});
     const bool has_header = options.header.is_some();
     if (has_header)
-        items.insert(usize(), stack({rstd::move(*options.header)}).style(NodeStyleBuilder{}.hit_self(false).build()));
+        items.insert(usize(),
+                     compose::Stack{rstd::move(*options.header)}.style(NodeStyleBuilder{}.hit_self(false).build()));
     auto rail = element(RailLayout{options.insets, preferred_width, has_header}, rstd::move(items), source)
                     .style(NodeStyleBuilder{}.background(color).vertical(Alignment::Stretch).hit_self(false).build());
     return with_semantics(rstd::move(rail), rstd::move(semantics));
@@ -402,18 +403,19 @@ auto navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAct
     const auto indicator_height = has_label ? ActiveIndicatorHeight : ActiveIndicatorWidth;
     const auto centered =
         NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center).hit_test_visible(false).build();
-    auto glyph = stack({icon.compose(compose::Key{"icon"_str}, {icon_color, format, IconSize, IconLabelSpace})})
-                     .style(NodeStyleBuilder(centered).width(IconSize).height(IconSize).build());
+    auto glyph =
+        compose::Stack{icon.compose(compose::Key{"icon"_str}, {icon_color, format, IconSize, IconLabelSpace})}.style(
+            NodeStyleBuilder(centered).width(IconSize).height(IconSize).build());
     Vec<Element> content;
-    content.push(stack({rstd::move(glyph)})
-                     .style(NodeStyleBuilder(centered).width(ActiveIndicatorWidth).height(indicator_height).build()));
+    content.push(compose::Stack{rstd::move(glyph)}.style(
+        NodeStyleBuilder(centered).width(ActiveIndicatorWidth).height(indicator_height).build()));
     if (show_label) {
         const ButtonContentScope scope{label_color, format, IconSize, IconLabelSpace};
         auto caption = options.label_content ? options.label_content->compose(compose::Key{"label"_str}, scope)
                                              : text(label).format(format).color(label_color);
-        content.push(stack({rstd::move(caption)}).style(centered));
+        content.push(compose::Stack{rstd::move(caption)}.style(centered));
     }
-    auto face = column(rstd::move(content)).style(centered).gap(IconLabelSpace);
+    auto face = compose::Column{rstd::move(content)}.style(centered).gap(IconLabelSpace);
     if (!label.is_empty())
         face = with_semantics(rstd::move(face), {.exclude_subtree = true});
 
@@ -460,12 +462,12 @@ auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailO
     const auto destinations = Index(items.len().to_primitive());
     const bool has_header = options.header.is_some();
     if (has_header)
-        items.insert(usize(), stack({rstd::move(*options.header)})
+        items.insert(usize(), compose::Stack{rstd::move(*options.header)}
                                   .style(NodeStyleBuilder{}.hit_self(false).build())
                                   .key(compose::Key{"wide-navigation-rail-header"_str}));
     const bool has_footer = options.footer.is_some();
     if (has_footer)
-        items.push(stack({rstd::move(*options.footer)})
+        items.push(compose::Stack{rstd::move(*options.footer)}
                        .style(NodeStyleBuilder{}.hit_self(false).build())
                        .key(compose::Key{"wide-navigation-rail-footer"_str}));
     const auto state = compose::remember<Rc<WideRailSize>>([] { return rstd::rc::make_rc<WideRailSize>(); });
@@ -503,8 +505,8 @@ auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, Cli
     const auto gap = horizontal ? Horizontal::IconLabelSpace : IconLabelSpace;
     const auto centered =
         NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center).hit_test_visible(false).build();
-    auto glyph = stack({icon.compose(compose::Key{"icon"_str}, {icon_color, format, IconSize, gap})})
-                     .style(NodeStyleBuilder(centered).width(IconSize).height(IconSize).build());
+    auto glyph = compose::Stack{icon.compose(compose::Key{"icon"_str}, {icon_color, format, IconSize, gap})}.style(
+        NodeStyleBuilder(centered).width(IconSize).height(IconSize).build());
 
     auto style = button_style(theme, ButtonVariant::Text);
     style.minimum_width = horizontal ? Scalar(0) : ContainerWidth;
@@ -528,19 +530,18 @@ auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, Cli
         frame.height = Some(Scalar(indicator_height));
         if (has_label)
             frame.vertical_content_alignment = Alignment::Start;
-        children.push(
-            stack({rstd::move(glyph)})
-                .style(NodeStyleBuilder(centered).width(ActiveIndicatorWidth).height(indicator_height).build()));
+        children.push(compose::Stack{rstd::move(glyph)}.style(
+            NodeStyleBuilder(centered).width(ActiveIndicatorWidth).height(indicator_height).build()));
     }
     if (has_label) {
         const ButtonContentScope scope{label_color, format, IconSize, gap};
         auto caption = options.label_content ? options.label_content->compose(compose::Key{"label"_str}, scope)
                                              : text(label).format(format).color(label_color);
-        children.push(stack({rstd::move(caption)}).style(centered));
+        children.push(compose::Stack{rstd::move(caption)}.style(centered));
     }
     auto face = horizontal
                     ? element(HorizontalRailItemLayout{options.right_to_left}, rstd::move(children)).style(centered)
-                    : column(rstd::move(children)).style(centered).gap(gap);
+                    : compose::Column{rstd::move(children)}.style(centered).gap(gap);
     if (!label.is_empty())
         face = with_semantics(rstd::move(face), {.exclude_subtree = true});
     const auto shape = theme.shapes.get(ActiveIndicatorShape);

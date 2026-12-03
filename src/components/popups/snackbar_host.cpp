@@ -401,7 +401,7 @@ auto snackbar_host(SnackbarHostState host_state, SnackbarHostOptions options, so
         NodeRef reference;
         target = Some(NodeRef(reference));
         const auto show = !display->exiting;
-        auto surface = stack({rstd::move(content)}, source)
+        auto surface = compose::Stack{{rstd::move(content)}, source}
                            .style(NodeStyleBuilder{}
                                       .horizontal(Alignment::Stretch)
                                       .hit_self(false)
@@ -415,7 +415,7 @@ auto snackbar_host(SnackbarHostState host_state, SnackbarHostOptions options, so
             surface = with_semantics(rstd::move(surface), {.exclude_subtree = true});
         children.push(rstd::move(surface));
     }
-    return stack(rstd::move(children), source)
+    return compose::Stack{rstd::move(children), source}
         .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build())
         .behavior(compose::Key{"material3.snackbar.host"_str},
                   PresentSnackbarHost{host_state, display, revision, rstd::move(target), options.animate, theme.motion,

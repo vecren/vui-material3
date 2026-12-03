@@ -166,13 +166,13 @@ auto segmented_row(slice<SegmentedButtonItem> items, Action<void(compose::Key, b
         slots.push(button_content({.label = item.label.clone(), .content = rstd::move(label_slot)}, scope,
                                   options.right_to_left));
         if (icon)
-            slots.push(stack({icon->compose(compose::Key{"icon"_str}, scope)})
-                           .style(NodeStyleBuilder{}
-                                      .width(scope.icon_size)
-                                      .height(scope.icon_size)
-                                      .vertical(Alignment::Center)
-                                      .hit_self(false)
-                                      .build()));
+            slots.push(
+                compose::Stack{icon->compose(compose::Key{"icon"_str}, scope)}.style(NodeStyleBuilder{}
+                                                                                         .width(scope.icon_size)
+                                                                                         .height(scope.icon_size)
+                                                                                         .vertical(Alignment::Center)
+                                                                                         .hit_self(false)
+                                                                                         .build()));
         auto content =
             element(SegmentedElement{SegmentedContentLayout{options.right_to_left}}, rstd::move(slots), source)
                 .style(NodeStyleBuilder{}

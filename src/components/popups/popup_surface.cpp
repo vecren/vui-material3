@@ -45,8 +45,7 @@ struct PopupSurface {
 
 auto popup_surface(Element content, ShapeSpec shape, Color color, Scalar shadow_elevation, Option<ButtonBorder> border,
                    bool right_to_left) -> Element {
-    return stack({rstd::move(content)})
-        .behavior(compose::Key{"popup-surface"_str},
-                  PopupSurface{shape, color, shadow_elevation, border, right_to_left});
+    return compose::Stack{rstd::move(content)}.behavior(
+        compose::Key{"popup-surface"_str}, PopupSurface{shape, color, shadow_elevation, border, right_to_left});
 }
 }

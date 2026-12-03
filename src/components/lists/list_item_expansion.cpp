@@ -171,13 +171,13 @@ auto make_list_item_expansion(bool expanded, Content content, ListItemExpansionO
     const auto theme = require(current_theme());
     Vec<Element> children;
     if (expanded || retained) {
-        auto body = stack({content.compose(compose::Key{"list-expansion-content"_str}, source)}, source)
-                        .style(NodeStyleBuilder{}
-                                   .horizontal(Alignment::Stretch)
-                                   .hit_self(false)
-                                   .enabled(expanded)
-                                   .hit_test_visible(expanded)
-                                   .build());
+        auto body = compose::Stack{{content.compose(compose::Key{"list-expansion-content"_str}, source)}, source}.style(
+            NodeStyleBuilder{}
+                .horizontal(Alignment::Stretch)
+                .hit_self(false)
+                .enabled(expanded)
+                .hit_test_visible(expanded)
+                .build());
         children.push(expanded ? rstd::move(body) : with_semantics(rstd::move(body), {.exclude_subtree = true}));
     }
     return element(ListExpansionLayout{progress.clone(), options.alignment}, rstd::move(children), source)

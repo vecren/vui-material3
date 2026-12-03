@@ -16,20 +16,18 @@ constexpr Scalar row_height = 48;
 constexpr Scalar panel_padding = 12;
 
 auto selection_row(ref<str> name, Element indicator, const Theme &theme, Scalar width, bool enabled = true) -> Element {
-    auto mark = stack({stack({rstd::move(indicator)})
-                           .style(NodeStyleBuilder{}
-                                      .horizontal(Alignment::Center)
-                                      .vertical(Alignment::Center)
-                                      .hit_self(false)
-                                      .build())})
-                    .style(NodeStyleBuilder{}.width(row_height).height(row_height).hit_self(false).build());
+    auto mark =
+        compose::Stack{
+            compose::Stack{rstd::move(indicator)}.style(
+                NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center).hit_self(false).build())}
+            .style(NodeStyleBuilder{}.width(row_height).height(row_height).hit_self(false).build());
     const auto color = enabled ? theme.colors.on_surface : theme.colors.on_surface.modulate({.38f, .38f, .38f, .38f});
     auto caption = text(name)
                        .color(color)
                        .format(theme.typography.get(TypographyRole::BodyLarge).format())
                        .style(NodeStyleBuilder{}.hit_test_visible(false).build());
-    return row({rstd::move(mark), center_in_row(rstd::move(caption))})
-        .style(NodeStyleBuilder{}.width(width).min_height(row_height).hit_self(false).build());
+    return compose::Row{rstd::move(mark), center_in_row(rstd::move(caption))}.style(
+        NodeStyleBuilder{}.width(width).min_height(row_height).hit_self(false).build());
 }
 
 auto selection_action_row(ref<str> name, Element indicator, SemanticsRole role, bool checked, ClickAction clicked,
@@ -113,18 +111,17 @@ auto checkbox_page(const Theme &theme, Scalar width, State<SelectionDemo> demo) 
                                                  .unwrap();
                                          }},
                                          theme, row_width);
-    return column(
-               {
-                   label("States"_str, theme, TypographyRole::TitleMedium),
-                   panel(column({selection_row("Remember device"_str, rstd::move(device), theme, row_width),
-                                 selection_row("Unavailable option"_str, rstd::move(disabled), theme, row_width, false),
-                                 selection_row("Required option"_str, rstd::move(error), theme, row_width)}),
-                         theme, width, panel_padding),
-                   label("Select files"_str, theme, TypographyRole::TitleMedium),
-                   panel(column(rstd::move(files)), theme, width, panel_padding),
-                   label("Labeled checkbox"_str, theme, TypographyRole::TitleMedium),
-                   panel(rstd::move(metadata), theme, width, panel_padding),
-               })
+    return compose::Column{
+        label("States"_str, theme, TypographyRole::TitleMedium),
+        panel(compose::Column{selection_row("Remember device"_str, rstd::move(device), theme, row_width),
+                              selection_row("Unavailable option"_str, rstd::move(disabled), theme, row_width, false),
+                              selection_row("Required option"_str, rstd::move(error), theme, row_width)},
+              theme, width, panel_padding),
+        label("Select files"_str, theme, TypographyRole::TitleMedium),
+        panel(compose::Column{rstd::move(files)}, theme, width, panel_padding),
+        label("Labeled checkbox"_str, theme, TypographyRole::TitleMedium),
+        panel(rstd::move(metadata), theme, width, panel_padding),
+    }
         .gap(10);
 }
 
@@ -151,10 +148,10 @@ auto radio_page(const Theme &theme, Scalar width, State<SelectionDemo> demo) -> 
     }
     auto disabled = radio_button(String::make(names[3]), false, ClickAction{[] {}}, {.enabled = false});
     options.push(selection_row(names[3], rstd::move(disabled), theme, row_width, false).key(compose::Key{names[3]}));
-    return column({
-                      label("Preview quality"_str, theme, TypographyRole::TitleMedium),
-                      panel(radio_group(column(rstd::move(options)), 4), theme, width, panel_padding),
-                  })
+    return compose::Column{
+        label("Preview quality"_str, theme, TypographyRole::TitleMedium),
+        panel(radio_group(compose::Column{rstd::move(options)}, 4), theme, width, panel_padding),
+    }
         .gap(10);
 }
 }

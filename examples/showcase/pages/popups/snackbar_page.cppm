@@ -52,6 +52,6 @@ auto snackbar_page(const Theme &theme, Scalar width, SnackbarHostState host) -> 
                         .gap(10);
     auto status = label(compose::read(last_result.value()).value(), theme, TypographyRole::BodyMedium,
                         theme.colors.on_surface_variant);
-    return panel(column({rstd::move(controls), rstd::move(status)}).gap(16), theme, width, 16);
+    return panel(compose::Column{rstd::move(controls), rstd::move(status)}.gap(16), theme, width, 16);
 }
 } // namespace showcase

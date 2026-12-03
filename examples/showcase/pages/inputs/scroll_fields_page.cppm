@@ -20,19 +20,18 @@ auto field_width(Scalar available, Scalar preferred, Index count, Scalar extra =
 }
 
 auto tray(Element content, const Theme &theme) -> Element {
-    return stack({rstd::move(content)})
-        .style(NodeStyleBuilder{}
-                   .padding(tray_padding)
-                   .radius(28)
-                   .background(theme.colors.surface_container_highest)
-                   .hit_self(false)
-                   .build());
+    return compose::Stack{rstd::move(content)}.style(NodeStyleBuilder{}
+                                                         .padding(tray_padding)
+                                                         .radius(28)
+                                                         .background(theme.colors.surface_container_highest)
+                                                         .hit_self(false)
+                                                         .build());
 }
 
 auto section(ref<str> title, Vec<Element> content, Scalar width, const Theme &theme) -> Element {
-    auto body = column(rstd::move(content)).gap(8);
-    return column({label(title, theme, TypographyRole::TitleMedium), rstd::move(body)})
-        .style(NodeStyleBuilder{}.width(width).gap(8).hit_self(false).build());
+    auto body = compose::Column{rstd::move(content)}.gap(8);
+    return compose::Column{label(title, theme, TypographyRole::TitleMedium), rstd::move(body)}.style(
+        NodeStyleBuilder{}.width(width).gap(8).hit_self(false).build());
 }
 
 auto formatted_item(String value, const ScrollFieldItemScope &scope) -> Element {
@@ -91,7 +90,7 @@ auto time_example(const Theme &theme, Scalar width) -> Element {
                                {.describe = Some(Action<String(Index)>{[](Index index) {
                                     return index == 1 ? "1 minute"_Str : rstd::format("{} minutes", index);
                                 }})});
-    auto wheels = row({rstd::move(hour), time_separator(theme), rstd::move(minute)}).gap(field_gap);
+    auto wheels = compose::Row{rstd::move(hour), time_separator(theme), rstd::move(minute)}.gap(field_gap);
     return section("Time"_str, elements({tray(rstd::move(wheels), theme)}), width, theme);
 }
 
@@ -112,7 +111,7 @@ auto quantity_example(const Theme &theme, Scalar width) -> Element {
                               }}),
                               .describe = Some(Action<String(Index)>{
                                   [](Index index) { return index == 0 ? "Liters"_Str : "Fluid ounces"_Str; }})});
-    auto wheels = row({rstd::move(value), rstd::move(unit)}).gap(field_gap);
+    auto wheels = compose::Row{rstd::move(value), rstd::move(unit)}.gap(field_gap);
     return section("Amount and unit"_str, elements({tray(rstd::move(wheels), theme)}), width, theme);
 }
 }
@@ -129,6 +128,6 @@ auto scroll_fields_page(const Theme &theme, Scalar width) -> Element {
     auto quantity = quantity_example(theme, cell);
     auto first = native(layout, elements({rstd::move(numbers), rstd::move(disabled)})).gap(section_gap);
     auto second = native(layout, elements({rstd::move(time), rstd::move(quantity)})).gap(section_gap);
-    return column({rstd::move(first), rstd::move(second)}).gap(section_gap);
+    return compose::Column{rstd::move(first), rstd::move(second)}.gap(section_gap);
 }
 }

@@ -123,7 +123,7 @@ constexpr PathCommand close_path[]{
 constexpr IconPathSegment close_icon[]{{0, slice<PathCommand>::from_array(close_path), {}}};
 
 auto slot(Element content, ref<str> key) -> Element {
-    return stack({rstd::move(content)}).style(NodeStyleBuilder{}.hit_self(false).build()).key(compose::Key{key});
+    return compose::Stack{rstd::move(content)}.style(NodeStyleBuilder{}.hit_self(false).build()).key(compose::Key{key});
 }
 
 auto snackbar_face(SnackbarSlots slots, SnackbarOptions options, const Theme &theme, source_location source)

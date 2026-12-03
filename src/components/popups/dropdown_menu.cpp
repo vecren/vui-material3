@@ -201,13 +201,12 @@ auto opacity(Color color, float value) -> Color { return color.modulate({value, 
 auto menu_icon(const ButtonSlot &slot, ref<str> key, ButtonContentScope scope, Color color, Scalar size) -> Element {
     scope.color = color;
     scope.icon_size = size;
-    return stack({slot.compose(compose::Key{key}, scope)})
-        .style(NodeStyleBuilder{}
-                   .min_width(size)
-                   .min_height(size)
-                   .vertical(Alignment::Center)
-                   .hit_test_visible(false)
-                   .build());
+    return compose::Stack{slot.compose(compose::Key{key}, scope)}.style(NodeStyleBuilder{}
+                                                                            .min_width(size)
+                                                                            .min_height(size)
+                                                                            .vertical(Alignment::Center)
+                                                                            .hit_test_visible(false)
+                                                                            .build());
 }
 
 auto valid_position(MenuPosition position) -> bool { return position.index < position.count; }
@@ -287,7 +286,7 @@ auto menu_item(DropdownMenuItemSlots slots, ClickAction clicked, MenuItemPresent
                         .format(theme.typography.get(SegmentedMenuTokens::ItemSupportingTextFont).format())
                         .style(text_style));
     Vec<Element> parts;
-    parts.push(column(rstd::move(labels)).style(text_style).key(compose::Key{"label"_str}));
+    parts.push(compose::Column{rstd::move(labels)}.style(text_style).key(compose::Key{"label"_str}));
     const auto selected = appearance.checked.unwrap_or(appearance.selected.unwrap_or(false));
     const auto &leading = selected && slots.selected_leading ? slots.selected_leading : slots.leading;
     if (leading)
@@ -308,7 +307,7 @@ auto menu_item(DropdownMenuItemSlots slots, ClickAction clicked, MenuItemPresent
             menu_icon(*slots.trailing, "trailing"_str, scope, appearance.trailing_color, appearance.trailing_size));
     const auto has_trailing = !trailing.is_empty();
     if (has_trailing)
-        parts.push(row(rstd::move(trailing))
+        parts.push(compose::Row{rstd::move(trailing)}
                        .gap(appearance.icon_spacing)
                        .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_test_visible(false).build())
                        .key(compose::Key{"trailing"_str}));
@@ -508,8 +507,8 @@ auto legacy_dropdown_menu_content(Vec<Element> items, LegacyDropdownMenuOptions 
     auto padding = native(LayoutKind::Leaf)
                        .style(NodeStyleBuilder{}.height(menu_vertical_padding).hit_test_visible(false).build());
     const auto fill = NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build();
-    auto entries = column(rstd::move(items)).style(fill);
-    auto content = column({padding, rstd::move(entries), rstd::move(padding)}).style(fill);
+    auto entries = compose::Column{rstd::move(items)}.style(fill);
+    auto content = compose::Column{padding, rstd::move(entries), rstd::move(padding)}.style(fill);
     auto scroll =
         scroll_view(rstd::move(content),
                     {.motion = {.enabled = true}, .viewport_layout = {.fit_width = true, .fit_height = true}}, source)
@@ -541,12 +540,11 @@ auto menu_popup_options(NodeRef anchor, MenuPlacement placement, EscapePolicy es
 auto expressive_dropdown_menu_content(Element groups, Option<Scalar> max_height, source_location source) -> Element {
     if (max_height && (!finite(*max_height) || *max_height <= 0))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    auto entries = column({rstd::move(groups)}, source)
-                       .style(NodeStyleBuilder{}
-                                  .horizontal(Alignment::Stretch)
-                                  .hit_self(false)
-                                  .gap(SegmentedMenuTokens::SegmentedGap)
-                                  .build());
+    auto entries = compose::Column{{rstd::move(groups)}, source}.style(NodeStyleBuilder{}
+                                                                           .horizontal(Alignment::Stretch)
+                                                                           .hit_self(false)
+                                                                           .gap(SegmentedMenuTokens::SegmentedGap)
+                                                                           .build());
     return scroll_view(rstd::move(entries),
                        {.motion = {.enabled = true},
                         .viewport_layout = {.fit_width = true, .fit_height = true, .clip_when_fits = false}},
@@ -619,7 +617,7 @@ auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options, s
     for (auto &item : items)
         content.push(rstd::move(item));
     content.push(rstd::move(spacer));
-    return column(rstd::move(content), source)
+    return compose::Column{rstd::move(content), source}
         .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).build())
         .behavior(compose::Key{"material3-dropdown-menu-group"_str},
                   MenuGroup{{shape, inactive, color, theme.colors.shadow, elevation, rstd::move(options.border),
@@ -637,9 +635,9 @@ auto dropdown_menu_group_label(String label, MenuColorStyle colors, bool right_t
                                   .horizontal(right_to_left ? Alignment::End : Alignment::Start)
                                   .hit_test_visible(false)
                                   .build());
-    auto content = with_semantics(
-        stack({rstd::move(caption)}, source).style(NodeStyleBuilder{}.min_height(32).hit_test_visible(false).build()),
-        {.role = SemanticsRole::Text, .label = String::make(label)});
+    auto content = with_semantics(compose::Stack{{rstd::move(caption)}, source}.style(
+                                      NodeStyleBuilder{}.min_height(32).hit_test_visible(false).build()),
+                                  {.role = SemanticsRole::Text, .label = String::make(label)});
     return menu_inset(rstd::move(content), right_to_left ? Insets{4, 0, 12, 0} : Insets{12, 0, 4, 0}, source);
 }
 

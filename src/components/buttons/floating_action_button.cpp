@@ -492,8 +492,8 @@ template <class F> auto animate_fab(bool active, SpringSpec spring, F view, sour
         auto result = view(context, value.value());
         return rstd::move(result).behavior(compose::Key{"fab-progress"_str}, FabMotion{progress, spring, target});
     }};
-    return stack({content.compose(compose::Key{"fab-motion"_str}, source)}, source)
-        .style(NodeStyleBuilder{}.hit_self(false).build());
+    return compose::Stack{{content.compose(compose::Key{"fab-motion"_str}, source)}, source}.style(
+        NodeStyleBuilder{}.hit_self(false).build());
 }
 
 struct FabMetrics {
@@ -586,18 +586,17 @@ auto fab(Element content, ref<str> label, ClickAction clicked, ButtonStyle style
 }
 
 auto icon_box(Element icon, Scalar extent) -> Element {
-    return stack({rstd::move(icon)})
-        .style(NodeStyleBuilder{}
-                   .width(extent)
-                   .height(extent)
-                   .horizontal(Alignment::Center)
-                   .vertical(Alignment::Center)
-                   .hit_self(false)
-                   .build());
+    return compose::Stack{rstd::move(icon)}.style(NodeStyleBuilder{}
+                                                      .width(extent)
+                                                      .height(extent)
+                                                      .horizontal(Alignment::Center)
+                                                      .vertical(Alignment::Center)
+                                                      .hit_self(false)
+                                                      .build());
 }
 
 auto reveal_label(Element content, Scalar amount, Alignment origin) -> Element {
-    return stack({rstd::move(content)})
+    return compose::Stack{rstd::move(content)}
         .style(NodeStyleBuilder{}
                    .vertical(Alignment::Center)
                    .hit_self(false)
@@ -662,19 +661,18 @@ auto menu_items(const Vec<Element> &items, const Vec<FabMenuItemFrame> &frame, b
         const bool enabled = expanded && alpha > 0 && width > 0;
         auto content =
             provide({fab_menu_width.provides(StableValue{Some(ButtonWidthReveal{width, options.horizontal})})}, item);
-        auto tile = stack({rstd::move(content)})
-                        .style(NodeStyleBuilder{}
-                                   .horizontal(options.horizontal)
-                                   .hit_self(false)
-                                   .visible(alpha > 0)
-                                   .opacity(alpha)
-                                   .enabled(enabled)
-                                   .hit_test_visible(enabled)
-                                   .build());
+        auto tile = compose::Stack{rstd::move(content)}.style(NodeStyleBuilder{}
+                                                                  .horizontal(options.horizontal)
+                                                                  .hit_self(false)
+                                                                  .visible(alpha > 0)
+                                                                  .opacity(alpha)
+                                                                  .enabled(enabled)
+                                                                  .hit_test_visible(enabled)
+                                                                  .build());
         auto entry = with_semantics(rstd::move(tile), {.exclude_subtree = !enabled});
         children.push(key ? rstd::move(entry).key(*key) : rstd::move(entry));
     }
-    auto content = column(rstd::move(children)).gap(FabMenuBaselineTokens::ItemBetweenSpace);
+    auto content = compose::Column{rstd::move(children)}.gap(FabMenuBaselineTokens::ItemBetweenSpace);
     return scroll_view(rstd::move(content),
                        {.motion = {.enabled = true},
                         .user_scroll_enabled = expanded,
@@ -817,7 +815,7 @@ auto animate_floating_action_button(bool visible, Element button, FloatingAction
     const bool occupies_space = visible || active;
     const auto scheme = options.duration_ns ? MotionScheme{} : vui::compose::require(current_theme()).motion;
     auto visual =
-        stack({rstd::move(button)}, source)
+        compose::Stack{{rstd::move(button)}, source}
             .style(NodeStyleBuilder{}
                        .hit_self(false)
                        .visible(occupies_space)
@@ -878,8 +876,8 @@ auto extended_floating_action_button(ButtonSlots slots, ClickAction clicked, boo
             if (right)
                 content.push(icon_box(right->compose(compose::Key{"icon"_str}, scope), scope.icon_size)
                                  .key(compose::Key{options.right_to_left ? "leading"_str : "trailing"_str}));
-            return fab(row(rstd::move(content)).gap(metrics.spacing * progress), name.as_str(), clicked, style, shape,
-                       theme, options, source);
+            return fab(compose::Row{rstd::move(content)}.gap(metrics.spacing * progress), name.as_str(), clicked, style,
+                       shape, theme, options, source);
         },
         source);
 }
@@ -925,12 +923,9 @@ auto toggle_floating_action_button(String label, bool checked, Action<void(bool)
             if (options.button.right_to_left && (horizontal == Alignment::Start || horizontal == Alignment::End))
                 horizontal = horizontal == Alignment::Start ? Alignment::End : Alignment::Start;
             const auto allocated = max(style.minimum_interactive_size, max(metrics.size, end_size));
-            return stack({stack({rstd::move(toggle)})
-                              .style(NodeStyleBuilder{}
-                                         .horizontal(horizontal)
-                                         .vertical(options.vertical)
-                                         .hit_self(false)
-                                         .build())})
+            return compose::Stack{
+                compose::Stack{rstd::move(toggle)}.style(
+                    NodeStyleBuilder{}.horizontal(horizontal).vertical(options.vertical).hit_self(false).build())}
                 .style(NodeStyleBuilder{}.width(allocated).height(allocated).hit_self(false).build());
         },
         source);
@@ -967,8 +962,8 @@ auto floating_action_button_menu_item(ButtonSlots slots, ClickAction clicked,
         const auto width = compose::read(fab_menu_width).value().value;
         return fab(arranged, label->as_str(), clicked, style, shape, theme, *config, source, {}, true, width);
     }};
-    return stack({item.compose(compose::Key{"fab-menu-item"_str}, source)}, source)
-        .style(NodeStyleBuilder{}.hit_self(false).build());
+    return compose::Stack{{item.compose(compose::Key{"fab-menu-item"_str}, source)}, source}.style(
+        NodeStyleBuilder{}.hit_self(false).build());
 }
 
 auto floating_action_button_menu(Element trigger, bool expanded, ClickAction dismiss, Vec<Element> items,
@@ -994,7 +989,7 @@ auto floating_action_button_menu(Element trigger, bool expanded, ClickAction dis
                               .reference(items_ref)
                               .key(compose::Key{"items"_str}));
         }
-        children.push(stack({trigger})
+        children.push(compose::Stack{trigger}
                           .style(NodeStyleBuilder{}.horizontal(options.horizontal).hit_self(false).build())
                           .reference(trigger_ref)
                           .key(compose::Key{"trigger"_str}));
@@ -1004,7 +999,7 @@ auto floating_action_button_menu(Element trigger, bool expanded, ClickAction dis
             .behavior(compose::Key{"fab-menu-input"_str},
                       FabMenuKeys{dismiss, trigger_ref, items_ref, expanded, visible});
     }};
-    return stack({content.compose(compose::Key{"fab-menu"_str}, source)}, source)
-        .style(NodeStyleBuilder{}.hit_self(false).build());
+    return compose::Stack{{content.compose(compose::Key{"fab-menu"_str}, source)}, source}.style(
+        NodeStyleBuilder{}.hit_self(false).build());
 }
 } // namespace vui::material3

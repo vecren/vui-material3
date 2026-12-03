@@ -382,7 +382,8 @@ auto bottom_handle(BottomSheetValue value, const SheetTransition &transition, co
                                .build());
     auto style = NodeStyleBuilder{}.width(handle_hit_height).height(handle_hit_height).build();
     if (!gestures_enabled || (!allow_partial && !modal))
-        return stack({rstd::move(grip)}, source).style(NodeStyleBuilder(style).hit_test_visible(false).build());
+        return compose::Stack{{rstd::move(grip)}, source}.style(
+            NodeStyleBuilder(style).hit_test_visible(false).build());
     auto action = [value, anchors = anchors.clone(), change] {
         const auto target = anchors->tap_from(value);
         if (target != value)
@@ -406,7 +407,7 @@ auto bottom_stage(Option<Element> body, BottomSheetValue value, const Content &s
     Vec<Element> children;
     const bool has_body = bool(body);
     if (body)
-        children.push(stack({body.unwrap()}, source)
+        children.push(compose::Stack{{body.unwrap()}, source}
                           .style(NodeStyleBuilder{}
                                      .horizontal(Alignment::Stretch)
                                      .vertical(Alignment::Stretch)
@@ -420,7 +421,7 @@ auto bottom_stage(Option<Element> body, BottomSheetValue value, const Content &s
             parts.push(bottom_handle(value, transition, theme, anchors, change, options.gestures_enabled, modal,
                                      options.allow_partial, source)
                            .key(compose::Key{"handle"_str}));
-        parts.push(stack({sheet.compose(compose::Key{"bottom-sheet-content"_str}, source)}, source)
+        parts.push(compose::Stack{{sheet.compose(compose::Key{"bottom-sheet-content"_str}, source)}, source}
                        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build())
                        .key(compose::Key{"content"_str}));
         const auto shape = options.shape ? *options.shape : theme.shapes.get(DockedContainerShape);

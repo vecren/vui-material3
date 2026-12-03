@@ -710,13 +710,12 @@ auto button_surface(Element content, ClickAction clicked, ButtonStyle style, But
                     Option<ButtonContentFrame> content_frame, Option<ButtonSelectionLabel> selection_label) -> Element {
     auto interactions = options.interaction_source ? Some(ButtonInteractionSource(*options.interaction_source))
                                                    : None<ButtonInteractionSource>();
-    auto aligned =
-        stack({rstd::move(content)})
-            .style(NodeStyleBuilder{}
-                       .horizontal(content_alignment)
-                       .vertical(content_frame ? content_frame->vertical_content_alignment : Alignment::Center)
-                       .hit_self(false)
-                       .build());
+    auto aligned = compose::Stack{rstd::move(content)}.style(
+        NodeStyleBuilder{}
+            .horizontal(content_alignment)
+            .vertical(content_frame ? content_frame->vertical_content_alignment : Alignment::Center)
+            .hit_self(false)
+            .build());
     return pressable(rstd::move(aligned), rstd::move(clicked), {.focus_on_press = false}, source)
         .style(NodeStyleBuilder{}.enabled(options.enabled).build())
         .behavior(compose::Key{"material3-button-surface"_str},
@@ -732,13 +731,11 @@ auto container_surface(Element content, Option<ClickAction> clicked, ButtonStyle
     auto interactions = interactive && options.interaction_source
                             ? Some(ButtonInteractionSource(*options.interaction_source))
                             : None<ButtonInteractionSource>();
-    auto aligned =
-        stack({rstd::move(content)}, source)
-            .style(
-                NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build());
+    auto aligned = compose::Stack{{rstd::move(content)}, source}.style(
+        NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build());
     auto node = interactive
                     ? pressable(rstd::move(aligned), clicked.unwrap(), {.focus_on_press = focus_on_press}, source)
-                    : stack({rstd::move(aligned)}, source);
+                    : compose::Stack{{rstd::move(aligned)}, source};
     return rstd::move(node)
         .style(NodeStyleBuilder{}
                    .horizontal(Alignment::Stretch)

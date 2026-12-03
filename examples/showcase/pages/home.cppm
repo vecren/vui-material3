@@ -260,9 +260,9 @@ auto component_card(const Theme &theme, Scalar width, Card card, ClickAction ope
                    .behavior(compose::Key{"card-artwork"_str}, CardArtwork{card.page, card.accent, card.on_accent});
     const auto title_role = content_width < 180 ? TypographyRole::TitleSmall : TypographyRole::TitleMedium;
     const auto title = card.short_title.is_empty() ? page_title(card.page) : card.short_title;
-    auto caption = stack({center_in_row(label(title, theme, title_role))})
-                       .style(NodeStyleBuilder{}.width(content_width).height(caption_height).hit_self(false).build());
-    auto content = column({rstd::move(art), rstd::move(caption)}).gap(gap);
+    auto caption = compose::Stack{center_in_row(label(title, theme, title_role))}.style(
+        NodeStyleBuilder{}.width(content_width).height(caption_height).hit_self(false).build());
+    auto content = compose::Column{rstd::move(art), rstd::move(caption)}.gap(gap);
     auto style = button_style(theme);
     style.container = theme.colors.surface_container_lowest;
     style.content = theme.colors.on_surface;
@@ -318,12 +318,12 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
     for (const auto &entry : entries) {
         cards.push(component_card(theme, card_width, entry, ClickAction{[open, page = entry.page] { open(page); }}));
         if (cards.len() == usize(2)) {
-            rows.push(row(rstd::move(cards)).gap(gap));
+            rows.push(compose::Row{rstd::move(cards)}.gap(gap));
             cards = Vec<Element>{};
         }
     }
     if (!cards.is_empty())
-        rows.push(row(rstd::move(cards)).gap(gap));
-    return column(rstd::move(rows)).gap(gap);
+        rows.push(compose::Row{rstd::move(cards)}.gap(gap));
+    return compose::Column{rstd::move(rows)}.gap(gap);
 }
 } // namespace showcase

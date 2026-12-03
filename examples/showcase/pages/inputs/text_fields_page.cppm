@@ -29,7 +29,7 @@ auto pair_fields(bool wide, Element first, Element second) -> Element {
 
 auto section(const Theme &theme, ref<str> title, Vec<Element> fields) -> Element {
     auto heading = label(title, theme, TypographyRole::TitleMedium);
-    return column({rstd::move(heading), column(rstd::move(fields)).gap(gap)}).gap(12);
+    return compose::Column{rstd::move(heading), compose::Column{rstd::move(fields)}.gap(gap)}.gap(12);
 }
 
 auto field_icon(VectorIcon icon) -> TextFieldContent {
@@ -69,12 +69,13 @@ auto text_fields_page(const Theme &theme, Scalar width) -> Element {
         text_field(*project.get().unwrap(), {.label = "Project name"_Str, .placeholder = "Enter a name"_Str});
     auto owner_field =
         text_field(*owner.get().unwrap(), {.label = "Owner"_Str}, {.variant = TextFieldVariant::Outlined});
-    auto variants = pair_fields(
-        wide,
-        column({label("Filled"_str, theme, TypographyRole::LabelLarge), field_width(rstd::move(project_field), cell)})
-            .gap(8),
-        column({label("Outlined"_str, theme, TypographyRole::LabelLarge), field_width(rstd::move(owner_field), cell)})
-            .gap(8));
+    auto variants = pair_fields(wide,
+                                compose::Column{label("Filled"_str, theme, TypographyRole::LabelLarge),
+                                                field_width(rstd::move(project_field), cell)}
+                                    .gap(8),
+                                compose::Column{label("Outlined"_str, theme, TypographyRole::LabelLarge),
+                                                field_width(rstd::move(owner_field), cell)}
+                                    .gap(8));
 
     auto query = compose::remember<TextEdit>(initialize_edit("Design systems"_str));
     const auto &query_edit = *query.get().unwrap();
@@ -107,11 +108,11 @@ auto text_fields_page(const Theme &theme, Scalar width) -> Element {
     auto availability =
         pair_fields(wide, field_width(rstd::move(access_field), cell), field_width(rstd::move(identifier_field), cell));
 
-    return column({rstd::move(variants),
-                   section(
-                       theme, "Configurations"_str,
-                       elements({rstd::move(search), rstd::move(details), field_width(rstd::move(note_field), width)})),
-                   section(theme, "Disabled and read-only"_str, elements({rstd::move(availability)}))})
+    return compose::Column{
+        rstd::move(variants),
+        section(theme, "Configurations"_str,
+                elements({rstd::move(search), rstd::move(details), field_width(rstd::move(note_field), width)})),
+        section(theme, "Disabled and read-only"_str, elements({rstd::move(availability)}))}
         .gap(24);
 }
 } // namespace showcase

@@ -103,7 +103,7 @@ auto chip_icon(const ChipSlot &slot, compose::Key role, const ChipContentScope &
     if (avatar)
         style.clip(Clip{true, Shape::circle({size / 2, size / 2}, size / 2)})
             .opacity(scope.enabled ? 1 : input::DisabledAvatarOpacity);
-    return decorative(stack({slot.compose(rstd::move(role), scope)}).style(style.build()));
+    return decorative(compose::Stack{slot.compose(rstd::move(role), scope)}.style(style.build()));
 }
 
 struct CloseMark {
@@ -213,8 +213,8 @@ auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction 
         leading ? chip_icon(avatar ? *slots.avatar : *slots.leading, compose::Key{avatar ? "avatar"_str : "icon"_str},
                             {active.leading, format, leading_size, selected, options.enabled}, avatar)
                 : empty_slot();
-    auto label = slots.content ? stack({slots.content->compose(compose::Key{"content"_str}, label_scope)})
-                                     .style(NodeStyleBuilder{}.hit_self(false).build())
+    auto label = slots.content ? compose::Stack{slots.content->compose(compose::Key{"content"_str}, label_scope)}.style(
+                                     NodeStyleBuilder{}.hit_self(false).build())
                                : text(slots.label)
                                      .format(format)
                                      .color(active.label)

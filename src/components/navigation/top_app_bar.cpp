@@ -310,7 +310,7 @@ auto label_style(const Theme &theme, TypographyRole role, bool wrap = false) -> 
 }
 
 auto slot_box(Element content) -> Element {
-    return stack({rstd::move(content)}).style(NodeStyleBuilder{}.hit_self(false).build());
+    return compose::Stack{rstd::move(content)}.style(NodeStyleBuilder{}.hit_self(false).build());
 }
 
 auto bar_label(ref<str> label, TextFormat format, Color color) -> Element {
@@ -358,7 +358,7 @@ auto make_title(const Theme &theme, const TopAppBarSlots &slots, const TopAppBar
 auto make_side(const Option<ButtonSlot> &slot, ref<str> key, ButtonContentScope scope) -> Element {
     if (slot)
         return slot_box(slot->compose(compose::Key{key}, scope));
-    return stack({}).style(NodeStyleBuilder{}.hit_self(false).build());
+    return compose::Stack{}.style(NodeStyleBuilder{}.hit_self(false).build());
 }
 
 auto mix_color(Color from, Color to, Scalar fraction) -> Color {
@@ -382,7 +382,7 @@ auto make_search(const Theme &theme, const TopAppBarSlots &slots, const TopAppBa
     const auto custom = slots.search_content.is_some();
     auto content = custom ? slot_box(slots.search_content->compose(compose::Key{"search"_str},
                                                                    {color, format, icon_size, title_inset}))
-                   : slots.title.is_empty() ? stack({}).style(NodeStyleBuilder{}.hit_self(false).build())
+                   : slots.title.is_empty() ? compose::Stack{}.style(NodeStyleBuilder{}.hit_self(false).build())
                                             : bar_label(slots.title, format, color);
     return element(
                BarNode{SearchPillLayout{theme.shapes.get(Small::SearchContainerShape), custom, options.right_to_left}},

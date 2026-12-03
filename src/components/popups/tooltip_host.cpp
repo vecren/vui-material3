@@ -415,7 +415,7 @@ struct TooltipKeys {
 auto tooltip_popup(const Rc<TooltipOverlay> &overlay, const TooltipEntry &entry, Element content, const NodeRef &panel,
                    const MotionScheme &motion, source_location source) -> Element {
     const auto receives_input = entry.options.interactive && !entry.closing;
-    auto bubble = stack({rstd::move(content)}, source)
+    auto bubble = compose::Stack{{rstd::move(content)}, source}
                       .style(NodeStyleBuilder{}
                                  .hit_test_visible(receives_input)
                                  .enabled(receives_input)
@@ -481,10 +481,8 @@ auto tooltip_box(Element anchor, TooltipContent content, TooltipOptions options,
     auto reference = compose::node();
     auto style = NodeStyle{.layout = anchor.data().style.layout, .hit_self = false};
     style.layout.padding = style.layout.gap = 0;
-    return stack({rstd::move(anchor)}, source)
-        .style(style)
-        .reference(reference)
-        .behavior(compose::Key{"material3.tooltip.anchor"_str},
-                  TooltipTriggerBinding{overlay, reference, rstd::move(content), options});
+    return compose::Stack{{rstd::move(anchor)}, source}.style(style).reference(reference).behavior(
+        compose::Key{"material3.tooltip.anchor"_str},
+        TooltipTriggerBinding{overlay, reference, rstd::move(content), options});
 }
 } // namespace vui::material3

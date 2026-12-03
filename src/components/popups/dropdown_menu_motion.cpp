@@ -173,14 +173,14 @@ auto animate_dropdown_menu(bool expanded, Element menu, Vec<Element> overlays, c
             *pivot.get() = menu_pivot(bounds, area, size, result);
             return result;
         }};
-    auto content = stack({menu})
+    auto content = compose::Stack{menu}
                        .style(NodeStyleBuilder{}
                                   .hit_self(false)
                                   .opacity(0)
                                   .transform({closed_scale, 0, 0, closed_scale, 0, 0})
                                   .build())
                        .reference(visual);
-    auto animated = stack({rstd::move(content)})
+    auto animated = compose::Stack{rstd::move(content)}
                         .style(NodeStyleBuilder{}.hit_self(false).enabled(expanded).build())
                         .behavior(compose::Key{"menu-reveal"_str},
                                   AnimateMenu{retained, rstd::move(pivot), theme.motion, expanded, rstd::move(visual)});

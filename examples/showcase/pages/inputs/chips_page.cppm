@@ -82,8 +82,8 @@ auto initials(ref<str> value, Color background, Color foreground) -> ChipSlot {
                            .format(format)
                            .color(foreground)
                            .style(NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center).build());
-        return stack({rstd::move(caption)})
-            .style(NodeStyleBuilder{}.width(scope.icon_size).height(scope.icon_size).background(background).build());
+        return compose::Stack{rstd::move(caption)}.style(
+            NodeStyleBuilder{}.width(scope.icon_size).height(scope.icon_size).background(background).build());
     }};
 }
 
@@ -190,6 +190,6 @@ auto chips_page(const Theme &theme, Scalar width, State<ChipsDemo> demo) -> Elem
     });
     if (!selection.last_action.is_empty())
         sections.push(label(selection.last_action, theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant));
-    return column(rstd::move(sections)).gap(10);
+    return compose::Column{rstd::move(sections)}.gap(10);
 }
 }

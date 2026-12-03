@@ -152,7 +152,7 @@ struct AlertContentLayout {
 auto valid_color(const Option<Color> &color) -> bool { return !color || color->valid(); }
 
 auto slot_box(Element content, ref<str> key) -> Element {
-    return stack({rstd::move(content)}).style(NodeStyleBuilder{}.hit_self(false).build()).key(compose::Key{key});
+    return compose::Stack{rstd::move(content)}.style(NodeStyleBuilder{}.hit_self(false).build()).key(compose::Key{key});
 }
 } // namespace
 

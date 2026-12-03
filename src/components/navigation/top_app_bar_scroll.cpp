@@ -373,7 +373,7 @@ auto with_top_app_bar_scroll(Element content, NodeRef scroll_view, TopAppBarScro
         !finite(options.overlap_distance) || options.overlap_distance < 0 ||
         unsigned(options.behavior) > unsigned(TopAppBarScrollBehavior::ExitUntilCollapsed))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    return stack({rstd::move(content)}, source)
+    return compose::Stack{{rstd::move(content)}, source}
         .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build())
         .behavior(
             compose::Key{"top-app-bar-scroll"_str},

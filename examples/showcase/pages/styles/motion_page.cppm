@@ -228,18 +228,19 @@ auto spring_panel(const Theme &theme, Scalar width, const Rc<MotionPreview> &pre
             .behavior(compose::Key{"spring-rails"_str}, SpringRails{preview.clone(), theme.colors.outline_variant,
                                                                     theme.colors.primary, theme.colors.tertiary});
     auto track_label = [&](ref<str> name) {
-        return stack({center_in_row(label(name, theme, TypographyRole::LabelLarge))})
-            .style(NodeStyleBuilder{}.height(track_height / 2).hit_self(false).build());
+        return compose::Stack{center_in_row(label(name, theme, TypographyRole::LabelLarge))}.style(
+            NodeStyleBuilder{}.height(track_height / 2).hit_self(false).build());
     };
-    auto titles = column({track_label("Standard"_str), track_label("Expressive"_str)})
-                      .style(NodeStyleBuilder{}.width(label_column).hit_self(false).build());
+    auto titles = compose::Column{track_label("Standard"_str), track_label("Expressive"_str)}.style(
+        NodeStyleBuilder{}.width(label_column).hit_self(false).build());
     auto move = button(at_end ? "Reverse springs"_Str : "Move springs"_Str,
                        ClickAction{[preview = preview.clone(), target]() mutable {
                            const auto end = !preview->spring_end;
                            target.set(end).unwrap();
                            preview.get()->move_springs(end);
                        }});
-    return panel(column({row({rstd::move(titles), rstd::move(rails)}), rstd::move(move)}).gap(4), theme, width, pad);
+    return panel(compose::Column{compose::Row{rstd::move(titles), rstd::move(rails)}, rstd::move(move)}.gap(4), theme,
+                 width, pad);
 }
 
 auto transition_card(const Theme &theme, const MotionPreview &preview, bool details) -> Element {
@@ -248,15 +249,15 @@ auto transition_card(const Theme &theme, const MotionPreview &preview, bool deta
     const auto ink = details ? colors.on_tertiary_container : colors.on_primary_container;
     auto art = vui::compose::require(symbol(details ? symbols::settings() : symbols::home(), 25, ink),
                                      [&](auto _e) { return ComposeError(ComposeStage::Evaluation, Some(_e)); });
-    auto copy = column({
-                           label(details ? "Details"_str : "Overview"_str, theme, TypographyRole::TitleMedium, ink),
-                           label(details ? "Latest updates"_str : "Current activity"_str, theme,
-                                 TypographyRole::BodySmall, ink),
-                       })
-                    .gap(2);
-    auto text = row({center_in_row(rstd::move(art)), center_in_row(rstd::move(copy))}).gap(12);
+    auto copy =
+        compose::Column{
+            label(details ? "Details"_str : "Overview"_str, theme, TypographyRole::TitleMedium, ink),
+            label(details ? "Latest updates"_str : "Current activity"_str, theme, TypographyRole::BodySmall, ink),
+        }
+            .gap(2);
+    auto text = compose::Row{center_in_row(rstd::move(art)), center_in_row(rstd::move(copy))}.gap(12);
     const auto value = preview.card_sample(details);
-    return with_semantics(stack({center_in_row(rstd::move(text))})
+    return with_semantics(compose::Stack{center_in_row(rstd::move(text))}
                               .style(NodeStyleBuilder{}
                                          .width(preview.card_width)
                                          .height(card_height)
@@ -328,15 +329,15 @@ auto transitions_panel(const Theme &theme, Scalar width, Rc<MotionPreview> previ
         motion_choice(preview, slice<SegmentedButtonItem>::from_array(patterns), MotionTransition::Fade, selection);
     auto overview = transition_card(theme, *preview.get(), false);
     auto details = transition_card(theme, *preview.get(), true);
-    auto stage = stack({rstd::move(overview), rstd::move(details)})
-                     .style(NodeStyleBuilder{}
-                                .width(available)
-                                .height(stage_height)
-                                .radius(16)
-                                .background(theme.colors.surface_container)
-                                .clip({true, {0, 0, available, stage_height}, 16})
-                                .hit_test_visible(false)
-                                .build());
+    auto stage = compose::Stack{rstd::move(overview), rstd::move(details)}.style(
+        NodeStyleBuilder{}
+            .width(available)
+            .height(stage_height)
+            .radius(16)
+            .background(theme.colors.surface_container)
+            .clip({true, {0, 0, available, stage_height}, 16})
+            .hit_test_visible(false)
+            .build());
     auto play =
         button("Swap content"_Str, ClickAction{[preview = preview.clone()]() mutable { preview.get()->swap(); }});
     auto style = slider_style(theme);
@@ -358,19 +359,21 @@ auto transitions_panel(const Theme &theme, Scalar width, Rc<MotionPreview> previ
                            .key(compose::Key{"transition-axis"_str}));
     }
     const bool wide = available >= 560;
-    auto controls = native(wide ? LayoutKind::Row : LayoutKind::Column,
-                           elements({
-                               column(rstd::move(selectors)).gap(8).key(compose::Key{"transition-selectors"_str}),
-                               center_in_row(rstd::move(play)).key(compose::Key{"transition-play"_str}),
-                           }))
-                        .gap(wide ? 12 : 8);
-    return panel(column({
-                            rstd::move(controls),
-                            rstd::move(stage),
-                            rstd::move(scrub),
-                        })
-                     .gap(8),
-                 theme, width, pad);
+    auto controls =
+        native(wide ? LayoutKind::Row : LayoutKind::Column,
+               elements({
+                   compose::Column{rstd::move(selectors)}.gap(8).key(compose::Key{"transition-selectors"_str}),
+                   center_in_row(rstd::move(play)).key(compose::Key{"transition-play"_str}),
+               }))
+            .gap(wide ? 12 : 8);
+    return panel(
+        compose::Column{
+            rstd::move(controls),
+            rstd::move(stage),
+            rstd::move(scrub),
+        }
+            .gap(8),
+        theme, width, pad);
 }
 
 }
@@ -397,13 +400,12 @@ auto motion_page(const Theme &theme, Scalar width, Borrowed<MotionDemo> demo) ->
     auto transitions = transitions_panel(theme, width, preview.clone());
     auto wake = ClickAction{[preview = preview.clone()]() mutable { preview.get()->wake(); }};
     auto timing = timing::panel_content(theme, width, preview->timing, rstd::move(wake));
-    return column({
-                      column({label("Easing and duration"_str, theme, TypographyRole::TitleLarge), rstd::move(timing)})
-                          .gap(10),
-                      column({label("Springs"_str, theme, TypographyRole::TitleLarge), rstd::move(springs)}).gap(10),
-                      column({label("Transitions"_str, theme, TypographyRole::TitleLarge), rstd::move(transitions)})
-                          .gap(10),
-                  })
+    return compose::Column{
+        compose::Column{label("Easing and duration"_str, theme, TypographyRole::TitleLarge), rstd::move(timing)}.gap(
+            10),
+        compose::Column{label("Springs"_str, theme, TypographyRole::TitleLarge), rstd::move(springs)}.gap(10),
+        compose::Column{label("Transitions"_str, theme, TypographyRole::TitleLarge), rstd::move(transitions)}.gap(10),
+    }
         .gap(22)
         .behavior(compose::Key{"motion-playback"_str}, PlaybackEffect{rstd::move(preview)});
 }

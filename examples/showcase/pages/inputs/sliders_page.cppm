@@ -17,11 +17,12 @@ constexpr Scalar inset = 16;
 constexpr Scalar spacing = 12;
 
 auto slider_sample(const Theme &theme, ref<str> title, Scalar width, Element control, Scalar gap = 8) -> Element {
-    auto content = column({
-                              label(title, theme, TypographyRole::TitleMedium),
-                              rstd::move(control),
-                          })
-                       .gap(gap);
+    auto content =
+        compose::Column{
+            label(title, theme, TypographyRole::TitleMedium),
+            rstd::move(control),
+        }
+            .gap(gap);
     return panel(rstd::move(content), theme, width, inset);
 }
 
@@ -109,16 +110,16 @@ auto sliders_page(const Theme &theme, Scalar width, State<SlidersDemo> demo) -> 
                                      .input = {.axis = SliderAxis::Vertical, .reversed = true},
                                      .style = Some(oriented),
                                  });
-    auto orientations =
-        panel(column({
-                         label("Horizontal"_str, theme, TypographyRole::TitleMedium),
-                         rstd::move(across),
-                         label("Vertical"_str, theme, TypographyRole::TitleMedium),
-                         stack({rstd::move(upright)})
-                             .style(NodeStyleBuilder{}.horizontal(Alignment::Center).hit_self(false).build()),
-                     })
-                  .gap(spacing),
-              theme, legacy_width, inset);
+    auto orientations = panel(
+        compose::Column{
+            label("Horizontal"_str, theme, TypographyRole::TitleMedium),
+            rstd::move(across),
+            label("Vertical"_str, theme, TypographyRole::TitleMedium),
+            compose::Stack{rstd::move(upright)}.style(
+                NodeStyleBuilder{}.horizontal(Alignment::Center).hit_self(false).build()),
+        }
+            .gap(spacing),
+        theme, legacy_width, inset);
 
     struct SizeSample {
         SliderSize size;
@@ -144,9 +145,9 @@ auto sliders_page(const Theme &theme, Scalar width, State<SlidersDemo> demo) -> 
         auto control = sample_slider(sample.accessible_name, values.sizes[i], rstd::move(changed),
                                      {.style = Some(sized_style(theme, legacy_width, sample.size))});
         size_controls.push(
-            column({label(sample.label, theme, TypographyRole::LabelLarge), rstd::move(control)}).gap(4));
+            compose::Column{label(sample.label, theme, TypographyRole::LabelLarge), rstd::move(control)}.gap(4));
     }
-    auto size_panel = panel(column(rstd::move(size_controls)).gap(8), theme, legacy_width, inset);
+    auto size_panel = panel(compose::Column{rstd::move(size_controls)}.gap(8), theme, legacy_width, inset);
     auto geometry = native(paired ? LayoutKind::Row : LayoutKind::Column,
                            elements({rstd::move(orientations), rstd::move(size_panel)}))
                         .gap(spacing);
@@ -206,20 +207,19 @@ auto sliders_page(const Theme &theme, Scalar width, State<SlidersDemo> demo) -> 
                             slider_sample(theme, "Value label"_str, legacy_width, rstd::move(value_slider), 28),
                         }))
                      .gap(spacing);
-    return column(
-               {
-                   column({
-                              label("Expressive"_str, theme, TypographyRole::TitleLarge),
-                              rstd::move(variants),
-                              slider_sample(theme, "Discrete"_str, width, rstd::move(stepped)),
-                          })
-                       .gap(spacing),
-                   column({label("Orientation and sizes"_str, theme, TypographyRole::TitleLarge), rstd::move(geometry)})
-                       .gap(spacing),
-                   column({label("Track and value"_str, theme, TypographyRole::TitleLarge), rstd::move(details)})
-                       .gap(spacing),
-                   column({label("Legacy"_str, theme, TypographyRole::TitleLarge), rstd::move(round)}).gap(spacing),
-               })
+    return compose::Column{
+        compose::Column{
+            label("Expressive"_str, theme, TypographyRole::TitleLarge),
+            rstd::move(variants),
+            slider_sample(theme, "Discrete"_str, width, rstd::move(stepped)),
+        }
+            .gap(spacing),
+        compose::Column{label("Orientation and sizes"_str, theme, TypographyRole::TitleLarge), rstd::move(geometry)}
+            .gap(spacing),
+        compose::Column{label("Track and value"_str, theme, TypographyRole::TitleLarge), rstd::move(details)}.gap(
+            spacing),
+        compose::Column{label("Legacy"_str, theme, TypographyRole::TitleLarge), rstd::move(round)}.gap(spacing),
+    }
         .gap(20);
 }
 }

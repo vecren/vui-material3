@@ -422,7 +422,7 @@ auto tab_row(Index selected, Vec<TabItem> items, TabRowOptions options, bool pri
         if (options.indicator) {
             auto content = options.indicator->compose(compose::Key{"indicator-slot"_str},
                                                       {indicator_color, indicator_height}, source);
-            indicator = stack({rstd::move(content)});
+            indicator = compose::Stack{rstd::move(content)};
         } else {
             indicator_style.background(indicator_color);
             if (primary)
@@ -464,14 +464,10 @@ auto tab_row(Index selected, Vec<TabItem> items, TabRowOptions options, bool pri
                                                     .background(colors.get(tokens::DividerTokens::Color))
                                                     .horizontal(Alignment::Stretch)
                                                     .build());
-    divider = stack({rstd::move(divider)})
-                  .style(NodeStyleBuilder{}
-                             .horizontal(Alignment::Stretch)
-                             .vertical(Alignment::End)
-                             .hit_test_visible(false)
-                             .build());
-    return stack({rstd::move(divider), rstd::move(strip)})
-        .style(NodeStyleBuilder{}.background(background).horizontal(Alignment::Stretch).hit_self(false).build());
+    divider = compose::Stack{rstd::move(divider)}.style(
+        NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::End).hit_test_visible(false).build());
+    return compose::Stack{rstd::move(divider), rstd::move(strip)}.style(
+        NodeStyleBuilder{}.background(background).horizontal(Alignment::Stretch).hit_self(false).build());
 }
 }
 

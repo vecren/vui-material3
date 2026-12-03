@@ -118,7 +118,7 @@ auto ink(Color background, Color preferred) -> Color {
 }
 
 auto sample(const Theme &theme, ref<str> name, Color fill, Color foreground, Scalar width, Scalar height) -> Element {
-    return stack({label(name, theme, TypographyRole::BodyMedium, ink(fill, foreground))})
+    return compose::Stack{label(name, theme, TypographyRole::BodyMedium, ink(fill, foreground))}
         .style(NodeStyleBuilder{}.width(width).height(height).padding(10).background(fill).hit_self(false).build())
         .key(compose::Key{name});
 }
@@ -134,13 +134,13 @@ auto rows(Vec<Element> tiles, unsigned columns, Scalar spacing = gap) -> Element
     for (auto &tile : tiles) {
         line.push(rstd::move(tile));
         if (line.len() == usize(columns)) {
-            lines.push(row(rstd::move(line)).gap(spacing));
+            lines.push(compose::Row{rstd::move(line)}.gap(spacing));
             line = Vec<Element>{};
         }
     }
     if (!line.is_empty())
-        lines.push(row(rstd::move(line)).gap(spacing));
-    return column(rstd::move(lines)).gap(spacing);
+        lines.push(compose::Row{rstd::move(line)}.gap(spacing));
+    return compose::Column{rstd::move(lines)}.gap(spacing);
 }
 
 auto samples(const Theme &theme, const ColorScheme &colors, slice<Swatch> items, Scalar width, unsigned columns,
@@ -155,26 +155,26 @@ auto neutral_samples(const Theme &theme, const ColorScheme &colors, Scalar width
     const auto surface_width = compact ? width : width - cell_width(width, 4) - gap;
     const auto side_width = compact ? width : cell_width(width, 4);
     auto roles =
-        column({
-                   samples(theme, colors, slice<Swatch>::from_array(surfaces), surface_width, 3, 64),
-                   samples(theme, colors, slice<Swatch>::from_array(containers), surface_width, compact ? 3 : 5, 84),
-                   samples(theme, colors, slice<Swatch>::from_array(supporting), surface_width, compact ? 2 : 4, 56),
-               })
+        compose::Column{
+            samples(theme, colors, slice<Swatch>::from_array(surfaces), surface_width, 3, 64),
+            samples(theme, colors, slice<Swatch>::from_array(containers), surface_width, compact ? 3 : 5, 84),
+            samples(theme, colors, slice<Swatch>::from_array(supporting), surface_width, compact ? 2 : 4, 56),
+        }
             .gap(gap);
     auto inverse =
-        column({
-                   sample(theme, colors, {"Inverse Surface"_str, InverseSurface, InverseOnSurface}, side_width, 48),
-                   sample(theme, colors, {"Inverse On Surface"_str, InverseOnSurface, InverseSurface}, side_width, 44),
-                   sample(theme, colors, {"Inverse Primary"_str, InversePrimary, Primary}, side_width, 48),
-                   row({
-                           sample(theme, "Scrim"_str, colors.scrim, {1, 1, 1, 1}, cell_width(side_width, 2), 44),
-                           sample(theme, "Shadow"_str, colors.shadow, {1, 1, 1, 1}, cell_width(side_width, 2), 44),
-                       })
-                       .gap(gap),
-               })
+        compose::Column{
+            sample(theme, colors, {"Inverse Surface"_str, InverseSurface, InverseOnSurface}, side_width, 48),
+            sample(theme, colors, {"Inverse On Surface"_str, InverseOnSurface, InverseSurface}, side_width, 44),
+            sample(theme, colors, {"Inverse Primary"_str, InversePrimary, Primary}, side_width, 48),
+            compose::Row{
+                sample(theme, "Scrim"_str, colors.scrim, {1, 1, 1, 1}, cell_width(side_width, 2), 44),
+                sample(theme, "Shadow"_str, colors.shadow, {1, 1, 1, 1}, cell_width(side_width, 2), 44),
+            }
+                .gap(gap),
+        }
             .gap(gap);
-    return compact ? column({rstd::move(roles), rstd::move(inverse)}).gap(12)
-                   : row({rstd::move(roles), rstd::move(inverse)}).gap(gap);
+    return compact ? compose::Column{rstd::move(roles), rstd::move(inverse)}.gap(12)
+                   : compose::Row{rstd::move(roles), rstd::move(inverse)}.gap(gap);
 }
 
 auto board(const Theme &theme, const ColorScheme &colors, Scalar width) -> Element {
@@ -184,27 +184,28 @@ auto board(const Theme &theme, const ColorScheme &colors, Scalar width) -> Eleme
     Vec<Element> accent_tiles, fixed_tiles;
     for (const auto &family : accents) {
         const auto span = cell_width(width, accents_columns);
-        accent_tiles.push(column({
+        accent_tiles.push(compose::Column{
             sample(theme, colors, family[0], span, 58),
             sample(theme, colors, family[1], span, 42),
             sample(theme, colors, family[2], span, 64),
             sample(theme, colors, family[3], span, 58),
-        }));
+        });
     }
     for (const auto &family : fixed) {
         const auto span = cell_width(width, fixed_columns);
-        fixed_tiles.push(column({
-            row({sample(theme, colors, family[0], span / 2, 64), sample(theme, colors, family[1], span / 2, 64)}),
+        fixed_tiles.push(compose::Column{
+            compose::Row{sample(theme, colors, family[0], span / 2, 64),
+                         sample(theme, colors, family[1], span / 2, 64)},
             sample(theme, colors, family[2], span, 42),
             sample(theme, colors, family[3], span, 48),
-        }));
+        });
     }
-    return column({rows(rstd::move(accent_tiles), accents_columns), rows(rstd::move(fixed_tiles), fixed_columns),
-                   neutral_samples(theme, colors, width, compact)})
+    return compose::Column{rows(rstd::move(accent_tiles), accents_columns),
+                           rows(rstd::move(fixed_tiles), fixed_columns), neutral_samples(theme, colors, width, compact)}
         .gap(14);
 }
 auto style_entry(const Theme &theme, ref<str> title, Element art, Scalar width, ClickAction open) -> Element {
-    auto face = column({rstd::move(art), label(title, theme, TypographyRole::TitleMedium)}).gap(12);
+    auto face = compose::Column{rstd::move(art), label(title, theme, TypographyRole::TitleMedium)}.gap(12);
     auto style = button_style(theme);
     style.container = theme.colors.surface_container_lowest;
     style.content = theme.colors.on_surface;
@@ -226,8 +227,8 @@ auto styles_page(const Theme &theme, Scalar width, ClickAction open_color, Click
     const auto card_width = min((width - spacing * (columns - 1)) / columns, Scalar(330));
     const auto artwork_width = card_width - 32;
     const auto tile = cell_width(artwork_width, 3);
-    auto colors = row({block(theme.colors.primary, tile, 56), block(theme.colors.secondary, tile, 56),
-                       block(theme.colors.tertiary, tile, 56)})
+    auto colors = compose::Row{block(theme.colors.primary, tile, 56), block(theme.colors.secondary, tile, 56),
+                               block(theme.colors.tertiary, tile, 56)}
                       .gap(gap);
     auto color = style_entry(theme, page_title(Page::Color), rstd::move(colors), card_width, rstd::move(open_color));
     auto elevation = style_entry(theme, page_title(Page::Elevation), elevation_artwork(theme, artwork_width),
@@ -301,9 +302,10 @@ auto color_page(const Theme &theme, Scalar width, const ColorScheme &colors, Col
                                {.variant = IconButtonVariant::Outlined});
         swatches.push(rstd::move(choice).key(compose::Key{Serial(index.to_primitive())}));
     }
-    auto seed_group = column({label("Seed"_str, theme, TypographyRole::TitleSmall), row(rstd::move(swatches)).gap(4)})
-                          .gap(4)
-                          .key(compose::Key{"seed"_str});
+    auto seed_group =
+        compose::Column{label("Seed"_str, theme, TypographyRole::TitleSmall), compose::Row{rstd::move(swatches)}.gap(4)}
+            .gap(4)
+            .key(compose::Key{"seed"_str});
     auto selector = button(ButtonSlots{.label = String::make(variants[settings.variant.to_primitive()].label),
                                        .trailing = Some(ButtonSlot{[](const ButtonContentScope &scope) {
                                            return symbol(symbols::expand_more(), scope.icon_size, scope.color).unwrap();
@@ -311,9 +313,9 @@ auto color_page(const Theme &theme, Scalar width, const ColorScheme &colors, Col
                            ClickAction{[menu = state.menu_open] { menu.set(true).unwrap(); }},
                            {.variant = ButtonVariant::FilledTonal})
                         .reference(owner->anchor);
-    auto picker = column({label("Scheme"_str, theme, TypographyRole::TitleSmall), rstd::move(selector)})
-                      .gap(4)
-                      .key(compose::Key{"scheme"_str});
+    auto picker =
+        compose::Column{label("Scheme"_str, theme, TypographyRole::TitleSmall), rstd::move(selector)}.gap(4).key(
+            compose::Key{"scheme"_str});
     auto controls = native(width < 540 ? LayoutKind::Column : LayoutKind::Row,
                            elements({rstd::move(seed_group), rstd::move(picker)}))
                         .gap(20);
@@ -331,10 +333,10 @@ auto color_page(const Theme &theme, Scalar width, const ColorScheme &colors, Col
                                     {.variant = ButtonVariant::FilledTonal});
         contrast_buttons.push(rstd::move(choice).key(compose::Key{Serial(index.to_primitive())}));
     }
-    auto contrast_group =
-        column({label("Contrast"_str, theme, TypographyRole::TitleSmall), row(rstd::move(contrast_buttons)).gap(4)})
-            .gap(4)
-            .key(compose::Key{"contrast"_str});
+    auto contrast_group = compose::Column{label("Contrast"_str, theme, TypographyRole::TitleSmall),
+                                          compose::Row{rstd::move(contrast_buttons)}.gap(4)}
+                              .gap(4)
+                              .key(compose::Key{"contrast"_str});
     constexpr auto apply_label = "Apply to Showcase"_str;
     auto apply = switch_control(String::make(apply_label), settings.apply_to_showcase,
                                 Action<void(bool)>{[settings = state.settings](bool checked) {
@@ -345,13 +347,13 @@ auto color_page(const Theme &theme, Scalar width, const ColorScheme &colors, Col
                                         })
                                         .unwrap();
                                 }});
-    auto theme_group = column({label(apply_label, theme, TypographyRole::TitleSmall), rstd::move(apply)})
-                           .gap(4)
-                           .key(compose::Key{"apply-theme"_str});
+    auto theme_group =
+        compose::Column{label(apply_label, theme, TypographyRole::TitleSmall), rstd::move(apply)}.gap(4).key(
+            compose::Key{"apply-theme"_str});
     auto options = native(width < 460 ? LayoutKind::Column : LayoutKind::Row,
                           elements({rstd::move(contrast_group), rstd::move(theme_group)}))
                        .gap(20);
-    return column({rstd::move(controls), rstd::move(options), board(theme, colors, width)}).gap(16);
+    return compose::Column{rstd::move(controls), rstd::move(options), board(theme, colors, width)}.gap(16);
 }
 
 [[vui::compose]]

@@ -40,10 +40,11 @@ auto make_tabs(slice<Choice> choices, State<Index> selected, TabIconPosition pos
 }
 
 auto tab_preview(ref<str> heading, Element tabs, Element content, const Theme &theme, Scalar width) -> Element {
-    auto sized_tabs =
-        stack({rstd::move(tabs)}).style(NodeStyleBuilder{}.width(width - 2 * sample_padding).hit_self(false).build());
-    auto preview = panel(column({rstd::move(sized_tabs), rstd::move(content)}).gap(12), theme, width, sample_padding);
-    return column({label(heading, theme, TypographyRole::TitleMedium), rstd::move(preview)}).gap(8);
+    auto sized_tabs = compose::Stack{rstd::move(tabs)}.style(
+        NodeStyleBuilder{}.width(width - 2 * sample_padding).hit_self(false).build());
+    auto preview =
+        panel(compose::Column{rstd::move(sized_tabs), rstd::move(content)}.gap(12), theme, width, sample_padding);
+    return compose::Column{label(heading, theme, TypographyRole::TitleMedium), rstd::move(preview)}.gap(8);
 }
 
 [[vui::compose]]
@@ -93,7 +94,8 @@ auto scrollable_primary_preview(const Theme &theme, Scalar width) -> Element {
         button("Jump to Preferences"_Str, ClickAction{[selected, index = last] { selected.set(index).unwrap(); }},
                {.variant = ButtonVariant::Text});
     auto body =
-        column({label(choices[current].panel_title, theme, TypographyRole::BodyMedium), rstd::move(jump)}).gap(4);
+        compose::Column{label(choices[current].panel_title, theme, TypographyRole::BodyMedium), rstd::move(jump)}.gap(
+            4);
     return tab_preview("Scrollable primary"_str, rstd::move(tabs), rstd::move(body), theme, width);
 }
 
@@ -120,7 +122,7 @@ auto scrollable_secondary_preview(const Theme &theme, Scalar width) -> Element {
                                     .vertical(Alignment::Center)
                                     .background(scope.color)
                                     .build());
-        return row({center_in_row(rstd::move(title)), rstd::move(badge)}).gap(6);
+        return compose::Row{center_in_row(rstd::move(title)), rstd::move(badge)}.gap(6);
     }});
     auto indicator = TabIndicatorSlot{[](const TabIndicatorScope &scope) {
         return native(LayoutKind::Leaf)
@@ -155,8 +157,8 @@ auto tabs_page(const Theme &theme, Scalar width) -> Element {
     auto secondary = secondary_preview(theme, width);
     auto scrollable_primary = scrollable_primary_preview(theme, width);
     auto scrollable_secondary = scrollable_secondary_preview(theme, width);
-    return column({rstd::move(primary), rstd::move(secondary), rstd::move(scrollable_primary),
-                   rstd::move(scrollable_secondary)})
+    return compose::Column{rstd::move(primary), rstd::move(secondary), rstd::move(scrollable_primary),
+                           rstd::move(scrollable_secondary)}
         .gap(20);
 }
 }

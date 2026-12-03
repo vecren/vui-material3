@@ -397,14 +397,13 @@ auto make_switch(ref<str> label, bool checked, Option<Action<void(bool)>> on_cha
     if (options.thumb_content)
         children.push(options.thumb_content->compose(compose::Key{"thumb-content"_str},
                                                      {appearance.icon, SelectedIconSize, checked, options.enabled}));
-    auto content = stack(rstd::move(children))
-                       .style(NodeStyleBuilder{}
-                                  .width(SelectedIconSize)
-                                  .height(SelectedIconSize)
-                                  .horizontal(Alignment::Center)
-                                  .vertical(Alignment::Center)
-                                  .hit_test_visible(false)
-                                  .build());
+    auto content = compose::Stack{rstd::move(children)}.style(NodeStyleBuilder{}
+                                                                  .width(SelectedIconSize)
+                                                                  .height(SelectedIconSize)
+                                                                  .horizontal(Alignment::Center)
+                                                                  .vertical(Alignment::Center)
+                                                                  .hit_test_visible(false)
+                                                                  .build());
     content = with_semantics(rstd::move(content), {.exclude_subtree = true});
     if (on_change) {
         auto element =
@@ -420,7 +419,7 @@ auto make_switch(ref<str> label, bool checked, Option<Action<void(bool)>> on_cha
         return with_semantics(rstd::move(element), rstd::move(semantics))
             .behavior(compose::Key{"material3-switch"_str}, SwitchBehavior{config, rstd::move(on_change)});
     }
-    return stack({rstd::move(content)}, source)
+    return compose::Stack{{rstd::move(content)}, source}
         .style(NodeStyleBuilder{}.width(TrackWidth).height(TrackHeight).hit_test_visible(false).build())
         .behavior(compose::Key{"material3-switch"_str}, SwitchBehavior{config, {}});
 }
