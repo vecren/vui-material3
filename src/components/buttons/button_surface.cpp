@@ -326,7 +326,6 @@ struct ButtonSurfaceState {
         else
             selection_alpha.snap(selection_target, time);
         rstd_try(present_selection());
-        repaint();
         wake();
         return Ok(empty{});
     }
@@ -343,7 +342,8 @@ struct ButtonSurfaceState {
             if (event.kind == Kind::Press && config.indication.press)
                 ripples.push({event.source, event.source == target ? event.position : None<Point>(), time, {}});
         }
-        (void)retarget();
+        if (retarget().is_ok())
+            repaint();
     }
     void relay(UiDocument &document, const ButtonInteraction &event) {
         if (!config.enabled)
@@ -381,10 +381,10 @@ struct ButtonSurfaceState {
         }
         return Ok(empty{});
     }
-    auto update(const SurfaceOptions &options) -> ComposeResult<empty> {
+    auto update(const SurfaceOptions &options) -> ComposeResult<ModifierChange> {
         if (!session) {
             config = options.copy();
-            return Ok(empty{});
+            return Ok(ModifierChange::None);
         }
         const auto changed = bool(config.source) != bool(options.source) ||
                              (config.source && options.source && !config.source->same_instance(*options.source));
@@ -399,7 +399,7 @@ struct ButtonSurfaceState {
             config.content_frame == options.content_frame && config.selection_label == options.selection_label &&
             config.fill_bounds == options.fill_bounds &&
             config.interactive == options.interactive)
-            return Ok(empty{});
+            return Ok(ModifierChange::None);
         time = now();
         const auto &before = config.style;
         const auto &after = options.style;
@@ -440,11 +440,9 @@ struct ButtonSurfaceState {
             rstd_try(link());
         if (!config.indication.press)
             ripples.clear();
-        if (layout_changed)
-            (void)session->document().invalidate_layout(target);
         rstd_try(retarget(disabling || enabling || changed, changed_elevation_override),
                  Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        return Ok(empty{});
+        return Ok(layout_changed ? ModifierChange::Layout : ModifierChange::Draw);
     }
     auto sample_frame(MotionContext &context) -> Result<MotionStatus, MotionError> {
         const auto was_running = running(time);
@@ -666,12 +664,13 @@ struct ButtonSurface {
     SurfaceOptions options;
 
     auto create() const -> State { return {options.copy()}; }
-    auto update(State &state, BehaviorContext &) const -> ComposeResult<empty> { return state.update(options); }
+    auto update(State &state, BehaviorContext &) const -> ComposeResult<ModifierChange> { return state.update(options); }
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
         state.session = &context.session();
         state.target = context.target();
         state.receiver = receiver;
         rstd_try(state.retarget(true), Err(ComposeError(ComposeStage::Effect, Some(_e))));
+        state.repaint();
         if (state.config.interactive) {
             state.input =
                 rstd_try(Button::on_interaction(context.document(), context.target(),
