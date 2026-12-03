@@ -14,6 +14,16 @@ struct ProgressBuffer {
     friend auto operator==(const ProgressBuffer &, const ProgressBuffer &) -> bool = default;
 };
 
+struct ProgressValue {
+    struct Buffer {
+        Scalar begin{}, end{};
+        friend auto operator==(const Buffer &, const Buffer &) -> bool = default;
+    };
+    Scalar progress{};
+    Option<Buffer> buffer;
+    friend auto operator==(const ProgressValue &, const ProgressValue &) -> bool = default;
+};
+
 struct [[pmacro::derive("rstd::Clone")]] ProgressIndicatorOptions {
     // Empty progress selects the indeterminate indicator. Extent is the length or diameter.
     Option<Scalar> progress, extent, thickness, gap, stop_size, amplitude, wavelength;
@@ -22,6 +32,8 @@ struct [[pmacro::derive("rstd::Clone")]] ProgressIndicatorOptions {
     String label{"Progress"_Str};
     // Tints the remaining track in normalized coordinates on determinate linear indicators.
     Option<ProgressBuffer> buffer;
+    // A live source is determinate and updates the mounted indicator without recomposition.
+    state::Value<ProgressValue> live_value;
 };
 
 [[vui::compose]]

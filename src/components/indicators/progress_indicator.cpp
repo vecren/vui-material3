@@ -351,6 +351,12 @@ struct IndicatorPaint {
         bool visible{};
         Vec<Point> stroke_inner{};
         Option<Gradient> buffered_track{};
+        state::Value<ProgressValue> live;
+        StateBinding<ProgressValue> binding;
+        Weak<State> receiver;
+        Option<ProgressValue> live_sample;
+        Color buffer_color;
+        String label;
 
         auto moving() const -> bool {
             return visible && animate && (!pose.progress || pose.amplitude > 0 || to_amplitude > 0);
@@ -390,83 +396,185 @@ struct IndicatorPaint {
             return pose.style.circular ? draw_circular(paint.canvas(), paint.size(), pose, stroke_inner)
                                        : draw_linear(paint.canvas(), paint.size(), pose, stroke_inner, buffered_track);
         }
+
+        auto describe(UiSession &session) -> Result<empty, UiError> {
+            if (live.id() == state::NodeId{})
+                return Ok(empty{});
+            return session.semantics().set_default(node, {.role = SemanticsRole::ProgressBar,
+                                                          .label = label.clone(),
+                                                          .progress = Some(SemanticsProgress{.value = pose.progress})});
+        }
+
+        auto configure(UiSession &session, ProgressStyle style, Option<Scalar> progress, Option<ProgressBuffer> buffer,
+                       bool next_animate) -> Result<empty, UiError> {
+            const auto motion_inputs_changed =
+                pose.style != style || pose.progress != progress || animate != next_animate;
+            if (!motion_inputs_changed && pose.buffer == buffer)
+                return Ok(empty{});
+            const auto progress_changed = pose.progress != progress;
+            pose.buffer = buffer;
+            if (motion_inputs_changed) {
+                const auto was_moving = moving();
+                pose.style = style;
+                pose.progress = progress;
+                animate = next_animate;
+                const auto amplitude = target_amplitude(style, progress);
+                if (amplitude != to_amplitude) {
+                    from_amplitude = pose.amplitude;
+                    to_amplitude = amplitude;
+                    amplitude_age = 0;
+                    if (!animate)
+                        pose.amplitude = amplitude;
+                }
+                const auto now_moving = moving();
+                if (!now_moving || !was_moving)
+                    sampled = None();
+                if (now_moving != was_moving && motion.value && session.motion().request(motion).is_err())
+                    return Err(UiError::InvalidValue);
+            }
+            if (progress_changed)
+                rstd_try(describe(session));
+            return session.document().invalidate_paint(node);
+        }
+
+        auto configure_live(UiSession &session, ProgressStyle style, bool next_animate) -> Result<empty, UiError> {
+            const auto &value = *live_sample;
+            const auto progress = f64(value.progress).is_nan() ? 0. : unit(value.progress);
+            Option<ProgressBuffer> buffer;
+            if (!style.circular && value.buffer)
+                buffer = normalized_buffer(Some(ProgressBuffer{value.buffer->begin, value.buffer->end, buffer_color}));
+            return configure(session, style, Some(Scalar(progress)), buffer, next_animate);
+        }
+
+        auto watch(UiSession &session) -> Result<empty, UiError>;
     };
 
     ProgressStyle style;
     Option<Scalar> progress;
     Option<ProgressBuffer> buffer;
     bool animate;
+    state::Value<ProgressValue> live;
+    Color buffer_color;
+    String label;
 
     auto create() const -> State {
         const auto amp = target_amplitude(style, progress);
         const Serial elapsed = (!animate && !progress && !style.circular) ? 625'000'000 : 0;
-        return {{style, progress, buffer, amp, elapsed}, animate, amp, amp};
+        return {.pose = {style, progress, buffer, amp, elapsed},
+                .animate = animate,
+                .from_amplitude = amp,
+                .to_amplitude = amp,
+                .live = live,
+                .buffer_color = buffer_color,
+                .label = label.clone()};
     }
 
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
-        const auto motion_inputs_changed =
-            state.pose.style != style || state.pose.progress != progress || state.animate != animate;
-        if (!motion_inputs_changed && state.pose.buffer == buffer)
-            return Ok(empty{});
-        state.pose.buffer = buffer;
-        if (motion_inputs_changed) {
-            const auto was_moving = state.moving();
-            state.pose.style = style;
-            state.pose.progress = progress;
-            state.animate = animate;
-            const auto amplitude = target_amplitude(style, progress);
-            if (amplitude != state.to_amplitude) {
-                state.from_amplitude = state.pose.amplitude;
-                state.to_amplitude = amplitude;
-                state.amplitude_age = 0;
-                if (!animate)
-                    state.pose.amplitude = amplitude;
-            }
-            const auto moving = state.moving();
-            if (!moving || !was_moving)
-                state.sampled = None();
-            if (moving != was_moving && state.motion.value)
-                rstd_try(context.session().motion().request(state.motion),
-                         Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
+        auto &session = context.session();
+        state.node = context.target();
+        const bool source_changed = state.live.id() != live.id();
+        const bool label_changed = state.label.as_str() != label.as_str();
+        state.buffer_color = buffer_color;
+        if (label_changed)
+            state.label = label.clone();
+        if (source_changed) {
+            state.live = live;
+            state.live_sample = None();
         }
-        rstd_try(context.document().invalidate_paint(context.target()),
-                 Err(ComposeError(ComposeStage::Effect, Some(_e))));
+        auto configured = state.live_sample ? state.configure_live(session, style, animate)
+                                            : state.configure(session, style, progress, buffer, animate);
+        rstd_try(configured, Err(ComposeError(ComposeStage::Effect, Some(_e))));
+        if (source_changed && state.receiver.upgrade())
+            rstd_try(state.watch(session), Err(ComposeError(ComposeStage::Effect, Some(_e))));
+        else if (label_changed)
+            rstd_try(state.describe(session), Err(ComposeError(ComposeStage::Effect, Some(_e))));
         return Ok(empty{});
     }
 
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        auto &runtime = context.session().motion();
-        auto registration =
-            rstd_try(runtime.bind(receiver.clone()), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        const auto target = context.target();
-        auto visibility =
-            rstd_try(context.document().on_geometry_changed(
-                         target, target,
-                         [receiver = rstd::move(receiver), &runtime](const Option<RelativeGeometry> &geometry) {
-                             const auto visible = geometry && geometry->visible && geometry->bounds.width > 0 &&
-                                                  geometry->bounds.height > 0;
-                             if (auto live = receiver.upgrade(); live && live->get()->visible != visible) {
-                                 auto &state = *live->get();
-                                 const auto was_moving = state.moving();
-                                 state.visible = visible;
-                                 state.sampled = None();
-                                 if (state.moving() != was_moving)
-                                     (void)runtime.request(state.motion);
-                             }
-                         }),
-                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        state.motion = registration.id;
-        state.node = target;
-        return Ok(
-            EffectLease([binding = rstd::move(registration.binding), visibility = rstd::move(visibility)]() mutable {
-                visibility.disconnect();
-                binding.disconnect();
-            }));
+    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease>;
+};
+} // namespace
+} // namespace vui::material3
+
+namespace rstd {
+using IndicatorState = vui::material3::IndicatorPaint::State;
+
+template <> struct Impl<vui::MotionDriver, IndicatorState> : ImplBase<IndicatorState> {
+    auto sample(vui::MotionContext &context, vui::FrameTiming timing) -> Result<vui::MotionStatus, vui::MotionError> {
+        return self().sample(context, timing);
     }
 };
 
+template <> struct Impl<vui::DrawModifier, IndicatorState> : ImplBase<IndicatorState> {
+    auto draw(vui::ModifierDrawContext &context) -> Result<empty, vui::UiError> { return self().draw(context); }
+};
+} // namespace rstd
+
+namespace vui::material3 {
+namespace {
+auto IndicatorPaint::attach(State &state, BehaviorContext &context, Weak<State> receiver) const
+    -> ComposeResult<EffectLease> {
+    auto &runtime = context.session().motion();
+    auto registration =
+        rstd_try(runtime.bind(receiver.clone()), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+    const auto target = context.target();
+    auto visibility = rstd_try(context.document().on_geometry_changed(
+                                   target, target,
+                                   [receiver = receiver.clone(), &runtime](const Option<RelativeGeometry> &geometry) {
+                                       const auto visible = geometry && geometry->visible &&
+                                                            geometry->bounds.width > 0 && geometry->bounds.height > 0;
+                                       if (auto live = receiver.upgrade(); live && live->get()->visible != visible) {
+                                           auto &state = *live->get();
+                                           const auto was_moving = state.moving();
+                                           state.visible = visible;
+                                           state.sampled = None();
+                                           if (state.moving() != was_moving)
+                                               (void)runtime.request(state.motion);
+                                       }
+                                   }),
+                               Err(ComposeError(ComposeStage::Effect, Some(_e))));
+    state.motion = registration.id;
+    state.node = target;
+    state.receiver = receiver.clone();
+    rstd_try(state.watch(context.session()), Err(ComposeError(ComposeStage::Effect, Some(_e))));
+    return Ok(EffectLease([binding = rstd::move(registration.binding), visibility = rstd::move(visibility),
+                           receiver = rstd::move(receiver)]() mutable {
+        if (auto live = receiver.upgrade()) {
+            live->get()->binding.disconnect();
+            live->get()->receiver = {};
+            live->get()->motion = {};
+        }
+        visibility.disconnect();
+        binding.disconnect();
+    }));
+}
+
+auto IndicatorPaint::State::watch(UiSession &session) -> Result<empty, UiError> {
+    binding.disconnect();
+    if (live.id() == state::NodeId{})
+        return Ok(empty{});
+    auto observed =
+        session.state_bindings().watch(live,
+                                       [weak = receiver.clone(), &session](
+                                           StateUpdateContext &, const ProgressValue &value) -> Result<empty, UiError> {
+                                           auto current = weak.upgrade();
+                                           if (!current)
+                                               return Ok(empty{});
+                                           auto &state = *current->get();
+                                           state.live_sample = Some(ProgressValue(value));
+                                           return state.configure_live(session, state.pose.style, state.animate);
+                                       });
+    if (observed.is_err())
+        return Err(UiError::InvalidValue);
+    binding = observed.unwrap();
+    return describe(session);
+}
+
 auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, source_location source) -> Element {
     const auto theme = vui::compose::require(current_theme());
+    const bool live = options.live_value.id() != state::NodeId{};
+    if (live && !options.progress)
+        options.progress = Some(Scalar(0));
     if (options.progress)
         options.progress = Some(f64(*options.progress).is_nan() ? 0. : unit(*options.progress));
 
@@ -500,7 +608,10 @@ auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, sourc
     auto element = native(LayoutKind::Leaf, {}, source)
                        .style(NodeStyleBuilder{}.width(extent).height(height).hit_test_visible(false).build())
                        .behavior(compose::Key{"material3-progress"_str},
-                                 IndicatorPaint{style, options.progress, buffer, options.animate});
+                                 IndicatorPaint{style, options.progress, buffer, options.animate, options.live_value,
+                                                theme.colors.primary_container, options.label.clone()});
+    if (live)
+        return element;
     return with_semantics(rstd::move(element), {.role = SemanticsRole::ProgressBar,
                                                 .label = String::make(options.label),
                                                 .progress = Some(SemanticsProgress{.value = options.progress})});
