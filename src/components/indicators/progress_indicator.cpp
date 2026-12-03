@@ -110,8 +110,8 @@ void cap(Vec<PathCommand> &commands, CurvePoint endpoint, Scalar radius, bool fr
     commands.push({PathVerb::Cubic, to, shifted(outer, normal, -control), shifted(to, tangent, control)});
 }
 
-auto stroke(Canvas &canvas, const Centerline &curve, Segment segment, Scalar radius, Color color, bool closed = false)
-    -> Result<empty, UiError> {
+auto stroke(Canvas &canvas, const Centerline &curve, Segment segment, Scalar radius, Color color, Vec<Point> &inner,
+            bool closed = false) -> Result<empty, UiError> {
     if (!segment.nonempty() || radius <= 0 || color.a == 0)
         return Ok(empty{});
     const auto length = segment.end - segment.begin;
@@ -121,10 +121,12 @@ auto stroke(Canvas &canvas, const Centerline &curve, Segment segment, Scalar rad
     const auto first = curve.at(segment.begin);
     const auto last = closed ? first : curve.at(segment.end);
     auto commands = Vec<PathCommand>::with_capacity(usize(2 * steps + 8));
+    inner.clear();
     commands.push({PathVerb::Move, shifted(first.center, first.normal(), radius)});
     for (unsigned i = 1; i < steps; ++i) {
         const auto point = curve.at(segment.begin + length * i / steps);
         commands.push({PathVerb::Line, shifted(point.center, point.normal(), radius)});
+        inner.push(shifted(point.center, point.normal(), -radius));
     }
     if (closed) {
         commands.push({PathVerb::Close});
@@ -133,10 +135,8 @@ auto stroke(Canvas &canvas, const Centerline &curve, Segment segment, Scalar rad
         commands.push({PathVerb::Line, shifted(last.center, last.normal(), radius)});
         cap(commands, last, radius, true);
     }
-    for (auto i = steps; i > 1; --i) {
-        const auto point = curve.at(segment.begin + length * (i - 1) / steps);
-        commands.push({PathVerb::Line, shifted(point.center, point.normal(), -radius)});
-    }
+    for (auto i = inner.len(); i != usize(); --i)
+        commands.push({PathVerb::Line, inner[i - usize(1)]});
     if (!closed) {
         commands.push({PathVerb::Line, shifted(first.center, first.normal(), -radius)});
         cap(commands, first, radius, false);
@@ -166,7 +166,7 @@ void flat_line(Canvas &canvas, Segment segment, Scalar radius, Color color, Scal
 auto linear_wave_visible(Segment segment, Scalar radius) -> bool { return segment.nonempty() && segment.end >= radius; }
 
 auto wave_line(Canvas &canvas, Segment segment, Scalar radius, Color color, Scalar width, Scalar middle,
-               Scalar amplitude, Scalar wavelength, Scalar phase) -> Result<empty, UiError> {
+               Scalar amplitude, Scalar wavelength, Scalar phase, Vec<Point> &inner) -> Result<empty, UiError> {
     if (amplitude <= 0) {
         flat_line(canvas, segment, radius, color, width, middle);
         return Ok(empty{});
@@ -181,7 +181,7 @@ auto wave_line(Canvas &canvas, Segment segment, Scalar radius, Color color, Scal
         canvas.fill(Shape::circle(curve.at(begin).center, radius), color);
         return Ok(empty{});
     }
-    return stroke(canvas, curve, {begin, end}, radius, color);
+    return stroke(canvas, curve, {begin, end}, radius, color, inner);
 }
 
 auto line_progress(Scalar time, Scalar delay, Scalar duration) -> Scalar {
@@ -189,7 +189,7 @@ auto line_progress(Scalar time, Scalar delay, Scalar duration) -> Scalar {
 }
 
 auto fill_buffered_track(Canvas &canvas, Shape track, Color color, const ProgressBuffer &buffer, Scalar width,
-                         Scalar active_limit) -> Result<empty, UiError> {
+                         Scalar active_limit, Option<Gradient> &cached) -> Result<empty, UiError> {
     const auto begin = max(buffer.begin, unit(active_limit / width));
     if (buffer.end <= max(begin, track.bounds.x / width)) {
         if (color.a != 0)
@@ -199,15 +199,20 @@ auto fill_buffered_track(Canvas &canvas, Shape track, Color color, const Progres
     const auto keep = 1 - buffer.color.a;
     const Color tinted{buffer.color.r + color.r * keep, buffer.color.g + color.g * keep,
                        buffer.color.b + color.b * keep, buffer.color.a + color.a * keep};
-    // The two hard stops color one capsule without introducing inner caps or overlapping edges.
-    const GradientStop stops[]{{begin, color}, {begin, tinted}, {buffer.end, tinted}, {buffer.end, color}};
-    auto gradient =
-        rstd_try(Gradient::linear({0, 0}, {width, 0}, slice<GradientStop>::from_raw_parts(stops, usize(4))));
-    canvas.fill(track, GradientPaint(rstd::move(gradient)));
+    const auto stops = cached ? cached->stops() : slice<GradientStop>{};
+    if (!cached || cached->end().x != width || stops[usize(0)].offset != begin ||
+        stops[usize(2)].offset != buffer.end || stops[usize(0)].color != color || stops[usize(1)].color != tinted) {
+        // The hard stops color one capsule without introducing inner caps or overlapping edges.
+        const GradientStop edges[]{{begin, color}, {begin, tinted}, {buffer.end, tinted}, {buffer.end, color}};
+        cached =
+            Some(rstd_try(Gradient::linear({0, 0}, {width, 0}, slice<GradientStop>::from_raw_parts(edges, usize(4)))));
+    }
+    canvas.fill(track, GradientPaint(Gradient(*cached)));
     return Ok(empty{});
 }
 
-auto draw_linear(Canvas &canvas, Size size, const ProgressPose &pose) -> Result<empty, UiError> {
+auto draw_linear(Canvas &canvas, Size size, const ProgressPose &pose, Vec<Point> &inner,
+                 Option<Gradient> &buffered_track) -> Result<empty, UiError> {
     const auto &style = pose.style;
     const auto width = size.width, middle = size.height / 2;
     const auto stroke_radius = min(style.thickness / 2, middle);
@@ -219,7 +224,8 @@ auto draw_linear(Canvas &canvas, Size size, const ProgressPose &pose) -> Result<
     const bool round_cap = width >= 2 * radius;
     const auto spacing = style.gap + (round_cap ? 2 * radius : 0);
     const auto active = [&](Segment segment) {
-        return wave_line(canvas, segment, radius, style.color, width, middle, amplitude, style.wavelength, phase);
+        return wave_line(canvas, segment, radius, style.color, width, middle, amplitude, style.wavelength, phase,
+                         inner);
     };
     if (style.mirror) {
         canvas.save();
@@ -242,15 +248,15 @@ auto draw_linear(Canvas &canvas, Size size, const ProgressPose &pose) -> Result<
                 active_limit = max(end, center + outset);
             }
             result = fill_buffered_track(canvas, flat_line_shape(track, radius, width, middle), style.track,
-                                         *pose.buffer, width, active_limit);
+                                         *pose.buffer, width, active_limit, buffered_track);
         } else {
             flat_line(canvas, track, radius, style.track, width, middle);
         }
         if (result.is_ok())
             result = active(progress);
         auto stop = min(style.stop, min(width, radius * 2));
-        const auto offset = style.wavy ? (stop == 2 * radius ? 0 : radius / 2)
-                                       : min(6., min(radius, width / 2) - stop / 2);
+        const auto offset =
+            style.wavy ? (stop == 2 * radius ? 0 : radius / 2) : min(6., min(radius, width / 2) - stop / 2);
         auto stop_start = width - offset - stop;
         if (style.wavy && end + radius > stop_start) {
             stop -= end + radius - stop_start;
@@ -289,7 +295,7 @@ auto draw_linear(Canvas &canvas, Size size, const ProgressPose &pose) -> Result<
     return result;
 }
 
-auto draw_circular(Canvas &canvas, Size size, const ProgressPose &pose) -> Result<empty, UiError> {
+auto draw_circular(Canvas &canvas, Size size, const ProgressPose &pose, Vec<Point> &inner) -> Result<empty, UiError> {
     const auto &style = pose.style;
     const auto diameter = min(size.width, size.height);
     const auto stroke_radius = min(style.thickness / 2, diameter / 4);
@@ -325,8 +331,8 @@ auto draw_circular(Canvas &canvas, Size size, const ProgressPose &pose) -> Resul
     const auto gap = min(length, style.gap + 2 * stroke_radius);
     const Centerline track{center, 0, 0, 0, radius, rotation};
     const Centerline active{center, amplitude, amplitude > 0 ? turn * cycles / perimeter : 0, phase, radius, rotation};
-    rstd_try(stroke(canvas, track, {length + gap, perimeter - gap}, stroke_radius, style.track));
-    return stroke(canvas, active, {0, length}, stroke_radius, style.color, progress == 1);
+    rstd_try(stroke(canvas, track, {length + gap, perimeter - gap}, stroke_radius, style.track, inner));
+    return stroke(canvas, active, {0, length}, stroke_radius, style.color, inner, progress == 1);
 }
 
 auto target_amplitude(const ProgressStyle &style, Option<Scalar> progress) -> Scalar {
@@ -340,10 +346,11 @@ struct IndicatorPaint {
         Scalar from_amplitude, to_amplitude;
         Serial amplitude_age{};
         Option<Serial> sampled;
-        UiDocument *document{};
         UiId node;
         MotionId motion;
         bool visible{};
+        Vec<Point> stroke_inner{};
+        Option<Gradient> buffered_track{};
 
         auto moving() const -> bool {
             return visible && animate && (!pose.progress || pose.amplitude > 0 || to_amplitude > 0);
@@ -369,20 +376,19 @@ struct IndicatorPaint {
                                          ? to_amplitude
                                          : from_amplitude + (to_amplitude - from_amplitude) * fraction;
                 }
-                rstd_try(document->invalidate_paint(node), Err(MotionError::Unavailable));
+                rstd_try(context.invalidate_paint(node));
             }
             if (!moving())
                 return Ok(MotionStatus::Idle);
-            constexpr Serial frame = 8'333'333;
-            rstd_try(context.request_tick(now + min(frame, ~Serial{} - now)));
+            rstd_try(context.request_frame());
             return Ok(MotionStatus::Running);
         }
 
         auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
             rstd_try(context.draw_content());
             auto &paint = context.paint();
-            return pose.style.circular ? draw_circular(paint.canvas(), paint.size(), pose)
-                                       : draw_linear(paint.canvas(), paint.size(), pose);
+            return pose.style.circular ? draw_circular(paint.canvas(), paint.size(), pose, stroke_inner)
+                                       : draw_linear(paint.canvas(), paint.size(), pose, stroke_inner, buffered_track);
         }
     };
 
@@ -419,7 +425,7 @@ struct IndicatorPaint {
             const auto moving = state.moving();
             if (!moving || !was_moving)
                 state.sampled = None();
-            if (moving && state.motion.value)
+            if (moving != was_moving && state.motion.value)
                 rstd_try(context.session().motion().request(state.motion),
                          Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
         }
@@ -441,15 +447,15 @@ struct IndicatorPaint {
                                                   geometry->bounds.height > 0;
                              if (auto live = receiver.upgrade(); live && live->get()->visible != visible) {
                                  auto &state = *live->get();
+                                 const auto was_moving = state.moving();
                                  state.visible = visible;
                                  state.sampled = None();
-                                 if (state.moving())
+                                 if (state.moving() != was_moving)
                                      (void)runtime.request(state.motion);
                              }
                          }),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
         state.motion = registration.id;
-        state.document = &context.document();
         state.node = target;
         return Ok(
             EffectLease([binding = rstd::move(registration.binding), visibility = rstd::move(visibility)]() mutable {
@@ -488,8 +494,8 @@ auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, sourc
         wavelength <= 0 || !color.valid() || !track.valid() || !stop_color.valid())
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    const ProgressStyle style{thickness, gap,   stop,       amplitude, wavelength,          color,
-                              track,     stop_color, circular, wavy,  options.right_to_left};
+    const ProgressStyle style{thickness, gap,        stop,     amplitude, wavelength,           color,
+                              track,     stop_color, circular, wavy,      options.right_to_left};
     const auto buffer = !circular && options.progress ? normalized_buffer(options.buffer) : Option<ProgressBuffer>{};
     auto element = native(LayoutKind::Leaf, {}, source)
                        .style(NodeStyleBuilder{}.width(extent).height(height).hit_test_visible(false).build())
