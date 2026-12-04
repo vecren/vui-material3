@@ -102,19 +102,6 @@ auto window_button(const Theme &theme, ref<str> name, VectorIcon icon, ClickActi
          .indication = {.focus = ButtonFocusIndication::InsetRing}});
 }
 
-auto navigation_icon(const Theme &theme, ref<str> name, VectorIcon glyph, ClickAction click, bool compact) -> Element {
-    ButtonSlot content{[glyph, compact](const ButtonContentScope &scope) {
-        return symbol(glyph, compact ? 18 : scope.icon_size, scope.color).unwrap();
-    }};
-    if (!compact)
-        return icon_button(String::make(name), rstd::move(content), rstd::move(click));
-    auto style = chrome_button_style(theme);
-    style.content = theme.colors.on_surface_variant;
-    style.content_padding = {4, 0, 4, 0};
-    return icon_button(String::make(name), rstd::move(content), rstd::move(click),
-                       {.size = ButtonSize::ExtraSmall, .style = Some(style)});
-}
-
 auto bounds(const InputSnapshot &snapshot, const NodeRef &reference) -> Option<Rect> {
     auto id = reference.id();
     if (id.is_err())
@@ -133,19 +120,24 @@ auto bounds(const InputSnapshot &snapshot, const NodeRef &reference) -> Option<R
 } // namespace showcase
 
 export namespace showcase {
-auto theme_button(const Theme &theme, bool dark, ClickAction toggle, bool compact = false) -> Element {
-    return navigation_icon(theme, dark ? "Light mode"_str : "Dark mode"_str,
-                           dark ? symbols::light_mode() : symbols::dark_mode(), rstd::move(toggle), compact);
+auto theme_action(bool dark, ClickAction toggle) -> WindowTitleBarAction {
+    return {String::make(dark ? "Light mode"_str : "Dark mode"_str),
+            dark ? symbols::light_mode() : symbols::dark_mode(), rstd::move(toggle)};
 }
 
-auto back_button(const Theme &theme, ref<str> destination, ClickAction back, bool compact = false) -> Element {
-    return navigation_icon(theme, destination, symbols::arrow_back(), rstd::move(back), compact);
+auto theme_button(bool dark, ClickAction toggle) -> Element {
+    auto action = theme_action(dark, rstd::move(toggle));
+    return icon_button(rstd::move(action.label), button_icon_slot(action.icon), rstd::move(action.activate));
 }
 
-auto navigation_menu_button(const Theme &theme, ref<str> label, bool expanded, ClickAction action) -> Element {
+auto back_button(ref<str> destination, ClickAction back) -> Element {
+    return icon_button(String::make(destination), button_icon_slot(symbols::arrow_back()), rstd::move(back));
+}
+
+auto navigation_menu_button(ref<str> label, bool expanded, ClickAction action) -> Element {
     const auto path =
         expanded ? slice<IconPathSegment>::from_array(menu_open_icon) : slice<IconPathSegment>::from_array(menu_icon);
-    return navigation_icon(theme, label, VectorIcon{path}, rstd::move(action), false);
+    return icon_button(String::make(label), button_icon_slot(VectorIcon{path}), rstd::move(action));
 }
 
 auto center_navigation_control(Element control, Scalar width) -> Element {

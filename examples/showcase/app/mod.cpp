@@ -260,21 +260,21 @@ struct Showcase {
         return short_navigation_bar(rstd::move(items));
     }
 
-    auto navigation_button(const Theme &theme) -> Element {
+    auto navigation_button() -> Element {
         if (!is_top_level(page)) {
             const auto parent = parent_page(page);
-            return back_button(theme, page_title(parent), select_destination(parent));
+            return back_button(page_title(parent), select_destination(parent));
         }
         if (navigation_layout(size.width) == NavigationLayout::InlineRail) {
             const auto label = rail_expanded ? "Collapse navigation rail"_str : "Expand navigation rail"_str;
-            return navigation_menu_button(theme, label, rail_expanded,
+            return navigation_menu_button(label, rail_expanded,
                                           ClickAction{[this] { set_rail_expanded(!rail_expanded); }});
         }
-        return navigation_menu_button(theme, "Open navigation drawer"_str, false,
+        return navigation_menu_button("Open navigation drawer"_str, false,
                                       ClickAction{[this] { set_drawer_open(true); }});
     }
 
-    auto side_rail(const Theme &theme, Element control, bool expanded, bool modal, Scalar top) -> Element {
+    auto side_rail(Element control, bool expanded, bool modal, Scalar top) -> Element {
         Vec<Element> items;
         const auto position = expanded ? NavigationItemIconPosition::Start : NavigationItemIconPosition::Top;
         for (const auto &destination : destinations) {
@@ -286,7 +286,7 @@ struct Showcase {
         }
         auto header = center_navigation_control(rstd::move(control), showcase_rail_width);
         if (!modal && !shows_window_bar()) {
-            auto mode = theme_button(theme, dark, toggle_theme());
+            auto mode = theme_button(dark, toggle_theme());
             header =
                 compose::Column{rstd::move(header), center_navigation_control(rstd::move(mode), showcase_rail_width)}
                     .gap(4);
@@ -301,18 +301,16 @@ struct Showcase {
     auto drawer() -> Element {
         auto close = ClickAction{[this] { set_drawer_open(false); }};
         auto sheet = Content{[owner = compose::borrow(*this), close, sheet_ref = drawer_sheet]() -> Element {
-            const auto theme = vui::compose::require(current_theme());
-            auto control = navigation_menu_button(theme, "Close navigation drawer"_str, true, close);
-            return owner
-                ->side_rail(theme, rstd::move(control), true, true, tokens::NavigationRailExpandedTokens::TopSpace)
+            auto control = navigation_menu_button("Close navigation drawer"_str, true, close);
+            return owner->side_rail(rstd::move(control), true, true, tokens::NavigationRailExpandedTokens::TopSpace)
                 .reference(sheet_ref);
         }};
         return modal_wide_navigation_rail(rstd::move(sheet), drawer_open, window_viewport, rstd::move(close));
     }
 
-    auto compact_app_bar(const Theme &theme, Scalar title_progress) -> Element {
-        auto navigation = navigation_button(theme);
-        auto mode = theme_button(theme, dark, toggle_theme());
+    auto compact_app_bar(Scalar title_progress) -> Element {
+        auto navigation = navigation_button();
+        auto mode = theme_button(dark, toggle_theme());
         const auto title = page_title(page);
         return top_app_bar(
             {
@@ -340,7 +338,7 @@ struct Showcase {
                                     scrolling_title(page_title(page), format, theme.colors.on_surface, overlap,
                                                     16 * (1 - overlap), overlap >= .5)}
                          .style(NodeStyleBuilder{}.hit_self(false).build());
-        auto mode = theme_button(theme, dark, toggle_theme(), true);
+        auto mode = window_title_bar_icon_button(theme_action(dark, toggle_theme()));
         return {Some(rstd::move(title)), Some(rstd::move(mode))};
     }
 
@@ -475,18 +473,18 @@ struct Showcase {
                           }}.compose(compose::Key{"window-bar"_str}));
         }
         if (shows_app_bar()) {
-            sections.push(Content{[owner = compose::borrow(*this), theme,
+            sections.push(Content{[owner = compose::borrow(*this),
                                    overlap = state.title_overlap] [[vui::compose]] () -> Element {
                               const auto progress = compose::read(overlap.value()).value();
-                              return owner->compact_app_bar(theme, progress).reference(owner->page_bar);
+                              return owner->compact_app_bar(progress).reference(owner->page_bar);
                           }}.compose(compose::Key{"page-app-bar"_str}));
         }
         Vec<Element> viewport_children;
         constexpr auto rail_top = tokens::NavigationRailCollapsedTokens::TopSpace;
         const auto top_padding = max(Scalar(0), rail_top - top_height());
         if (show_rail) {
-            auto control = navigation_button(theme);
-            viewport_children.push(side_rail(theme, rstd::move(control), rail_expanded, false, top_padding)
+            auto control = navigation_button();
+            viewport_children.push(side_rail(rstd::move(control), rail_expanded, false, top_padding)
                                        .key(compose::Key{"navigation-rail"_str}));
         }
         viewport_children.push(rstd::move(scrolling).key(compose::Key{"page-scroll"_str}));
@@ -715,10 +713,22 @@ auto showcase::run(int argc, char **argv) -> int {
                 }),
                          Err(UiError::InvalidValue));
                 break;
-            case SmokeAction::DarkTheme:
-                showcase.dark = true;
-                composition.invalidate();
+            case SmokeAction::DarkTheme: {
+                const auto semantics = session.semantics().snapshot();
+                for (const auto &node : semantics.nodes()) {
+                    if (node.properties.role != SemanticsRole::Button || node.properties.label.as_str() != "Dark mode"_str)
+                        continue;
+                    if (showcase.shows_window_bar() && !showcase.shows_app_bar() &&
+                        (node.bounds.width != 32 || node.bounds.height != 24 ||
+                         node.bounds.y + node.bounds.height > showcase.caption_height()))
+                        return Err(UiError::InvalidValue);
+                    rstd_try(session.semantics().perform(node.id, SemanticsAction::Activate), Err(UiError::InvalidValue));
+                    break;
+                }
+                if (!showcase.dark)
+                    return Err(UiError::InvalidId);
                 break;
+            }
             case SmokeAction::ShowHome:
                 showcase.navigate(Page::Components);
                 break;

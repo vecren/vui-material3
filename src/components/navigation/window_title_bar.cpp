@@ -17,6 +17,8 @@ constexpr Scalar button_width = 36;
 constexpr Scalar button_height = 28;
 constexpr Scalar inset = 8;
 constexpr Scalar button_gap = 2;
+constexpr WindowTitleBarIconButtonOptions caption_button_options{
+    .container = {button_width, button_height}, .icon_size = 16, .radius = 6};
 
 constexpr PathCommand minimize_path[]{
     {PathVerb::Move, {4, 16}}, {PathVerb::Line, {20, 16}}, {PathVerb::Line, {20, 18}},
@@ -64,26 +66,26 @@ auto glyph(WindowCaptionAction action) -> CaptionGlyph {
     }
     rstd::unreachable();
 }
-
-auto caption_button(ref<str> label, VectorIcon icon, ClickAction activate, bool enabled, const Theme &theme)
-    -> Element {
-    auto style = button_style(theme, ButtonVariant::Text);
-    style.minimum_width = button_width;
-    style.minimum_interactive_size = button_height;
-    style.container_height = button_height;
-    style.content_padding = {8, 0, 8, 0};
-    style.radius = 6;
-    style.content = theme.colors.on_surface_variant;
-    return button({.label = String::make(label), .content = Some(ButtonSlot{[icon](const ButtonContentScope &scope) {
-                                                     return symbol(icon, 16, scope.color).unwrap();
-                                                 }})},
-                  rstd::move(activate),
-                  {.variant = ButtonVariant::Text,
-                   .enabled = enabled,
-                   .style = Some(style),
-                   .indication = {.focus = ButtonFocusIndication::InsetRing}});
-}
 } // namespace
+
+auto window_title_bar_icon_button(WindowTitleBarAction action, WindowTitleBarIconButtonOptions options,
+                                 source_location source) -> Element {
+    const auto theme = require(current_theme());
+    auto style = button_style(theme, ButtonVariant::Text);
+    style.minimum_width = options.container.width;
+    style.minimum_interactive_size = options.container.height;
+    style.container_height = options.container.height;
+    style.content_padding = {};
+    style.radius = options.radius;
+    style.content = theme.colors.on_surface_variant;
+    return button(rstd::move(action.label), button_icon_slot(action.icon, {.size = Some(Scalar(options.icon_size))}),
+                  rstd::move(action.activate),
+                  {.variant = ButtonVariant::Text,
+                   .enabled = options.enabled,
+                   .style = Some(style),
+                   .indication = {.focus = ButtonFocusIndication::InsetRing}},
+                  source);
+}
 
 auto window_title_bar(String title, Scalar width, const WindowCaptionControls &controls, source_location source)
     -> Element {
@@ -103,7 +105,8 @@ auto window_title_bar(String title, Scalar width, const WindowCaptionControls &c
     for (const auto &action : app_actions.as_slice()) {
         auto key = compose::Key{action.label.as_str()};
         auto group = compose::group(key);
-        auto button = caption_button(action.label.as_str(), action.icon, action.activate, true, theme);
+        auto button =
+            window_title_bar_icon_button({action.label.clone(), action.icon, action.activate}, caption_button_options);
         buttons.push(tooltip_box(rstd::move(button),
                                  TooltipContent{[label = action.label.clone()](const TooltipScope &) {
                                      return plain_tooltip(label.clone());
@@ -112,9 +115,11 @@ auto window_title_bar(String title, Scalar width, const WindowCaptionControls &c
                          .key(key));
     }
     for (const auto &control : items) {
-        const auto [label, key, icon] = glyph(control.action);
-        auto button =
-            caption_button(label.as_str(), icon, control.activate, control.enabled, theme).key(compose::Key{key});
+        auto [label, key, icon] = glyph(control.action);
+        auto options = caption_button_options;
+        options.enabled = control.enabled;
+        auto button = window_title_bar_icon_button({rstd::move(label), icon, control.activate}, options)
+                          .key(compose::Key{key});
         if (control.reference)
             button = rstd::move(button).reference(*control.reference);
         buttons.push(rstd::move(button));
