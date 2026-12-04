@@ -176,10 +176,18 @@ auto wave_line(Canvas &canvas, Segment segment, Scalar radius, Color color, Scal
         return Ok(empty{});
     const auto begin = linear_cap_center(segment.begin, width, radius);
     const auto end = linear_cap_center(segment.end, width, radius);
-    const auto frequency = turn / max(wavelength, width / max_wave_cycles);
+    wavelength = max(wavelength, width / max_wave_cycles);
+    const auto frequency = turn / wavelength;
     const Centerline curve{{0, middle}, amplitude, frequency, phase};
     if (begin == end) {
         canvas.fill(Shape::circle(curve.at(begin).center, radius), color);
+        return Ok(empty{});
+    }
+    const auto phase_at_start = begin / wavelength - phase / turn;
+    const LinearWaveStroke wave{{begin, middle}, end - begin, radius, amplitude, wavelength,
+                                phase_at_start - f64(phase_at_start).floor().to_primitive()};
+    if (wave.valid()) {
+        canvas.stroke_linear_wave(wave, color);
         return Ok(empty{});
     }
     return stroke(canvas, curve, {begin, end}, radius, color, inner);
