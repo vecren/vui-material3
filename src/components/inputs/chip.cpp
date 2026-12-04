@@ -185,11 +185,22 @@ auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction 
     const auto &on = selected ? colors.selected : colors.normal;
     const auto &off = selected ? colors.disabled_selected : colors.disabled;
     const auto &active = options.enabled ? on : off;
-    auto padding = options.content_padding.unwrap_or(
-        input_chip ? Insets{avatar || !leading ? Scalar(4) : Scalar(8), 0, trailing ? Scalar(8) : Scalar(4), 0}
-                   : Insets{8, 0, 8, 0});
-    const auto leading_gap = options.spacing.unwrap_or(options.shapes && selectable(variant) && leading ? 4 : 8);
-    const auto trailing_gap = options.spacing.unwrap_or(options.shapes && selectable(variant) && trailing ? 4 : 8);
+    const bool compact = options.shapes && selectable(variant);
+    const bool filter_chip = variant == ChipVariant::Filter || variant == ChipVariant::ElevatedFilter;
+    Insets padding{8, 0, 8, 0};
+    Scalar leading_gap = compact && leading ? 4 : 8;
+    Scalar trailing_gap = compact && trailing ? 4 : 8;
+    if (input_chip) {
+        padding.left = avatar || !leading ? 4 : 8;
+        padding.right = trailing ? 8 : 4;
+    } else if (filter_chip && !compact) {
+        padding.right = 10;
+        leading_gap = leading ? 6 : 8;
+        trailing_gap = trailing ? 4 : 6;
+    }
+    padding = options.content_padding.unwrap_or(padding);
+    if (options.spacing)
+        leading_gap = trailing_gap = *options.spacing;
     auto lift = options.elevation.unwrap_or(elevation(variant, selected));
     for (const auto value : {padding.left, padding.right, padding.top, padding.bottom, leading_gap, trailing_gap,
                              lift.normal, lift.pressed, lift.focused, lift.hovered, lift.disabled})
