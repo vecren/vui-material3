@@ -12,10 +12,14 @@ source-root = "src"
 exceptions = true
 rtti = false
 
+[features.l10n]
+default = false
+
 [dependencies]
 licolor = { version = "0.1.0" }
 vui = { version = "0.1.0", pub = true }
 vui-compose-plugin = { version = "0.1.0" }
+vui-l10n = { version = "0.1.0", usage = ["compile", "link", "tool"], condition = "feature.l10n" }
 vectext = { version = "0.1.0" }
 rstd-std = { version = "0.1.17" }
 rstd-macro = { version = "0.1.5" }

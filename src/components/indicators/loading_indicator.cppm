@@ -13,7 +13,7 @@ struct [[pmacro::derive("rstd::Clone")]] LoadingIndicatorOptions {
     Option<ShapeSpec> container_shape;
     Vec<RoundedPolygon> polygons;
     bool animate{true};
-    String label{"Loading"_Str};
+    Option<String> label;
 };
 
 [[vui::compose]]

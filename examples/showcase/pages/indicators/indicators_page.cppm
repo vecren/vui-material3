@@ -29,13 +29,14 @@ auto specimen(const Theme &theme, Element content, Scalar width) -> Element {
 
 auto loading_samples(const Theme &theme, Scalar width, Option<Scalar> progress, bool animate) -> Element {
     const auto cell = (width - 2 * panel_padding - specimen_gap) / 2;
-    auto uncontained = loading_indicator({.progress = progress,
-                                          .animate = animate,
-                                          .label = progress ? "Determinate loading"_Str : "Indeterminate loading"_Str});
+    auto uncontained =
+        loading_indicator({.progress = progress,
+                           .animate = animate,
+                           .label = Some(progress ? "Determinate loading"_Str : "Indeterminate loading"_Str)});
     auto contained = contained_loading_indicator(
         {.progress = progress,
          .animate = animate,
-         .label = progress ? "Determinate contained loading"_Str : "Indeterminate contained loading"_Str});
+         .label = Some(progress ? "Determinate contained loading"_Str : "Indeterminate contained loading"_Str)});
     auto plain =
         compose::Column{
             specimen(theme, rstd::move(uncontained), cell),

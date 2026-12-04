@@ -4,6 +4,9 @@ module;
 module vui.material3;
 import :components.indicators.loading_indicator;
 import :styles.shapes;
+#ifdef LITO_FEAT_L10N
+import vui.material3.l10n.controls;
+#endif
 import vui.material3.tokens.components;
 
 using namespace rstd::prelude;
@@ -271,6 +274,14 @@ struct LoadingPaint {
     }
 };
 
+auto default_loading_label() -> String {
+#ifdef LITO_FEAT_L10N
+    return l10n::loading_indicator_label();
+#else
+    return "Loading"_Str;
+#endif
+}
+
 auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, source_location source) -> Element {
     auto theme = vui::compose::require(current_theme());
     const auto size = options.size.unwrap_or(ContainerWidth);
@@ -289,7 +300,7 @@ auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, sou
     }
     auto semantics = SemanticsProperties{
         .role = SemanticsRole::ProgressBar,
-        .label = String::make(options.label),
+        .label = options.label.unwrap_or_else(default_loading_label),
         .progress = Some(SemanticsProgress{.value = options.progress}),
     };
     auto indicator = native(LayoutKind::Leaf, {}, source)
