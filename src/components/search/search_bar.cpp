@@ -2,6 +2,7 @@ module vui.material3;
 import :components.search.search_bar;
 import :components.search.search_header;
 import :components.buttons.button_surface;
+import :l10n.messages;
 import vui.material3.tokens.components;
 
 using namespace rstd::prelude;
@@ -21,7 +22,7 @@ auto search_bar(const TextEdit &query, const NodeRef &anchor, ClickAction open, 
     const auto theme = require(current_theme(), source);
     const auto value = compose::read(query.value()).value();
     const auto committed = value.text.text();
-    const auto placeholder = slots.placeholder.is_empty() ? "Search"_str : slots.placeholder.as_str();
+    auto placeholder = slots.placeholder.is_empty() ? l10n::search_bar_placeholder() : rstd::move(slots.placeholder);
     const auto empty = committed->is_empty();
     const auto role = empty ? SupportingTextColor : InputTextColor;
     const auto text_color = theme.colors.get(role);
@@ -30,7 +31,7 @@ auto search_bar(const TextEdit &query, const NodeRef &anchor, ClickAction open, 
     format.overflow = TextOverflow::Ellipsis;
     if (options.right_to_left)
         format.alignment = TextAlignment::Right;
-    auto display = text(empty ? placeholder : committed, source)
+    auto display = text(empty ? placeholder.as_str() : committed, source)
                        .format(format)
                        .color(options.enabled ? text_color : muted(theme.colors.on_surface, .38f))
                        .style(NodeStyleBuilder{}
@@ -74,7 +75,7 @@ auto search_bar(const TextEdit &query, const NodeRef &anchor, ClickAction open, 
                               .build())
                    .reference(NodeRef(anchor));
     auto semantics = Button::default_semantics();
-    semantics.label = slots.semantic_label.is_empty() ? String::make(placeholder) : rstd::move(slots.semantic_label);
+    semantics.label = slots.semantic_label.is_empty() ? rstd::move(placeholder) : rstd::move(slots.semantic_label);
     semantics.value = String::make(committed);
     semantics.merge_descendants = true;
     return compose::Stack{{with_semantics(rstd::move(bar), rstd::move(semantics))}, source}.style(
@@ -87,7 +88,7 @@ auto search_bar(const TextEdit &query, compose::Action<void(ref<str>)> submit, S
     const auto theme = require(current_theme(), source);
     const auto focus = *require(remember<FocusRequester>([] { return FocusRequester{}; }).get());
     const auto value = compose::read(query.value()).value();
-    const auto placeholder = slots.placeholder.is_empty() ? "Search"_str : slots.placeholder.as_str();
+    auto placeholder = slots.placeholder.is_empty() ? l10n::search_bar_placeholder() : rstd::move(slots.placeholder);
     auto format = theme.typography.get(InputTextFont).format();
     format.wrap = TextWrap::None;
     if (options.right_to_left)
@@ -106,8 +107,8 @@ auto search_bar(const TextEdit &query, compose::Action<void(ref<str>)> submit, S
                         .composition = primary,
                         .caret_width = 2,
                         .caret_blink_rate = 1},
-         .placeholder = String::make(placeholder),
-         .semantic_label = slots.semantic_label.is_empty() ? String::make(placeholder) : slots.semantic_label.clone(),
+         .placeholder = placeholder.clone(),
+         .semantic_label = slots.semantic_label.is_empty() ? rstd::move(placeholder) : rstd::move(slots.semantic_label),
          .read_only = !options.enabled,
          .max_lines = 1,
          .input_action = TextInputAction::Search,
@@ -124,7 +125,7 @@ auto search_bar(const TextEdit &query, compose::Action<void(ref<str>)> submit, S
     Vec<Element> actions;
     if (options.enabled && !value.display.text()->is_empty()) {
         actions.push(icon_button(
-            "Clear search"_Str,
+            l10n::search_clear_label(),
             ButtonSlot{[ink = color(TrailingIconColor)](const ButtonContentScope &scope) {
                 return search_symbol(SearchGlyph::Clear, scope.icon_size, ink);
             }},

@@ -29,7 +29,8 @@ struct [[pmacro::derive("rstd::Clone")]] ProgressIndicatorOptions {
     Option<Scalar> progress, extent, thickness, gap, stop_size, amplitude, wavelength;
     Option<Color> color, track_color;
     bool animate{true}, right_to_left{};
-    String label{"Progress"_Str};
+    // An empty label uses the control's default accessible name.
+    String label;
     // Tints the remaining track in normalized coordinates on determinate linear indicators.
     Option<ProgressBuffer> buffer;
     // A live source is determinate and updates the mounted indicator without recomposition.

@@ -7,6 +7,7 @@ import :components.popups.popup_surface;
 import :components.popups.tooltip_host;
 import :components.buttons.icon_button;
 import :icons.vector_icons;
+import :l10n.messages;
 import vui.material3.tokens.components;
 
 using namespace rstd::prelude;
@@ -166,7 +167,8 @@ auto snackbar(const SnackbarData &data, SnackbarOptions options, source_location
     if (options.right_to_left)
         format.direction = TextDirection::RightToLeft;
     format.alignment = TextAlignment::Start;
-    SnackbarSlots slots{text(data.request.message.as_str())
+    const auto message = data.request.message_content ? Some((*data.request.message_content)()) : None<String>();
+    SnackbarSlots slots{text(message ? message->as_str() : data.request.message.as_str())
                             .format(format)
                             .color(color)
                             .style(NodeStyleBuilder{}.hit_test_visible(false).build())};
@@ -186,7 +188,7 @@ auto snackbar(const SnackbarData &data, SnackbarOptions options, source_location
         auto style = icon_button_style(theme);
         style.content = dismiss_color;
         auto close = icon_button(
-            String::make("Dismiss"_str), ButtonSlot{[](const ButtonContentScope &scope) {
+            l10n::snackbar_dismiss_label(), ButtonSlot{[](const ButtonContentScope &scope) {
                 return vui::compose::require(
                     symbol(VectorIcon{slice<IconPathSegment>::from_array(close_icon)}, IconSize, scope.color),
                     [](UiError error) { return ComposeError(ComposeStage::Evaluation, Some(error)); });
@@ -195,7 +197,7 @@ auto snackbar(const SnackbarData &data, SnackbarOptions options, source_location
         auto described = tooltip_box(
             rstd::move(close),
             TooltipContent{[rtl = options.right_to_left] [[vui::compose]] (const TooltipScope &) -> Element {
-                return plain_tooltip(String::make("Dismiss"_str), {.right_to_left = rtl});
+                return plain_tooltip(l10n::snackbar_dismiss_label(), {.right_to_left = rtl});
             }},
             {.right_to_left = options.right_to_left});
         slots.dismiss = Some(rstd::move(described));

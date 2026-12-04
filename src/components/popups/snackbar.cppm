@@ -15,6 +15,8 @@ struct [[pmacro::derive("rstd::Clone")]] SnackbarRequest {
     Option<String> action_label;
     bool with_dismiss_action{}, action_on_new_line{};
     Option<SnackbarDuration> duration;
+    // When present, resolves the message in the displayed Snackbar's composition instead of using message.
+    Option<Action<String()>> message_content;
 };
 
 struct [[pmacro::derive("rstd::Clone")]] SnackbarData {

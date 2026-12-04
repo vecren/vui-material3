@@ -4,6 +4,7 @@ import :components.buttons.button;
 import :components.popups.tooltip_host;
 import :components.popups.tooltip;
 import :icons.vector_icons;
+import :l10n.messages;
 import vui.compose.window_caption;
 
 using namespace rstd::prelude;
@@ -45,20 +46,21 @@ constexpr IconPathSegment restore_icon[]{{0, slice<PathCommand>::from_array(rest
 constexpr IconPathSegment close_icon[]{{0, slice<PathCommand>::from_array(close_path), {}}};
 
 struct CaptionGlyph {
-    ref<str> label, key;
+    String label;
+    ref<str> key;
     VectorIcon icon;
 };
 
 auto glyph(WindowCaptionAction action) -> CaptionGlyph {
     switch (action) {
     case WindowCaptionAction::Minimize:
-        return {"Minimize window"_str, "minimize"_str, {slice<IconPathSegment>::from_array(minimize_icon)}};
+        return {l10n::window_minimize_label(), "minimize"_str, {slice<IconPathSegment>::from_array(minimize_icon)}};
     case WindowCaptionAction::Maximize:
-        return {"Maximize window"_str, "maximize"_str, {slice<IconPathSegment>::from_array(maximize_icon)}};
+        return {l10n::window_maximize_label(), "maximize"_str, {slice<IconPathSegment>::from_array(maximize_icon)}};
     case WindowCaptionAction::Restore:
-        return {"Restore window"_str, "maximize"_str, {slice<IconPathSegment>::from_array(restore_icon)}};
+        return {l10n::window_restore_label(), "maximize"_str, {slice<IconPathSegment>::from_array(restore_icon)}};
     case WindowCaptionAction::Close:
-        return {"Close window"_str, "close"_str, {slice<IconPathSegment>::from_array(close_icon)}};
+        return {l10n::window_close_label(), "close"_str, {slice<IconPathSegment>::from_array(close_icon)}};
     }
     rstd::unreachable();
 }
@@ -111,7 +113,8 @@ auto window_title_bar(String title, Scalar width, const WindowCaptionControls &c
     }
     for (const auto &control : items) {
         const auto [label, key, icon] = glyph(control.action);
-        auto button = caption_button(label, icon, control.activate, control.enabled, theme).key(compose::Key{key});
+        auto button =
+            caption_button(label.as_str(), icon, control.activate, control.enabled, theme).key(compose::Key{key});
         if (control.reference)
             button = rstd::move(button).reference(*control.reference);
         buttons.push(rstd::move(button));

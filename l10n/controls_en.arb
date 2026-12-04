@@ -1,4 +1,14 @@
 {
   "@@locale": "en",
-  "loading_indicator_label": "Loading"
+  "loading_indicator_label": "Loading",
+  "progress_indicator_label": "Progress",
+  "search_bar_placeholder": "Search",
+  "search_clear_label": "Clear search",
+  "dialog_label": "Dialog",
+  "navigation_menu_label": "Navigation menu",
+  "snackbar_dismiss_label": "Dismiss",
+  "window_minimize_label": "Minimize window",
+  "window_maximize_label": "Maximize window",
+  "window_restore_label": "Restore window",
+  "window_close_label": "Close window"
 }

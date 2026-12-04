@@ -3,6 +3,7 @@ module;
 
 module vui.material3;
 import :components.indicators.progress_indicator;
+import :l10n.messages;
 import :styles.theme;
 import vui.material3.tokens.components;
 import vui.material3.tokens.foundation;
@@ -605,15 +606,16 @@ auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, sourc
     const ProgressStyle style{thickness, gap,        stop,     amplitude, wavelength,           color,
                               track,     stop_color, circular, wavy,      options.right_to_left};
     const auto buffer = !circular && options.progress ? normalized_buffer(options.buffer) : Option<ProgressBuffer>{};
+    auto label = options.label.is_empty() ? l10n::progress_indicator_label() : rstd::move(options.label);
     auto element = native(LayoutKind::Leaf, {}, source)
                        .style(NodeStyleBuilder{}.width(extent).height(height).hit_test_visible(false).build())
                        .behavior(compose::Key{"material3-progress"_str},
                                  IndicatorPaint{style, options.progress, buffer, options.animate, options.live_value,
-                                                theme.colors.primary_container, options.label.clone()});
+                                                theme.colors.primary_container, label.clone()});
     if (live)
         return element;
     return with_semantics(rstd::move(element), {.role = SemanticsRole::ProgressBar,
-                                                .label = String::make(options.label),
+                                                .label = rstd::move(label),
                                                 .progress = Some(SemanticsProgress{.value = options.progress})});
 }
 }

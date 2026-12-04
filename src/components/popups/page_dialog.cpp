@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :components.popups.page_dialog;
 import :components.popups.popup_surface;
+import :l10n.messages;
 import vui.material3.tokens.components;
 
 using namespace rstd::prelude;
@@ -118,7 +119,7 @@ auto page_dialog(PageDialogSlots slots, Action<void(PopupCloseReason)> on_dismis
                        .style(NodeStyleBuilder{}.hit_self(false).build());
     auto panel = with_semantics(
         focus_group(rstd::move(surface)),
-        {.role = SemanticsRole::Dialog, .label = options.label ? options.label->clone() : String::make("Dialog"_str)});
+        {.role = SemanticsRole::Dialog, .label = options.label ? options.label->clone() : l10n::dialog_label()});
 
     compose::PopupOptions popup_options;
     popup_options.modal = options.modal;

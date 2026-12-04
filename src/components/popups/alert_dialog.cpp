@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :components.popups.alert_dialog;
 import :components.popups.popup_surface;
+import :l10n.messages;
 import vui.material3.tokens.components;
 
 using namespace rstd::prelude;
@@ -162,7 +163,7 @@ auto basic_alert_dialog(Element content, Action<void(PopupCloseReason)> on_dismi
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     auto pane = element(DialogElement{DialogPane{options.width}}, elements({rstd::move(content)}), source);
-    pane = with_semantics(rstd::move(pane), {.role = SemanticsRole::Dialog, .label = String::make("Dialog"_str)});
+    pane = with_semantics(rstd::move(pane), {.role = SemanticsRole::Dialog, .label = l10n::dialog_label()});
     compose::PopupOptions popup_options;
     if (options.initial_focus)
         popup_options.initial_focus = Some(NodeRef(*options.initial_focus));

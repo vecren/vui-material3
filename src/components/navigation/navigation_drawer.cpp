@@ -5,6 +5,7 @@ module vui.material3;
 import :components.navigation.navigation_drawer;
 import :components.navigation.navigation_rail;
 import :components.buttons.button_surface;
+import :l10n.messages;
 import vui.material3.tokens.components;
 
 using namespace rstd::prelude;
@@ -522,8 +523,7 @@ auto modal_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismis
                                            .transform({1, 0, 0, 1, slide, 0})
                                            .build())
                                 .reference(sheet_ref));
-    pane =
-        with_semantics(rstd::move(pane), {.role = SemanticsRole::Dialog, .label = String::make("Navigation menu"_str)});
+    pane = with_semantics(rstd::move(pane), {.role = SemanticsRole::Dialog, .label = l10n::navigation_menu_label()});
     compose::PopupOptions popup_options;
     popup_options.backdrop = transparent;
     if (open && options.initial_focus)
