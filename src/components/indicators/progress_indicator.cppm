@@ -1,4 +1,5 @@
 export module vui.material3:components.indicators.progress_indicator;
+export import :styles.motion;
 import :styles.theme;
 
 using namespace rstd::prelude;
@@ -24,6 +25,22 @@ struct ProgressValue {
     friend auto operator==(const ProgressValue &, const ProgressValue &) -> bool = default;
 };
 
+enum class LinearIndeterminateMotion { Default, Disjoint };
+
+struct ProgressIndicatorTween {
+    Serial duration_ns;
+    MotionEasing easing{MotionEasing::Standard};
+
+    friend auto operator==(const ProgressIndicatorTween &, const ProgressIndicatorTween &) -> bool = default;
+};
+
+struct LinearProgressMotion {
+    Option<ProgressIndicatorTween> determinate;
+    LinearIndeterminateMotion indeterminate{LinearIndeterminateMotion::Default};
+
+    friend auto operator==(const LinearProgressMotion &, const LinearProgressMotion &) -> bool = default;
+};
+
 struct [[pmacro::derive("rstd::Clone")]] ProgressIndicatorOptions {
     // Empty progress selects the indeterminate indicator. Extent is the length or diameter.
     Option<Scalar> progress, extent, thickness, gap, stop_size, amplitude, wavelength;
@@ -35,6 +52,8 @@ struct [[pmacro::derive("rstd::Clone")]] ProgressIndicatorOptions {
     Option<ProgressBuffer> buffer;
     // A live source is determinate and updates the mounted indicator without recomposition.
     state::Value<ProgressValue> live_value;
+    // Opt-in motion for the flat linear indicator. Animate=false snaps to the target or a fixed phase.
+    LinearProgressMotion linear_motion;
 };
 
 [[vui::compose]]

@@ -22,6 +22,8 @@ using namespace tokens;
 constexpr Scalar turn = 6.2831853071795864769;
 constexpr Scalar tangent_control = .5522847498307934;
 constexpr Serial linear_period = 1'750'000'000;
+constexpr Serial disjoint_period = 1'800'000'000;
+constexpr Serial disjoint_static_phase = 1'350'000'000;
 constexpr Serial ring_period = 6'000'000'000;
 constexpr Serial wave_period = 1'000'000'000;
 constexpr Serial clock_period = 42'000'000'000;
@@ -45,6 +47,7 @@ struct ProgressStyle {
     Scalar thickness, gap, stop, amplitude, wavelength;
     Color color, track, stop_color;
     bool circular, wavy, mirror;
+    LinearProgressMotion linear_motion;
     friend auto operator==(const ProgressStyle &, const ProgressStyle &) -> bool = default;
 };
 
@@ -184,8 +187,9 @@ auto wave_line(Canvas &canvas, Segment segment, Scalar radius, Color color, Scal
         return Ok(empty{});
     }
     const auto phase_at_start = begin / wavelength - phase / turn;
-    const LinearWaveStroke wave{{begin, middle}, end - begin, radius, amplitude, wavelength,
-                                phase_at_start - f64(phase_at_start).floor().to_primitive()};
+    const LinearWaveStroke wave{{begin, middle}, end - begin,
+                                radius,          amplitude,
+                                wavelength,      phase_at_start - f64(phase_at_start).floor().to_primitive()};
     if (wave.valid()) {
         canvas.stroke_linear_wave(wave, color);
         return Ok(empty{});
@@ -195,6 +199,40 @@ auto wave_line(Canvas &canvas, Segment segment, Scalar radius, Color color, Scal
 
 auto line_progress(Scalar time, Scalar delay, Scalar duration) -> Scalar {
     return MotionTokens::EasingEmphasizedAccelerateCubicBezier.sample(unit((time - delay) / duration));
+}
+
+void draw_disjoint(Canvas &canvas, const ProgressStyle &style, Scalar width, Scalar middle, Scalar radius,
+                   Serial elapsed) {
+    const auto ms = Scalar(elapsed % disjoint_period) / 1'000'000;
+    const auto sample = [ms](Scalar delay, Scalar duration, CubicBezier easing) {
+        return easing.sample(unit((ms - delay) / duration));
+    };
+    Segment segments[]{
+        {sample(1267, 533, {.2, 0, .8, 1}), sample(1000, 567, {.4, 0, 1, 1})},
+        {sample(333, 850, {0, 0, .65, 1}), sample(0, 750, {.1, 0, .45, 1})},
+    };
+    if (segments[0].begin > segments[1].begin)
+        rstd::swap(segments[0], segments[1]);
+    const auto ramp = [](Scalar edge) { return unit(edge / .01); };
+    const auto fill = [&](Scalar a, Scalar b, Color color) {
+        if (b <= a || !color.a)
+            return;
+        if (b - a < 2 * radius)
+            canvas.fill(Shape::circle({(a + b) / 2, middle}, (b - a) / 2), color);
+        else
+            canvas.fill(Shape::capsule({a, middle - radius, b - a, 2 * radius}), color);
+    };
+    Scalar previous{};
+    for (const auto segment : segments) {
+        const auto a = segment.begin, b = segment.end;
+        const auto gap_after = previous > 0 ? style.gap * ramp(1 - previous) : 0.;
+        fill(previous * width + gap_after, a * width - style.gap * ramp(a), style.track);
+        previous = max(previous, b);
+        if (b > a)
+            fill(a * width + style.gap * ramp(a), b * width - style.gap * ramp(1 - b), style.color);
+    }
+    const auto gap_after = previous > 0 ? style.gap * ramp(1 - previous) : 0.;
+    fill(previous * width + gap_after, width, style.track);
 }
 
 auto fill_buffered_track(Canvas &canvas, Shape track, Color color, const ProgressBuffer &buffer, Scalar width,
@@ -277,6 +315,12 @@ auto draw_linear(Canvas &canvas, Size size, const ProgressPose &pose, Vec<Point>
             canvas.restore();
         return result;
     }
+    if (style.linear_motion.indeterminate == LinearIndeterminateMotion::Disjoint) {
+        draw_disjoint(canvas, style, width, middle, radius, pose.elapsed);
+        if (style.mirror)
+            canvas.restore();
+        return Ok(empty{});
+    }
     const auto ms = Scalar(pose.elapsed % linear_period) / 1'000'000;
     Segment segments[]{
         {width * line_progress(ms, 900, 850), width * line_progress(ms, 650, 850)},
@@ -351,6 +395,9 @@ auto target_amplitude(const ProgressStyle &style, Option<Scalar> progress) -> Sc
 struct IndicatorPaint {
     struct State {
         ProgressPose pose;
+        Option<Scalar> target_progress;
+        Scalar progress_from{};
+        Serial progress_age{};
         bool animate;
         Scalar from_amplitude, to_amplitude;
         Serial amplitude_age{};
@@ -367,8 +414,16 @@ struct IndicatorPaint {
         Color buffer_color;
         String label;
 
+        auto disjoint() const -> bool {
+            return pose.style.linear_motion.indeterminate == LinearIndeterminateMotion::Disjoint;
+        }
+
+        auto tweening() const -> bool {
+            return pose.style.linear_motion.determinate && target_progress && pose.progress != target_progress;
+        }
+
         auto moving() const -> bool {
-            return visible && animate && (!pose.progress || pose.amplitude > 0 || to_amplitude > 0);
+            return visible && animate && (!target_progress || tweening() || pose.amplitude > 0 || to_amplitude > 0);
         }
 
         auto sample(MotionContext &context, FrameTiming) -> Result<MotionStatus, MotionError> {
@@ -379,7 +434,16 @@ struct IndicatorPaint {
             sampled = Some(Serial(max(now, previous)));
             if (now > previous) {
                 const auto delta = now - previous;
-                pose.elapsed = (pose.elapsed + delta % clock_period) % clock_period;
+                const auto period = disjoint() && !target_progress ? disjoint_period : clock_period;
+                pose.elapsed = (pose.elapsed % period + delta % period) % period;
+                if (tweening()) {
+                    const auto &spec = *pose.style.linear_motion.determinate;
+                    progress_age += min(delta, spec.duration_ns - progress_age);
+                    const auto fraction = motion_easing(spec.easing, Scalar(progress_age) / spec.duration_ns);
+                    pose.progress = Some(progress_age == spec.duration_ns
+                                             ? *target_progress
+                                             : unit(progress_from + (*target_progress - progress_from) * fraction));
+                }
                 constexpr Serial duration = 500'000'000;
                 if (pose.amplitude != to_amplitude) {
                     amplitude_age += min(delta, duration - amplitude_age);
@@ -409,24 +473,42 @@ struct IndicatorPaint {
         auto describe(UiSession &session) -> Result<empty, UiError> {
             if (live.id() == state::NodeId{})
                 return Ok(empty{});
-            return session.semantics().set_default(node, {.role = SemanticsRole::ProgressBar,
-                                                          .label = label.clone(),
-                                                          .progress = Some(SemanticsProgress{.value = pose.progress})});
+            return session.semantics().set_default(node,
+                                                   {.role = SemanticsRole::ProgressBar,
+                                                    .label = label.clone(),
+                                                    .progress = Some(SemanticsProgress{.value = target_progress})});
         }
 
         auto configure(UiSession &session, ProgressStyle style, Option<Scalar> progress, Option<ProgressBuffer> buffer,
-                       bool next_animate) -> Result<empty, UiError> {
-            const auto motion_inputs_changed =
-                pose.style != style || pose.progress != progress || animate != next_animate;
-            if (!motion_inputs_changed && pose.buffer == buffer)
+                       bool next_animate, bool snap = false) -> Result<empty, UiError> {
+            const auto progress_changed = target_progress != progress;
+            const auto motion_inputs_changed = pose.style != style || progress_changed || animate != next_animate;
+            if (!motion_inputs_changed && pose.buffer == buffer && !snap)
                 return Ok(empty{});
-            const auto progress_changed = pose.progress != progress;
             pose.buffer = buffer;
-            if (motion_inputs_changed) {
+            if (motion_inputs_changed || snap) {
                 const auto was_moving = moving();
+                const auto was_disjoint = disjoint();
+                const auto was_animated = animate;
+                const auto determinate_changed =
+                    pose.style.linear_motion.determinate != style.linear_motion.determinate;
                 pose.style = style;
-                pose.progress = progress;
                 animate = next_animate;
+                target_progress = progress;
+                if (progress_changed || determinate_changed || animate != was_animated || snap) {
+                    if (progress && animate && style.linear_motion.determinate && !snap) {
+                        progress_from = pose.progress.unwrap_or(0.);
+                        pose.progress = Some(progress_from);
+                        progress_age = 0;
+                    } else
+                        pose.progress = progress;
+                }
+                if (disjoint() && !progress) {
+                    if (!animate)
+                        pose.elapsed = disjoint_static_phase;
+                    else if (progress_changed || !was_disjoint)
+                        pose.elapsed = 0;
+                }
                 const auto amplitude = target_amplitude(style, progress);
                 if (amplitude != to_amplitude) {
                     from_amplitude = pose.amplitude;
@@ -446,13 +528,14 @@ struct IndicatorPaint {
             return session.document().invalidate_paint(node);
         }
 
-        auto configure_live(UiSession &session, ProgressStyle style, bool next_animate) -> Result<empty, UiError> {
+        auto configure_live(UiSession &session, ProgressStyle style, bool next_animate, bool snap = false)
+            -> Result<empty, UiError> {
             const auto &value = *live_sample;
             const auto progress = f64(value.progress).is_nan() ? 0. : unit(value.progress);
             Option<ProgressBuffer> buffer;
             if (!style.circular && value.buffer)
                 buffer = normalized_buffer(Some(ProgressBuffer{value.buffer->begin, value.buffer->end, buffer_color}));
-            return configure(session, style, Some(Scalar(progress)), buffer, next_animate);
+            return configure(session, style, Some(Scalar(progress)), buffer, next_animate, snap);
         }
 
         auto watch(UiSession &session) -> Result<empty, UiError>;
@@ -468,8 +551,11 @@ struct IndicatorPaint {
 
     auto create() const -> State {
         const auto amp = target_amplitude(style, progress);
-        const Serial elapsed = (!animate && !progress && !style.circular) ? 625'000'000 : 0;
+        const bool disjoint = style.linear_motion.indeterminate == LinearIndeterminateMotion::Disjoint;
+        const Serial elapsed =
+            (!animate && !progress && !style.circular) ? (disjoint ? disjoint_static_phase : 625'000'000) : 0;
         return {.pose = {style, progress, buffer, amp, elapsed},
+                .target_progress = progress,
                 .animate = animate,
                 .from_amplitude = amp,
                 .to_amplitude = amp,
@@ -491,7 +577,8 @@ struct IndicatorPaint {
             state.live_sample = None();
         }
         auto configured = state.live_sample ? state.configure_live(session, style, animate)
-                                            : state.configure(session, style, progress, buffer, animate);
+                                            : state.configure(session, style, progress, buffer, animate,
+                                                              source_changed && bool(style.linear_motion.determinate));
         rstd_try(configured, Err(ComposeError(ComposeStage::Effect, Some(_e))));
         if (source_changed && state.receiver.upgrade())
             rstd_try(state.watch(session), Err(ComposeError(ComposeStage::Effect, Some(_e))));
@@ -562,17 +649,19 @@ auto IndicatorPaint::State::watch(UiSession &session) -> Result<empty, UiError> 
     binding.disconnect();
     if (live.id() == state::NodeId{})
         return Ok(empty{});
-    auto observed =
-        session.state_bindings().watch(live,
-                                       [weak = receiver.clone(), &session](
-                                           StateUpdateContext &, const ProgressValue &value) -> Result<empty, UiError> {
-                                           auto current = weak.upgrade();
-                                           if (!current)
-                                               return Ok(empty{});
-                                           auto &state = *current->get();
-                                           state.live_sample = Some(ProgressValue(value));
-                                           return state.configure_live(session, state.pose.style, state.animate);
-                                       });
+    auto observed = session.state_bindings().watch(
+        live,
+        [weak = receiver.clone(), &session](StateUpdateContext &,
+                                            const ProgressValue &value) -> Result<empty, UiError> {
+            auto current = weak.upgrade();
+            if (!current)
+                return Ok(empty{});
+            auto &state = *current->get();
+            const auto first = !state.live_sample;
+            state.live_sample = Some(ProgressValue(value));
+            return state.configure_live(session, state.pose.style, state.animate,
+                                        first && bool(state.pose.style.linear_motion.determinate));
+        });
     if (observed.is_err())
         return Err(UiError::InvalidValue);
     binding = observed.unwrap();
@@ -611,8 +700,15 @@ auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, sourc
         wavelength <= 0 || !color.valid() || !track.valid() || !stop_color.valid())
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    const ProgressStyle style{thickness, gap,        stop,     amplitude, wavelength,           color,
-                              track,     stop_color, circular, wavy,      options.right_to_left};
+    const auto linear_motion = !circular && !wavy ? options.linear_motion : LinearProgressMotion{};
+    if (unsigned(linear_motion.indeterminate) > unsigned(LinearIndeterminateMotion::Disjoint) ||
+        (linear_motion.determinate &&
+         (linear_motion.determinate->duration_ns == 0 ||
+          unsigned(linear_motion.determinate->easing) > unsigned(MotionEasing::LegacyDecelerate))))
+        vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+    const ProgressStyle style{
+        thickness,    gap, stop, amplitude, wavelength, color, track, stop_color, circular, wavy, options.right_to_left,
+        linear_motion};
     const auto buffer = !circular && options.progress ? normalized_buffer(options.buffer) : Option<ProgressBuffer>{};
     auto label = options.label.is_empty() ? l10n::progress_indicator_label() : rstd::move(options.label);
     auto element = native(LayoutKind::Leaf, {}, source)

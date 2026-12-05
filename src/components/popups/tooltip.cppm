@@ -14,6 +14,8 @@ struct TooltipOptions {
     bool right_to_left{}, interactive{}, enabled{true}, animate{true};
     Scalar gap{4};
     Serial hover_delay_ns{};
+    // Track mouse hover without making the anchor participate in pointer or focus routing.
+    bool passive_hover{};
     auto operator==(const TooltipOptions &) const -> bool = default;
 };
 

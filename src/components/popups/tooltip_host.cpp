@@ -95,7 +95,7 @@ struct TooltipAnchor {
     UiSession *session{};
     UiId target;
     MotionRegistration driver;
-    Binding events, availability, focus;
+    Binding events, availability, focus, passive_hover;
     EffectLease long_press;
     Option<TooltipTrigger> trigger;
     Option<Serial> deadline;
@@ -176,6 +176,7 @@ struct TooltipAnchor {
         events.disconnect();
         availability.disconnect();
         focus.disconnect();
+        passive_hover.disconnect();
         driver.binding.disconnect();
         hide(true);
         session = nullptr;
@@ -242,6 +243,7 @@ struct TooltipTriggerBinding {
     NodeRef anchor;
     TooltipContent content;
     TooltipOptions options;
+    bool hover_only{};
 
     auto create() const -> State { return {overlay.clone(), anchor, content, options}; }
 
@@ -265,8 +267,22 @@ struct TooltipTriggerBinding {
                 live->get()->detach();
         });
         auto &input = context.session().input();
-        state.events = context.document().bindings().make();
         state.driver = rstd_try(context.session().motion().bind(weak.clone()), Err(effect_error(UiError::Limit)));
+        state.availability =
+            rstd_try(input.on_pointer_availability_changed(state.target,
+                                                           [weak = weak.clone()](bool available) {
+                                                               if (auto live = weak.upgrade(); live && !available)
+                                                                   live->get()->hide(true);
+                                                           }),
+                     Err(effect_error(_e)));
+        if (hover_only) {
+            state.passive_hover = rstd_try(input.on_passive_hover_changed(state.target, [weak = weak.clone()](bool inside) {
+                if (auto live = weak.upgrade())
+                    live->get()->hover(inside);
+            }), Err(effect_error(_e)));
+            return Ok(rstd::move(lease));
+        }
+        state.events = context.document().bindings().make();
         const auto guard = state.events.guard();
         for (auto type : {EventType::PointerEnter, EventType::PointerLeave}) {
             rstd_try(input.on(state.target, type, guard,
@@ -291,13 +307,6 @@ struct TooltipTriggerBinding {
                                                               live->get()->focus_changed(value);
                                                       }),
                                Err(effect_error(_e)));
-        state.availability =
-            rstd_try(input.on_pointer_availability_changed(state.target,
-                                                           [weak = weak.clone()](bool available) {
-                                                               if (auto live = weak.upgrade(); live && !available)
-                                                                   live->get()->hide(true);
-                                                           }),
-                     Err(effect_error(_e)));
         state.long_press = rstd_try(bind_tooltip_long_press(
             context.session(), state.target, Action<void(bool)>{[weak = weak.clone()](bool pressed) {
                 if (auto live = weak.upgrade()) {
@@ -479,10 +488,11 @@ auto tooltip_box(Element anchor, TooltipContent content, TooltipOptions options,
     if (!overlay || !options.enabled)
         return anchor;
     auto reference = compose::node();
+    const auto hover_only = options.passive_hover;
     auto style = NodeStyle{.layout = anchor.data().style.layout, .hit_self = false};
     style.layout.padding = style.layout.gap = 0;
     return compose::Stack{{rstd::move(anchor)}, source}.style(style).reference(reference).behavior(
-        compose::Key{"material3.tooltip.anchor"_str},
-        TooltipTriggerBinding{overlay, reference, rstd::move(content), options});
+        compose::Key{hover_only ? "material3.tooltip.passive-hover"_str : "material3.tooltip.anchor"_str},
+        TooltipTriggerBinding{overlay, reference, rstd::move(content), options, hover_only});
 }
 } // namespace vui::material3
