@@ -143,9 +143,14 @@ export namespace showcase {
 [[vui::compose]]
 auto search_page(const Theme &theme, Scalar width, const SearchShowcaseState &state) -> Element {
     const auto bar_width = min(Scalar(480), width);
+    const auto chip_query = require(remember<TextEdit>([] { return TextEdit::create(""_str).unwrap(); }).get());
     auto full_screen = example_section(theme, bar_width, state.active, SearchExample::FullScreen, state.full_screen);
     auto docked = example_section(theme, bar_width, state.active, SearchExample::Docked, state.docked);
-    return compose::Column{rstd::move(full_screen), rstd::move(docked)}.gap(24);
+    auto compact = compose::Column{
+        label("Inline chip"_str, theme, TypographyRole::TitleMedium),
+        search_chip(*chip_query, {.placeholder = "Search titles"_Str})
+            .style(NodeStyleBuilder{}.width(min(Scalar(160), width)).build())}.gap(8);
+    return compose::Column{rstd::move(full_screen), rstd::move(docked), rstd::move(compact)}.gap(24);
 }
 
 [[vui::compose]]

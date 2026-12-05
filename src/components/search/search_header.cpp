@@ -19,11 +19,14 @@ using namespace tokens::SearchBarTokens;
 struct SearchHeaderLayout {
     Scalar height;
     bool rtl, leading, trailing;
+    SearchDensity density;
 
     auto leading_index() const -> usize { return usize(1); }
     auto trailing_index() const -> usize { return usize(leading ? 2 : 1); }
 
     auto icon_span(Scalar width, Scalar inset) const -> Scalar {
+        if (density == SearchDensity::Chip)
+            return width;
         return width - min(max(Scalar(0), width - IconSize), 2 * inset);
     }
 
@@ -36,18 +39,20 @@ struct SearchHeaderLayout {
     };
 
     auto insets(Scalar width, Scalar leading_width, Scalar trailing_width) const -> Insets {
-        const auto start = min(LeadingSpace, width / 3);
-        const auto end = min(TrailingSpace, width / 3);
+        const bool compact = density == SearchDensity::Chip;
+        const auto start = min(compact ? Scalar(8) : LeadingSpace, width / 3);
+        const auto end = min(compact ? Scalar(trailing ? 4 : 8) : TrailingSpace, width / 3);
         const auto left = icon_span(leading_width, start);
         const auto right = icon_span(trailing_width, end);
         const auto room = max(Scalar(0), width - start - end - left - right);
         const auto count = Scalar(leading) + Scalar(trailing);
-        const auto gap = min(LeadingLeadingIconIconLabelSpace, room / (count + 1));
+        const auto gap = min(compact ? Scalar(6) : LeadingLeadingIconIconLabelSpace, room / (count + 1));
         return {start, end, left, right, gap};
     }
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
-        const auto width = limits.max_width.unwrap_or(max(search_bar_default_width, limits.min_width));
+        const auto preferred = density == SearchDensity::Chip ? search_chip_default_width : search_bar_default_width;
+        const auto width = limits.max_width.unwrap_or(max(preferred, limits.min_width));
         const auto h = min(height, limits.max_height.unwrap_or(height));
         const auto height_limit = Some(Scalar(h));
         const auto space = insets(width, 0, 0);
@@ -162,8 +167,8 @@ auto search_symbol(SearchGlyph glyph, Scalar size, Color color, bool rtl) -> Ele
 }
 
 auto search_header(Element text, Option<Element> leading, Option<Element> trailing, Scalar height, bool rtl,
-                   source_location source) -> Element {
-    const SearchHeaderLayout layout{height, rtl, bool(leading), bool(trailing)};
+                   source_location source, SearchDensity density) -> Element {
+    const SearchHeaderLayout layout{height, rtl, bool(leading), bool(trailing), density};
     auto children = elements({rstd::move(text)});
     if (leading)
         children.push(leading.unwrap().key(compose::Key{"search-leading"_str}));

@@ -1,0 +1,285 @@
+module;
+#include <rstd/macro.hpp>
+
+module vui.material3;
+import :components.search.search_chip;
+import :components.search.search_header;
+import :components.buttons.button_surface;
+import :l10n.messages;
+import vui.material3.tokens.components;
+import vui.material3.tokens.foundation;
+
+using namespace rstd::prelude;
+using namespace rstd::literals;
+using namespace vui::compose;
+using rstd::cmp::min;
+using rstd::rc::Rc;
+using rstd::rc::Weak;
+using rstd::rc::make_rc;
+
+namespace vui::material3 {
+struct SearchChipEditState {
+    UiSession *session{};
+    MotionRegistration timer;
+    Option<TextEdit> model;
+    Option<SearchChipEditAction> action;
+    Option<String> pending;
+    Option<Serial> deadline;
+    Serial idle{};
+
+    void cancel() {
+        pending = None();
+        deadline = None();
+    }
+
+    void edit(ref<str> text) {
+        if (!session || !action)
+            return;
+        if (!idle) {
+            (*action)(text);
+            return;
+        }
+        pending = Some(String::make(text));
+        deadline = None();
+        (void)session->motion().request(timer.id);
+    }
+
+    void clear() {
+        cancel();
+        if (action)
+            (*action)(""_str);
+    }
+
+    auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
+        if (!pending || !action || !model)
+            return Ok(MotionStatus::Idle);
+        const auto now = context.now_ns();
+        if (!deadline)
+            deadline = Some(now + min(idle, ~Serial{} - now));
+        if (now < *deadline) {
+            rstd_try(context.request_tick(*deadline));
+            return Ok(MotionStatus::Running);
+        }
+        const auto text = pending.take().unwrap();
+        deadline = None();
+        const auto state = model->state();
+        if (state && state->text.text() == text.as_str())
+            (*action)(text.as_str());
+        return Ok(MotionStatus::Idle);
+    }
+};
+}
+
+template <> struct rstd::Impl<vui::MotionDriver, vui::material3::SearchChipEditState>
+    : ImplBase<vui::material3::SearchChipEditState> {
+    auto sample(vui::MotionContext &context, vui::FrameTiming) -> Result<vui::MotionStatus, vui::MotionError> {
+        return self().sample(context);
+    }
+};
+
+namespace vui::material3 {
+namespace {
+namespace chip = tokens::InputChipTokens;
+
+constexpr Scalar search_glyph = 16;
+constexpr Scalar clear_extent = 22;
+constexpr Scalar clear_glyph = 14;
+
+auto faded(Color color, float alpha) -> Color { return color.modulate({alpha, alpha, alpha, alpha}); }
+
+struct SearchChipEditTimer {
+    using State = Rc<SearchChipEditState>;
+    State value;
+    TextEdit model;
+    SearchChipEditAction action;
+    Serial idle;
+
+    auto create() const -> State { return value.clone(); }
+    void update(State &state, BehaviorContext &) const { configure(*state.get()); }
+
+    void configure(SearchChipEditState &state) const {
+        if (!state.model || !state.model->same_instance(model) || state.idle != idle)
+            state.cancel();
+        state.model = Some(model.clone());
+        state.action = Some(SearchChipEditAction(action));
+        state.idle = idle;
+    }
+
+    auto attach(State &state, BehaviorContext &context, Weak<State>) const -> ComposeResult<EffectLease> {
+        auto &timer = *state.get();
+        timer.timer = rstd_try(context.session().motion().bind(state.downgrade()),
+                              Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+        timer.session = &context.session();
+        configure(timer);
+        return Ok(EffectLease([weak = state.downgrade()] {
+            if (auto live = weak.upgrade()) {
+                auto &timer = *live->get();
+                timer.timer.binding.disconnect();
+                timer.cancel();
+                timer.session = nullptr;
+                timer.action = None();
+                timer.model = None();
+            }
+        }));
+    }
+};
+
+struct SearchChipFrame {
+    using State = SearchChipFrame;
+    FocusRequester focus;
+    compose::State<bool> hovered;
+    ShapeSpec shape;
+    Color outline, layer, focus_outer, focus_inner;
+    bool enabled, focused;
+
+    auto create() const -> State { return *this; }
+    auto update(State &state, BehaviorContext &) const -> ModifierChange {
+        const auto repaint = shape != state.shape || outline != state.outline || layer != state.layer ||
+                             focused != state.focused || focus_outer != state.focus_outer ||
+                             focus_inner != state.focus_inner;
+        state = *this;
+        return repaint ? ModifierChange::Draw : ModifierChange::None;
+    }
+
+    auto attach(State &, BehaviorContext &context, Weak<State> weak) const -> ComposeResult<EffectLease> {
+        auto &input = context.session().input();
+        auto events = context.document().bindings().make();
+        const auto node = context.target();
+        const auto hover = [weak](EventContext &, const RoutedEvent &event) {
+            if (event.input.pointer_kind == PointerKind::Touch)
+                return;
+            if (auto state = weak.upgrade())
+                (void)(*state)->hovered.set(event.input.type != EventType::PointerLeave);
+        };
+        const auto pointer = [weak](EventContext &, const RoutedEvent &event) {
+            if (event.input.pointer_kind != PointerKind::Touch && event.input.button != PointerButton::Primary)
+                return;
+            if (auto state = weak.upgrade(); state && (*state)->enabled)
+                (void)(*state)->focus.request_focus();
+        };
+        auto listen = [&](EventType type, auto callback, RoutePhase phase = RoutePhase::Target) -> ComposeResult<empty> {
+            rstd_try(input.on(node, type, events.guard(), rstd::move(callback), phase),
+                     Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
+            return Ok(empty{});
+        };
+        rstd_try(listen(EventType::PointerEnter, hover));
+        rstd_try(listen(EventType::PointerLeave, hover));
+        rstd_try(listen(EventType::PointerMove, hover, RoutePhase::Bubble));
+        rstd_try(listen(EventType::PointerDown, pointer));
+        return Ok(EffectLease([events = rstd::move(events)]() mutable { events.disconnect(); }));
+    }
+
+    auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
+        auto &paint = context.paint();
+        auto &canvas = paint.canvas();
+        const auto size = paint.size();
+        const auto frame = shape.resolve({0, 0, size.width, size.height}, false);
+        if (layer.a > 0)
+            canvas.fill(frame, layer);
+        canvas.border(frame, chip::UnselectedOutlineWidth, outline);
+        if (focused) {
+            const auto &r = frame.radii;
+            const CornerRadii corners{r.top_left + 3, r.top_right + 3, r.bottom_right + 3, r.bottom_left + 3};
+            canvas.border(Shape::rounded_rect({-3, -3, size.width + 6, size.height + 6}, corners), 3, focus_inner);
+            canvas.border(Shape::rounded_rect({-4, -4, size.width + 8, size.height + 8}, corners), 2, focus_outer);
+        }
+        return context.draw_content();
+    }
+};
+
+auto clear_button(const Theme &theme, TextEdit model, FocusRequester focus, Option<ClickAction> cleared,
+                  source_location source) -> Element {
+    const auto icon = theme.colors.get(chip::UnselectedTrailingIconColor);
+    auto style = ButtonStyle{.container = {0, 0, 0, 0},
+                             .content = icon,
+                             .focus = theme.colors.get(chip::FocusIndicatorColor),
+                             .radius = clear_extent / 2,
+                             .content_padding = {},
+                             .outline_width = 0,
+                             .minimum_width = clear_extent,
+                             .container_height = clear_extent,
+                             .minimum_interactive_size = clear_extent};
+    auto glyph = search_symbol(SearchGlyph::Clear, clear_glyph, icon);
+    auto result = button_surface(
+        rstd::move(glyph),
+        ClickAction{[model = rstd::move(model), focus, cleared = rstd::move(cleared)]() mutable {
+            if (!model.cancel_composition() || !model.set_text(""_str))
+                return;
+            (void)focus.request_focus();
+            if (cleared)
+                (*cleared)();
+        }},
+        style, {theme.shapes.full, theme.shapes.full}, theme.motion,
+        {.indication = {.focus = ButtonFocusIndication::InsetRing}}, source);
+    auto semantics = Button::default_semantics();
+    semantics.label = l10n::search_clear_label();
+    return with_semantics(rstd::move(result), rstd::move(semantics));
+}
+}
+
+auto search_chip(const TextEdit &query, SearchChipOptions options, source_location source) -> Element {
+    require(query.options().single_line, "search chip requires a single-line query"_str, source);
+    const auto theme = require(current_theme(), source);
+    const auto focus = *require(remember<FocusRequester>([] { return FocusRequester{}; }).get(), source);
+    const auto timer = *require(remember<Rc<SearchChipEditState>>([] { return make_rc<SearchChipEditState>(); }).get(), source);
+    auto focused = compose::state(false);
+    auto hovered = compose::state(false);
+    const auto editing = compose::read(query.value());
+    const bool is_focused = options.enabled && compose::read(focused.value()).value();
+    const bool is_hovered = options.enabled && compose::read(hovered.value()).value();
+    auto placeholder = options.placeholder.is_empty() ? l10n::search_bar_placeholder() : rstd::move(options.placeholder);
+    auto label = options.semantic_label.is_empty() ? placeholder.clone() : rstd::move(options.semantic_label);
+    auto format = theme.typography.get(chip::LabelTextFont).format();
+    format.wrap = TextWrap::None;
+    if (options.right_to_left)
+        format.alignment = TextAlignment::Right;
+    auto hint = theme.colors.get(chip::UnselectedLabelTextColor);
+    const auto text = options.enabled ? theme.colors.on_surface
+                                      : faded(theme.colors.get(chip::DisabledLabelTextColor), chip::DisabledLabelTextOpacity);
+    const auto primary = theme.colors.primary;
+    Option<TextFieldEditedAction> edited;
+    if (options.enabled && options.edited)
+        edited = Some(TextFieldEditedAction{[timer = timer.clone()](const TextEditState &state) mutable {
+            timer.get()->edit(state.text.text());
+        }});
+    auto editor = basic_text_field(query,
+        {.appearance = {.format = format, .text = text, .placeholder = options.enabled ? hint : text,
+                        .selection = faded(primary, .4f), .caret = primary, .composition = primary,
+                        .caret_width = 1, .caret_blink_rate = 1},
+         .placeholder = is_focused ? String{} : rstd::move(placeholder),
+         .semantic_label = rstd::move(label), .read_only = !options.enabled, .max_lines = 1,
+         .input_action = TextInputAction::Search, .submitted = rstd::move(options.submitted),
+         .edited = rstd::move(edited),
+         .blur_on_cancel = true}, source)
+        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch)
+                   .enabled(options.enabled).build());
+    editor = on_focus_changed(focus_requester(rstd::move(editor), focus),
+                              FocusChangedAction{[focused](FocusState next) { (void)focused.set(next.is_focused); }});
+    auto leading = search_symbol(SearchGlyph::Search, search_glyph, options.enabled ? hint : text);
+    Option<Element> trailing;
+    if (options.enabled && !editing.value().text.text()->is_empty()) {
+        auto clear = ClickAction{[timer = timer.clone(), cleared = rstd::move(options.cleared)]() mutable {
+            timer.get()->clear();
+            if (cleared)
+                (*cleared)();
+        }};
+        trailing = Some(clear_button(theme, query.clone(), focus, Some(rstd::move(clear)), source));
+    }
+    auto body = search_header(rstd::move(editor), Some(rstd::move(leading)), rstd::move(trailing),
+                              chip::ContainerHeight, options.right_to_left, source, SearchDensity::Chip)
+        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).height(chip::ContainerHeight)
+                   .enabled(options.enabled).hit_self(true).build())
+        .behavior(compose::Key{"search-chip-frame"_str}, SearchChipFrame{
+            focus, hovered, theme.shapes.get(chip::ContainerShape),
+            options.enabled ? theme.colors.get(chip::UnselectedOutlineColor)
+                            : faded(theme.colors.get(chip::DisabledUnselectedOutlineColor), chip::DisabledUnselectedOutlineOpacity),
+            is_hovered ? faded(hint, tokens::StateLayerTokens::HoverOpacity) : Color{0, 0, 0, 0},
+            theme.colors.secondary, theme.colors.on_secondary, options.enabled, is_focused});
+    if (options.enabled && options.edited)
+        body = rstd::move(body).behavior(compose::Key{"search-chip-edit-timer"_str}, SearchChipEditTimer{
+            timer.clone(), query.clone(), rstd::move(*options.edited), options.edit_idle_ns});
+    body = focus_properties(rstd::move(body), {.retain_on_pointer_press_inside = true});
+    return compose::Stack{{rstd::move(body)}, source}.style(
+        NodeStyleBuilder{}.width(search_chip_default_width).hit_self(false).build());
+}
+}
