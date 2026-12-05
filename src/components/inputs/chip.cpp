@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :components.inputs.chip;
 import :components.buttons.button_surface;
+import :icons.vector_icons;
 import vui.material3.tokens.components;
 
 using namespace rstd::prelude;
@@ -106,6 +107,19 @@ auto chip_icon(const ChipSlot &slot, compose::Key role, const ChipContentScope &
     return decorative(compose::Stack{slot.compose(rstd::move(role), scope)}.style(style.build()));
 }
 
+auto selection_indicator(const ChipContentScope &scope) -> Element {
+    static constexpr PathCommand check[]{{PathVerb::Move, {9.55, 18}},
+                                         {PathVerb::Line, {3.85, 12.3}},
+                                         {PathVerb::Line, {5.275, 10.875}},
+                                         {PathVerb::Line, {9.55, 15.15}},
+                                         {PathVerb::Line, {18.725, 5.975}},
+                                         {PathVerb::Line, {20.15, 7.4}},
+                                         {PathVerb::Close}};
+    static constexpr IconPathSegment segments[]{{0, slice<PathCommand>::from_array(check), {}}};
+    return decorative(symbol(VectorIcon{slice<IconPathSegment>::from_array(segments)}, scope.icon_size, scope.color)
+                          .unwrap());
+}
+
 struct CloseMark {
     using State = CloseMark;
     Color color;
@@ -174,8 +188,11 @@ auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction 
                Option<ChipDismiss> dismiss, source_location source) -> Element {
     const auto theme = vui::compose::require(current_theme());
     const bool input_chip = variant == ChipVariant::Input;
+    const bool filter_chip = variant == ChipVariant::Filter || variant == ChipVariant::ElevatedFilter;
+    const bool selection_layout = filter_chip && options.show_selection_indicator;
+    const bool check = selection_layout && selected;
     const bool avatar = input_chip && slots.avatar;
-    const auto leading = avatar || slots.leading.is_some();
+    const auto leading = check || avatar || slots.leading.is_some();
     const auto trailing = slots.trailing.is_some() || dismiss.is_some();
     const auto fixed_shape = theme.shapes.get(ChipsTokens::PressedShape);
     const auto shapes = options.shapes.unwrap_or(ChipShapes{fixed_shape, fixed_shape, fixed_shape});
@@ -186,24 +203,31 @@ auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction 
     const auto &off = selected ? colors.disabled_selected : colors.disabled;
     const auto &active = options.enabled ? on : off;
     const bool compact = options.shapes && selectable(variant);
-    const bool filter_chip = variant == ChipVariant::Filter || variant == ChipVariant::ElevatedFilter;
     Insets padding{8, 0, 8, 0};
     Scalar leading_gap = compact && leading ? 4 : 8;
     Scalar trailing_gap = compact && trailing ? 4 : 8;
     if (input_chip) {
         padding.left = avatar || !leading ? 4 : 8;
         padding.right = trailing ? 8 : 4;
+    } else if (selection_layout) {
+        padding.left = leading ? 8 : 16;
+        padding.right = trailing ? 8 : 16;
+        leading_gap = leading ? 8 : 0;
+        trailing_gap = trailing ? 8 : 0;
     } else if (filter_chip && !compact) {
         padding.right = 10;
         leading_gap = leading ? 6 : 8;
         trailing_gap = trailing ? 4 : 6;
     }
     padding = options.content_padding.unwrap_or(padding);
-    if (options.spacing)
-        leading_gap = trailing_gap = *options.spacing;
+    if (options.spacing) {
+        leading_gap = !selection_layout || leading ? *options.spacing : 0;
+        trailing_gap = !selection_layout || trailing ? *options.spacing : 0;
+    }
     auto lift = options.elevation.unwrap_or(elevation(variant, selected));
     for (const auto value : {padding.left, padding.right, padding.top, padding.bottom, leading_gap, trailing_gap,
-                             lift.normal, lift.pressed, lift.focused, lift.hovered, lift.disabled})
+                             lift.normal, lift.pressed, lift.focused, lift.hovered, lift.disabled,
+                             options.minimum_interactive_size.unwrap_or(0), options.spacing.unwrap_or(0)})
         if (!finite(value) || value < 0)
             vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     if (!valid(on) || !valid(off))
@@ -220,10 +244,11 @@ auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction 
     const ChipContentScope trailing_scope{active.trailing, format, ChipsTokens::TrailingIconSize, selected,
                                           options.enabled};
     const auto leading_size = avatar ? ChipsTokens::AvatarSize : ChipsTokens::LeadingIconSize;
-    auto start =
-        leading ? chip_icon(avatar ? *slots.avatar : *slots.leading, compose::Key{avatar ? "avatar"_str : "icon"_str},
-                            {active.leading, format, leading_size, selected, options.enabled}, avatar)
-                : empty_slot();
+    const ChipContentScope leading_scope{active.leading, format, leading_size, selected, options.enabled};
+    auto start = check ? selection_indicator(leading_scope)
+                 : leading ? chip_icon(avatar ? *slots.avatar : *slots.leading,
+                                       compose::Key{avatar ? "avatar"_str : "icon"_str}, leading_scope, avatar)
+                           : empty_slot();
     auto label = slots.content ? compose::Stack{slots.content->compose(compose::Key{"content"_str}, label_scope)}.style(
                                      NodeStyleBuilder{}.hit_self(false).build())
                                : text(slots.label)
@@ -256,6 +281,8 @@ auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction 
     style.elevation = lift;
     style.content_padding = padding;
     style.minimum_width = 0;
+    if (options.minimum_interactive_size)
+        style.minimum_interactive_size = *options.minimum_interactive_size;
     style.container_height = ChipsTokens::Height;
     auto semantics = Button::default_semantics();
     semantics.label = String::make(slots.label);

@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :components.buttons.button;
 import :components.buttons.button_surface;
+import :components.indicators.progress_indicator;
 import :styles.theme;
 import vui.material3.tokens.button;
 import vui.material3.tokens.foundation;
@@ -183,6 +184,52 @@ auto button_icon_frame(const ButtonSlot &slot, const ButtonContentScope &scope) 
                             .height = Some(Scalar(scope.icon_size)),
                             .vertical = Alignment::Center})
         .hit_self(false);
+}
+
+struct BusyButtonLayout {
+    auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
+        if (context.child_count() > usize(1))
+            rstd_try(context.measure_child(usize(1), {limits.max_width, limits.max_height}));
+        return context.measure_child(usize(0), limits);
+    }
+
+    auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
+        rstd_try(context.place_child(usize(0), {{0, 0, size.width, size.height}, size, {}}));
+        if (context.child_count() == usize(1))
+            return Ok(empty{});
+        const auto indicator = rstd_try(context.desired_child(usize(1)));
+        const auto width = rstd::cmp::min(indicator.width, size.width);
+        const auto height = rstd::cmp::min(indicator.height, size.height);
+        return context.arrange_child(usize(1), {(size.width - width) / 2, (size.height - height) / 2, width, height});
+    }
+
+    auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
+        const auto node =
+            previous ? context.edit().existing(*previous) : context.edit().create(LayoutKind::Custom, style);
+        context.style(node, style);
+        context.edit().layout(node, *this);
+        return Ok(node);
+    }
+};
+
+auto busy_indicator_options(Option<Scalar> progress, ButtonSize size, Color color) -> ProgressIndicatorOptions {
+    constexpr Scalar extent[]{12, 12, 18, 18, 26};
+    return {.progress = progress,
+            .extent = Some(Scalar(extent[unsigned(size)])),
+            .thickness = Some(Scalar(2)),
+            .gap = Some(Scalar(0)),
+            .color = Some(Color(color)),
+            .track_color = Some(Color(transparent)),
+            .animate = progress.is_none()};
+}
+
+auto busy_indicator(Option<Scalar> progress, ButtonSize size, Color color, source_location source) -> Element {
+    auto indicator = current_theme().is_ok()
+                         ? circular_progress_indicator(busy_indicator_options(progress, size, color), source)
+                         : with_theme(default_button_theme(), Content{[progress, size, color, source] {
+                               return circular_progress_indicator(busy_indicator_options(progress, size, color), source);
+                           }});
+    return with_semantics(rstd::move(indicator), {.exclude_subtree = true});
 }
 } // namespace
 
@@ -382,5 +429,42 @@ auto button(String label, ButtonSlot content, ClickAction clicked, ButtonOptions
     -> Element {
     return button(ButtonSlots{.label = rstd::move(label), .content = Some(rstd::move(content))}, rstd::move(clicked),
                   rstd::move(options), source);
+}
+
+auto busy_button(String label, ClickAction clicked, BusyButtonState state, ButtonOptions options,
+                 source_location source) -> Element {
+    return busy_button(ButtonSlots{rstd::move(label)}, rstd::move(clicked), state, rstd::move(options), source);
+}
+
+auto busy_button(ButtonSlots slots, ClickAction clicked, BusyButtonState state, ButtonOptions options,
+                 source_location source) -> Element {
+    auto resolved = vui::compose::require(resolve_button(options, slots.leading.is_some(), slots.trailing.is_some()));
+    auto semantics = Button::default_semantics();
+    semantics.label = String::make(slots.label);
+    auto content = button_content(rstd::move(slots), resolved.content_scope, options.right_to_left);
+    if (state.busy) {
+        if (state.progress && (!finite(*state.progress) || *state.progress < 0 || *state.progress > 1))
+            vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        semantics.progress = Some(SemanticsProgress{.value = state.progress});
+        content = with_semantics(compose::Stack{rstd::move(content)}.style(
+                                     NodeStyleBuilder{}.opacity(0).hit_test_visible(false).build()),
+                                 {.exclude_subtree = true});
+        if (options.enabled) {
+            auto &style = resolved.surface.style;
+            style.disabled_container = style.container;
+            style.disabled_content = style.content;
+            style.disabled_outline = Some(Color(style.outline));
+            style.elevation.disabled = style.elevation.normal;
+        }
+        options.enabled = false;
+    }
+    Vec<Element> children;
+    auto face = button_surface(rstd::move(content), rstd::move(clicked), rstd::move(resolved.surface), options, source);
+    children.push(with_semantics(rstd::move(face), rstd::move(semantics)).key(compose::Key{"button"_str}));
+    if (state.busy)
+        children.push(
+            busy_indicator(state.progress, options.size.unwrap_or(ButtonSize::Small), resolved.content_scope.color, source)
+                .key(compose::Key{"progress"_str}));
+    return element(BusyButtonLayout{}, rstd::move(children), source).hit_self(false);
 }
 } // namespace vui::material3

@@ -47,6 +47,9 @@ struct [[pmacro::derive("rstd::Clone")]] ChipOptions {
     Option<Scalar> spacing;
     Option<ButtonElevation> elevation;
     Option<ButtonInteractionSource> interaction_source;
+    Option<Scalar> minimum_interactive_size;
+    // Filter chips can show a check in place of the leading slot when selected.
+    bool show_selection_indicator{};
 };
 
 auto chip_colors(const Theme &theme, ChipVariant variant) -> ChipColors;

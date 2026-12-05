@@ -54,7 +54,7 @@ struct SegmentedContentLayout {
 
 struct SegmentedLayout {
     Scalar overlap;
-    bool right_to_left;
+    bool right_to_left, equal_widths;
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
         const auto count = context.child_count();
@@ -63,15 +63,20 @@ struct SegmentedLayout {
         const auto columns = Scalar(count.to_primitive());
         const auto overlap_limit = limits.max_width ? min(overlap, *limits.max_width / columns) : overlap;
         LayoutConstraints child{limits.max_width, limits.max_height};
-        if (limits.max_width)
+        if (limits.max_width && equal_widths)
             child.max_width = Some((*limits.max_width + overlap_limit * (columns - 1)) / columns);
         Size largest{};
+        Scalar total{};
         for (usize index{}; index < count; ++index) {
             const auto desired = rstd_try(context.measure_child(index, child));
             largest.width = max(largest.width, desired.width);
             largest.height = max(largest.height, desired.height);
+            total += desired.width - (index == usize() ? 0 : min(overlap_limit, desired.width));
         }
-        return Ok(Size{largest.width + max(Scalar(0), largest.width - overlap_limit) * (columns - 1), largest.height});
+        const auto width = equal_widths
+                               ? largest.width + max(Scalar(0), largest.width - overlap_limit) * (columns - 1)
+                               : total;
+        return Ok(Size{width, largest.height});
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
@@ -80,6 +85,23 @@ struct SegmentedLayout {
             return Ok(empty{});
         const auto columns = Scalar(count.to_primitive());
         const auto gap = min(overlap, size.width / columns);
+        if (!equal_widths) {
+            Scalar natural{};
+            for (usize index{}; index < count; ++index)
+                natural += rstd_try(context.desired_child(index)).width;
+            if (natural > 0) {
+                const auto factor = (size.width + gap * (columns - 1)) / natural;
+                Scalar position{};
+                for (usize index{}; index < count; ++index) {
+                    const auto desired = rstd_try(context.desired_child(index));
+                    const auto width = desired.width * factor;
+                    const auto x = right_to_left ? size.width - position - width : position;
+                    rstd_try(context.place_child(index, {{x, 0, width, size.height}, {width, size.height}, {}}));
+                    position += width - gap;
+                }
+                return Ok(empty{});
+            }
+        }
         const auto width = (size.width + gap * (columns - 1)) / columns;
         const auto stride = width - gap;
         for (usize index{}; index < count; ++index) {
@@ -138,8 +160,10 @@ auto segmented_row(slice<SegmentedButtonItem> items, Action<void(compose::Key, b
     const auto theme = vui::compose::require(current_theme());
     const auto selected = options.selected_style ? *options.selected_style : segmented_style(theme, true);
     const auto unselected = options.unselected_style ? *options.unselected_style : segmented_style(theme, false);
-    const auto base_shape =
-        options.shape ? *options.shape : theme.shapes.get(tokens::OutlinedSegmentedButtonTokens::Shape);
+    const auto metrics = options.size ? Some(button_metrics(theme, *options.size)) : None<ButtonMetrics>();
+    const auto base_shape = options.shape ? *options.shape
+                           : metrics ? ButtonShape::rounded(metrics->height / 2)
+                                     : theme.shapes.get(tokens::OutlinedSegmentedButtonTokens::Shape);
     auto format = theme.typography.get(LabelTextFont).format();
     format.max_lines = 1;
     format.overflow = TextOverflow::Ellipsis;
@@ -149,6 +173,13 @@ auto segmented_row(slice<SegmentedButtonItem> items, Action<void(compose::Key, b
     for (usize index{}; index < count; ++index) {
         const auto &item = items[index];
         auto style = item.selected ? selected : unselected;
+        if (metrics && !(item.selected ? options.selected_style : options.unselected_style)) {
+            style.container_height = metrics->height;
+            style.minimum_interactive_size = metrics->height;
+            style.minimum_width = metrics->height;
+            style.content_padding.top = style.content_padding.bottom = 0;
+            style.outline_width = metrics->outline_width;
+        }
         if (options.right_to_left)
             rstd::swap(style.content_padding.left, style.content_padding.right);
         const ButtonContentScope scope{item.enabled ? style.content : style.disabled_content, format, IconSize,
@@ -202,7 +233,8 @@ auto segmented_row(slice<SegmentedButtonItem> items, Action<void(compose::Key, b
         semantics.checked = Some(bool(item.selected));
         children.push(with_semantics(rstd::move(button), rstd::move(semantics)).key(item.key));
     }
-    auto row = element(SegmentedElement{SegmentedLayout{overlap, options.right_to_left}}, rstd::move(children), source)
+    auto row = element(SegmentedElement{SegmentedLayout{overlap, options.right_to_left, options.equal_widths}},
+                       rstd::move(children), source)
                    .style(NodeStyleBuilder{}.hit_self(false).build());
     if (count == usize())
         return rstd::move(row);

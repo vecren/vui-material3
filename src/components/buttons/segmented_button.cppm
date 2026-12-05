@@ -22,6 +22,8 @@ struct SegmentedButtonOptions {
     Option<ButtonShape> shape;
     Option<Scalar> overlap;
     ButtonIndication indication;
+    Option<ButtonSize> size;
+    bool equal_widths{true};
 };
 
 [[vui::compose]]

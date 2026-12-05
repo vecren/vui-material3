@@ -120,6 +120,12 @@ struct [[pmacro::derive("rstd::Clone")]] ButtonSlots {
     Option<ButtonSlot> leading, trailing, content;
 };
 
+struct BusyButtonState {
+    bool busy{};
+    // An empty value while busy displays indeterminate progress; otherwise the value is normalized to [0, 1].
+    Option<Scalar> progress;
+};
+
 auto button_style(const Theme &theme, ButtonVariant variant = ButtonVariant::Filled) -> ButtonStyle;
 struct ButtonBorder {
     Color color;
@@ -142,6 +148,13 @@ auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options = {},
 [[vui::compose]]
 auto button(String label, ButtonSlot content, ClickAction clicked, ButtonOptions options = {},
             source_location source = source_location::current()) -> Element;
+
+[[vui::compose]]
+auto busy_button(String label, ClickAction clicked, BusyButtonState state = {}, ButtonOptions options = {},
+                 source_location source = source_location::current()) -> Element;
+[[vui::compose]]
+auto busy_button(ButtonSlots slots, ClickAction clicked, BusyButtonState state = {}, ButtonOptions options = {},
+                 source_location source = source_location::current()) -> Element;
 
 template <class F>
     requires(
