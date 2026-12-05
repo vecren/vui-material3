@@ -34,21 +34,26 @@ constexpr Variant variants[] {
     { "Text"_str, ButtonVariant::Text },
 };
 
-auto sample_action(OnSample on_sample, ref<str> name) -> ClickAction {
-    return ClickAction { [on_sample, name] {
+auto sample_action(OnSample on_sample, ref<str> name) -> ClickResultAction {
+    return [on_sample, name] {
         on_sample(name);
-    } };
+    };
 }
 
 auto variants_group(const Theme &theme, Scalar width, bool across, bool enabled, OnSample on_sample) -> Element {
     Vec<Element> examples;
     const auto cell_width = across ? (width - 4 * 8) / 5 : width;
     for (const auto &variant : variants) {
-        auto item = button(String::make(variant.label), sample_action(on_sample, variant.label), {
-                                                                                                     .variant = variant.variant,
-                                                                                                     .enabled = enabled,
-                                                                                                 });
-        examples.push(center_in_row(rstd::move(item), Some(Scalar(cell_width))));
+        examples.push(center_in_row(button(
+                                        {
+                                            .label = String::make(variant.label),
+                                            .on_click = sample_action(on_sample, variant.label),
+                                        },
+                                        {
+                                            option::enabled = enabled,
+                                            button_option::variant = variant.variant,
+                                        }),
+                                    Some(Scalar(cell_width))));
     }
     auto items = across ? compose::Row { rstd::move(examples) }.gap(8) : compose::Column { rstd::move(examples) }.gap(5);
     return compose::Column {
@@ -103,39 +108,47 @@ auto sizes_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_s
     return panel(compose::Column { rstd::move(small), rstd::move(large) }.gap(8), theme, width, padding);
 }
 
+[[vui::compose]]
 auto slots_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_sample) -> Element {
-    auto leading = button(
-        ButtonSlots {
-            .label = "Search"_Str,
-            .leading = Some(button_icon_slot(symbols::search())),
-        },
-        sample_action(on_sample, "Search"_str));
-    auto trailing = button(
-        ButtonSlots {
-            .label = "Continue"_Str,
-            .trailing = Some(button_icon_slot(symbols::arrow_forward())),
-        },
-        sample_action(on_sample, "Continue"_str),
-        { .variant = ButtonVariant::Outlined });
-    auto custom = button("Accent"_Str,
-                         [accent = theme.colors.tertiary](const ButtonContentScope &scope) {
-                             auto swatch = native(LayoutKind::Leaf)
-                                               .style(NodeStyleBuilder {}
-                                                          .width(12)
-                                                          .height(12)
-                                                          .radius(6)
-                                                          .background(accent)
-                                                          .hit_test_visible(false)
-                                                          .build());
-                             return compose::Row { rstd::move(swatch), scope.text("Accent"_str) }
-                                 .gap(scope.icon_spacing)
-                                 .linear_layout({ .cross_axis_alignment = Some(Alignment::Center) });
-                         },
-                         sample_action(on_sample, "Accent"_str),
-                         { .variant = ButtonVariant::FilledTonal });
-    if (width - padding * 2 >= 370)
-        return panel(compose::Row { rstd::move(leading), rstd::move(trailing), rstd::move(custom) }.gap(12), theme, width, padding);
-    return panel(compose::Column { rstd::move(leading), rstd::move(trailing), rstd::move(custom) }.gap(6), theme, width, padding);
+    auto active = compose::state(false);
+    const auto accent_label = compose::read(active).value() ? "Accent on"_str : "Accent"_str;
+    auto items = elements({
+        button(
+            { .label = "Search"_Str, .on_click = sample_action(on_sample, "Search"_str) },
+            {
+                button_option::leading = button_icon_slot(symbols::search()),
+            }),
+        button(
+            { .label = "Continue"_Str, .on_click = sample_action(on_sample, "Continue"_str) },
+            {
+                button_option::variant = ButtonVariant::Outlined,
+                button_option::trailing = button_icon_slot(symbols::arrow_forward()),
+            }),
+        button(
+            {
+                .label = String::make(accent_label),
+                .on_click = [on_sample, active] {
+                    on_sample("Accent"_str);
+                    return active.update([](bool value) {
+                        return !value;
+                    });
+                },
+            },
+            {
+                button_option::content = [accent_label, accent = theme.colors.tertiary](const ButtonContentScope &scope) {
+                    return compose::Row {
+                        native(LayoutKind::Leaf)
+                            .style(NodeStyleBuilder {}.width(12).height(12).radius(6).background(accent).hit_test_visible(false).build()),
+                        scope.text(accent_label),
+                    }
+                        .gap(scope.icon_spacing)
+                        .linear_layout({ .cross_axis_alignment = Some(Alignment::Center) });
+                },
+                button_option::variant = ButtonVariant::FilledTonal,
+            }),
+    });
+    const auto across = width - padding * 2 >= 370;
+    return panel(across ? compose::Row { rstd::move(items) }.gap(12) : compose::Column { rstd::move(items) }.gap(6), theme, width, padding);
 }
 
 struct SaveProgress {
@@ -236,16 +249,26 @@ auto busy_button_examples(const Theme &theme, Scalar width) -> Element {
                                    } },
                                    { .busy = syncing },
                                    { .variant = ButtonVariant::FilledTonal });
-    auto finish = button("Finish sync"_Str, ClickAction { [sync] {
-                             sync.set(SyncStatus::Synced).unwrap();
-                         } },
-                         { .variant = ButtonVariant::Text, .enabled = syncing });
     const auto sync_label = syncing                             ? "Waiting for sync"_str
                             : sync_status == SyncStatus::Synced ? "Project synced"_str
                                                                 : "Ready to sync"_str;
     auto sync_sample =
         compose::Column {
-            compose::Row { rstd::move(sync_button), rstd::move(finish) }.gap(4),
+            compose::Row {
+                rstd::move(sync_button),
+                button(
+                    {
+                        .label = "Finish sync"_Str,
+                        .on_click = [sync] {
+                            return sync.set(SyncStatus::Synced);
+                        },
+                    },
+                    {
+                        button_option::variant = ButtonVariant::Text,
+                        option::enabled = syncing,
+                    }),
+            }
+                .gap(4),
             label(sync_label, theme, TypographyRole::LabelMedium, theme.colors.on_surface_variant),
         }
             .gap(6);

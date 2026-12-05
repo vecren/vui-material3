@@ -271,6 +271,8 @@ auto ShowcaseDemosSmoke::advance(UiSession &session, Page page, const compose::N
         { Page::Dialog, "Save settings"_str, Button, Activate },
         { Page::Dialog, "Notification settings saved"_str, Text, Present },
         { Page::Dialog, "Notification settings"_str, Dialog, Absent },
+        { Page::Button, "Accent"_str, Button, Activate, true },
+        { Page::Button, "Accent on"_str, Button, Present },
         { Page::Button, "Save changes"_str, Button, Activate, true },
         { Page::Button, "Save changes"_str, Button, Progress },
         { Page::Button, "Changes saved"_str, Text, Present },
@@ -351,6 +353,8 @@ auto ShowcaseDemosSmoke::advance(UiSession &session, Page page, const compose::N
     const auto passed = [this, total, &sample]() -> Result<bool, UiError> {
         if (pickers_only_)
             println("Showcase picker {} on {}", sample.label, page_title(sample.page));
+        if (sample.page == Page::Button && sample.label == "Accent on"_str)
+            println("Showcase named Button activation and content passed");
         const bool finished = ++next_ == total;
         if (finished)
             println("{}", pickers_only_ ? "Showcase picker demos passed"_str : "Showcase component demos passed"_str);
@@ -374,7 +378,10 @@ auto ShowcaseDemosSmoke::advance(UiSession &session, Page page, const compose::N
         if (sample.check == Activate) {
             if (!node.enabled || !(properties.actions & semantics_action_mask(SemanticsAction::Activate)))
                 continue;
-            if (!rstd_try(session.semantics().perform(node.id, SemanticsAction::Activate), Err(UiError::InvalidValue)))
+            if (!rstd_try(session.semantics().perform(node.id, SemanticsAction::Activate), [&sample](InputError error) {
+                    eprintln("Showcase could not activate {} on {}: {}", sample.label, page_title(sample.page), unsigned(error));
+                    return Err(UiError::InvalidValue);
+                }))
                 continue;
         }
         return passed();

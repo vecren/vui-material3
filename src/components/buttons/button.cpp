@@ -424,6 +424,8 @@ auto button_content(ButtonSlots slots, const ButtonContentScope &scope, bool rig
 }
 
 namespace {
+struct NamedButtonTag {};
+
 template <class Click>
 auto slot_button(ButtonSlots slots, Click clicked, ButtonOptions options, source_location source,
                  const BusyButtonState *busy = nullptr) -> Element {
@@ -452,6 +454,50 @@ auto slot_button(ButtonSlots slots, Click clicked, ButtonOptions options, source
     return element(BusyButtonLayout {}, rstd::move(children), source).hit_self(false);
 }
 } // namespace
+
+auto button(ButtonRequired required, rstd::initializer_list<ButtonArg> arguments, source_location source) -> Element {
+    auto slots = ButtonSlots { .label = rstd::move(required.label) };
+    ButtonOptions options;
+    unsigned seen {};
+    for (const auto &argument : arguments) {
+        const auto tag = argument.tag();
+        const auto bit = 1u << unsigned(tag);
+        vui::compose::require(!(seen & bit), "Duplicate Button option"_str, source);
+        seen |= bit;
+        switch (tag) {
+        case ButtonArg::Tag::Enabled:
+            options.enabled = argument.as_Enabled().value;
+            break;
+        case ButtonArg::Tag::Variant:
+            options.variant = argument.as_Variant().value;
+            break;
+        case ButtonArg::Tag::Size:
+            options.size = Some<ButtonSize>(argument.as_Size().value);
+            break;
+        case ButtonArg::Tag::Leading:
+            slots.leading = Some(ButtonSlot(argument.as_Leading().value));
+            break;
+        case ButtonArg::Tag::Trailing:
+            slots.trailing = Some(ButtonSlot(argument.as_Trailing().value));
+            break;
+        case ButtonArg::Tag::Content:
+            slots.content = Some(ButtonSlot(argument.as_Content().value));
+            break;
+        }
+    }
+
+    rstd::hash::DefaultHasher site;
+    const auto file = rstd::ffi::CStr::from_ptr(source.file_name());
+    site.write(file.to_bytes());
+    site.write_value(source.line());
+    site.write_value(source.column());
+    return component<NamedButtonTag>(
+        compiler::identity({ site.finish().to_primitive(), source }),
+        [slots = rstd::move(slots), clicked = rstd::move(required.on_click), options = rstd::move(options), source](CompositionContext &) {
+            return slot_button(rstd::as<rstd::clone::Clone>(slots).clone(), clicked, rstd::as<rstd::clone::Clone>(options).clone(), source);
+        },
+        source);
+}
 
 auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
     return slot_button(rstd::move(slots), rstd::move(clicked), rstd::move(options), source);

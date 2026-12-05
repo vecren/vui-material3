@@ -1,4 +1,8 @@
+module;
+#include <rstd/enum.hpp>
+
 export module vui.material3:components.buttons.button;
+import :components.options;
 import :icons.vector_icons;
 import :styles.theme;
 
@@ -132,6 +136,26 @@ struct [[pmacro::derive("rstd::Clone")]] ButtonSlots {
     Option<ButtonSlot> leading, trailing, content;
 };
 
+struct ButtonRequired {
+    String label;
+    ClickResultAction on_click;
+};
+
+class ButtonArg {
+    RSTD_ENUM(ButtonArg,
+              (Enabled, (bool value;)),
+              (Variant, (ButtonVariant value;)),
+              (Size, (ButtonSize value;)),
+              (Leading, (ButtonSlot value;)),
+              (Trailing, (ButtonSlot value;)),
+              (Content, (ButtonSlot value;)))
+
+    ButtonArg(option::EnabledArg option) : ButtonArg(Enabled(option.value)) {}
+};
+
+auto button(ButtonRequired required, rstd::initializer_list<ButtonArg> options = {},
+            source_location source = source_location::current()) -> Element;
+
 struct BusyButtonState {
     bool busy {};
     // An empty value while busy displays indeterminate progress; otherwise the value is normalized to [0, 1].
@@ -184,6 +208,33 @@ concept ButtonSlotBody = requires(F &content, const ButtonContentScope &scope) {
 } || requires(F &content, compose::CompositionContext &context, const ButtonContentScope &scope) {
     { content(context, scope) } -> rstd::mtp::convertible_to<Element>;
 };
+
+struct ButtonSlotKeyword {
+    ButtonArg (*make)(ButtonSlot &&);
+
+    auto operator=(ButtonSlot slot) const -> ButtonArg { return make(rstd::move(slot)); }
+
+    template <ButtonSlotBody F>
+    auto operator=([[clang::annotate("vui.compose.content.v2"), clang::annotate("vui.compose.deferred.v2")]] F content) const -> ButtonArg {
+        return make(ButtonSlot { rstd::move(content) });
+    }
+};
+}
+
+namespace button_option {
+struct VariantKeyword {
+    constexpr auto operator=(ButtonVariant value) const -> ButtonArg { return ButtonArg::Variant(value); }
+};
+
+struct SizeKeyword {
+    constexpr auto operator=(ButtonSize value) const -> ButtonArg { return ButtonArg::Size(value); }
+};
+
+inline constexpr VariantKeyword variant {};
+inline constexpr SizeKeyword size {};
+inline constexpr detail::ButtonSlotKeyword leading { ButtonArg::Leading<ButtonSlot> };
+inline constexpr detail::ButtonSlotKeyword trailing { ButtonArg::Trailing<ButtonSlot> };
+inline constexpr detail::ButtonSlotKeyword content { ButtonArg::Content<ButtonSlot> };
 }
 
 template <detail::ButtonSlotBody F>
