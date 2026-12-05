@@ -27,6 +27,7 @@ struct TextFieldPresentation {
     Color container, indicator;
     Scalar thickness, label_scale, label_line_height;
     SpringSpec motion;
+    TextFieldSize size;
 };
 
 auto text_field_layout(Vec<Element> children, TextFieldParts parts, const TextFieldPresentation &presentation,

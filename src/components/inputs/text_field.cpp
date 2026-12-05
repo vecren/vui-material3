@@ -82,6 +82,7 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
             "text field line range is invalid"_str, source);
     require(unsigned(options.variant) <= unsigned(TextFieldVariant::Outlined), "text field variant is invalid"_str,
             source);
+    require(unsigned(options.size) <= unsigned(TextFieldSize::Small), "text field size is invalid"_str, source);
     const auto theme = require(current_theme(), source);
     const auto edited = compose::read(model.value()).value();
     const auto focused = compose::state(false);
@@ -97,7 +98,8 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
     const auto count = edited.text.graphemes().len() - usize(1);
     const auto error = options.is_error || (options.counter_limit && count > usize(options.counter_limit));
     const auto colors = field_colors(theme, options, has_focus, has_hover, error);
-    const auto body = theme.typography.get(Filled::InputFont);
+    const auto body =
+        theme.typography.get(options.size == TextFieldSize::Small ? TypographyRole::BodyMedium : Filled::InputFont);
     const auto supporting_style = theme.typography.get(Filled::SupportingFont);
     const bool outlined = options.variant == TextFieldVariant::Outlined;
     const bool multiline = !model.options().single_line;
@@ -123,6 +125,7 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
                                     .read_only = options.read_only,
                                     .min_lines = multiline ? options.min_lines : Index(1),
                                     .max_lines = max_lines,
+                                    .propagate_escape = options.input.propagate_escape,
                                     .input_action = options.input_action,
                                     .submitted = options.submitted.take(),
                                     .secure = options.input.secure},
@@ -184,7 +187,8 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
          .thickness = colors.thickness,
          .label_scale = body.size > 0 && supporting_style.size > 0 ? supporting_style.size / body.size : Scalar(1),
          .label_line_height = has_label ? supporting_style.line_height : Scalar(0),
-         .motion = theme.motion.fast_spatial},
+         .motion = theme.motion.fast_spatial,
+         .size = options.size},
         geometry, focus, hovered, source);
 }
 }

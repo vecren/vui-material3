@@ -7,6 +7,7 @@ using vui::compose::Element;
 
 export namespace vui::material3 {
 enum class TextFieldVariant { Filled, Outlined };
+enum class TextFieldSize { Medium, Small };
 
 struct TextFieldContentScope {
     Color color;
@@ -37,6 +38,8 @@ struct TextFieldSlots {
 struct TextFieldInputOptions {
     // Secure input requires a single-line TextEdit.
     bool secure{};
+    // Let ancestors handle Escape when no IME composition is active.
+    bool propagate_escape{};
 };
 
 struct [[pmacro::derive("rstd::Clone")]] TextFieldOptions {
@@ -49,6 +52,7 @@ struct [[pmacro::derive("rstd::Clone")]] TextFieldOptions {
     TextFieldInputOptions input;
     // When set, attaches this requester to the native editor instead of the local one.
     Option<compose::FocusRequester> focus_requester;
+    TextFieldSize size{TextFieldSize::Medium};
 };
 
 [[vui::compose]]

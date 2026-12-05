@@ -3,6 +3,7 @@ module;
 
 module vui.material3;
 import :components.inputs.text_field_layout;
+import :components.inputs.outlined_field;
 
 using namespace rstd::prelude;
 using namespace rstd::literals;
@@ -16,16 +17,10 @@ namespace vui::material3 {
 namespace {
 using enum TextFieldPart;
 constexpr Scalar default_width = 280;
-constexpr Scalar container_height = 56;
-constexpr Scalar text_inset = 16;
 constexpr Scalar icon_inset = 12;
-constexpr Scalar icon_gap = 16;
-constexpr Scalar icon_size = 24;
 constexpr Scalar affix_gap = 2;
-constexpr Scalar vertical_inset = 8;
 constexpr Scalar caption_gap = 4;
 constexpr Scalar counter_gap = 16;
-constexpr Scalar notch_padding = 4;
 
 auto reduced(Option<Scalar> bound, Scalar amount) -> Option<Scalar> {
     return bound ? Some(max(Scalar(0), *bound - amount)) : None();
@@ -39,19 +34,25 @@ struct FieldLayout {
     TextFieldPresentation presentation;
 
     auto outlined() const -> bool { return presentation.variant == TextFieldVariant::Outlined; }
+    auto small() const -> bool { return presentation.size == TextFieldSize::Small; }
+    auto container_height() const -> Scalar { return small() ? 48 : 56; }
+    auto text_inset() const -> Scalar { return small() ? 12 : 16; }
+    auto icon_gap() const -> Scalar { return small() ? 8 : 16; }
+    auto icon_size() const -> Scalar { return small() ? 20 : 24; }
+    auto vertical_inset() const -> Scalar { return small() ? 6 : 8; }
     auto floating_height() const -> Scalar { return outlined() ? Scalar(0) : presentation.label_line_height; }
 
     auto outer_inset(TextFieldPart icon, Scalar width) const -> Scalar {
-        return min(parts[icon] ? icon_inset : text_inset, width / 3);
+        return min(parts[icon] ? icon_inset : text_inset(), width / 3);
     }
 
     auto icon_span(Scalar width, Scalar edge) const -> Scalar {
-        return width - min(max(Scalar(0), width - icon_size), 2 * edge);
+        return width - min(max(Scalar(0), width - icon_size()), 2 * edge);
     }
 
     auto horizontal_gaps(Scalar room) const -> Scalar {
         const auto icons = Scalar(bool(parts[Leading])) + Scalar(bool(parts[Trailing]));
-        return icons > 0 ? min(room / (icons + 1), icon_gap) : 0;
+        return icons > 0 ? min(room / (icons + 1), icon_gap()) : 0;
     }
 
     auto affix_spacing(Scalar room) const -> Scalar {
@@ -67,7 +68,7 @@ struct FieldLayout {
                 return context.measure_child(*index, {Some(max(Scalar(0), room)), height});
             return Ok(Size{});
         };
-        const auto caption_width = max(Scalar(0), width - 2 * text_inset);
+        const auto caption_width = max(Scalar(0), width - 2 * text_inset());
         const auto counter = rstd_try(probe(Counter, caption_width));
         const auto caption_width_left = caption_width - counter.width - (parts[Counter] ? counter_gap : 0);
         const auto support = rstd_try(probe(Supporting, caption_width_left));
@@ -86,11 +87,11 @@ struct FieldLayout {
         remaining = max(Scalar(0), remaining - prefix.width - suffix.width);
         remaining -= affix_spacing(remaining) * (Scalar(bool(parts[Prefix])) + Scalar(bool(parts[Suffix])));
         const auto label_height = floating_height();
-        const auto reserved = 2 * vertical_inset + label_height + captions;
+        const auto reserved = 2 * vertical_inset() + label_height + captions;
         const auto editor = rstd_try(probe(Editor, remaining, reduced(limits.max_height, reserved)));
         const auto content_height = max(max(editor.height, prefix.height), suffix.height);
-        const auto height = max(container_height, max(max(leading.height, trailing.height),
-                                                      content_height + 2 * vertical_inset + label_height));
+        const auto height = max(container_height(), max(max(leading.height, trailing.height),
+                                                        content_height + 2 * vertical_inset() + label_height));
         const auto total = max(limits.min_height, height + captions);
         return Ok(Size{width, min(total, limits.max_height.unwrap_or(total))});
     }
@@ -137,8 +138,8 @@ struct FieldLayout {
         const auto progress = next.label_progress;
         const auto float_height = floating_height();
         const auto editor_height =
-            min(part_size(Editor).height, max(Scalar(0), field_height - 2 * vertical_inset - float_height));
-        const auto text_y = !outline && parts[Label] ? vertical_inset + float_height : center_y(editor_height);
+            min(part_size(Editor).height, max(Scalar(0), field_height - 2 * vertical_inset() - float_height));
+        const auto text_y = !outline && parts[Label] ? vertical_inset() + float_height : center_y(editor_height);
         rstd_try(place(Editor, editor_start, text_y, {editor_width, editor_height}));
         rstd_try(place(Prefix, text_start, text_y, prefix));
         rstd_try(place(Suffix, text_end - suffix.width, text_y, suffix));
@@ -151,22 +152,24 @@ struct FieldLayout {
             const auto target_scale = presentation.floating ? presentation.label_scale : Scalar(1);
             const auto scale = lerp(1, presentation.label_scale, progress) / target_scale;
             const Size scaled{label.width * scale, label.height * scale};
-            const auto end_label = outline ? min(text_inset, size.width / 3) : text_start;
+            const auto end_label = outline ? min(text_inset(), size.width / 3) : text_start;
             const auto label_x = x_for(lerp(text_start, end_label, progress), scaled.width);
-            const auto lower_label = presentation.max_lines == 1 ? center_y(scaled.height) : vertical_inset;
-            const auto upper_label = outline ? -scaled.height / 2 : vertical_inset + (float_height - scaled.height) / 2;
+            const auto lower_label = presentation.max_lines == 1 ? center_y(scaled.height) : vertical_inset();
+            const auto upper_label =
+                outline ? -scaled.height / 2 : vertical_inset() + (float_height - scaled.height) / 2;
             const auto label_y = lerp(lower_label, upper_label, progress);
             rstd_try(context.place_child(
                 *index, {{label_x, label_y, scaled.width, scaled.height}, label, {scale, 0, 0, scale, 0, 0}}));
             if (outline && scaled.width > 0 && progress > 0) {
-                const auto notch_width = (scaled.width + 2 * notch_padding) * progress;
-                const auto anchored = rtl ? label_x + scaled.width + notch_padding : label_x - notch_padding;
+                const auto notch_width = (scaled.width + 2 * field_notch_padding) * progress;
+                const auto anchored =
+                    rtl ? label_x + scaled.width + field_notch_padding : label_x - field_notch_padding;
                 next.notch_left = rtl ? anchored - notch_width : anchored;
                 next.notch_right = next.notch_left + notch_width;
             }
         }
         const auto footer_y = field_height + caption_gap;
-        const auto footer_inset = min(text_inset, size.width / 3);
+        const auto footer_inset = min(text_inset(), size.width / 3);
         rstd_try(place(Supporting, footer_inset, footer_y, support));
         rstd_try(place(Counter, max(footer_inset, size.width - footer_inset - counter.width), footer_y, counter));
 
@@ -186,40 +189,6 @@ struct FieldLayout {
     }
 };
 
-auto notched_outline(Shape shape, Scalar thickness, Scalar left, Scalar right) -> Result<Path, PathError> {
-    const auto &b = shape.bounds;
-    const auto r = shape.radii;
-    const auto x0 = b.x;
-    const auto x1 = b.x + b.width;
-    const auto y0 = b.y;
-    const auto y1 = b.y + b.height;
-    const auto t = thickness;
-    const auto i = [](Scalar radius, Scalar inset) { return max(Scalar(0), radius - inset); };
-    const PathCommand outline[]{
-        {PathVerb::Move, {right, y0}},
-        {PathVerb::Line, {x1 - r.top_right, y0}},
-        {PathVerb::Quadratic, {x1, y0 + r.top_right}, {x1, y0}},
-        {PathVerb::Line, {x1, y1 - r.bottom_right}},
-        {PathVerb::Quadratic, {x1 - r.bottom_right, y1}, {x1, y1}},
-        {PathVerb::Line, {x0 + r.bottom_left, y1}},
-        {PathVerb::Quadratic, {x0, y1 - r.bottom_left}, {x0, y1}},
-        {PathVerb::Line, {x0, y0 + r.top_left}},
-        {PathVerb::Quadratic, {x0 + r.top_left, y0}, {x0, y0}},
-        {PathVerb::Line, {left, y0}},
-        {PathVerb::Line, {left, y0 + t}},
-        {PathVerb::Line, {x0 + t + i(r.top_left, t), y0 + t}},
-        {PathVerb::Quadratic, {x0 + t, y0 + t + i(r.top_left, t)}, {x0 + t, y0 + t}},
-        {PathVerb::Line, {x0 + t, y1 - t - i(r.bottom_left, t)}},
-        {PathVerb::Quadratic, {x0 + t + i(r.bottom_left, t), y1 - t}, {x0 + t, y1 - t}},
-        {PathVerb::Line, {x1 - t - i(r.bottom_right, t), y1 - t}},
-        {PathVerb::Quadratic, {x1 - t, y1 - t - i(r.bottom_right, t)}, {x1 - t, y1 - t}},
-        {PathVerb::Line, {x1 - t, y0 + t + i(r.top_right, t)}},
-        {PathVerb::Quadratic, {x1 - t - i(r.top_right, t), y0 + t}, {x1 - t, y0 + t}},
-        {PathVerb::Line, {right, y0 + t}},
-        {PathVerb::Close},
-    };
-    return Path::create(slice<PathCommand>::from_array(outline));
-}
 }
 
 struct TextFieldDecorationState {
@@ -256,20 +225,12 @@ struct TextFieldDecorationState {
         const auto shape = presentation.shape.resolve(b, presentation.right_to_left).normalized();
         if (presentation.container.a > 0)
             canvas.fill(shape, presentation.container);
-        const auto t = min(presentation.thickness, min(b.width, b.height) / 2);
         if (presentation.variant == TextFieldVariant::Filled) {
+            const auto t = min(presentation.thickness, min(b.width, b.height) / 2);
             canvas.rect({b.x, b.y + b.height - t, b.width, t}, presentation.indicator);
         } else {
-            const auto flat_left = b.x + max(t, shape.radii.top_left);
-            const auto flat_right = b.x + b.width - max(t, shape.radii.top_right);
-            const auto left = max(flat_left, geometry->notch_left);
-            const auto right = min(flat_right, geometry->notch_right);
-            if (right > left && shape.kind != ShapeKind::Ellipse) {
-                const auto path = rstd_try(notched_outline(shape, t, left, right), Err(UiError::InvalidValue));
-                canvas.fill_path(path, presentation.indicator);
-            } else {
-                canvas.border(shape, t, presentation.indicator);
-            }
+            rstd_try(draw_field_outline(canvas, shape, presentation.thickness, presentation.indicator,
+                                        geometry->notch_left, geometry->notch_right));
         }
         return context.draw_content();
     }
@@ -306,11 +267,10 @@ struct FieldDecoration {
 
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
         const auto &previous = state.presentation;
-        const bool repaint = previous.indicator != presentation.indicator ||
-                             previous.container != presentation.container || previous.shape != presentation.shape ||
-                             previous.thickness != presentation.thickness ||
-                             previous.right_to_left != presentation.right_to_left ||
-                             previous.variant != presentation.variant;
+        const bool repaint =
+            previous.indicator != presentation.indicator || previous.container != presentation.container ||
+            previous.shape != presentation.shape || previous.thickness != presentation.thickness ||
+            previous.right_to_left != presentation.right_to_left || previous.variant != presentation.variant;
         state.presentation = presentation;
         if (repaint)
             rstd_try(context.document().invalidate_paint(context.target()),
