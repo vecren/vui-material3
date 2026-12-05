@@ -53,9 +53,10 @@ struct LoadingSequence {
     Vec<Morph> morphs;
     Scalar scale;
     bool circular;
+    LoadingIndicatorFit fit;
 
-    auto matches(slice<RoundedPolygon> polygons, bool closed) const -> bool {
-        if (closed != circular || polygons.len() != source.len())
+    auto matches(slice<RoundedPolygon> polygons, bool closed, LoadingIndicatorFit requested_fit) const -> bool {
+        if (closed != circular || requested_fit != fit || polygons.len() != source.len())
             return false;
         for (usize i{}; i < polygons.len(); ++i)
             if (!polygons[i].same_instance(source[i]))
@@ -66,17 +67,21 @@ struct LoadingSequence {
 
 using Sequence = Arc<LoadingSequence>;
 
-auto build_sequence(slice<RoundedPolygon> polygons, bool circular, bool custom) -> ComposeResult<Sequence> {
+auto build_sequence(slice<RoundedPolygon> polygons, bool circular, bool custom, LoadingIndicatorFit fit)
+    -> ComposeResult<Sequence> {
     Vec<RoundedPolygon> fitted;
     Scalar radius{};
+    const auto radial = fit == LoadingIndicatorFit::Radial;
     for (const auto &polygon : polygons) {
-        auto normalized = rstd_try(polygon.normalized(), Err(geometry_error(_e)));
+        auto normalized = rstd_try(radial ? polygon.radially_normalized() : polygon.normalized(),
+                                   Err(geometry_error(_e)));
         const auto center = normalized.center();
-        radius = max(radius, normalized.rotation_radius());
+        if (!radial)
+            radius = max(radius, normalized.rotation_radius());
         auto centered = rstd_try(normalized.transformed({1, 0, 0, 1, -center.x, -center.y}), Err(geometry_error(_e)));
         fitted.push(rstd::move(centered));
     }
-    if (!finite(radius) || radius <= 0)
+    if (!radial && (!finite(radius) || radius <= 0))
         return Err(geometry_error(PolygonError::InvalidValue));
 
     Vec<Morph> morphs;
@@ -85,15 +90,17 @@ auto build_sequence(slice<RoundedPolygon> polygons, bool circular, bool custom) 
         auto morph = rstd_try(Morph::create(fitted[i], fitted[(i + usize(1)) % fitted.len()]), Err(geometry_error(_e)));
         morphs.push(rstd::move(morph));
     }
-    const auto scale = min(Scalar(1), .5 / radius);
+    const auto scale = radial ? Scalar(1) : min(Scalar(1), .5 / radius);
     return Ok(Sequence::make(LoadingSequence{
         custom ? retained_polygons(polygons) : Vec<RoundedPolygon>{},
         rstd::move(morphs),
         scale,
         circular,
+        fit,
     }));
 }
 
+template <LoadingIndicatorFit fit>
 auto default_sequence(bool circular) -> Sequence {
     using enum MaterialShape;
     if (circular) {
@@ -102,7 +109,7 @@ auto default_sequence(bool circular) -> Sequence {
                 material_shape(SoftBurst), material_shape(Cookie9Sided), material_shape(Pentagon), material_shape(Pill),
                 material_shape(Sunny),     material_shape(Cookie4Sided), material_shape(Oval),
             };
-            return build_sequence(slice<RoundedPolygon>::from_array(polygons), true, false).unwrap();
+            return build_sequence(slice<RoundedPolygon>::from_array(polygons), true, false, fit).unwrap();
         }();
         return sequence.clone();
     }
@@ -111,21 +118,23 @@ auto default_sequence(bool circular) -> Sequence {
             material_shape(Circle).transformed(rotation(pi / 10)).unwrap(),
             material_shape(SoftBurst),
         };
-        return build_sequence(slice<RoundedPolygon>::from_array(polygons), false, false).unwrap();
+        return build_sequence(slice<RoundedPolygon>::from_array(polygons), false, false, fit).unwrap();
     }();
     return sequence.clone();
 }
 
-auto prepare_sequence(slice<RoundedPolygon> polygons, bool circular) -> ComposeResult<Sequence> {
+auto prepare_sequence(slice<RoundedPolygon> polygons, bool circular, LoadingIndicatorFit fit) -> ComposeResult<Sequence> {
     if (polygons.is_empty())
-        return Ok(default_sequence(circular));
-    return build_sequence(polygons, circular, true);
+        return Ok(fit == LoadingIndicatorFit::Radial ? default_sequence<LoadingIndicatorFit::Radial>(circular)
+                                                     : default_sequence<LoadingIndicatorFit::Conservative>(circular));
+    return build_sequence(polygons, circular, true, fit);
 }
 
 struct LoadingAppearance {
     Color color, container;
     ShapeSpec shape;
     Option<Scalar> progress;
+    Scalar active_ratio;
     bool animate, contained;
 
     auto running() const -> bool { return !progress && animate; }
@@ -183,8 +192,7 @@ struct LoadingPaint {
             rstd_try(context.draw_content());
             auto &paint = context.paint();
             const auto size = paint.size();
-            constexpr Scalar active_ratio = ActiveSize / min(ContainerWidth, ContainerHeight);
-            const auto extent = min(size.width, size.height) * active_ratio * sequence->scale;
+            const auto extent = min(size.width, size.height) * appearance.active_ratio * sequence->scale;
             if (extent <= 0)
                 return Ok(empty{});
 
@@ -210,24 +218,25 @@ struct LoadingPaint {
     };
 
     LoadingAppearance appearance;
+    LoadingIndicatorFit fit;
     Vec<RoundedPolygon> polygons;
     mutable Option<Sequence> prepared;
 
     auto create() const -> ComposeResult<State> {
-        auto sequence = rstd_try(prepare_sequence(polygons.as_slice(), !appearance.progress));
+        auto sequence = rstd_try(prepare_sequence(polygons.as_slice(), !appearance.progress, fit));
         return Ok(State{appearance, rstd::move(sequence)});
     }
 
     auto validate(const State &state) const -> ComposeResult<empty> {
-        if (!state.sequence->matches(polygons.as_slice(), !appearance.progress) && !prepared) {
-            auto sequence = rstd_try(prepare_sequence(polygons.as_slice(), !appearance.progress));
+        if (!state.sequence->matches(polygons.as_slice(), !appearance.progress, fit) && !prepared) {
+            auto sequence = rstd_try(prepare_sequence(polygons.as_slice(), !appearance.progress, fit));
             prepared = Some(rstd::move(sequence));
         }
         return Ok(empty{});
     }
 
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
-        const bool replaced = !state.sequence->matches(polygons.as_slice(), !appearance.progress);
+        const bool replaced = !state.sequence->matches(polygons.as_slice(), !appearance.progress, fit);
         const bool running = appearance.running();
         if (state.motion.value && state.visible && running && (replaced || !state.appearance.running()))
             rstd_try(context.session().motion().request(state.motion),
@@ -281,8 +290,12 @@ auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, sou
         contained ? options.container_color.unwrap_or(theme.colors.get(ContainedContainerColor)) : Color{0, 0, 0, 0};
     const auto shape = options.container_shape.unwrap_or(theme.shapes.get(ContainerShape));
     if (!finite(size) || size <= 0 || !color.valid() || !container.valid() ||
+        (options.active_size && (!finite(*options.active_size) || *options.active_size <= 0 ||
+                                 *options.active_size > size)) ||
         (contained && !shape.resolve({0, 0, size, size}).valid()) || options.polygons.len() == usize(1))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+    constexpr Scalar token_ratio = ActiveSize / min(ContainerWidth, ContainerHeight);
+    const auto active_ratio = options.active_size ? *options.active_size / size : token_ratio;
 
     if (options.progress) {
         const auto value = *options.progress;
@@ -296,7 +309,9 @@ auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, sou
     auto indicator = native(LayoutKind::Leaf, {}, source)
                          .style(NodeStyleBuilder{}.width(size).height(size).hit_test_visible(false).build())
                          .behavior(compose::Key{"material3-loading-indicator"_str},
-                                   LoadingPaint{{color, container, shape, options.progress, options.animate, contained},
+                                   LoadingPaint{{color, container, shape, options.progress, active_ratio,
+                                                 options.animate, contained},
+                                                options.fit,
                                                 retained_polygons(options.polygons.as_slice())});
     return with_semantics(rstd::move(indicator), rstd::move(semantics));
 }

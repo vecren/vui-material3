@@ -7,6 +7,8 @@ using vui::compose::ComposeResult;
 using vui::compose::Element;
 
 export namespace vui::material3 {
+enum class LoadingIndicatorFit { Conservative, Radial };
+
 struct [[pmacro::derive("rstd::Clone")]] LoadingIndicatorOptions {
     Option<Scalar> progress, size;
     Option<Color> color, container_color;
@@ -14,6 +16,10 @@ struct [[pmacro::derive("rstd::Clone")]] LoadingIndicatorOptions {
     Vec<RoundedPolygon> polygons;
     bool animate{true};
     Option<String> label;
+    // Active shape size at the nominal container size; unset uses the Material token ratio.
+    Option<Scalar> active_size;
+    // Radial fits each input shape's sampled outline before morphing.
+    LoadingIndicatorFit fit{LoadingIndicatorFit::Conservative};
 };
 
 [[vui::compose]]
