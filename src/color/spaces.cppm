@@ -39,6 +39,8 @@ auto lab_from_xyz(Xyz xyz) -> Lab;
 auto xyz_from_lab(Lab lab) -> Xyz;
 auto lab_from_argb(Argb argb) -> Lab;
 auto argb_from_lab(Lab lab) -> Argb;
+// Map to the sRGB boundary along the input lightness and hue.
+auto argb_from_lab_gamut_mapped(Lab lab) -> Argb;
 auto argb_from_lstar(f64 tone) -> Argb;
 auto lstar_from_argb(Argb argb) -> f64;
 auto lstar_from_y(f64 y) -> f64;

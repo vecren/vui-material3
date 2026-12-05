@@ -153,6 +153,37 @@ auto xyz_from_lab(Lab lab) -> Xyz {
 }
 
 auto lab_from_argb(Argb argb) -> Lab { return lab_from_xyz(xyz_from_argb(argb)); }
+
+auto argb_from_lab_gamut_mapped(Lab lab) -> Argb {
+    lab.l = bounded_tone(lab.l);
+    if (!lab.a.is_finite() || !lab.b.is_finite())
+        return argb_from_lstar(lab.l);
+    const auto sample = [&](f64 chroma_scale) {
+        return multiply(xyz_from_lab({ lab.l, lab.a * chroma_scale, lab.b * chroma_scale }), xyz_to_srgb);
+    };
+    const auto in_gamut = [](Xyz linear_rgb) {
+        constexpr auto minimum = -.00001_f64;
+        constexpr auto maximum = 100.00001_f64;
+        return linear_rgb.x >= minimum && linear_rgb.x <= maximum && linear_rgb.y >= minimum &&
+               linear_rgb.y <= maximum && linear_rgb.z >= minimum && linear_rgb.z <= maximum;
+    };
+    auto linear_rgb = sample(1_f64);
+    if (in_gamut(linear_rgb))
+        return argb_from_linear_rgb(linear_rgb.x, linear_rgb.y, linear_rgb.z);
+    auto low = 0_f64, high = 1_f64;
+    linear_rgb = sample(low);
+    for (unsigned i {}; i < 12; ++i) {
+        const auto middle = (low + high) * .5_f64;
+        const auto candidate = sample(middle);
+        if (in_gamut(candidate)) {
+            low = middle;
+            linear_rgb = candidate;
+        } else {
+            high = middle;
+        }
+    }
+    return argb_from_linear_rgb(linear_rgb.x, linear_rgb.y, linear_rgb.z);
+}
 auto argb_from_lab(Lab lab) -> Argb { return argb_from_xyz(xyz_from_lab(lab)); }
 
 auto argb_from_lstar(f64 tone) -> Argb {

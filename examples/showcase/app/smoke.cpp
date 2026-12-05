@@ -339,6 +339,12 @@ auto ShowcaseDemosSmoke::advance(UiSession &session, Page page, const compose::N
         { Page::TimePickers, "Horizontal dial"_str, Button, Activate, true },
         { Page::TimePickers, "10 hours"_str, Button, Activate },
         { Page::TimePickers, "Cancel"_str, Button, Activate },
+        { Page::ColorPicker, "RGB"_str, RadioButton, Activate, true },
+        { Page::ColorPicker, "Red"_str, Slider, Present, true },
+        { Page::ColorPicker, "Edit color"_str, Button, Activate, true },
+        { Page::ColorPicker, "Bottom sheet"_str, Dialog, Present },
+        { Page::ColorPicker, "Done"_str, Button, Activate },
+        { Page::ColorPicker, "Bottom sheet"_str, Dialog, Absent },
     };
     const usize exposed_demos = pickers_only_ ? usize() : usize(sizeof(samples) / sizeof(samples[0]));
     const auto total = exposed_demos + usize(sizeof(pickers) / sizeof(pickers[0]));

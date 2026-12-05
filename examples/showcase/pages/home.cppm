@@ -85,6 +85,20 @@ struct CardArtwork {
             return draw_symbol(canvas, symbols::calendar_today(), { 65, 31 }, 50, accent);
         case Page::TimePickers:
             return draw_symbol(canvas, symbols::schedule(), { 65, 31 }, 50, accent);
+        case Page::ColorPicker: {
+            constexpr Argb samples[] { 0xffe5a6a4_u32, 0xffecc687_u32, 0xffb6c69a_u32, 0xff9dc4d8_u32,
+                                       0xffbe5f69_u32, 0xffbf8840_u32, 0xff709571_u32, 0xff477eaa_u32,
+                                       0xff773d56_u32, 0xff875a40_u32, 0xff3a685d_u32, 0xff3d5379_u32 };
+            canvas.fill(Shape::rounded_rect({ 25, 15, 130, 82 }, 12), on_accent);
+            for (int row = 0; row < 3; ++row) {
+                for (int column = 0; column < 4; ++column) {
+                    const Rect cell { Scalar(31 + column * 30), Scalar(21 + row * 24), 28, 22 };
+                    canvas.fill(Shape::rounded_rect(cell, 4), color_from_argb(samples[row * 4 + column]));
+                }
+            }
+            canvas.border(Shape::rounded_rect({ 123, 47, 24, 18 }, 3), 2, { 1, 1, 1, 1 });
+            break;
+        }
         case Page::SegmentedButtons:
             canvas.border(Shape::capsule({ 15, 36, 150, 40 }), 1.5, accent);
             canvas.fill(Shape::rounded_rect({ 65, 36, 50, 40 }, 0), accent);
@@ -337,6 +351,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
         { Page::TextFields, colors.primary_container, colors.primary, colors.on_primary },
         { Page::DatePickers, colors.tertiary_container, colors.tertiary, colors.on_tertiary },
         { Page::TimePickers, colors.primary_container, colors.primary, colors.on_primary },
+        { Page::ColorPicker, colors.tertiary_container, colors.tertiary, colors.on_tertiary },
         { Page::Search, colors.secondary_container, colors.secondary, colors.on_secondary },
         { Page::Sheets, colors.tertiary_container, colors.tertiary, colors.on_tertiary },
         { Page::ScrollFields, colors.secondary_container, colors.secondary, colors.on_secondary },

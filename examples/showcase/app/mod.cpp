@@ -387,6 +387,8 @@ struct Showcase {
             return date_pickers_page(theme, width, state.pickers, date_anchor);
         case Page::TimePickers:
             return time_pickers_page(theme, width, state.pickers, state.inline_time);
+        case Page::ColorPicker:
+            return color_picker_page(theme, width);
         case Page::SegmentedButtons:
             return segmented_buttons_page(theme, width, state.segmented_buttons);
         case Page::FloatingActionButtons:
@@ -632,15 +634,17 @@ auto showcase_content(Borrowed<Showcase> owner) -> Element {
     }
     return with_theme(theme, Content { [owner, state, preview] [[vui::compose]] () -> Element {
                           return tooltip_host(Content { [owner, state, preview] [[vui::compose]] () -> Element {
-                              return combo_box_host(
-                                  Content { [owner, state, preview] [[vui::compose]] () -> Element {
-                                      return toolbar_host(Content { [owner, state, preview] {
-                                          return owner->screen_body(state, preview);
+                              return color_picker_host(Content { [owner, state, preview] [[vui::compose]] () -> Element {
+                                  return combo_box_host(
+                                      Content { [owner, state, preview] [[vui::compose]] () -> Element {
+                                          return toolbar_host(Content { [owner, state, preview] {
+                                              return owner->screen_body(state, preview);
+                                          } });
+                                      } },
+                                      ComboBoxHostContent { [owner, state](Element body, Vec<Element> overlays) {
+                                          return owner->screen_with_overlays(rstd::move(body), rstd::move(overlays), state);
                                       } });
-                                  } },
-                                  ComboBoxHostContent { [owner, state](Element body, Vec<Element> overlays) {
-                                      return owner->screen_with_overlays(rstd::move(body), rstd::move(overlays), state);
-                                  } });
+                              } });
                           } });
                       } });
 }

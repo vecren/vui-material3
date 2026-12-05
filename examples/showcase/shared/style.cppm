@@ -45,6 +45,7 @@ enum class Page {
     Gestures,
     DatePickers,
     TimePickers,
+    ColorPicker,
 };
 
 constexpr auto page_title(Page page) -> ref<str> {
@@ -117,6 +118,8 @@ constexpr auto page_title(Page page) -> ref<str> {
         return "Date pickers"_str;
     case Page::TimePickers:
         return "Time pickers"_str;
+    case Page::ColorPicker:
+        return "Color picker"_str;
     case Page::Tabs:
         return "Tabs"_str;
     case Page::Lists:
