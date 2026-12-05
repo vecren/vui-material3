@@ -72,7 +72,8 @@ auto same_options(const DropdownMenuOptions& left, const DropdownMenuOptions& ri
            left.anchor_position == right.anchor_position && left.min_width == right.min_width &&
            left.max_width == right.max_width && left.modal == right.modal &&
            left.outside_press_anchor_inside == right.outside_press_anchor_inside &&
-           left.input == right.input && left.match_anchor_width == right.match_anchor_width;
+           left.input == right.input && left.match_anchor_width == right.match_anchor_width &&
+           left.presentation == right.presentation;
 }
 } // namespace
 
@@ -700,6 +701,7 @@ auto dropdown_menu_with_overlays(bool expanded, NodeRef anchor, Content groups, 
         vui::compose::require(menu_popup_options(rstd::move(anchor), position, options.escape, options.outside_press));
     placement.modal = options.modal && !options.submenu;
     placement.input = options.input;
+    placement.presentation = options.presentation;
     placement.placement->outside_press_anchor_inside = options.outside_press_anchor_inside;
     if (options.match_anchor_width)
         placement.placement->match_width = Some(PopupAnchorWidth { options.max_width });

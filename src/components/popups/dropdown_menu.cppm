@@ -35,6 +35,7 @@ struct [[pmacro::derive("rstd::Clone")]] DropdownMenuOptions {
     bool outside_press_anchor_inside {};
     PopupInputOptions input;
     bool match_anchor_width {};
+    compose::PopupPresentation presentation { compose::PopupPresentation::Inline };
 };
 
 struct MenuPosition {

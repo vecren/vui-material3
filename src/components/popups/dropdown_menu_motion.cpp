@@ -159,8 +159,11 @@ auto animate_dropdown_menu(bool expanded, Element menu, Vec<Element> overlays, c
                            Action<void(PopupCloseReason)> on_dismiss_request, source_location source) -> Element {
     auto retained = compose::state(false);
     const auto shown = compose::read(retained.value()).value();
-    if (!expanded && !shown)
+    if (!expanded && !shown) {
+        if (options.presentation == compose::PopupPresentation::Overlay)
+            return {};
         return native(LayoutKind::Leaf).style(NodeStyleBuilder {}.visible(false).hit_test_visible(false).build());
+    }
     if (!expanded)
         overlays.clear();
     if (expanded && !shown)
