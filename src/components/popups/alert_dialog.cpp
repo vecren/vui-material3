@@ -18,7 +18,7 @@ namespace {
 using namespace tokens::DialogTokens;
 
 constexpr Scalar min_width = 280, max_width = 560, window_inset = 16;
-constexpr Scalar pane_padding = 24, header_spacing = 16, text_spacing = 24, action_spacing = 8;
+constexpr Scalar action_spacing = 8;
 
 template <class Layout> struct DialogElement {
     Layout layout;
@@ -34,11 +34,20 @@ template <class Layout> struct DialogElement {
 
 struct DialogPane {
     Option<Scalar> width;
+    bool fit_width;
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
         const auto preferred_max = width.unwrap_or(max_width);
-        const auto maximum = max(limits.min_width, min(preferred_max, limits.max_width.unwrap_or(preferred_max)));
+        auto maximum = max(limits.min_width, min(preferred_max, limits.max_width.unwrap_or(preferred_max)));
         const auto minimum = min(maximum, max(limits.min_width, width.unwrap_or(min_width)));
+        if (fit_width && !width) {
+            Scalar preferred{};
+            for (usize index{}; index < context.child_count(); ++index) {
+                const auto natural = rstd_try(context.measure_child(index, {{}, limits.max_height}));
+                preferred = max(preferred, natural.width);
+            }
+            maximum = max(minimum, min(maximum, preferred));
+        }
         const LayoutConstraints child{Some(Scalar(maximum)), limits.max_height, minimum, limits.min_height};
         Size desired{minimum, limits.min_height};
         for (usize index{}; index < context.child_count(); ++index) {
@@ -59,55 +68,61 @@ struct DialogActions {
     bool right_to_left;
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
-        const usize confirm_index{}, dismiss_index{1};
         LayoutConstraints child{limits.max_width, limits.max_height};
-        const auto confirm = rstd_try(context.measure_child(confirm_index, child));
-        if (context.child_count() == usize(1))
-            return Ok(confirm);
-        auto dismiss = rstd_try(context.measure_child(dismiss_index, child));
-        const auto width = confirm.width + action_spacing + dismiss.width;
-        if (width <= limits.max_width.unwrap_or(width))
-            return Ok(Size{width, max(confirm.height, dismiss.height)});
-
-        auto gap = action_spacing;
-        if (limits.max_height) {
-            const auto space = max(Scalar(0), *limits.max_height - confirm.height);
-            gap = min(gap, space);
-            child.max_height = Some(space - gap);
-            dismiss = rstd_try(context.measure_child(dismiss_index, child));
+        Size row{};
+        for (usize index{}; index < context.child_count(); ++index) {
+            const auto part = rstd_try(context.measure_child(index, child));
+            row.width += part.width + (index != usize{} ? action_spacing : 0);
+            row.height = max(row.height, part.height);
         }
-        return Ok(Size{max(confirm.width, dismiss.width), confirm.height + gap + dismiss.height});
+        if (row.width <= limits.max_width.unwrap_or(row.width))
+            return Ok(row);
+        Size column{};
+        for (usize index{}; index < context.child_count(); ++index) {
+            auto gap = index != usize{} ? action_spacing : 0;
+            if (limits.max_height) {
+                const auto space = max(Scalar(0), *limits.max_height - column.height);
+                gap = min(gap, space);
+                child.max_height = Some(space - gap);
+            }
+            const auto part = rstd_try(context.measure_child(index, child));
+            column.width = max(column.width, part.width);
+            column.height += gap + part.height;
+        }
+        return Ok(column);
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
-        const usize confirm_index{}, dismiss_index{1};
-        const auto confirm = rstd_try(context.desired_child(confirm_index));
-        const auto confirm_width = min(size.width, confirm.width);
-        const auto confirm_height = min(size.height, confirm.height);
-        const auto confirm_x = right_to_left ? Scalar(0) : size.width - confirm_width;
-        rstd_try(context.arrange_child(confirm_index, {confirm_x, 0, confirm_width, confirm_height}));
-        if (context.child_count() == usize(1))
-            return Ok(empty{});
-
-        const auto dismiss = rstd_try(context.desired_child(dismiss_index));
-        const auto dismiss_width = min(size.width, dismiss.width);
-        if (confirm_width + action_spacing + dismiss_width <= size.width) {
-            const auto dismiss_x =
-                right_to_left ? confirm_width + action_spacing : confirm_x - action_spacing - dismiss_width;
-            return context.arrange_child(dismiss_index,
-                                         {dismiss_x, 0, dismiss_width, min(size.height, dismiss.height)});
+        Scalar required{};
+        const auto count = context.child_count();
+        for (usize index{}; index < count; ++index) {
+            const auto part = rstd_try(context.desired_child(index));
+            required += min(size.width, part.width) + (index != usize{} ? action_spacing : 0);
         }
-        const auto y = min(size.height, confirm_height + action_spacing);
-        const auto x = right_to_left ? Scalar(0) : size.width - dismiss_width;
-        return context.arrange_child(dismiss_index, {x, y, dismiss_width, min(size.height - y, dismiss.height)});
+        const bool stacked = required > size.width;
+        Scalar y{}, right = size.width;
+        for (usize index{}; index < count; ++index) {
+            const auto child = rstd_try(context.desired_child(index));
+            const auto width = min(size.width, child.width);
+            const auto x = (stacked ? size.width : right) - width;
+            const auto height = min(size.height - y, child.height);
+            const auto draw_x = right_to_left ? size.width - x - width : x;
+            rstd_try(context.arrange_child(index, {draw_x, y, width, height}));
+            if (stacked)
+                y = min(size.height, y + height + action_spacing);
+            else
+                right = x - action_spacing;
+        }
+        return Ok(empty{});
     }
 };
 
 struct AlertContentLayout {
     usize header_count;
-    bool has_icon, right_to_left;
+    bool center_header, right_to_left;
+    Scalar header_spacing, body_spacing;
 
-    auto spacing(usize index) const -> Scalar { return index < header_count ? header_spacing : text_spacing; }
+    auto spacing(usize index) const -> Scalar { return index < header_count ? header_spacing : body_spacing; }
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
         LayoutConstraints child{limits.max_width, limits.max_height};
@@ -138,7 +153,7 @@ struct AlertContentLayout {
             const auto space = max(Scalar(0), bottom - y);
             const auto gap = min(spacing(index), space);
             const auto height = min(part.height, space - gap);
-            const auto x = has_icon && index < header_count ? (size.width - width) / 2
+            const auto x = center_header && index < header_count ? (size.width - width) / 2
                            : right_to_left                  ? size.width - width
                                                             : Scalar(0);
             rstd_try(context.arrange_child(index, {x, y, width, height}));
@@ -152,17 +167,44 @@ struct AlertContentLayout {
 
 auto valid_color(const Option<Color> &color) -> bool { return !color || color->valid(); }
 
-auto slot_box(Element content, ref<str> key) -> Element {
-    return compose::Stack{rstd::move(content)}.style(NodeStyleBuilder{}.hit_self(false).build()).key(compose::Key{key});
-}
-} // namespace
+struct SectionInsets {
+    Insets insets;
 
-auto basic_alert_dialog(Element content, Action<void(PopupCloseReason)> on_dismiss_request,
-                        const DialogOptions &options, source_location source) -> Element {
+    auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
+        const auto width = insets.left + insets.right, height = insets.top + insets.bottom;
+        const auto trim = [](Scalar value, Scalar padding) { return max(Scalar(0), value - padding); };
+        LayoutConstraints child{
+            limits.max_width ? Some(trim(*limits.max_width, width)) : None<Scalar>(),
+            limits.max_height ? Some(trim(*limits.max_height, height)) : None<Scalar>(),
+            trim(limits.min_width, width), trim(limits.min_height, height)};
+        const auto desired = rstd_try(context.measure_child(usize{}, child));
+        return Ok(Size{min(desired.width + width, limits.max_width.unwrap_or(desired.width + width)),
+                       min(desired.height + height, limits.max_height.unwrap_or(desired.height + height))});
+    }
+
+    auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
+        const auto x = min(insets.left, size.width), y = min(insets.top, size.height);
+        return context.arrange_child(usize{}, {x, y, max(Scalar(0), size.width - x - insets.right),
+                                                    max(Scalar(0), size.height - y - insets.bottom)});
+    }
+};
+
+auto section_inset(Element child, Insets insets) -> Element {
+    if (insets == Insets{}) return child;
+    return element(DialogElement{SectionInsets{insets}}, elements({rstd::move(child)}))
+        .style(NodeStyleBuilder{}.hit_self(false).build());
+}
+
+auto slot_box(Element content, ref<str> key, Insets padding = {}) -> Element {
+    return section_inset(compose::Stack{rstd::move(content)}.style(NodeStyleBuilder{}.hit_self(false).build()), padding)
+        .key(compose::Key{key});
+}
+auto alert_dialog_pane(Element content, Vec<Element> overlays, Action<void(PopupCloseReason)> on_dismiss_request,
+                       const DialogOptions &options, source_location source) -> Element {
     if ((options.width && (!finite(*options.width) || *options.width <= 0)) || !valid_color(options.scrim))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    auto pane = element(DialogElement{DialogPane{options.width}}, elements({rstd::move(content)}), source);
+    auto pane = element(DialogElement{DialogPane{options.width, options.fit_width}}, elements({rstd::move(content)}), source);
     pane = with_semantics(rstd::move(pane), {.role = SemanticsRole::Dialog, .label = l10n::dialog_label()});
     compose::PopupOptions popup_options;
     if (options.initial_focus)
@@ -171,15 +213,27 @@ auto basic_alert_dialog(Element content, Action<void(PopupCloseReason)> on_dismi
     popup_options.outside_press = options.outside_press;
     popup_options.backdrop = options.scrim ? *options.scrim : Color{0, 0, 0, .32f};
     popup_options.content_insets = {window_inset, window_inset, window_inset, window_inset};
-    return dialog(
-        rstd::move(pane), [on_dismiss_request](PopupCloseReason reason) { on_dismiss_request(reason); },
+    return popup_with_overlays(
+        rstd::move(pane), rstd::move(overlays),
+        [on_dismiss_request](PopupCloseReason reason) { on_dismiss_request(reason); },
         rstd::move(popup_options), source);
+}
+} // namespace
+
+auto basic_alert_dialog(Element content, Action<void(PopupCloseReason)> on_dismiss_request,
+                        const DialogOptions &options, source_location source) -> Element {
+    return alert_dialog_pane(rstd::move(content), {}, rstd::move(on_dismiss_request), options, source);
 }
 
 auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dismiss_request,
                   const DialogOptions &options, source_location source) -> Element {
     vui::compose::require(!(slots.text && slots.body), "alert dialog text and body are mutually exclusive"_str, source);
+    const auto &layout = options.layout;
     if (!finite(options.tonal_elevation) || options.tonal_elevation < 0 || !valid_color(options.container_color) ||
+        !finite(options.shadow_elevation) || options.shadow_elevation < 0 ||
+        !layout.padding.valid() || !layout.header_padding.valid() || !layout.body_padding.valid() ||
+        !layout.actions_padding.valid() || !finite(layout.header_spacing) || layout.header_spacing < 0 ||
+        !finite(layout.body_spacing) || layout.body_spacing < 0 ||
         !valid_color(options.icon_color) || !valid_color(options.title_color) || !valid_color(options.text_color))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
@@ -192,22 +246,24 @@ auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dism
     if (slots.icon)
         children.push(slot_box(
             slots.icon->compose(compose::Key{"icon"_str}, foreground(options.icon_color, IconColor, HeadlineFont)),
-            "icon"_str));
+            "icon"_str, layout.header_padding));
     if (slots.title)
         children.push(slot_box(slots.title->compose(compose::Key{"title"_str},
                                                     foreground(options.title_color, HeadlineColor, HeadlineFont)),
-                               "title"_str));
+                               "title"_str, layout.header_padding));
     const auto header_count = children.len();
     if (slots.text || slots.body) {
         const auto style = foreground(options.text_color, SupportingTextColor, SupportingTextFont);
         if (slots.text) {
             auto content = slots.text->compose(compose::Key{"text"_str}, style);
-            children.push(
-                scroll_view(slot_box(rstd::move(content), "text-content"_str),
-                            {.motion = {.enabled = true}, .viewport_layout = {.fit_width = true, .fit_height = true}})
-                    .key(compose::Key{"text"_str}));
+            auto scroll = scroll_view(slot_box(rstd::move(content), "text-content"_str),
+                {.motion = {.enabled = true}, .viewport_layout = {.fit_width = true, .fit_height = true}});
+            children.push(layout.body_padding == Insets{} ? rstd::move(scroll).key(compose::Key{"text"_str})
+                                                           : slot_box(rstd::move(scroll), "text"_str, layout.body_padding));
         } else {
-            children.push(slots.body->compose(compose::Key{"body"_str}, style));
+            auto body = slots.body->compose(compose::Key{"body"_str}, style);
+            children.push(layout.body_padding == Insets{} ? rstd::move(body)
+                                                           : slot_box(rstd::move(body), "body"_str, layout.body_padding));
         }
     }
 
@@ -215,16 +271,24 @@ auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dism
     actions.push(slot_box(rstd::move(slots.confirm), "confirm"_str));
     if (slots.dismiss)
         actions.push(slot_box(rstd::move(*slots.dismiss), "dismiss"_str));
-    children.push(element(DialogElement{DialogActions{options.right_to_left}}, rstd::move(actions))
+    if (slots.auxiliary_action)
+        actions.push(slot_box(rstd::move(*slots.auxiliary_action), "auxiliary-action"_str));
+    children.push(section_inset(element(DialogElement{DialogActions{options.right_to_left}}, rstd::move(actions)),
+                                 layout.actions_padding)
                       .key(compose::Key{"actions"_str}));
-    auto content = element(DialogElement{AlertContentLayout{header_count, bool(slots.icon), options.right_to_left}},
-                           rstd::move(children))
-                       .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).padding(pane_padding).build());
+    auto content = section_inset(element(DialogElement{AlertContentLayout{header_count,
+            bool(slots.icon) || layout.center_title, options.right_to_left, layout.header_spacing, layout.body_spacing}},
+            rstd::move(children)), layout.padding)
+        .style(NodeStyleBuilder{}.width(options.width).horizontal(Alignment::Stretch).build());
     auto color = options.container_color ? *options.container_color : theme.colors.get(ContainerColor);
     if (color == theme.colors.surface)
         color = surface_color_at_elevation(theme.colors, options.tonal_elevation);
     const auto shape = options.shape ? *options.shape : theme.shapes.get(ContainerShape);
-    return basic_alert_dialog(popup_surface(rstd::move(content), shape, color, 0), rstd::move(on_dismiss_request),
-                              options, source);
+    auto surface = popup_surface(rstd::move(content), shape, color, options.shadow_elevation);
+    if (options.width)
+        surface = rstd::move(surface).style(NodeStyleBuilder{}.width(*options.width)
+            .horizontal(Alignment::Stretch).build());
+    return alert_dialog_pane(rstd::move(surface), rstd::move(slots.overlays), rstd::move(on_dismiss_request),
+                             options, source);
 }
 } // namespace vui::material3

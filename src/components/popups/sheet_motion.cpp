@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :components.popups.sheet_motion;
 import vui.material3.tokens.components;
+import vui.material3.tokens.foundation;
 
 using namespace rstd::prelude;
 using namespace rstd::literals;
@@ -14,24 +15,52 @@ using rstd::rc::Rc;
 using rstd::rc::Weak;
 
 namespace vui::material3 {
+namespace {
+constexpr Serial scrim_duration = Serial(tokens::MotionTokens::DurationMedium1 * 1'000'000);
+}
+
+auto SheetMotionFrame::ScrimFade::running(Serial now) const -> bool {
+    return from != target && now - min(now, since) < scrim_duration;
+}
+
+auto SheetMotionFrame::ScrimFade::sample(Serial now) const -> Scalar {
+    if (!running(now))
+        return target;
+    const auto progress = Scalar(now - min(now, since)) / scrim_duration;
+    return from + (target - from) * progress;
+}
+
+auto SheetMotionFrame::ScrimFade::retarget(Scalar opacity, Serial now) -> bool {
+    if (target == opacity)
+        return false;
+    *this = {sample(now), opacity, now};
+    return true;
+}
+
+auto SheetMotionFrame::scrim_opacity() const -> Scalar {
+    return scrim_fade ? scrim_fade->sample(time) : min(Scalar(1), value);
+}
+
 auto SheetMotionFrame::publish(Scalar amount) -> Result<empty, UiError> {
     if (amount == value)
         return Ok(empty{});
     value = amount;
     if (session) {
         rstd_try(session->document().invalidate_layout(stage));
-        if (scrim.valid())
+        if (!scrim_fade && scrim.valid())
             rstd_try(session->document().invalidate_paint(scrim));
     }
     return Ok(empty{});
 }
 
-auto SheetMotionFrame::drag_to(Scalar amount) -> Result<empty, UiError> {
+auto SheetMotionFrame::drag_to(Scalar amount, Option<Scalar> scrim_target) -> Result<empty, UiError> {
     if (!session)
         return Ok(empty{});
     time = max(time, session->document().animation_sample_time().unwrap_or(time));
     dragging = true;
     spring.snap(amount, time);
+    if (scrim_target && scrim_fade && scrim_fade->retarget(*scrim_target, time))
+        rstd_try(session->motion().request(driver), Err(UiError::Routing));
     return publish(amount);
 }
 
@@ -48,17 +77,29 @@ struct SheetMotionDriver {
     compose::State<bool> retained;
     MotionScheme scheme;
     Scalar target;
+    Scalar published_scrim_opacity{};
 
     auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
         auto &motion = *frame.get();
         motion.time = max(motion.time, context.now_ns());
-        if (motion.dragging)
-            return Ok(MotionStatus::Idle);
-        motion.spring.retarget(target, motion.time, target == 0 ? scheme.fast_effects : scheme.default_spatial);
-        const auto value = max(Scalar(0), motion.spring.sample(motion.time).value);
-        rstd_try(motion.publish(value), Err(MotionError::Unavailable));
-        if (!motion.spring.running(motion.time)) {
-            if (target == 0)
+        bool sheet_running = false, scrim_running = false;
+        if (!motion.dragging) {
+            motion.spring.retarget(target, motion.time, target == 0 ? scheme.fast_effects : scheme.default_spatial);
+            const auto value = max(Scalar(0), motion.spring.sample(motion.time).value);
+            rstd_try(motion.publish(value), Err(MotionError::Unavailable));
+            sheet_running = motion.spring.running(motion.time);
+            if (motion.scrim_fade)
+                motion.scrim_fade->retarget(target == 0 ? 0 : 1, motion.time);
+        }
+        if (motion.scrim_fade) {
+            scrim_running = motion.scrim_fade->running(motion.time);
+            const auto opacity = motion.scrim_opacity();
+            if (motion.scrim.valid() && opacity != published_scrim_opacity)
+                rstd_try(context.invalidate_paint(motion.scrim));
+            published_scrim_opacity = opacity;
+        }
+        if (!sheet_running && !scrim_running) {
+            if (!motion.dragging && target == 0)
                 rstd_try(retained.set(false), Err(MotionError::Unavailable));
             return Ok(MotionStatus::Idle);
         }
@@ -86,13 +127,27 @@ struct AnimateSheet {
     compose::State<bool> retained;
     MotionScheme scheme;
     Scalar target;
+    bool independent_scrim;
 
     auto create() const -> State { return {frame.clone(), retained, scheme, target}; }
 
+    void configure_scrim(SheetMotionFrame &motion) const {
+        if (independent_scrim && !motion.scrim_fade) {
+            const auto opacity = motion.scrim_opacity();
+            motion.scrim_fade = Some(SheetMotionFrame::ScrimFade{opacity, opacity});
+        } else if (!independent_scrim) {
+            motion.scrim_fade = None();
+        }
+    }
+
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
-        if (state.target == target && state.scheme == scheme)
-            return Ok(empty{});
         auto &motion = *state.frame.get();
+        if (state.target == target && state.scheme == scheme && independent_scrim == bool(motion.scrim_fade))
+            return Ok(empty{});
+        configure_scrim(motion);
+        if (motion.scrim.valid())
+            rstd_try(context.document().invalidate_paint(motion.scrim),
+                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
         if (state.target != target)
             motion.dragging = false;
         state.target = target;
@@ -109,6 +164,7 @@ struct AnimateSheet {
         state.frame.get()->session = &context.session();
         state.frame.get()->stage = context.target();
         state.frame.get()->driver = registered.id;
+        configure_scrim(*state.frame.get());
         return Ok(EffectLease([frame = frame.clone(), binding = rstd::move(registered.binding)]() mutable {
             binding.disconnect();
             frame.get()->dragging = false;
@@ -143,7 +199,7 @@ struct SheetScrim {
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
-        const auto amount = float(min(Scalar(1), frame->value));
+        const auto amount = float(frame->scrim_opacity());
         if (amount > 0 && color.a > 0) {
             auto &paint = context.paint();
             const auto size = paint.size();
@@ -169,14 +225,15 @@ auto sheet_transition(Scalar target, bool enter_from_hidden, ContentFor<const Sh
     return render.compose(compose::Key{"sheet-stage"_str}, transition, source);
 }
 
-auto with_sheet_motion(Element stage, const SheetTransition &transition, MotionScheme scheme) -> Element {
+auto with_sheet_motion(Element stage, const SheetTransition &transition, MotionScheme scheme, bool independent_scrim)
+    -> Element {
     return rstd::move(stage).behavior(
         compose::Key{"sheet-motion"_str},
-        AnimateSheet{transition.frame.clone(), transition.retained, scheme, transition.target});
+        AnimateSheet{transition.frame.clone(), transition.retained, scheme, transition.target, independent_scrim});
 }
 
 auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Action<void(PopupCloseReason)> dismiss,
-                         const SheetModalOptions &options, source_location source) -> Element {
+                         const SheetModalOptions &options, source_location source, bool independent_scrim) -> Element {
     require(!options.scrim || options.scrim->valid(), "sheet scrim is invalid"_str, source);
     const auto fill =
         NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build();
@@ -185,7 +242,7 @@ auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Actio
     const auto theme = require(current_theme());
     const bool open = transition.target > 0;
     auto pane_focus = compose::node();
-    auto pane = with_sheet_motion(rstd::move(stage), transition, theme.motion).reference(pane_focus);
+    auto pane = with_sheet_motion(rstd::move(stage), transition, theme.motion, independent_scrim).reference(pane_focus);
     if (!open) {
         const auto disabled = NodeStyleBuilder(pane.data().style).enabled(false).hit_test_visible(false).build();
         pane = with_semantics(rstd::move(pane).style(disabled), {.exclude_subtree = true});
@@ -198,8 +255,11 @@ auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Actio
     if (open)
         popup_options.initial_focus =
             options.initial_focus ? Some(NodeRef(*options.initial_focus)) : Some(NodeRef(pane_focus));
-    auto overlay = popup(
-        rstd::move(pane),
+    Vec<Element> overlays;
+    if (open && options.overlay_content)
+        overlays.push(options.overlay_content->compose(compose::Key{"sheet-overlay"_str}, source));
+    auto overlay = popup_with_overlays(
+        rstd::move(pane), rstd::move(overlays),
         [open, dismiss](PopupCloseReason reason) {
             if (open)
                 dismiss(reason);

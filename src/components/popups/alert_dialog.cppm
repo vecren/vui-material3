@@ -8,6 +8,13 @@ using vui::compose::Element;
 using vui::compose::NodeRef;
 
 export namespace vui::material3 {
+struct AlertDialogLayout {
+    Insets padding{24, 24, 24, 24};
+    Insets header_padding, body_padding, actions_padding;
+    Scalar header_spacing{16}, body_spacing{24};
+    bool center_title{};
+};
+
 struct [[pmacro::derive("rstd::Clone")]] DialogOptions {
     EscapePolicy escape{EscapePolicy::RequestClose};
     OutsidePressPolicy outside_press{OutsidePressPolicy::RequestClose};
@@ -18,6 +25,10 @@ struct [[pmacro::derive("rstd::Clone")]] DialogOptions {
     Option<ShapeSpec> shape;
     Option<Color> container_color, icon_color, title_color, text_color;
     Scalar tonal_elevation{};
+    AlertDialogLayout layout;
+    Scalar shadow_elevation{};
+    // With no explicit width, measure the pane's preferred width before wrapping its contents.
+    bool fit_width{};
 };
 
 struct DialogContentStyle {
@@ -33,6 +44,8 @@ struct [[pmacro::derive("rstd::Clone")]] AlertDialogSlots {
     Option<DialogSlot> icon, title, text;
     // Mutually exclusive with text. The caller owns any scrolling.
     Option<DialogSlot> body;
+    Option<Element> auxiliary_action;
+    Vec<Element> overlays;
 };
 
 [[vui::compose]]

@@ -118,7 +118,7 @@ auto page_dialog(PageDialogSlots slots, Action<void(PopupCloseReason)> on_dismis
     auto surface = popup_surface(rstd::move(pane), shape, color, 0, {}, options.right_to_left)
                        .style(NodeStyleBuilder{}.hit_self(false).build());
     auto panel = with_semantics(
-        focus_group(rstd::move(surface)),
+        focus_properties(focus_group(rstd::move(surface)), {.retain_on_pointer_press_inside = true}),
         {.role = SemanticsRole::Dialog, .label = options.label ? options.label->clone() : l10n::dialog_label()});
 
     compose::PopupOptions popup_options;

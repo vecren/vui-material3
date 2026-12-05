@@ -10,5 +10,7 @@ struct [[pmacro::derive("rstd::Clone")]] SheetModalOptions {
     Option<Color> scrim;
     EscapePolicy escape{EscapePolicy::RequestClose};
     OutsidePressPolicy outside_press{OutsidePressPolicy::RequestClose};
+    // Window-space content owned by this sheet's modal input scope, outside the moving pane.
+    Option<compose::Content> overlay_content;
 };
 }

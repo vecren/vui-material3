@@ -16,8 +16,18 @@ struct SheetMotionFrame {
     UiId stage, scrim;
     MotionId driver;
 
+    struct ScrimFade {
+        Scalar from, target;
+        Serial since{};
+        auto running(Serial now) const -> bool;
+        auto sample(Serial now) const -> Scalar;
+        auto retarget(Scalar opacity, Serial now) -> bool;
+    };
+    Option<ScrimFade> scrim_fade;
+
+    auto scrim_opacity() const -> Scalar;
     auto publish(Scalar amount) -> Result<empty, UiError>;
-    auto drag_to(Scalar amount) -> Result<empty, UiError>;
+    auto drag_to(Scalar amount, Option<Scalar> scrim_target = {}) -> Result<empty, UiError>;
     auto end_drag() -> Result<empty, UiError>;
 };
 
@@ -33,8 +43,10 @@ struct SheetTransition {
 [[vui::compose]]
 auto sheet_transition(Scalar target, bool enter_from_hidden, compose::ContentFor<const SheetTransition &> render,
                       source_location source) -> Element;
-auto with_sheet_motion(Element stage, const SheetTransition &transition, MotionScheme scheme) -> Element;
+auto with_sheet_motion(Element stage, const SheetTransition &transition, MotionScheme scheme,
+                       bool independent_scrim = false) -> Element;
 [[vui::compose]]
 auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Action<void(PopupCloseReason)> dismiss,
-                         const SheetModalOptions &options, source_location source) -> Element;
+                         const SheetModalOptions &options, source_location source, bool independent_scrim = false)
+    -> Element;
 }
