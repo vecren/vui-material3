@@ -134,7 +134,7 @@ struct WideRailSize {
 struct WideRailLayout {
     Rc<WideRailSize> frame;
     Insets insets;
-    Scalar top_padding;
+    Scalar top_padding, header_spacing;
     Option<Scalar> expanded_width;
     ShapeSpec shape;
     SpringSpec motion;
@@ -174,7 +174,7 @@ struct WideRailLayout {
         const auto item_end = context.child_count() - usize(footer ? 1 : 0);
         if (header)
             rstd_try(measure_child(usize(), 0));
-        const auto first_gap = occupied > 0 ? HeaderSpaceMinimum : Scalar(0);
+        const auto first_gap = occupied > 0 ? header_spacing : Scalar(0);
         if (footer)
             rstd_try(measure_child(item_end, 0));
         for (auto index = first_item; index < item_end; ++index) {
@@ -221,7 +221,7 @@ struct WideRailLayout {
             items_bottom = max(origin, bottom - footer_size.height);
         }
         if (origin > top)
-            origin = min(items_bottom, origin + HeaderSpaceMinimum);
+            origin = min(items_bottom, origin + header_spacing);
 
         const auto gap = item_spacing();
         if (item_end > first_item && (arrangement != WideNavigationRailArrangement::Top ||
@@ -443,9 +443,11 @@ auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailO
     -> Element {
     const auto fixed = options.expanded_width.unwrap_or(Expanded::ContainerWidthMinimum);
     const auto collapsed_arrangement = options.collapsed_arrangement.unwrap_or(options.arrangement);
+    const auto header_spacing = options.header_spacing.unwrap_or(HeaderSpaceMinimum);
     if (!options.insets.valid() ||
         !finite(Expanded::ContainerWidthMaximum + options.insets.left + options.insets.right) ||
         !finite(options.insets.top + options.top_padding + options.insets.bottom) || options.top_padding < 0 ||
+        !finite(header_spacing) || header_spacing < 0 ||
         !finite(fixed) || fixed < Expanded::ContainerWidthMinimum || fixed > Expanded::ContainerWidthMaximum ||
         (options.container_color && !options.container_color->valid()) || items.len() > usize(~Index{}) ||
         unsigned(options.arrangement) > unsigned(WideNavigationRailArrangement::Bottom) ||
@@ -472,7 +474,7 @@ auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailO
                        .key(compose::Key{"wide-navigation-rail-footer"_str}));
     const auto state = compose::remember<Rc<WideRailSize>>([] { return rstd::rc::make_rc<WideRailSize>(); });
     auto frame = vui::compose::require(state.get())->clone();
-    auto rail = element(WideRailLayout{frame.clone(), options.insets, options.top_padding, options.expanded_width,
+    auto rail = element(WideRailLayout{frame.clone(), options.insets, options.top_padding, header_spacing, options.expanded_width,
                                        shape, motion, options.arrangement, collapsed_arrangement, has_header,
                                        has_footer, expanded, options.right_to_left},
                         rstd::move(items), source)

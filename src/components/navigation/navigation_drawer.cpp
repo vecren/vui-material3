@@ -3,6 +3,7 @@ module;
 
 module vui.material3;
 import :components.navigation.navigation_drawer;
+import :components.navigation.navigation_drawer_swipe;
 import :components.navigation.navigation_rail;
 import :components.buttons.button_surface;
 import :l10n.messages;
@@ -197,15 +198,20 @@ auto motion_error(MotionError error) -> ComposeError {
 }
 } // namespace
 
+enum class DrawerPhase { Hidden, Presented, Exited };
+
 struct DrawerReveal {
-    State<bool> retained;
+    State<DrawerPhase> phase;
     MotionScheme motion;
     bool open, right_to_left, visible{};
+    ModalNavigationDrawerReveal reveal;
+    Rc<DrawerSwipeReadiness> swipe;
     Scalar width{ContainerWidth};
     UiId sheet, scrim;
     MotionId driver;
     PresentationLease presentation;
     SpringTransition slide{0};
+    bool exit_reported{};
 
     auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
         const auto now = context.now_ns();
@@ -214,18 +220,26 @@ struct DrawerReveal {
         else
             slide.snap(0, now);
         const auto progress = min(Scalar(1), max(Scalar(0), slide.sample(now).value));
-        const auto offset = (right_to_left ? width : -width) * (1 - progress);
+        const auto offset = reveal == ModalNavigationDrawerReveal::Slide
+                                ? (right_to_left ? width : -width) * (1 - progress)
+                                : Scalar(0);
         PresentationBatch appearance;
         appearance.transform(sheet, {1, 0, 0, 1, offset, 0});
         appearance.opacity(scrim, progress);
         rstd_try(context.write(presentation, appearance));
-        if (slide.running(now)) {
+        const auto moving = slide.running(now);
+        if (swipe)
+            swipe.get()->ready = visible && open && !moving;
+        if (moving) {
             constexpr Serial interval = 8'333'333;
             rstd_try(context.request_tick(now + min(interval, ~Serial{} - now)));
             return Ok(MotionStatus::Running);
         }
-        if (!open && retained.set(false).is_err())
-            return Err(MotionError::Unavailable);
+        if (!open && !exit_reported) {
+            if (phase.set(DrawerPhase::Exited).is_err())
+                return Err(MotionError::Unavailable);
+            exit_reported = true;
+        }
         return Ok(MotionStatus::Idle);
     }
 };
@@ -278,19 +292,28 @@ namespace vui::material3 {
 namespace {
 struct AnimateDrawer {
     using State = DrawerReveal;
-    compose::State<bool> retained;
+    compose::State<DrawerPhase> phase;
     MotionScheme motion;
     bool open, right_to_left;
+    ModalNavigationDrawerReveal reveal;
+    Rc<DrawerSwipeReadiness> swipe;
     NodeRef sheet, scrim;
 
-    auto create() const -> State { return {retained, motion, open, right_to_left}; }
+    auto create() const -> State { return {phase, motion, open, right_to_left, false, reveal, swipe.clone()}; }
 
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
-        if (state.open == open && state.right_to_left == right_to_left && state.motion == motion)
+        if (state.open == open && state.right_to_left == right_to_left && state.motion == motion &&
+            state.reveal == reveal && state.swipe.get() == swipe.get())
             return Ok(empty{});
+        if (state.swipe)
+            state.swipe.get()->ready = false;
         state.open = open;
+        if (open)
+            state.exit_reported = false;
         state.right_to_left = right_to_left;
         state.motion = motion;
+        state.reveal = reveal;
+        state.swipe = swipe.clone();
         if (state.driver.value)
             rstd_try(context.session().motion().request(state.driver), Err(motion_error(_e)));
         return Ok(empty{});
@@ -500,29 +523,51 @@ namespace {
 [[vui::compose]]
 auto modal_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismiss,
                   ModalNavigationDrawerOptions options, bool focus_first_item, source_location source) -> Element {
-    if (options.scrim && !options.scrim->valid())
+    if ((options.scrim && !options.scrim->valid()) ||
+        unsigned(options.reveal) > unsigned(ModalNavigationDrawerReveal::Expand) ||
+        (options.swipe && (options.reveal != ModalNavigationDrawerReveal::Expand ||
+                           !finite(options.swipe->edge_width) || options.swipe->edge_width <= 0)))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    auto retained = compose::state(false);
-    const auto shown = compose::read(retained.value()).value();
-    if (!open && !shown)
-        return native(LayoutKind::Leaf).style(NodeStyleBuilder{}.visible(false).hit_test_visible(false).build());
-    if (open && !shown)
-        compose::on_commit([retained](CommittedContext &) { return retained.set(true); });
+    auto phase = compose::state(DrawerPhase::Hidden);
+    const auto current = compose::read(phase.value()).value();
+    if (!open && (current == DrawerPhase::Hidden || (current == DrawerPhase::Exited && !options.on_closed))) {
+        auto empty_slot = native(LayoutKind::Leaf).style(NodeStyleBuilder{}.visible(false).hit_test_visible(false).build());
+        return options.swipe ? drawer_swipe(rstd::move(empty_slot), Some(rstd::move(viewport)),
+                                  options.swipe->edge_width, options.right_to_left, rstd::move(options.swipe->open))
+                             : rstd::move(empty_slot);
+    }
+    if (!open && current == DrawerPhase::Exited)
+        compose::on_commit([phase, completed = rstd::move(*options.on_closed)](CommittedContext &) {
+            auto hidden = phase.set(DrawerPhase::Hidden);
+            if (hidden.is_ok())
+                completed();
+            return hidden;
+        });
+    else if (open && current != DrawerPhase::Presented)
+        compose::on_commit([phase](CommittedContext &) { return phase.set(DrawerPhase::Presented); });
 
     const auto theme = vui::compose::require(current_theme());
     auto sheet_ref = compose::node();
     auto scrim_ref = compose::node();
+    Rc<DrawerSwipeReadiness> swipe;
+    if (options.swipe) {
+        auto remembered = compose::remember<Rc<DrawerSwipeReadiness>>([] { return rstd::rc::make_rc<DrawerSwipeReadiness>(); });
+        swipe = vui::compose::require(remembered.get())->clone();
+    }
     const auto rtl = options.right_to_left;
-    const auto slide = rtl ? ContainerWidth : -ContainerWidth;
+    const auto slide = options.reveal == ModalNavigationDrawerReveal::Slide ? (rtl ? ContainerWidth : -ContainerWidth)
+                                                                            : Scalar(0);
     auto pane = focus_group(compose::Stack{sheet}
                                 .style(NodeStyleBuilder{}
                                            .vertical(Alignment::Stretch)
                                            .max_width(ContainerWidth)
                                            .enabled(open)
-                                           .hit_self(false)
+                                           .hit_self(bool(options.swipe))
                                            .transform({1, 0, 0, 1, slide, 0})
                                            .build())
                                 .reference(sheet_ref));
+    if (options.swipe)
+        pane = drawer_swipe(rstd::move(pane), None<NodeRef>(), 0, rtl, dismiss, swipe.clone());
     pane = with_semantics(rstd::move(pane), {.role = SemanticsRole::Dialog, .label = l10n::navigation_menu_label()});
     compose::PopupOptions popup_options;
     popup_options.backdrop = transparent;
@@ -551,7 +596,8 @@ auto modal_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismis
                      .reference(scrim_ref);
     return compose::Stack{{rstd::move(scrim), rstd::move(overlay)}, source}.style(fill).behavior(
         compose::Key{"drawer-reveal"_str},
-        AnimateDrawer{retained, theme.motion, open, rtl, rstd::move(sheet_ref), rstd::move(scrim_ref)});
+        AnimateDrawer{phase, theme.motion, open, rtl, options.reveal, rstd::move(swipe),
+                      rstd::move(sheet_ref), rstd::move(scrim_ref)});
 }
 } // namespace
 

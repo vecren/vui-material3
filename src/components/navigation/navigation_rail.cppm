@@ -39,6 +39,7 @@ struct [[pmacro::derive("rstd::Clone")]] WideNavigationRailOptions {
     Option<Element> footer;
     // When unset, arrangement also applies when collapsed.
     Option<WideNavigationRailArrangement> collapsed_arrangement;
+    Option<Scalar> header_spacing;
 };
 
 struct [[pmacro::derive("rstd::Clone")]] WideNavigationRailItemOptions {

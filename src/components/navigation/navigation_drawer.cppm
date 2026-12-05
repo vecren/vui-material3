@@ -27,11 +27,24 @@ struct [[pmacro::derive("rstd::Clone")]] NavigationDrawerItemOptions {
     bool enabled{true}, right_to_left{};
 };
 
+enum class ModalNavigationDrawerReveal { Slide, Expand };
+
+struct [[pmacro::derive("rstd::Clone")]] ModalNavigationDrawerSwipe {
+    ClickAction open;
+    Scalar edge_width{10};
+};
+
 struct [[pmacro::derive("rstd::Clone")]] ModalNavigationDrawerOptions {
     // Supply a fresh reference when mounting the sheet after an exit.
     Option<NodeRef> initial_focus;
     Option<Color> scrim;
     bool right_to_left{};
+    // Expand keeps the sheet at the viewport edge and lets its content animate its width.
+    ModalNavigationDrawerReveal reveal{ModalNavigationDrawerReveal::Slide};
+    // Runs once when exit finishes, before removing the sheet, so movable content can return to its host.
+    Option<ClickAction> on_closed;
+    // Opt-in for Expand. Horizontal release at the leading edge opens, and a reverse drag on the sheet dismisses.
+    Option<ModalNavigationDrawerSwipe> swipe;
 };
 
 struct NavigationDrawerLayoutOptions {
