@@ -90,15 +90,13 @@ auto chips_page(const Theme &theme, Scalar width, State<ChipsDemo> demo) -> Elem
     auto reminder = elevated_assist_chip({.label = "Set reminder"_Str, .leading = Some(icon(symbols::add()))},
                                          record("Reminder set"_str));
     auto sync = assist_chip({.label = "Sync"_Str}, record("Synced"_str), {.enabled = false});
-    auto indoors = filter_chip(
-        {.label = "Indoor"_Str, .leading = selection.indoor ? Some(icon(symbols::check())) : None<ChipSlot>()},
-        selection.indoor, toggle(&ChipsDemo::indoor));
-    auto outdoors = filter_chip(
-        {.label = "Outdoor"_Str, .leading = selection.outdoor ? Some(icon(symbols::check())) : None<ChipSlot>()},
-        selection.outdoor, toggle(&ChipsDemo::outdoor), {.shapes = Some(chip_shapes(theme))});
-    auto availability = elevated_filter_chip(
-        {.label = "Available"_Str, .leading = selection.available ? Some(icon(symbols::check())) : None<ChipSlot>()},
-        selection.available, toggle(&ChipsDemo::available), {.shapes = Some(chip_shapes(theme))});
+    auto indoors = filter_chip({.label = "Indoor"_Str, .leading = Some(icon(symbols::home()))}, selection.indoor,
+                               toggle(&ChipsDemo::indoor), {.show_selection_indicator = true});
+    auto outdoors = filter_chip({.label = "Outdoor"_Str}, selection.outdoor, toggle(&ChipsDemo::outdoor),
+                                {.shapes = Some(chip_shapes(theme)), .show_selection_indicator = true});
+    auto availability =
+        elevated_filter_chip({.label = "Available"_Str}, selection.available, toggle(&ChipsDemo::available),
+                             {.shapes = Some(chip_shapes(theme)), .show_selection_indicator = true});
     Vec<Element> recipients;
     for (unsigned i{}; i < sizeof(contacts) / sizeof(contacts[0]); ++i) {
         const auto mask = 1u << i;

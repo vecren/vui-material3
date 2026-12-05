@@ -10,11 +10,14 @@ using namespace vui::compose;
 using namespace vui::material3;
 using namespace rstd::prelude;
 using namespace rstd::literals;
+using rstd::cmp::max;
+using rstd::cmp::min;
 
 namespace showcase {
 namespace {
 constexpr ref<str> view_layouts[]{"Comfortable"_str, "Compact"_str, "Expanded"_str};
 constexpr ref<str> sort_orders[]{"Name"_str, "Last edited"_str, "File size"_str};
+constexpr ref<str> export_formats[]{"PDF"_str, "Markdown"_str, "Plain text"_str, "HTML"_str};
 
 auto dialog_label(ref<str> value) -> DialogSlot {
     return DialogSlot{[value = String::make(value)](const DialogContentStyle &style) {
@@ -35,17 +38,23 @@ auto action_icon(VectorIcon icon) -> ButtonSlot {
 }
 
 export namespace showcase {
-enum class DialogExample { None, RemoveFavorite, Shortcuts };
+enum class DialogExample { None, RemoveFavorite, Shortcuts, Notifications };
 enum class MenuExample { None, View, Edit, Commands, Sort };
+
+struct NotificationSettings {
+    bool mentions{true}, assignments{true}, comments{}, daily_digest{}, weekly_summary{true}, product_updates{};
+    friend auto operator==(const NotificationSettings &, const NotificationSettings &) -> bool = default;
+};
 
 struct PopupState {
     DialogExample dialog{};
     MenuExample menu{};
-    bool favorite_removed{};
-    Index view_layout{}, sort_order{};
+    bool favorite_removed{}, document_archived{}, notifications_saved{};
+    Index view_layout{}, sort_order{}, export_format{};
     bool show_toolbar{true}, show_status_bar{};
     Option<Index> applied_layout;
     ref<str> edit_action{""_str}, command_action{""_str};
+    NotificationSettings saved_notifications, draft_notifications;
 
     void close() {
         dialog = DialogExample::None;
@@ -80,6 +89,8 @@ auto dialog_page(const Theme &theme, Scalar width, State<PopupState> state) -> E
             state
                 .update([example](PopupState next) {
                     next.dialog = example;
+                    if (example == DialogExample::Notifications)
+                        next.draft_notifications = next.saved_notifications;
                     return next;
                 })
                 .unwrap();
@@ -88,14 +99,20 @@ auto dialog_page(const Theme &theme, Scalar width, State<PopupState> state) -> E
     auto alert = button("Remove favorite"_Str, open(DialogExample::RemoveFavorite));
     auto basic =
         button("Keyboard shortcuts"_Str, open(DialogExample::Shortcuts), {.variant = ButtonVariant::FilledTonal});
+    auto notifications = button("Edit notifications"_Str, open(DialogExample::Notifications));
     Vec<Element> sections;
     sections.push(label("Alert dialog"_str, theme, TypographyRole::TitleMedium));
     sections.push(panel(rstd::move(alert), theme, width, 16));
     if (snapshot.value().favorite_removed)
-        sections.push(
-            label("Removed from favorites"_str, theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant));
+        sections.push(label(snapshot.value().document_archived ? "Archived document"_str : "Removed from favorites"_str,
+                            theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant));
     sections.push(label("Custom content"_str, theme, TypographyRole::TitleMedium));
     sections.push(panel(rstd::move(basic), theme, width, 16));
+    sections.push(label("Page dialog"_str, theme, TypographyRole::TitleMedium));
+    sections.push(panel(rstd::move(notifications), theme, width, 16));
+    if (snapshot.value().notifications_saved)
+        sections.push(label("Notification settings saved"_str, theme, TypographyRole::BodyMedium,
+                            theme.colors.on_surface_variant));
     return compose::Column{rstd::move(sections)}.gap(16);
 }
 
@@ -130,6 +147,26 @@ auto menu_page(const Theme &theme, Scalar width, State<PopupState> state, Borrow
     constexpr Scalar gap = 16;
     const bool wide = width >= 480;
     const auto sample_width = wide ? (width - gap) / 2 : width;
+    constexpr Index choice_count = sizeof(export_formats) / sizeof(export_formats[0]);
+    Vec<ComboBoxItem> formats;
+    for (Index i{}; i < choice_count; ++i)
+        formats.push(ComboBoxItem{compose::Key{Serial(i)}, String::make(export_formats[i]), i + 1 != choice_count});
+    auto select_format = Action<void(compose::Key)>{[state](compose::Key key) {
+        for (Index i{}; i < choice_count; ++i) {
+            if (compose::Key{Serial(i)} != key)
+                continue;
+            state
+                .update([i](PopupState next) {
+                    next.export_format = i;
+                    return next;
+                })
+                .unwrap();
+            break;
+        }
+    }};
+    auto export_picker = combo_box("Export format"_Str, rstd::move(formats),
+                                   Some(compose::Key{Serial(menu.export_format)}), rstd::move(select_format))
+                             .layout(LayoutStyle{.width = Some(min(Scalar(304), max(Scalar(0), width - 32)))});
     auto expressive_parts = elements({label("Expressive"_str, theme, TypographyRole::TitleMedium),
                                       panel(rstd::move(view), theme, sample_width, 16)});
     auto legacy_parts = elements(
@@ -151,6 +188,8 @@ auto menu_page(const Theme &theme, Scalar width, State<PopupState> state, Borrow
         auto cards = elements({compose::Column{rstd::move(first)}.gap(8), compose::Column{rstd::move(second)}.gap(8)});
         return wide ? compose::Row{rstd::move(cards)}.gap(gap) : compose::Column{rstd::move(cards)}.gap(gap);
     };
+    sections.push(label("ComboBox"_str, theme, TypographyRole::TitleMedium));
+    sections.push(panel(rstd::move(export_picker), theme, width, 16));
     sections.push(pair(rstd::move(expressive_parts), rstd::move(legacy_parts)).key(compose::Key{"menu-variants"_str}));
     sections.push(pair(rstd::move(divider_parts), rstd::move(vibrant_parts)).key(compose::Key{"menu-layouts"_str}));
     return compose::Column{rstd::move(sections)}.gap(16);
@@ -160,6 +199,87 @@ auto menu_page(const Theme &theme, Scalar width, State<PopupState> state, Borrow
 
 namespace showcase {
 namespace {
+struct NotificationSetting {
+    ref<str> name, description;
+    bool NotificationSettings::*value;
+};
+
+constexpr NotificationSetting workspace_settings[]{
+    {"Mentions"_str, "When someone tags you in a document."_str, &NotificationSettings::mentions},
+    {"Assignments"_str, "When a task is assigned to you."_str, &NotificationSettings::assignments},
+    {"Comments"_str, "Replies on documents you follow."_str, &NotificationSettings::comments},
+};
+
+constexpr NotificationSetting email_settings[]{
+    {"Daily digest"_str, "A morning summary of unread activity."_str, &NotificationSettings::daily_digest},
+    {"Weekly summary"_str, "A Friday recap of your workspace."_str, &NotificationSettings::weekly_summary},
+    {"Product updates"_str, "New features and release notes."_str, &NotificationSettings::product_updates},
+};
+
+auto notification_group(ref<str> heading, slice<NotificationSetting> settings, const Theme &theme,
+                        NotificationSettings draft, State<PopupState> state) -> Element {
+    Vec<Element> rows;
+    rows.push(label(heading, theme, TypographyRole::TitleMedium, theme.colors.primary));
+    for (const auto &setting : settings) {
+        auto text = compose::Column{label(setting.name, theme, TypographyRole::BodyLarge),
+                                    label(setting.description, theme, TypographyRole::BodyMedium,
+                                          theme.colors.on_surface_variant)}
+                        .gap(4);
+        auto change = Action<void(bool)>{[state, member = setting.value](bool selected) {
+            state
+                .update([member, selected](PopupState next) {
+                    next.draft_notifications.*member = selected;
+                    return next;
+                })
+                .unwrap();
+        }};
+        auto control = switch_control(String::make(setting.name), draft.*setting.value, rstd::move(change));
+        auto row = compose::Row{center_in_row(rstd::move(text)).weight(1), center_in_row(rstd::move(control))}
+                       .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).min_height(64).hit_self(false).build())
+                       .gap(16);
+        rows.push(rstd::move(row).key(compose::Key{setting.name}));
+    }
+    return compose::Column{rstd::move(rows)}.gap(6);
+}
+
+[[vui::compose]]
+auto notifications_dialog(const Theme &theme, NotificationSettings draft, State<PopupState> state, ClickAction dismiss,
+                          Action<void(PopupCloseReason)> dismiss_requested) -> Element {
+    auto save = ClickAction{[state] {
+        state
+            .update([](PopupState next) {
+                next.saved_notifications = next.draft_notifications;
+                next.notifications_saved = true;
+                next.close();
+                return next;
+            })
+            .unwrap();
+    }};
+    auto bar =
+        top_app_bar({.title = "Notifications"_Str,
+                     .navigation = Some(ButtonSlot{[dismiss](const ButtonContentScope &) {
+                         return icon_button("Cancel notification settings"_Str, action_icon(symbols::close()), dismiss);
+                     }}),
+                     .actions = Some(ButtonSlot{[save](const ButtonContentScope &) {
+                         return button("Save settings"_Str, save, {.variant = ButtonVariant::Text});
+                     }})},
+                    {.container_color = Some(Color(theme.colors.surface_container_low))});
+    auto form =
+        compose::Column{notification_group("Workspace"_str, slice<NotificationSetting>::from_array(workspace_settings),
+                                           theme, draft, state),
+                        notification_group("Email"_str, slice<NotificationSetting>::from_array(email_settings), theme,
+                                           draft, state)}
+            .style(NodeStyleBuilder{}.width(560).horizontal(Alignment::Center).padding(16).hit_self(false).build())
+            .gap(24);
+    auto scroll_content = compose::Stack{rstd::move(form)}.style(
+        NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build());
+    auto body = scroll_view(rstd::move(scroll_content), {.axes = {false, true}, .motion = {.enabled = true}})
+                    .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).build());
+    return page_dialog(
+        {.content = rstd::move(body), .app_bar = Some(rstd::move(bar))}, rstd::move(dismiss_requested),
+        {.presentation = PageDialogPresentation::FillContent, .label = Some("Notification settings"_Str)});
+}
+
 [[vui::compose]]
 auto view_options_groups(State<PopupState> state) -> Element {
     const auto snapshot = compose::read(state.value());
@@ -300,22 +420,36 @@ auto popup_overlays(const Theme &theme, State<PopupState> state, Borrowed<PopupD
                                   state
                                       .update([](PopupState next) {
                                           next.favorite_removed = true;
+                                          next.document_archived = false;
                                           next.close();
                                           return next;
                                       })
                                       .unwrap();
                               }},
                               {.variant = ButtonVariant::Text});
-        result.push(alert_dialog({.confirm = rstd::move(confirm),
-                                  .dismiss = Some(rstd::move(cancel)),
-                                  .icon = Some(DialogSlot{[](const DialogContentStyle &style) {
-                                      return symbol(symbols::favorite(), style.icon_size, style.color).unwrap();
-                                  }}),
-                                  .title = Some(dialog_label("Remove from favorites?"_str)),
-                                  .text = Some(dialog_label(
-                                      "You can add this document to your favorites again at any time."_str))},
-                                 dismiss_requested)
-                        .key(compose::Key{"favorites-dialog"_str}));
+        auto archive = button("Archive document"_Str, ClickAction{[state] {
+                                  state
+                                      .update([](PopupState next) {
+                                          next.favorite_removed = true;
+                                          next.document_archived = true;
+                                          next.close();
+                                          return next;
+                                      })
+                                      .unwrap();
+                              }},
+                              {.variant = ButtonVariant::Text});
+        result.push(
+            alert_dialog({.confirm = rstd::move(confirm),
+                          .dismiss = Some(rstd::move(cancel)),
+                          .icon = Some(DialogSlot{[](const DialogContentStyle &style) {
+                              return symbol(symbols::favorite(), style.icon_size, style.color).unwrap();
+                          }}),
+                          .title = Some(dialog_label("Remove from favorites?"_str)),
+                          .text = Some(dialog_label(
+                              "Remove this document from favorites, or archive it to hide it from your library."_str)),
+                          .auxiliary_action = Some(rstd::move(archive))},
+                         dismiss_requested, {.width = Some(Scalar(400))})
+                .key(compose::Key{"favorites-dialog"_str}));
     }
     if (popup.dialog == DialogExample::Shortcuts) {
         auto done = button("Done"_Str, ClickAction{[state] {
@@ -346,6 +480,9 @@ auto popup_overlays(const Theme &theme, State<PopupState> state, Borrowed<PopupD
         result.push(
             basic_alert_dialog(rstd::move(content), dismiss_requested).key(compose::Key{"shortcuts-dialog"_str}));
     }
+    if (popup.dialog == DialogExample::Notifications)
+        result.push(notifications_dialog(theme, popup.draft_notifications, state, dismiss, dismiss_requested)
+                        .key(compose::Key{"notifications-dialog"_str}));
     if (show_menus) {
         auto view = dropdown_menu(popup.menu == MenuExample::View, owner->view_anchor,
                                   Content{[state] { return view_options_groups(state); }}, dismiss_requested,

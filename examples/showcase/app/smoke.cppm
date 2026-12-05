@@ -1,6 +1,7 @@
 module vui.material3.showcase:app.smoke;
 import vui.host;
 import vui.compose;
+import :shared.style;
 
 namespace showcase {
 using namespace rstd::prelude;
@@ -36,5 +37,14 @@ class ShowcaseSmoke {
     static auto verify_icon_pixels() -> bool;
     auto advance(const UiFrame &, bool animating, UiSession &, Size, Scalar header_height,
                  const compose::NodeRef &scroll, const compose::NodeRef &bar) -> Result<SmokeAction, UiError>;
+};
+
+class ShowcaseDemosSmoke {
+    usize next_{};
+    rstd::time::Instant started_{rstd::time::Instant::now()};
+
+  public:
+    auto advance(UiSession &, Page, const compose::NodeRef &scroll, const compose::Action<void(Page)> &navigate)
+        -> Result<bool, UiError>;
 };
 }

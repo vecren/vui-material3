@@ -77,6 +77,18 @@ auto text_fields_page(const Theme &theme, Scalar width) -> Element {
                                                 field_width(rstd::move(owner_field), cell)}
                                     .gap(8));
 
+    auto folder = compose::remember<TextEdit>(initialize_edit("Sketches"_str));
+    auto tag = compose::remember<TextEdit>(initialize_edit());
+    auto compact_filled =
+        text_field(*folder.get().unwrap(), {.label = "Folder"_Str, .semantic_label = "Compact filled field"_Str},
+                   {.size = TextFieldSize::Small});
+    auto compact_outlined =
+        text_field(*tag.get().unwrap(),
+                   {.label = "Tag"_Str, .placeholder = "Add a tag"_Str, .semantic_label = "Compact outlined field"_Str},
+                   {.variant = TextFieldVariant::Outlined, .size = TextFieldSize::Small});
+    auto compact = pair_fields(wide, field_width(rstd::move(compact_filled), cell),
+                               field_width(rstd::move(compact_outlined), cell));
+
     auto query = compose::remember<TextEdit>(initialize_edit("Design systems"_str));
     const auto &query_edit = *query.get().unwrap();
     const auto query_state = compose::read(query_edit.value());
@@ -109,7 +121,7 @@ auto text_fields_page(const Theme &theme, Scalar width) -> Element {
         pair_fields(wide, field_width(rstd::move(access_field), cell), field_width(rstd::move(identifier_field), cell));
 
     return compose::Column{
-        rstd::move(variants),
+        rstd::move(variants), section(theme, "Compact"_str, elements({rstd::move(compact)})),
         section(theme, "Configurations"_str,
                 elements({rstd::move(search), rstd::move(details), field_width(rstd::move(note_field), width)})),
         section(theme, "Disabled and read-only"_str, elements({rstd::move(availability)}))}

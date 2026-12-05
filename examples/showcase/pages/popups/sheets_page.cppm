@@ -117,6 +117,24 @@ auto save_sheet(const Theme &theme, ClickAction close) -> Element {
 }
 
 [[vui::compose]]
+auto download_queue(const Theme &theme, ClickAction close) -> Element {
+    auto files = compose::Column{list_item({.headline = "Atlas.pdf"_Str, .trailing_text = "8 MB"_Str}),
+                                 list_item({.headline = "Field notes.txt"_Str, .trailing_text = "16 KB"_Str}),
+                                 list_item({.headline = "Reference photos.zip"_Str, .trailing_text = "42 MB"_Str}),
+                                 list_item({.headline = "Route map.svg"_Str, .trailing_text = "328 KB"_Str}),
+                                 list_item({.headline = "Trail markers.png"_Str, .trailing_text = "3 MB"_Str}),
+                                 list_item({.headline = "Trip summary.pdf"_Str, .trailing_text = "2 MB"_Str})};
+    auto list = scroll_view(rstd::move(files), {.motion = {.enabled = true, .synchronous_drag = true},
+                                                .viewport_layout = {.fit_width = true}})
+                    .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).height(220).build());
+    auto done = button("Done"_Str, close, {.variant = ButtonVariant::Text});
+    return compose::Column{label("Download queue"_str, theme, TypographyRole::HeadlineSmall), rstd::move(list),
+                           rstd::move(done)}
+        .gap(8)
+        .style(NodeStyleBuilder{}.padding(20).horizontal(Alignment::Stretch).hit_self(false).build());
+}
+
+[[vui::compose]]
 auto filter_sheet(const Theme &theme, ClickAction close) -> Element {
     auto starred = compose::state(false);
     auto offline = compose::state(false);
@@ -136,6 +154,7 @@ export namespace showcase {
 struct SheetShowcaseState {
     BottomSheetValue bottom{BottomSheetValue::Hidden};
     bool side{};
+    bool download_queue{};
 
     friend auto operator==(const SheetShowcaseState &, const SheetShowcaseState &) -> bool = default;
 };
@@ -144,12 +163,17 @@ struct SheetShowcaseState {
 auto sheets_page(const Theme &theme, Scalar width, State<SheetShowcaseState> state) -> Element {
     auto modal_bottom = button("Open bottom sheet"_Str,
                                ClickAction{[state] { (void)state.set({.bottom = BottomSheetValue::Expanded}); }});
+    auto modal_scrollable = button("Open scrollable sheet"_Str, ClickAction{[state] {
+                                       (void)state.set({.bottom = BottomSheetValue::Expanded, .download_queue = true});
+                                   }},
+                                   {.variant = ButtonVariant::FilledTonal});
     auto modal_side = button("Open side sheet"_Str, ClickAction{[state] { (void)state.set({.side = true}); }},
                              {.variant = ButtonVariant::FilledTonal});
-    auto buttons = native(width >= 440 ? LayoutKind::Row : LayoutKind::Column,
-                          elements({rstd::move(modal_bottom), rstd::move(modal_side)}))
-                       .gap(8);
-    auto modals = sample("Modal sheets"_str, panel(rstd::move(buttons), theme, width, 16), theme);
+    constexpr Scalar padding = 16;
+    auto buttons = flow_row(elements({rstd::move(modal_bottom), rstd::move(modal_scrollable), rstd::move(modal_side)}),
+                            {.column_spacing = 8, .row_spacing = 8})
+                       .style(NodeStyleBuilder{}.width(width - 2 * padding).hit_self(false).build());
+    auto modals = sample("Modal sheets"_str, panel(rstd::move(buttons), theme, width, padding), theme);
     auto bottom = standard_bottom_example(theme, width);
     auto side = standard_side_example(theme, width);
     return compose::Column{rstd::move(modals), rstd::move(bottom), rstd::move(side)}.gap(18);
@@ -159,11 +183,19 @@ auto sheets_page(const Theme &theme, Scalar width, State<SheetShowcaseState> sta
 auto sheet_overlays(const Theme &theme, State<SheetShowcaseState> state) -> Element {
     const auto current = compose::read(state.value()).value();
     auto close = ClickAction{[state] { (void)state.set(SheetShowcaseState{}); }};
-    auto bottom_body = Content{[theme, close] [[vui::compose]] () -> Element { return save_sheet(theme, close); }};
+    auto close_bottom =
+        ClickAction{[state, queued = current.download_queue] { (void)state.set({.download_queue = queued}); }};
+    auto bottom_body = Content{[theme, close_bottom, queued = current.download_queue] [[vui::compose]] () -> Element {
+        if (queued)
+            return download_queue(theme, close_bottom);
+        return save_sheet(theme, close_bottom);
+    }};
     auto bottom = modal_bottom_sheet(
         current.bottom, rstd::move(bottom_body),
-        Action<void(BottomSheetValue)>{[state](BottomSheetValue value) { (void)state.set({.bottom = value}); }},
-        {.allow_partial = false});
+        Action<void(BottomSheetValue)>{[state, queued = current.download_queue](BottomSheetValue value) {
+            (void)state.set({.bottom = value, .download_queue = queued});
+        }},
+        {.allow_partial = false, .nested_drag = current.download_queue});
     auto side_body = Content{[theme, close] [[vui::compose]] () -> Element { return filter_sheet(theme, close); }};
     auto side = modal_side_sheet(current.side, rstd::move(side_body), close);
     return fragment(elements({rstd::move(bottom), rstd::move(side)}));

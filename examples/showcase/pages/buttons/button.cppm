@@ -14,6 +14,8 @@ using namespace vui::material3;
 using namespace rstd::prelude;
 using namespace rstd::literals;
 using rstd::format;
+using rstd::rc::Rc;
+using rstd::rc::make_rc;
 
 namespace showcase {
 using OnSample = Action<void(ref<str>)>;
@@ -133,6 +135,114 @@ auto slots_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_s
                  padding);
 }
 
+struct SaveProgress {
+    bool busy{};
+    unsigned percent{};
+    friend auto operator==(const SaveProgress &, const SaveProgress &) -> bool = default;
+};
+
+struct SavePlayback {
+    State<SaveProgress> progress;
+    UiSession *session{};
+    MotionId driver;
+    Option<Serial> started;
+
+    void start() {
+        if (!session || state::read(progress.value()).unwrap().value().busy)
+            return;
+        session->motion().request(driver).unwrap();
+        started = None();
+        progress.set({true, 0}).unwrap();
+    }
+
+    auto sample(MotionContext &context, FrameTiming) -> Result<MotionStatus, MotionError> {
+        const auto next = state::read(progress.value()).unwrap().value();
+        if (!next.busy)
+            return Ok(MotionStatus::Idle);
+        constexpr Serial interval = 150'000'000;
+        const auto now = context.now_ns();
+        if (!started)
+            started = Some(Serial(now));
+        const auto steps = rstd::min(Serial(10), (now - *started) / interval);
+        const auto percent = static_cast<unsigned>(steps) * 10;
+        rstd_try(progress.set({percent < 100, percent}), Err(MotionError::Unavailable));
+        if (percent == 100)
+            return Ok(MotionStatus::Idle);
+        const auto delay = interval - (now - *started) % interval;
+        rstd_try(context.request_tick(now + rstd::min(delay, ~Serial{} - now)));
+        return Ok(MotionStatus::Running);
+    }
+};
+} // namespace
+} // namespace showcase
+
+template <> struct rstd::Impl<vui::MotionDriver, showcase::SavePlayback> : ImplBase<showcase::SavePlayback> {
+    auto sample(MotionContext &context, FrameTiming timing) -> Result<MotionStatus, MotionError> {
+        return self().sample(context, timing);
+    }
+};
+
+namespace showcase {
+namespace {
+enum class SyncStatus { Ready, Syncing, Synced };
+
+[[vui::compose]]
+auto busy_button_examples(const Theme &theme, Scalar width) -> Element {
+    auto progress = compose::state(SaveProgress{});
+    const auto save = compose::read(progress.value()).value();
+    auto playback =
+        compose::remember<Rc<SavePlayback>>([progress] { return make_rc<SavePlayback>(SavePlayback{progress}); })
+            .get()
+            .unwrap()
+            ->clone();
+    compose::effect({}, [playback](CommittedContext &context) mutable -> ComposeResult<EffectLease> {
+        auto registration = rstd_try(context.session().motion().bind(playback.downgrade()),
+                                     Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+        playback.get()->session = &context.session();
+        playback.get()->driver = registration.id;
+        return Ok(EffectLease([playback, binding = rstd::move(registration.binding)]() mutable {
+            binding.disconnect();
+            playback.get()->session = nullptr;
+        }));
+    });
+    auto sync = compose::state(SyncStatus::Ready);
+    const auto sync_status = compose::read(sync.value()).value();
+    const bool syncing = sync_status == SyncStatus::Syncing;
+
+    auto save_button = busy_button("Save changes"_Str, ClickAction{[playback]() mutable { playback.get()->start(); }},
+                                   {save.busy, Some(Scalar(save.percent) / 100)});
+    const auto save_label = save.busy             ? format("Saving {}%", save.percent)
+                            : save.percent == 100 ? "Changes saved"_Str
+                                                  : "Ready to save"_Str;
+    auto save_sample =
+        compose::Column{
+            rstd::move(save_button),
+            label(save_label.as_str(), theme, TypographyRole::LabelMedium, theme.colors.on_surface_variant),
+        }
+            .gap(6);
+
+    auto sync_button = busy_button("Sync project"_Str, ClickAction{[sync] { sync.set(SyncStatus::Syncing).unwrap(); }},
+                                   {.busy = syncing}, {.variant = ButtonVariant::FilledTonal});
+    auto finish = button("Finish sync"_Str, ClickAction{[sync] { sync.set(SyncStatus::Synced).unwrap(); }},
+                         {.variant = ButtonVariant::Text, .enabled = syncing});
+    const auto sync_label = syncing                             ? "Waiting for sync"_str
+                            : sync_status == SyncStatus::Synced ? "Project synced"_str
+                                                                : "Ready to sync"_str;
+    auto sync_sample =
+        compose::Column{
+            compose::Row{rstd::move(sync_button), rstd::move(finish)}.gap(4),
+            label(sync_label, theme, TypographyRole::LabelMedium, theme.colors.on_surface_variant),
+        }
+            .gap(6);
+
+    const auto across = width >= 500;
+    auto examples = across ? compose::Row{rstd::move(save_sample), rstd::move(sync_sample)}.gap(24)
+                           : compose::Column{rstd::move(save_sample), rstd::move(sync_sample)}.gap(16);
+    return compose::Column{label("Busy buttons"_str, theme, TypographyRole::TitleLarge),
+                           panel(rstd::move(examples), theme, width, width >= 460 ? 20 : 12)}
+        .gap(10);
+}
+
 auto button_page(const Theme &theme, Scalar width, unsigned clicks, ref<str> last_click, IconModes mode,
                  OnSample on_sample, ClickAction favorite, ClickAction swap_icon) -> Element {
     const Scalar padding = width >= 460 ? 20 : 12;
@@ -192,6 +302,7 @@ auto buttons_page(const Theme &theme, Scalar width, State<ButtonDemo> state) -> 
     };
     auto standard = button_page(theme, width, demo.clicks, demo.last_click, demo.icon_modes, rstd::move(sample_clicked),
                                 toggle_motion(&IconModes::favorite), toggle_motion(&IconModes::alternate));
+    auto busy = busy_button_examples(theme, width);
     const auto toggle_choice = [state](unsigned IconToggleButtonsState::*member) {
         return Action<void(Index, bool)>{[state, member](Index item, bool checked) {
             state
@@ -233,6 +344,6 @@ auto buttons_page(const Theme &theme, Scalar width, State<ButtonDemo> state) -> 
     }};
     auto grouped = button_group_examples(theme, width, demo.groups.selected, rstd::move(group_clicked),
                                          rstd::move(group_selected));
-    return compose::Column{rstd::move(standard), rstd::move(icons), rstd::move(grouped)}.gap(22);
+    return compose::Column{rstd::move(standard), rstd::move(busy), rstd::move(icons), rstd::move(grouped)}.gap(22);
 }
 } // namespace showcase

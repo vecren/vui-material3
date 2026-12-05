@@ -58,6 +58,17 @@ struct CardArtwork {
             canvas.fill(Shape::rounded_rect({119, 34, 42, 44}, {8, 22, 22, 8}), accent);
             canvas.fill(Shape::capsule({41, 54, 52, 4}), on_accent);
             return draw_symbol(canvas, symbols::expand_more(), {128, 44}, 24, on_accent);
+        case Page::SplitView:
+            canvas.fill(Shape::rounded_rect({16, 19, 54, 74}, 10), on_accent);
+            canvas.fill(Shape::rounded_rect({82, 19, 82, 74}, 10), accent);
+            canvas.fill(Shape::capsule({74, 43, 4, 26}), accent);
+            canvas.fill(Shape::capsule({27, 36, 27, 4}), accent);
+            canvas.fill(Shape::capsule({27, 53, 32, 4}), accent);
+            canvas.fill(Shape::capsule({27, 70, 22, 4}), accent);
+            canvas.fill(Shape::capsule({96, 36, 50, 6}), on_accent);
+            canvas.fill(Shape::capsule({96, 53, 54, 4}), on_accent);
+            canvas.fill(Shape::capsule({96, 64, 34, 4}), on_accent);
+            break;
         case Page::SegmentedButtons:
             canvas.border(Shape::capsule({15, 36, 150, 40}), 1.5, accent);
             canvas.fill(Shape::rounded_rect({65, 36, 50, 40}, 0), accent);
@@ -304,6 +315,7 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
         {Page::TopAppBar, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::Tabs, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::Lists, colors.primary_container, colors.primary, colors.on_primary},
+        {Page::SplitView, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::Cards, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::TextFields, colors.primary_container, colors.primary, colors.on_primary},
         {Page::Search, colors.secondary_container, colors.secondary, colors.on_secondary},

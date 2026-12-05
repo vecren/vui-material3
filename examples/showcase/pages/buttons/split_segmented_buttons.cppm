@@ -167,7 +167,8 @@ auto segmented_buttons_page(const Theme &theme, Scalar width, State<SegmentedBut
                                                       return next;
                                                   })
                                                   .unwrap();
-                                          }});
+                                          }},
+                                          {.size = Some(ButtonSize::ExtraSmall), .equal_widths = false});
     return compose::Column{
         compose::Column{label("Single selection"_str, theme, TypographyRole::TitleLarge),
                         panel(rstd::move(single_row), theme, width, padding)}

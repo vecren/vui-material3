@@ -200,4 +200,114 @@ auto ShowcaseSmoke::verify_icon_pixels() -> bool {
     return hole == 0 && rim == 255 && coverage[0] > 0 && coverage[0] < coverage[1] && coverage[1] < coverage[2] &&
            antialias;
 }
+
+auto ShowcaseDemosSmoke::advance(UiSession &session, Page page, const compose::NodeRef &scroll,
+                                 const compose::Action<void(Page)> &navigate) -> Result<bool, UiError> {
+    enum class Check { Present, Absent, Activate, Progress, Value };
+    struct Sample {
+        Page page;
+        ref<str> label;
+        SemanticsRole role;
+        Check check;
+        bool find_by_scrolling{};
+        ref<str> value{""_str};
+    };
+    using enum SemanticsRole;
+    using enum Check;
+    constexpr Sample samples[]{
+        {Page::Components, "Open navigation drawer"_str, Button, Activate},
+        {Page::Components, "Close navigation drawer"_str, Button, Activate},
+        {Page::Components, "Close navigation drawer"_str, Button, Absent},
+        {Page::Menu, "Export format"_str, ComboBox, Activate, true},
+        {Page::Menu, "Markdown"_str, RadioButton, Activate},
+        {Page::Menu, "Export format"_str, ComboBox, Value, false, "Markdown"_str},
+        {Page::SplitView, "Release checklist"_str, RadioButton, Activate, true},
+        {Page::SplitView, "In review"_str, Text, Present},
+        {Page::Dialog, "Edit notifications"_str, Button, Activate, true},
+        {Page::Dialog, "Notification settings"_str, Dialog, Present},
+        {Page::Dialog, "Save settings"_str, Button, Activate},
+        {Page::Dialog, "Notification settings saved"_str, Text, Present},
+        {Page::Dialog, "Notification settings"_str, Dialog, Absent},
+        {Page::Button, "Save changes"_str, Button, Activate, true},
+        {Page::Button, "Save changes"_str, Button, Progress},
+        {Page::Button, "Changes saved"_str, Text, Present},
+        {Page::Button, "Sync project"_str, Button, Activate, true},
+        {Page::Button, "Finish sync"_str, Button, Activate, true},
+        {Page::Button, "Project synced"_str, Text, Present},
+        {Page::Snackbar, "Pause sync"_str, Button, Activate, true},
+        {Page::Snackbar, "Resume sync"_str, Button, Present},
+        {Page::Snackbar, "Queue retry"_str, Button, Activate},
+        {Page::Snackbar, "Queue retry"_str, Button, Activate},
+        {Page::Snackbar, "Resume sync"_str, Button, Absent},
+        {Page::Snackbar, "Resume sync"_str, Button, Activate},
+        {Page::Snackbar, "Sync resumed"_str, Text, Present},
+        {Page::TextFields, "Compact filled field"_str, TextField, Present, true},
+        {Page::TextFields, "Compact outlined field"_str, TextField, Present, true},
+        {Page::Indicators, "Conservative loading fit"_str, ProgressBar, Present, true},
+        {Page::Indicators, "Radial loading fit"_str, ProgressBar, Present, true},
+        {Page::Indicators, "Large active loading shape"_str, ProgressBar, Present, true},
+        {Page::Indicators, "Animated progress value"_str, ProgressBar, Present, true},
+        {Page::Indicators, "Disjoint indeterminate progress"_str, ProgressBar, Present, true},
+        {Page::Search, "Field notes"_str, Text, Present, true},
+        {Page::Tooltip, "Install update"_str, Button, Present, true},
+        {Page::Sheets, "Open scrollable sheet"_str, Button, Activate, true},
+        {Page::Sheets, "Download queue"_str, Text, Present},
+        {Page::Sheets, "Done"_str, Button, Activate},
+        {Page::Sheets, "Download queue"_str, Text, Absent},
+        {Page::Components, "Split view"_str, Button, Present, true},
+    };
+    const auto &sample = samples[next_.to_primitive()];
+    if (sample.page != page) {
+        navigate(sample.page);
+        started_ = rstd::time::Instant::now();
+        return Ok(false);
+    }
+
+    const auto passed = [this]() -> Result<bool, UiError> {
+        const bool finished = ++next_ == usize(sizeof(samples) / sizeof(samples[0]));
+        if (finished)
+            println("Showcase component demos passed");
+        started_ = rstd::time::Instant::now();
+        return Ok(finished);
+    };
+    const auto semantics = session.semantics().snapshot();
+    bool found{};
+    for (const auto &node : semantics.nodes()) {
+        const auto &properties = node.properties;
+        if (properties.role != sample.role || properties.label.as_str() != sample.label)
+            continue;
+        found = true;
+        if (sample.check == Absent)
+            break;
+        if (sample.check == Progress &&
+            (!properties.progress || (properties.actions & semantics_action_mask(SemanticsAction::Activate))))
+            continue;
+        if (sample.check == Value && properties.value.as_str() != sample.value)
+            continue;
+        if (sample.check == Activate) {
+            if (!node.enabled || !(properties.actions & semantics_action_mask(SemanticsAction::Activate)))
+                continue;
+            if (!rstd_try(session.semantics().perform(node.id, SemanticsAction::Activate), Err(UiError::InvalidValue)))
+                continue;
+        }
+        return passed();
+    }
+    if (sample.check == Absent && !found)
+        return passed();
+
+    if (started_.elapsed().as_millis().to_primitive() >= 5000) {
+        eprintln("Showcase component smoke timed out on {} at {}", sample.label, page_title(sample.page));
+        return Err(UiError::Limit);
+    }
+    if (sample.find_by_scrolling)
+        if (auto id = scroll.id()) {
+            const auto metrics = ScrollView::metrics(session.document(), *id);
+            if (metrics && metrics->offset.y < metrics->maximum.y) {
+                const auto next =
+                    rstd::cmp::min(metrics->maximum.y, metrics->offset.y + metrics->viewport.height * .75);
+                rstd_try(ScrollView::set_offset(session.document(), *id, {0, next}));
+            }
+        }
+    return Ok(false);
+}
 } // namespace showcase

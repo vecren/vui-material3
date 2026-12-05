@@ -414,6 +414,7 @@ auto snackbar_host(SnackbarHostState host_state, SnackbarHostOptions options, so
     Vec<Element> children;
     if (display->item) {
         const auto &data = *display->item;
+        auto group = compose::group(compose::Key{data.id});
         auto content = options.content ? options.content->compose(compose::Key{data.id}, data, source)
                                        : snackbar(data, {.right_to_left = options.right_to_left}, source);
         NodeRef reference;

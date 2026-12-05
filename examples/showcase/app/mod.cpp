@@ -173,8 +173,6 @@ struct Showcase {
     void set_drawer_open(bool open) {
         if (drawer_open == open)
             return;
-        if (open)
-            drawer_sheet = NodeRef{};
         drawer_open = open;
         composition.invalidate();
     }
@@ -236,7 +234,17 @@ struct Showcase {
 
     auto shows_app_bar() const -> bool { return navigation_layout(size.width) == NavigationLayout::Compact; }
 
-    auto navigation_covers_caption() const -> bool { return drawer_sheet.id().is_ok(); }
+    auto navigation_covers_caption(UiSession &session) const -> bool {
+        const auto id = drawer_sheet.id();
+        const auto snapshot = session.input().snapshot();
+        if (!id || !snapshot)
+            return false;
+        const auto *sheet = snapshot->get(*id);
+        if (!sheet)
+            return false;
+        const auto visible = visible_surface_bounds(*snapshot, *id, sheet->layout_bounds);
+        return visible && visible->y < caption_height();
+    }
 
     auto caption_height() const -> Scalar { return shows_window_bar() ? WindowBar::height : 0; }
 
@@ -295,17 +303,27 @@ struct Showcase {
                                     {.header = Some(rstd::move(header)),
                                      .expanded_width = Some(Scalar(showcase_expanded_rail_width)),
                                      .top_padding = top,
-                                     .modal = modal});
+                                     .modal = modal,
+                                     .header_spacing = modal ? Some(Scalar(24)) : None<Scalar>()});
     }
 
     auto drawer() -> Element {
         auto close = ClickAction{[this] { set_drawer_open(false); }};
-        auto sheet = Content{[owner = compose::borrow(*this), close, sheet_ref = drawer_sheet]() -> Element {
+        auto sheet = Content{[owner = compose::borrow(*this), close] [[vui::compose]] () -> Element {
+            auto sheet_ref = compose::node();
+            compose::on_commit([owner, sheet_ref](CommittedContext &) -> ComposeResult<empty> {
+                owner->drawer_sheet = sheet_ref;
+                return Ok(empty{});
+            });
             auto control = navigation_menu_button("Close navigation drawer"_str, true, close);
             return owner->side_rail(rstd::move(control), true, true, tokens::NavigationRailExpandedTokens::TopSpace)
                 .reference(sheet_ref);
         }};
-        return modal_wide_navigation_rail(rstd::move(sheet), drawer_open, window_viewport, rstd::move(close));
+        ModalNavigationDrawerOptions options;
+        if (navigation_layout(size.width) != NavigationLayout::InlineRail)
+            options.swipe = Some(ModalNavigationDrawerSwipe{ClickAction{[this] { set_drawer_open(true); }}});
+        return modal_wide_navigation_rail(rstd::move(sheet), drawer_open, window_viewport, rstd::move(close),
+                                          rstd::move(options));
     }
 
     auto compact_app_bar(Scalar title_progress) -> Element {
@@ -351,6 +369,8 @@ struct Showcase {
             return buttons_page(theme, width, state.buttons);
         case Page::SplitButtons:
             return split_buttons_page(theme, width, state.split_buttons);
+        case Page::SplitView:
+            return split_view_page(theme, width);
         case Page::SegmentedButtons:
             return segmented_buttons_page(theme, width, state.segmented_buttons);
         case Page::FloatingActionButtons:
@@ -414,7 +434,7 @@ struct Showcase {
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     }
 
-    auto screen(const ShowcaseStates &state, const ColorScheme &preview) -> Element {
+    auto screen_body(const ShowcaseStates &state, const ColorScheme &preview) -> Element {
         auto theme = vui::compose::require(current_theme());
         const auto navigation = navigation_layout(size.width);
         const bool show_rail = navigation != NavigationLayout::Compact;
@@ -493,12 +513,13 @@ struct Showcase {
         sections.push(element(NavigationViewport{show_rail, show_bottom_bar}, rstd::move(viewport_children))
                           .style(NodeStyleBuilder{}.width(size.width).height(viewport_height).hit_self(false).build())
                           .key(compose::Key{"navigation-viewport"_str}));
-        auto surface =
-            compose::Column{rstd::move(sections)}
-                .style(
-                    NodeStyleBuilder{}.width(size.width).height(size.height).background(theme.colors.surface).build())
-                .reference(window_viewport);
-        Vec<Element> overlays;
+        return compose::Column{rstd::move(sections)}
+            .style(NodeStyleBuilder{}.width(size.width).height(size.height).background(theme.colors.surface).build())
+            .reference(window_viewport);
+    }
+
+    auto screen_with_overlays(Element body, Vec<Element> overlays, const ShowcaseStates &state) -> Element {
+        auto theme = vui::compose::require(current_theme());
         overlays.push(popup_overlays(theme, state.popups, compose::borrow(popups), page == Page::Menu));
         if (page == Page::Sheets)
             overlays.push(sheet_overlays(theme, state.sheets).key(compose::Key{"sheet-examples"_str}));
@@ -511,7 +532,7 @@ struct Showcase {
             overlays.push(
                 shape_overlay(state.shapes, compose::borrow(shape_demo)).key(compose::Key{"shape-selection"_str}));
         overlays.push(drawer().key(compose::Key{"navigation-drawer"_str}));
-        return window_popup_host(rstd::move(surface), rstd::move(overlays));
+        return window_popup_host(rstd::move(body), rstd::move(overlays));
     }
 };
 
@@ -570,8 +591,13 @@ auto showcase_content(Borrowed<Showcase> owner) -> Element {
             theme.colors = preview;
     }
     return with_theme(theme, Content{[owner, state, preview] [[vui::compose]] () -> Element {
-                          return tooltip_host(
-                              Content{[owner, state, preview] { return owner->screen(state, preview); }});
+                          return tooltip_host(Content{[owner, state, preview] [[vui::compose]] () -> Element {
+                              return combo_box_host(
+                                  Content{[owner, state, preview] { return owner->screen_body(state, preview); }},
+                                  ComboBoxHostContent{[owner, state](Element body, Vec<Element> overlays) {
+                                      return owner->screen_with_overlays(rstd::move(body), rstd::move(overlays), state);
+                                  }});
+                          }});
                       }});
 }
 
@@ -662,6 +688,7 @@ auto showcase::run(int argc, char **argv) -> int {
     });
 
     bool smoke_passed{}, animating{};
+    Option<ShowcaseDemosSmoke> demos;
     Serial surface_generation{};
     auto hooks = callback_hooks(
         [&](const HostEvents &events) -> Result<empty, UiError> {
@@ -679,14 +706,15 @@ auto showcase::run(int argc, char **argv) -> int {
             auto result = composition.last_result();
             if (result)
                 rstd_try(rstd::move(*result), [&](ComposeError error) {
-                    eprintln("composition failed page={} stage={} ui={} operation={} path={} line={}",
+                    const auto file = rstd::ffi::CStr::from_ptr(error.source.file_name()).to_str().unwrap_or(""_str);
+                    eprintln("composition failed page={} stage={} ui={} operation={} path={} at {}:{}",
                              unsigned(showcase.page), unsigned(error.stage),
                              unsigned(error.ui.unwrap_or(UiError::InvalidValue)), error.operation.as_str(),
-                             error.path.as_str(), error.source.line());
+                             error.path.as_str(), file, error.source.line());
                     return Err(error.ui.unwrap_or(UiError::InvalidValue));
                 });
             if (!frameless)
-                rstd_try(showcase.window_bar.publish(surface_generation, showcase.navigation_covers_caption()));
+                rstd_try(showcase.window_bar.publish(surface_generation, showcase.navigation_covers_caption(session)));
             (void)session.motion().poll_events();
             return Ok(empty{});
         },
@@ -696,6 +724,18 @@ auto showcase::run(int argc, char **argv) -> int {
             const auto frame = event.completed_view();
             if (!frame || frame->identity().surface_generation != surface_generation)
                 return Ok(empty{});
+            if (demos) {
+                const auto done =
+                    rstd_try(demos->advance(session, showcase.page, showcase.page_scroll,
+                                            Action<void(Page)>{[&showcase](Page page) { showcase.navigate(page); }}));
+                if (done) {
+                    smoke_passed = true;
+                    app.request_close();
+                } else {
+                    app.request_redraw();
+                }
+                return Ok(empty{});
+            }
             const auto action =
                 rstd_try(smoke->advance(*frame, animating, session, showcase.size, showcase.top_height(),
                                         showcase.page_scroll, showcase.page_bar));
@@ -739,9 +779,8 @@ auto showcase::run(int argc, char **argv) -> int {
                 rstd_try(app.resize(520, Index(initial_size.height)), Err(UiError::InvalidValue));
                 break;
             case SmokeAction::Close:
-                smoke_passed = true;
-                app.request_close();
-                return Ok(empty{});
+                demos = Some(ShowcaseDemosSmoke{});
+                break;
             case SmokeAction::Wait:
                 break;
             }
@@ -751,7 +790,11 @@ auto showcase::run(int argc, char **argv) -> int {
         [] { return true; });
     auto run = app.run(hooks);
     if (run.is_err()) {
-        eprintln("run failed stage={}", unsigned(run.unwrap_err().stage));
+        auto error = run.unwrap_err();
+        eprintln("run failed stage={}", unsigned(error.stage));
+        if (error.session)
+            eprintln("session failed page={} stage={} ui={}", page_title(showcase.page),
+                     unsigned(error.session->stage), unsigned(error.session->ui.unwrap_or(UiError::InvalidValue)));
         return 1;
     }
     return run_smoke && !smoke_passed ? 1 : 0;

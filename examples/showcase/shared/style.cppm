@@ -40,6 +40,7 @@ enum class Page {
     Sheets,
     ScrollFields,
     Carousel,
+    SplitView,
 };
 
 constexpr auto page_title(Page page) -> ref<str> {
@@ -50,6 +51,8 @@ constexpr auto page_title(Page page) -> ref<str> {
         return "Button"_str;
     case Page::SplitButtons:
         return "Split button"_str;
+    case Page::SplitView:
+        return "Split view"_str;
     case Page::SegmentedButtons:
         return "Segmented buttons"_str;
     case Page::FloatingActionButtons:

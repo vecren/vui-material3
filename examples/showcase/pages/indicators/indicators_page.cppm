@@ -68,6 +68,37 @@ auto loading_examples(const Theme &theme, Scalar width, Scalar progress, bool an
         .gap(specimen_gap);
 }
 
+auto fit_examples(const Theme &theme, Scalar width, Scalar progress) -> Element {
+    const auto available = width - 2 * panel_padding;
+    const bool horizontal = available >= 390;
+    const auto cell = horizontal ? (available - 2 * specimen_gap) / 3 : available;
+    struct FitSample {
+        ref<str> title, semantic_label;
+        LoadingIndicatorFit fit;
+        Scalar active_size;
+    };
+    constexpr FitSample samples[]{
+        {"Conservative"_str, "Conservative loading fit"_str, LoadingIndicatorFit::Conservative, 34},
+        {"Radial"_str, "Radial loading fit"_str, LoadingIndicatorFit::Radial, 34},
+        {"Larger active shape"_str, "Large active loading shape"_str, LoadingIndicatorFit::Radial, 48},
+    };
+    Vec<Element> tiles;
+    for (const auto &sample : samples) {
+        auto indicator = contained_loading_indicator({.progress = Some(Scalar(progress)),
+                                                      .size = Some(Scalar(56)),
+                                                      .label = Some(String::make(sample.semantic_label)),
+                                                      .active_size = Some(Scalar(sample.active_size)),
+                                                      .fit = sample.fit});
+        tiles.push(compose::Column{specimen(theme, rstd::move(indicator), cell),
+                                   label(sample.title, theme, TypographyRole::LabelMedium)}
+                       .gap(4));
+    }
+    auto comparison = native(horizontal ? LayoutKind::Row : LayoutKind::Column, rstd::move(tiles)).gap(specimen_gap);
+    return panel(
+        compose::Column{label("Shape fitting"_str, theme, TypographyRole::TitleMedium), rstd::move(comparison)}.gap(8),
+        theme, width, panel_padding);
+}
+
 auto progress_row(const Theme &theme, Scalar width, Option<Scalar> progress, bool animate, bool wavy) -> Element {
     constexpr Scalar circular_width = 68;
     const auto linear_width = width - circular_width - specimen_gap;
@@ -109,6 +140,32 @@ auto progress_examples(const Theme &theme, Scalar width, Scalar progress, bool a
             rstd::move(indeterminate),
         }
             .gap(12),
+        theme, width, panel_padding);
+}
+
+auto linear_motion_examples(const Theme &theme, Scalar width, Scalar progress, bool animate) -> Element {
+    const auto body = width - 2 * panel_padding;
+    const auto extent = body - 24;
+    auto tween = linear_progress_indicator(
+        {.progress = Some(Scalar(progress)),
+         .extent = Some(Scalar(extent)),
+         .animate = animate,
+         .label = "Animated progress value"_Str,
+         .linear_motion = {.determinate = Some(ProgressIndicatorTween{300'000'000, MotionEasing::Standard})}});
+    auto disjoint =
+        linear_progress_indicator({.extent = Some(Scalar(extent)),
+                                   .animate = animate,
+                                   .label = "Disjoint indeterminate progress"_Str,
+                                   .linear_motion = {.indeterminate = LinearIndeterminateMotion::Disjoint}});
+    return panel(
+        compose::Column{
+            label("Linear motion"_str, theme, TypographyRole::TitleMedium),
+            label("Animated value"_str, theme, TypographyRole::LabelLarge),
+            specimen(theme, rstd::move(tween), body),
+            label("Indeterminate disjoint"_str, theme, TypographyRole::LabelLarge),
+            specimen(theme, rstd::move(disjoint), body),
+        }
+            .gap(8),
         theme, width, panel_padding);
 }
 }
@@ -156,8 +213,11 @@ auto indicators_page(const Theme &theme, Scalar width, State<IndicatorsDemo> dem
     auto title = [&](ref<str> name) { return label(name, theme, TypographyRole::TitleLarge); };
     return compose::Column{
         rstd::move(controls),
-        compose::Column{title("Loading indicator"_str), rstd::move(loading)}.gap(10),
-        compose::Column{title("Progress indicators"_str), rstd::move(flat), rstd::move(wavy)}.gap(10),
+        compose::Column{title("Loading indicator"_str), rstd::move(loading), fit_examples(theme, width, progress)}.gap(
+            10),
+        compose::Column{title("Progress indicators"_str), rstd::move(flat), rstd::move(wavy),
+                        linear_motion_examples(theme, width, progress, animate)}
+            .gap(10),
     }
         .gap(20);
 }

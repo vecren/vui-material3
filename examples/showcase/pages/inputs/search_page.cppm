@@ -136,6 +136,41 @@ auto example_view(const Theme &theme, SearchExample example, const SearchExample
         slots_for(example),
         {.mode = example == SearchExample::FullScreen ? SearchViewMode::FullScreen : SearchViewMode::Docked});
 }
+
+[[vui::compose]]
+auto inline_chip_example(const Theme &theme, Scalar width) -> Element {
+    constexpr ref<str> titles[]{"Field notes"_str, "Color study"_str, "Studio notes"_str, "Weekend plans"_str};
+    auto edit = remember<TextEdit>([] { return TextEdit::create(""_str).unwrap(); });
+    auto query = compose::state(String{});
+    auto submitted = compose::state(String{});
+    auto chip = search_chip(*require(edit.get()),
+                            {.placeholder = "Search titles"_Str,
+                             .cleared = Some(ClickAction{[submitted] { submitted.set(String{}).unwrap(); }}),
+                             .submitted = Some(TextFieldSubmitAction{[submitted](const TextEditState &state) {
+                                 submitted.set(String::make(state.text.text())).unwrap();
+                             }}),
+                             .edited = Some(SearchChipEditAction{
+                                 [query](ref<str> value) { query.set(String::make(value)).unwrap(); }})})
+                    .style(NodeStyleBuilder{}.width(min(Scalar(184), width)).build());
+
+    const auto filter = lower(compose::read(query.value()).value().as_str());
+    Vec<Element> matches;
+    for (const auto title : titles)
+        if (lower(title).as_str()->contains(filter.as_str()))
+            matches.push(label(title, theme, TypographyRole::BodyMedium));
+    if (matches.is_empty())
+        matches.push(
+            label("No matching titles"_str, theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant));
+
+    const auto last = compose::read(submitted.value());
+    if (!last.value().is_empty()) {
+        auto message = rstd::format("Searched for {}", last.value());
+        matches.push(label(message.as_str(), theme, TypographyRole::LabelMedium, theme.colors.on_surface_variant));
+    }
+    return compose::Column{label("Inline chip"_str, theme, TypographyRole::TitleMedium), rstd::move(chip),
+                           panel(compose::Column{rstd::move(matches)}.gap(8), theme, min(Scalar(360), width), 12)}
+        .gap(8);
+}
 } // namespace
 } // namespace showcase
 
@@ -143,13 +178,9 @@ export namespace showcase {
 [[vui::compose]]
 auto search_page(const Theme &theme, Scalar width, const SearchShowcaseState &state) -> Element {
     const auto bar_width = min(Scalar(480), width);
-    const auto chip_query = require(remember<TextEdit>([] { return TextEdit::create(""_str).unwrap(); }).get());
     auto full_screen = example_section(theme, bar_width, state.active, SearchExample::FullScreen, state.full_screen);
     auto docked = example_section(theme, bar_width, state.active, SearchExample::Docked, state.docked);
-    auto compact = compose::Column{
-        label("Inline chip"_str, theme, TypographyRole::TitleMedium),
-        search_chip(*chip_query, {.placeholder = "Search titles"_Str})
-            .style(NodeStyleBuilder{}.width(min(Scalar(160), width)).build())}.gap(8);
+    auto compact = inline_chip_example(theme, width);
     return compose::Column{rstd::move(full_screen), rstd::move(docked), rstd::move(compact)}.gap(24);
 }
 

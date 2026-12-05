@@ -14,6 +14,7 @@ export import :pages.inputs.search_page;
 export import :pages.inputs.scroll_fields_page;
 export import :pages.inputs.selection_page;
 export import :pages.inputs.sliders_page;
+export import :pages.inputs.split_view_page;
 export import :pages.inputs.switches_page;
 export import :pages.inputs.text_fields_page;
 export import :pages.indicators.indicators_page;
