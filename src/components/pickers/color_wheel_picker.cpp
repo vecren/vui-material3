@@ -9,12 +9,15 @@ import :components.pickers.color_picker_surfaces;
 import :components.buttons.segmented_button;
 import :components.popups.alert_dialog;
 import :styles.text;
+import vui.image;
 
 using namespace rstd::prelude;
 using namespace rstd::literals;
 using namespace vui::compose;
 using rstd::cmp::max;
 using rstd::cmp::min;
+using rstd::rc::Rc;
+using rstd::sync::Arc;
 
 namespace vui::material3 {
 namespace {
@@ -82,7 +85,7 @@ auto rotation(Scalar hue) -> Transform {
     return { c, -s, s, c, 0, 0 };
 }
 
-auto color_image(Index size, auto sample) -> ImageData {
+auto color_image(Index size, auto sample) -> Result<ImageData, ImageReadError> {
     Vec<unsigned char> bytes;
     bytes.reserve(usize(size) * usize(size) * usize(4));
     for (Index y {}; y < size; ++y) {
@@ -94,7 +97,10 @@ auto color_image(Index size, auto sample) -> ImageData {
             bytes.push(alpha_from_argb(color).to_primitive());
         }
     }
-    return ImageData::rgba8_srgb(size, size, bytes.as_slice()).unwrap();
+    auto image = ImageData::rgba8_srgb(size, size, bytes.as_slice());
+    if (image.is_err())
+        return Err(ImageReadError { .stage = ImageReadStage::Pixels, .pixels = Some(image.unwrap_err()) });
+    return Ok(rstd::move(image).unwrap());
 }
 
 auto ring_image() -> const ImageData & {
@@ -113,9 +119,9 @@ auto triangle_outline() -> const Path & {
     return path;
 }
 
-auto triangle_image(Scalar hue) -> ImageData {
+auto triangle_image(Scalar hue, Index size) -> Result<ImageData, ImageReadError> {
     const auto r = hue_channel(hue, 0), g = hue_channel(hue, 2.0 / 3), b = hue_channel(hue, 1.0 / 3);
-    return color_image(96, [r, g, b](Point p) {
+    return color_image(size, [r, g, b](Point p) {
         const auto w = weights_at(p);
         // Extend opaque colors beyond the edge so only the Canvas clip supplies antialiasing.
         const auto hue = max(Scalar(0), w.hue), white = max(Scalar(0), w.white);
@@ -124,6 +130,31 @@ auto triangle_image(Scalar hue) -> ImageData {
     });
 }
 
+struct WheelTriangleProvider {
+    static constexpr Index size = 96;
+    Index degree;
+};
+}
+}
+
+namespace rstd {
+using vui::material3::WheelTriangleProvider;
+
+template <>
+struct Impl<vui::ImageProvider, WheelTriangleProvider> : ImplBase<WheelTriangleProvider> {
+    auto obtain_key(const vui::ImageConfiguration &) const -> Result<vui::ImageKey, vui::ImageReadError> {
+        return Ok(vui::ImageKey::make<WheelTriangleProvider>("wheel-triangle"_Str, { vui::Serial(self().degree), WheelTriangleProvider::size }));
+    }
+
+    auto load(const vui::ImageKey &key) const -> Result<vui::ImageData, vui::ImageReadError> {
+        const auto variants = key.variants();
+        return vui::material3::triangle_image(variants[usize(0)] / 360.0, vui::Index(variants[usize(1)]));
+    }
+};
+}
+
+namespace vui::material3 {
+namespace {
 using HsvAction = Action<void(Hsv)>;
 enum class WheelRegion { Hue,
                          Triangle };
@@ -322,9 +353,20 @@ struct WheelPaint {
 
 [[vui::compose]]
 auto wheel(Hsv hsv, HsvAction changed, Scalar extent, const Theme &theme, source_location source) -> Element {
-    const auto degree = Index(hsv.hue * 360 + .5);
-    auto bitmap = remember<ImageData>(EffectKeys { compose::Key { Serial(degree) } }, [degree] {
-        return triangle_image(degree / 360.0);
+    const auto degree = Index(hsv.hue * 360 + .5) % 360;
+    auto cache = remember<Rc<ImageLoader>>([] {
+        constexpr Serial capacity = 64;
+        constexpr Serial size = WheelTriangleProvider::size;
+        return rstd::rc::make_rc<ImageLoader>(ImageLoaderLimits { usize(capacity), capacity * size * size * 4 });
+    });
+    const auto &loader = *require(cache.get(), source);
+    auto bitmap = remember<ImageData>(EffectKeys { compose::Key { Serial(degree) } }, [loader = loader.clone(), degree, source] {
+        return require(loader->resolve(WheelTriangleProvider { degree }), [](Arc<ImageReadError>) {
+            auto error = ComposeError(ComposeStage::Evaluation);
+            error.operation = "generate color wheel triangle"_Str;
+            return error;
+        },
+                       source);
     });
     auto node = focusable(native(LayoutKind::Leaf).width(extent).height(extent).align_x(Alignment::Center));
     return with_semantics(rstd::move(node), { .role = SemanticsRole::Slider, .label = "Hue wheel"_Str, .value = rstd::format("{:.0}°", hsv.hue * 360), .actions = semantics_action_mask(SemanticsAction::Increment) | semantics_action_mask(SemanticsAction::Decrement) })
