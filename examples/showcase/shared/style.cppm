@@ -128,7 +128,7 @@ constexpr auto page_title(Page page) -> ref<str> {
 auto label(ref<str> value, const Theme &theme, TypographyRole role, Color color) -> Element {
     const auto style = theme.typography.get(role);
     return with_semantics(
-        text(value).color(color).format(style.format()).style(NodeStyleBuilder{}.hit_test_visible(false).build()),
+        compose::text(value).color(color).format(style.format()).style(NodeStyleBuilder{}.hit_test_visible(false).build()),
         {.role = SemanticsRole::Text, .label = String::make(value)});
 }
 

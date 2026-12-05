@@ -251,7 +251,7 @@ auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction 
                            : empty_slot();
     auto label = slots.content ? compose::Stack{slots.content->compose(compose::Key{"content"_str}, label_scope)}.style(
                                      NodeStyleBuilder{}.hit_self(false).build())
-                               : text(slots.label)
+                               : compose::text(slots.label)
                                      .format(format)
                                      .color(active.label)
                                      .style(NodeStyleBuilder{}.hit_test_visible(false).build());

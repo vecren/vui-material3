@@ -3,8 +3,9 @@ module;
 
 module vui.material3;
 import :components.pickers.time_picker;
-import :components.buttons.button;
+import :components.buttons.icon_button;
 import :components.inputs.scroll_field;
+import :components.popups.alert_dialog;
 import vui.material3.tokens.components;
 import rstd;
 
@@ -343,8 +344,8 @@ auto digits_only(ref<str> text) -> bool {
 
 [[vui::compose]]
 auto entry(ref<str> label, const TextEdit &edit, const Theme &theme, bool enabled, bool invalid,
-           compose::TextFieldEditedAction changed, compose::FocusRequester focus, Scalar width, Scalar height)
-    -> Element {
+           compose::TextFieldEditedAction changed, Scalar width, Scalar height,
+           Option<compose::FocusRequester> focus = {}, bool autofocus = false) -> Element {
     auto focused = compose::state(false);
     const auto has_focus = compose::read(focused.value()).value();
     auto format = theme.typography.get(TypographyRole::DisplayLargeEmphasized).format();
@@ -368,9 +369,28 @@ auto entry(ref<str> label, const TextEdit &edit, const Theme &theme, bool enable
                                                   .select_all_on_focus = true,
                                                   .propagate_escape = true,
                                                   .edited = Some(rstd::move(changed))});
-    field = compose::on_focus_changed(
-        compose::focus_requester(rstd::move(field), focus),
-        compose::FocusChangedAction{[focused](FocusState state) { (void)focused.set(state.is_focused); }});
+    if (focus)
+        field = compose::focus_requester(rstd::move(field), *focus);
+    auto focus_changed = compose::FocusChangedAction{[focused](FocusState state) {
+        (void)focused.set(state.is_focused);
+    }};
+    field = compose::on_focus_changed(rstd::move(field), rstd::move(focus_changed));
+    if (autofocus) {
+        auto node = compose::node();
+        field = rstd::move(field).reference(node);
+        compose::effect({}, [node](compose::CommittedContext &context) -> ComposeResult<compose::EffectLease> {
+            const auto target = rstd_try(context.resolve(node));
+            auto &session = context.session();
+            auto lifetime = session.document().bindings().make();
+            rstd_try(session.input().focus_when_ready(target, None<ScopeId>(), lifetime.guard()),
+                     [&](InputError cause) {
+                         compose::ComposeError error(compose::ComposeStage::Effect);
+                         error.input = Some(InputError(cause));
+                         return Err(rstd::move(error));
+                     });
+            return Ok(compose::EffectLease([lifetime = rstd::move(lifetime)]() mutable { lifetime.disconnect(); }));
+        });
+    }
     auto capsule =
         compose::Stack{field.style(NodeStyleBuilder{}.width(width - 2 * outline).height(height - 2 * outline).build())}
             .style(NodeStyleBuilder{}
@@ -389,14 +409,15 @@ auto entry(ref<str> label, const TextEdit &edit, const Theme &theme, bool enable
             .background(outline ? accent : theme.colors.surface_container_lowest)
             .enabled(enabled)
             .build());
-    if (!invalid)
-        return surface;
-    const auto message = label == "Hour"_str ? "Invalid hour"_str : "Invalid minute"_str;
-    return compose::Column{rstd::move(surface),
-                           compose::text(message)
-                               .format(theme.typography.get(input_tokens::TimeFieldSupportingTextFont).format())
-                               .color(theme.colors.error)}
-        .gap(4);
+    return compose::column([&](compose::Children &children) {
+        children.add(rstd::move(surface));
+        if (invalid) {
+            const auto message = label == "Hour"_str ? "Invalid hour"_str : "Invalid minute"_str;
+            children.add(compose::text(message)
+                             .format(theme.typography.get(input_tokens::TimeFieldSupportingTextFont).format())
+                             .color(theme.colors.error));
+        }
+    }).gap(4);
 }
 
 auto hour_option(CivilTime time, bool is_24_hour) -> Index {
@@ -514,15 +535,8 @@ auto time_input(CivilTime initial, TimeInputAction changed, TimePickerOptions op
     const auto hours_invalid =
         !shown_hour || (options.use_24_hour ? *shown_hour >= u8(24) : *shown_hour < u8(1) || *shown_hour > u8(12));
     const auto minutes_invalid = !shown_minute || *shown_minute >= u8(60);
-    auto hours_request = compose::remember<compose::FocusRequester>([] { return compose::FocusRequester{}; });
     auto minutes_request = compose::remember<compose::FocusRequester>([] { return compose::FocusRequester{}; });
-    const auto hours_focus = *compose::require(hours_request.get(), source);
     const auto minutes_focus = *compose::require(minutes_request.get(), source);
-    if (options.focus_input && options.enabled)
-        compose::effect({}, [hours_focus] {
-            (void)hours_focus.request_focus_when_ready();
-            return compose::EffectLease{};
-        });
     const auto height = options.inline_layout ? inline_wheel_height : time_field_height;
     auto hour =
         entry("Hour"_str, h, theme, options.enabled, hours_invalid,
@@ -533,11 +547,11 @@ auto time_input(CivilTime initial, TimeInputAction changed, TimePickerOptions op
                       parse_picker_time(text, "00"_str, options.use_24_hour, afternoon))
                       (void)minutes_focus.request_focus();
               }},
-              hours_focus, width, height);
+              width, height, {}, options.focus_input && options.enabled);
     auto minute =
         entry("Minute"_str, m, theme, options.enabled, minutes_invalid,
               compose::TextFieldEditedAction{[publish, afternoon](const TextEditState &) { publish(afternoon); }},
-              minutes_focus, width, height);
+              width, height, Some(compose::FocusRequester(minutes_focus)));
     auto fields = compose::elements({rstd::move(hour), separator(theme, height), rstd::move(minute)});
     if (!options.use_24_hour)
         append_period(fields, period_selector(afternoon, Action<void(bool)>{[pm, publish](bool next) {
@@ -618,5 +632,195 @@ auto time_scroll(CivilTime value, TimeSelectionAction changed, TimePickerOptions
                         }},
                         theme, options.enabled, period_width, options.inline_layout ? Scalar(88) : time_field_height));
     return compose::Row{rstd::move(fields)};
+}
+
+auto TimePickerState::current() const -> ComposeResult<TimePickerValue> {
+    auto snapshot = rstd_try(vui::state::read(state_.value()), Err(compose::state_error(_e)));
+    return Ok(snapshot.value());
+}
+
+auto TimePickerState::set_mode(TimePickerMode mode) const -> ComposeResult<empty> {
+    return state_.update([mode](TimePickerValue current) {
+        if (current.mode != mode)
+            current.input_valid = true;
+        current.mode = mode;
+        if (mode != TimePickerMode::Input)
+            current.picker_mode = mode;
+        return current;
+    });
+}
+
+auto TimePickerState::edit(Option<CivilTime> value) const -> ComposeResult<empty> {
+    return state_.update([value](TimePickerValue current) {
+        if (value)
+            current.time = *value;
+        current.input_valid = bool(value);
+        return current;
+    });
+}
+
+auto TimePickerState::reset_input_valid() const -> ComposeResult<empty> {
+    return state_.update([](TimePickerValue current) {
+        current.input_valid = true;
+        return current;
+    });
+}
+
+auto time_picker(TimePickerState state, TimePickerOptions options, source_location source) -> Element {
+    const auto current = state.read();
+    if (current->mode == TimePickerMode::Input) {
+        compose::effect({compose::Key{Serial(options.use_24_hour)}}, [state]() -> ComposeResult<compose::EffectLease> {
+            rstd_try(state.reset_input_valid());
+            return Ok(compose::EffectLease{});
+        });
+        return time_input(current->time, TimeInputAction{[state](Option<CivilTime> value) { (void)state.edit(value); }},
+                          options, source);
+    }
+    auto changed = TimeSelectionAction{[state](CivilTime value) { (void)state.edit(Some(value)); }};
+    if (current->mode == TimePickerMode::Scroll)
+        return time_scroll(current->time, rstd::move(changed), options, source);
+    return time_picker(current->time, rstd::move(changed), options, source);
+}
+
+namespace {
+constexpr PathCommand keyboard_outline[] = {
+    {PathVerb::Move, {4, 5}},
+    {PathVerb::Line, {20, 5}},
+    {PathVerb::Quadratic, {22, 7}, {22, 5}},
+    {PathVerb::Line, {22, 17}},
+    {PathVerb::Quadratic, {20, 19}, {22, 19}},
+    {PathVerb::Line, {4, 19}},
+    {PathVerb::Quadratic, {2, 17}, {2, 19}},
+    {PathVerb::Line, {2, 7}},
+    {PathVerb::Quadratic, {4, 5}, {2, 5}},
+    {PathVerb::Close},
+    {PathVerb::Move, {4, 7}},
+    {PathVerb::Line, {4, 17}},
+    {PathVerb::Line, {20, 17}},
+    {PathVerb::Line, {20, 7}},
+    {PathVerb::Close},
+    {PathVerb::Move, {6, 9}},
+    {PathVerb::Line, {8, 9}},
+    {PathVerb::Line, {8, 11}},
+    {PathVerb::Line, {6, 11}},
+    {PathVerb::Close},
+    {PathVerb::Move, {11, 9}},
+    {PathVerb::Line, {13, 9}},
+    {PathVerb::Line, {13, 11}},
+    {PathVerb::Line, {11, 11}},
+    {PathVerb::Close},
+    {PathVerb::Move, {16, 9}},
+    {PathVerb::Line, {18, 9}},
+    {PathVerb::Line, {18, 11}},
+    {PathVerb::Line, {16, 11}},
+    {PathVerb::Close},
+    {PathVerb::Move, {6, 13}},
+    {PathVerb::Line, {18, 13}},
+    {PathVerb::Line, {18, 15}},
+    {PathVerb::Line, {6, 15}},
+    {PathVerb::Close},
+};
+
+constexpr PathCommand clock_outline[] = {
+    {PathVerb::Move, {12, 2}},
+    {PathVerb::Cubic, {22, 12}, {17.52, 2}, {22, 6.48}},
+    {PathVerb::Cubic, {12, 22}, {22, 17.52}, {17.52, 22}},
+    {PathVerb::Cubic, {2, 12}, {6.48, 22}, {2, 17.52}},
+    {PathVerb::Cubic, {12, 2}, {2, 6.48}, {6.48, 2}},
+    {PathVerb::Close},
+    {PathVerb::Move, {12, 4}},
+    {PathVerb::Cubic, {4, 12}, {7.58, 4}, {4, 7.58}},
+    {PathVerb::Cubic, {12, 20}, {4, 16.42}, {7.58, 20}},
+    {PathVerb::Cubic, {20, 12}, {16.42, 20}, {20, 16.42}},
+    {PathVerb::Cubic, {12, 4}, {20, 7.58}, {16.42, 4}},
+    {PathVerb::Close},
+    {PathVerb::Move, {13, 7}},
+    {PathVerb::Line, {13, 11.6}},
+    {PathVerb::Line, {16.7, 15.3}},
+    {PathVerb::Line, {15.3, 16.7}},
+    {PathVerb::Line, {11, 12.4}},
+    {PathVerb::Line, {11, 7}},
+    {PathVerb::Close},
+};
+
+constexpr IconPathSegment keyboard_icon[] = {{0, slice<PathCommand>::from_array(keyboard_outline), {}}};
+constexpr IconPathSegment clock_icon[] = {{0, slice<PathCommand>::from_array(clock_outline), {}}};
+
+using TimeConfirmAction = Action<ComposeResult<empty>(CivilTime)>;
+
+[[vui::compose]]
+auto time_dialog_content(TimePickerState state, TimeConfirmAction on_confirm, ClickResultAction on_dismiss,
+                         TimePickerOptions options, LayoutConstraints limits, Scalar preferred_width) -> Element {
+    const auto theme = compose::require(current_theme());
+    const auto current = state.read();
+    const auto width = limits.max_width.unwrap_or(preferred_width);
+    const auto horizontal =
+        current->mode == TimePickerMode::Dial && options.layout == TimePickerLayout::Horizontal && width >= 464;
+    const Scalar padding = horizontal ? 24 : 12;
+    const auto body_width = max(Scalar(0), width - 2 * padding);
+    options.width = max(Scalar(196), body_width);
+    options.layout = horizontal ? TimePickerLayout::Horizontal : TimePickerLayout::Vertical;
+    options.focus_input = current->mode == TimePickerMode::Input;
+
+    auto editor =
+        compose::scroll_view(time_picker(state, options),
+                             {.motion = {.enabled = true},
+                              .viewport_layout = {.fit_width = true, .fit_height = true, .clip_when_fits = false}})
+            .width(body_width);
+    if (limits.max_height)
+        editor = rstd::move(editor).max_height(max(Scalar(0), *limits.max_height - 48 - 2 * padding - 12));
+
+    auto confirm = ClickResultAction{[state, on_confirm]() -> ComposeResult<empty> {
+        auto latest = rstd_try(state.current());
+        return latest.input_valid ? on_confirm(latest.time) : ComposeResult<empty>(Ok(empty{}));
+    }};
+    auto actions =
+        compose::Row{
+            time_picker_mode_toggle(state, options.enabled),
+            compose::Stack{}.weight(1).hit_self(false),
+            button("Cancel"_Str, on_dismiss, {.variant = ButtonVariant::Text}),
+            button("OK"_Str, rstd::move(confirm),
+                   {.variant = ButtonVariant::Text, .enabled = options.enabled && current->input_valid}),
+        }
+            .gap(8);
+    return compose::Column{rstd::move(editor), rstd::move(actions)}.style(
+        NodeStyleBuilder{}
+            .width(width)
+            .padding(padding)
+            .gap(12)
+            .radius(theme.shapes.extra_large.radii.top_left)
+            .background(theme.colors.surface_container_low)
+            .build());
+}
+}
+
+auto time_picker_mode_toggle(TimePickerState state, bool enabled, source_location source) -> Element {
+    const auto current = state.read();
+    const bool input = current->mode == TimePickerMode::Input;
+    const auto next = input ? current->picker_mode : TimePickerMode::Input;
+    const auto label = !input                           ? "Type time"_str
+                       : next == TimePickerMode::Scroll ? "Use scroll picker"_str
+                                                        : "Use time picker"_str;
+    const auto icon = VectorIcon{input ? slice<IconPathSegment>::from_array(clock_icon)
+                                       : slice<IconPathSegment>::from_array(keyboard_icon)};
+    return icon_button(String::make(label), button_icon_slot(icon),
+                       ClickResultAction{[state, next] { return state.set_mode(next); }}, {.enabled = enabled}, source);
+}
+
+auto time_picker_dialog(TimePickerState state, TimeConfirmAction on_confirm, ClickResultAction on_dismiss,
+                        TimePickerOptions options, source_location source) -> Element {
+    const auto current = state.read();
+    const Scalar width =
+        current->mode == TimePickerMode::Dial && options.layout == TimePickerLayout::Horizontal ? 572 : 304;
+    auto content = compose::with_constraints(
+        compose::Key{"time-dialog"_str},
+        [state, on_confirm, on_dismiss, options, width](compose::CompositionContext &, LayoutConstraints limits) {
+            return time_dialog_content(state, on_confirm, on_dismiss, options, limits, width);
+        },
+        source);
+    return basic_alert_dialog(
+        rstd::move(content),
+        Action<ComposeResult<empty>(PopupCloseReason)>{[on_dismiss](PopupCloseReason) { return on_dismiss(); }},
+        {.width = Some(Scalar(width))}, source);
 }
 }

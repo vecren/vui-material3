@@ -35,7 +35,7 @@ auto section(ref<str> title, Vec<Element> content, Scalar width, const Theme &th
 }
 
 auto formatted_item(String value, const ScrollFieldItemScope &scope) -> Element {
-    return text(value.as_str()).color(scope.color).format(scope.format.view());
+    return compose::text(value.as_str()).color(scope.color).format(scope.format.view());
 }
 
 auto number_value(Index index) -> String { return rstd::format("{}", 1000 + index); }
@@ -46,7 +46,7 @@ auto amount_value(Index index) -> String {
 }
 
 auto time_separator(const Theme &theme) -> Element {
-    auto colon = text(":"_str)
+    auto colon = compose::text(":"_str)
                      .color(theme.colors.on_surface_variant)
                      .format(theme.typography.get(TypographyRole::DisplayLarge).format())
                      .style(NodeStyleBuilder{}.horizontal(Alignment::Center).hit_test_visible(false).build());

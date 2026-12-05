@@ -80,7 +80,7 @@ struct NavigationViewport {
 
 auto scrolling_title(ref<str> title, TextFormat format, Color color, Scalar opacity, Scalar offset, bool exposed)
     -> Element {
-    auto title_text = text(title).format(format).color(color).style(
+    auto title_text = compose::text(title).format(format).color(color).style(
         NodeStyleBuilder{}.opacity(opacity).transform({1, 0, 0, 1, 0, offset}).hit_test_visible(false).build());
     if (exposed)
         return with_semantics(rstd::move(title_text), {.role = SemanticsRole::Text, .label = String::make(title)});
@@ -141,6 +141,7 @@ struct ShowcaseStates {
     State<SheetShowcaseState> sheets;
     SearchShowcaseState search;
     State<PickerDemoState> pickers;
+    TimePickerState inline_time;
 };
 
 struct Showcase {
@@ -374,7 +375,7 @@ struct Showcase {
         case Page::DatePickers:
             return date_pickers_page(theme, width, state.pickers, date_anchor);
         case Page::TimePickers:
-            return time_pickers_page(theme, width, state.pickers);
+            return time_pickers_page(theme, width, state.pickers, state.inline_time);
         case Page::SegmentedButtons:
             return segmented_buttons_page(theme, width, state.segmented_buttons);
         case Page::FloatingActionButtons:
@@ -529,7 +530,7 @@ struct Showcase {
         if (page == Page::Search)
             overlays.push(search_overlays(theme, state.search).key(compose::Key{"search-examples"_str}));
         if (page == Page::DatePickers || page == Page::TimePickers)
-            overlays.push(picker_overlays(theme, state.pickers, size, date_anchor).key(compose::Key{"picker-examples"_str}));
+            overlays.push(picker_overlays(state.pickers, date_anchor).key(compose::Key{"picker-examples"_str}));
         if (page == Page::Color)
             overlays.push(
                 color_overlay(state.color, compose::borrow(color_demo)).key(compose::Key{"color-scheme"_str}));
@@ -577,6 +578,7 @@ auto showcase_content(Borrowed<Showcase> owner) -> Element {
         compose::state(SheetShowcaseState{}),
         rstd::move(search),
         compose::state(PickerDemoState{}),
+        remember_time_picker_state(PickerDemoState{}.time, TimePickerMode::Scroll),
     };
     compose::on_commit([owner, state](CommittedContext &) -> ComposeResult<empty> {
         owner->states = Some(ShowcaseStates(state));

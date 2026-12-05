@@ -465,7 +465,7 @@ auto navigation_drawer_headline(String label, bool right_to_left, source_locatio
     format.overflow = TextOverflow::Ellipsis;
     if (right_to_left)
         format.alignment = TextAlignment::Right;
-    return drawer_section(text(label)
+    return drawer_section(compose::text(label)
                               .format(format)
                               .color(theme.colors.get(HeadlineColor))
                               .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).build()),
@@ -500,7 +500,7 @@ auto navigation_drawer_item(String label, bool selected, ClickAction activated, 
     const auto label_color = foreground(selected ? ActiveLabelTextColor : InactiveLabelTextColor);
     const ButtonContentScope label_scope{label_color, format, IconSize, slot_gap};
     auto caption = options.label_content ? options.label_content->compose(compose::Key{"label"_str}, label_scope)
-                                         : text(label).format(format).color(label_color);
+                                         : compose::text(label).format(format).color(label_color);
     const auto centered = NodeStyleBuilder{}
                               .horizontal(options.right_to_left ? Alignment::End : Alignment::Start)
                               .vertical(Alignment::Center)

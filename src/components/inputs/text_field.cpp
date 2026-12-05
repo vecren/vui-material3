@@ -72,7 +72,7 @@ auto decoration_text(ref<str> value, Color color, const TypographyStyle &typogra
     -> Element {
     auto format = typography_for(typography, multiline);
     format.overflow = multiline ? TextOverflow::Clip : TextOverflow::Ellipsis;
-    return text(value).format(format).color(color).style(NodeStyleBuilder{}.hit_test_visible(false).build());
+    return compose::text(value).format(format).color(color).style(NodeStyleBuilder{}.hit_test_visible(false).build());
 }
 }
 

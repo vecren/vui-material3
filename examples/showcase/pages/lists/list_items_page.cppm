@@ -34,7 +34,7 @@ auto avatar(const Theme &theme) -> ListItemSlot {
     const auto foreground = theme.colors.on_primary_container;
     const auto format = theme.typography.get(TypographyRole::TitleMedium).format();
     return ListItemSlot{[background, foreground, format](const ListItemScope &) {
-        auto initials = text("AL"_str)
+        auto initials = compose::text("AL"_str)
                             .format(format)
                             .color(foreground)
                             .style(NodeStyleBuilder{}

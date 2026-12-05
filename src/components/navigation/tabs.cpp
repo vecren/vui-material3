@@ -348,7 +348,7 @@ auto tab_item(const TabItem &item, Index index, bool selected, bool rtl, Color a
     if (item.content)
         children.push(item.content->compose(compose::Key{"tab-content"_str}, scope, source));
     else if (item.show_label && !item.label.is_empty())
-        children.push(text(item.label.as_str()).format(format).color(color));
+        children.push(compose::text(item.label.as_str()).format(format).color(color));
     const bool stacked = children.len() == usize(2) && item.icon_position == TabIconPosition::Top;
     const auto height = stacked ? stacked_tab_height : Primary::ContainerHeight;
     auto content =

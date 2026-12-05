@@ -412,7 +412,7 @@ auto navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAct
     if (show_label) {
         const ButtonContentScope scope{label_color, format, IconSize, IconLabelSpace};
         auto caption = options.label_content ? options.label_content->compose(compose::Key{"label"_str}, scope)
-                                             : text(label).format(format).color(label_color);
+                                             : compose::text(label).format(format).color(label_color);
         content.push(compose::Stack{rstd::move(caption)}.style(centered));
     }
     auto face = compose::Column{rstd::move(content)}.style(centered).gap(IconLabelSpace);
@@ -538,7 +538,7 @@ auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, Cli
     if (has_label) {
         const ButtonContentScope scope{label_color, format, IconSize, gap};
         auto caption = options.label_content ? options.label_content->compose(compose::Key{"label"_str}, scope)
-                                             : text(label).format(format).color(label_color);
+                                             : compose::text(label).format(format).color(label_color);
         children.push(compose::Stack{rstd::move(caption)}.style(centered));
     }
     auto face = horizontal

@@ -710,8 +710,10 @@ auto ButtonInteractionSource::emit(UiDocument &document, const ButtonInteraction
     return events.get()->emit(document, interaction);
 }
 
-auto button_surface(Element content, ClickAction clicked, ButtonSurfaceSpec spec, const ButtonOptions &options,
-                    source_location source, Alignment content_alignment, bool activation_enabled) -> Element {
+namespace {
+template <class Click>
+auto make_button_surface(Element content, Click clicked, ButtonSurfaceSpec spec, const ButtonOptions &options,
+                         source_location source, Alignment content_alignment, bool activation_enabled) -> Element {
     auto interactions = options.interaction_source ? Some(ButtonInteractionSource(*options.interaction_source))
                                                    : None<ButtonInteractionSource>();
     const auto vertical = spec.content_frame ? spec.content_frame->vertical_content_alignment : Alignment::Center;
@@ -727,6 +729,19 @@ auto button_surface(Element content, ClickAction clicked, ButtonSurfaceSpec spec
                                  .indication = options.indication,
                                  .enabled = options.enabled,
                                  .right_to_left = options.right_to_left}});
+}
+}
+
+auto button_surface(Element content, ClickAction clicked, ButtonSurfaceSpec spec, const ButtonOptions &options,
+                    source_location source, Alignment content_alignment, bool activation_enabled) -> Element {
+    return make_button_surface(rstd::move(content), rstd::move(clicked), rstd::move(spec), options, source,
+                               content_alignment, activation_enabled);
+}
+
+auto button_surface(Element content, ClickResultAction clicked, ButtonSurfaceSpec spec, const ButtonOptions &options,
+                    source_location source, Alignment content_alignment, bool activation_enabled) -> Element {
+    return make_button_surface(rstd::move(content), rstd::move(clicked), rstd::move(spec), options, source,
+                               content_alignment, activation_enabled);
 }
 
 auto button_surface(Element content, ClickAction clicked, ButtonStyle style, ButtonShapes shapes, MotionScheme motion,

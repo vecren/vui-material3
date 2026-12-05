@@ -188,7 +188,7 @@ auto snackbar(const SnackbarData &data, SnackbarOptions options, source_location
     const auto message = data.request.message_content ? Some((*data.request.message_content)()) : None<String>();
     const auto text_value = message ? message->as_str() : data.request.message.as_str();
     SnackbarSlots slots{with_semantics(
-        text(text_value).format(format).color(color).style(NodeStyleBuilder{}.hit_test_visible(false).build()),
+        compose::text(text_value).format(format).color(color).style(NodeStyleBuilder{}.hit_test_visible(false).build()),
         {.role = SemanticsRole::Text, .label = String::make(text_value), .live_region = SemanticsLiveRegion::Polite})};
     if (data.request.has_action()) {
         auto style = button_style(theme, ButtonVariant::Text);

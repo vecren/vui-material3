@@ -216,7 +216,7 @@ auto plot(const Theme &theme, Scalar width, Scalar height, const Rc<TimingPrevie
 auto caption(String name, const Theme &theme) -> ButtonSlot {
     return ButtonSlot{[name = rstd::move(name),
                        style = theme.typography.get(TypographyRole::LabelMedium)](const ButtonContentScope &scope) {
-        return text(name.as_str())
+        return compose::text(name.as_str())
             .format(style.format())
             .color(scope.color)
             .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_test_visible(false).build());
@@ -236,7 +236,7 @@ auto easing_caption(const EasingChoice &choice, const Theme &theme) -> ButtonSlo
                                         .hit_test_visible(false)
                                         .build())
                              .behavior(compose::Key{"curve-thumbnail"_str}, CurveThumbnail{easing, scope.color});
-        auto caption = text(name.as_str())
+        auto caption = compose::text(name.as_str())
                            .format(format)
                            .color(scope.color)
                            .style(NodeStyleBuilder{}.horizontal(Alignment::Center).hit_test_visible(false).build());

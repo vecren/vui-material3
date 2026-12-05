@@ -4,6 +4,8 @@ import rstd;
 
 using namespace rstd::prelude;
 using vui::compose::Action;
+using vui::compose::CallSite;
+using vui::compose::ComposeResult;
 using vui::compose::Element;
 
 export namespace vui::material3 {
@@ -17,9 +19,32 @@ struct DateRangeSelection {
     auto operator==(const DateRangeSelection &) const -> bool = default;
 };
 
+struct DatePickerStateOptions {
+    Option<CivilDate> initial_month, today;
+    DatePickerMode initial_mode{DatePickerMode::Calendar};
+};
+
+struct DatePickerValue {
+    Option<CivilDate> selection;
+    CivilDate displayed_month, today;
+    DatePickerMode mode;
+    auto operator==(const DatePickerValue &) const -> bool = default;
+};
+
+struct DateRangePickerValue {
+    DateRangeSelection selection;
+    CivilDate displayed_month, today;
+    DatePickerMode mode;
+    auto operator==(const DateRangePickerValue &) const -> bool = default;
+};
+
+using DatePickerState = compose::State<DatePickerValue>;
+using DateRangePickerState = compose::State<DateRangePickerValue>;
 using DateSelectionAction = Action<void(Option<CivilDate>)>;
 using DateRangeSelectionAction = Action<void(DateRangeSelection)>;
 using DateMonthAction = Action<void(CivilDate)>;
+using DatePickerConfirmAction = Action<ComposeResult<empty>(CivilDate)>;
+using DateRangePickerConfirmAction = Action<ComposeResult<empty>(DateRangeSelection)>;
 
 struct DatePickerOptions {
     Scalar width{336};
@@ -56,6 +81,13 @@ auto format_picker_date_label(CivilDate value, bool show_weekday = false) -> Str
 // An earlier date or a third selection starts a new range.
 auto select_date_range(DateRangeSelection selection, CivilDate day) -> DateRangeSelection;
 
+[[clang::annotate("vui.compose.hook.v2")]]
+auto remember_date_picker_state(Option<CivilDate> initial = {}, DatePickerStateOptions options = {}, CallSite site = {})
+    -> DatePickerState;
+[[clang::annotate("vui.compose.hook.v2")]]
+auto remember_date_range_picker_state(DateRangeSelection initial = {}, DatePickerStateOptions options = {},
+                                      CallSite site = {}) -> DateRangePickerState;
+
 // `month` selects the visible month in calendar mode. Its day is ignored.
 [[vui::compose]]
 auto date_picker(CivilDate month, Option<CivilDate> selected, DateSelectionAction changed,
@@ -70,6 +102,27 @@ auto date_range_picker(CivilDate month, DateRangeSelection selected, DateRangeSe
 auto docked_date_picker(compose::NodeRef anchor, CivilDate month, Option<CivilDate> selected,
                         DateSelectionAction changed, Element actions, Action<void(PopupCloseReason)> dismiss,
                         DatePickerOptions options = {}, source_location source = source_location::current()) -> Element;
+
+[[vui::compose]]
+auto date_picker(DatePickerState state, DatePickerOptions options = {},
+                 source_location source = source_location::current()) -> Element;
+[[vui::compose]]
+auto date_range_picker(DateRangePickerState state, DatePickerOptions options = {},
+                       source_location source = source_location::current()) -> Element;
+
+// Mount in a window popup host. The callbacks own publishing the selection and removing the dialog.
+[[vui::compose]]
+auto date_picker_dialog(DatePickerState state, DatePickerConfirmAction confirm, Action<ComposeResult<empty>()> dismiss,
+                        DatePickerOptions options = {}, source_location source = source_location::current()) -> Element;
+[[vui::compose]]
+auto date_range_picker_dialog(DateRangePickerState state, DateRangePickerConfirmAction confirm,
+                              Action<ComposeResult<empty>()> dismiss, DatePickerOptions options = {},
+                              source_location source = source_location::current()) -> Element;
+[[vui::compose]]
+auto docked_date_picker(compose::NodeRef anchor, DatePickerState state, DatePickerConfirmAction confirm,
+                        Action<ComposeResult<empty>()> dismiss, DatePickerOptions options = {},
+                        source_location source = source_location::current()) -> Element;
+
 }
 
 export template <>

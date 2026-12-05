@@ -22,7 +22,7 @@ auto selection_row(ref<str> name, Element indicator, const Theme &theme, Scalar 
                 NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center).hit_self(false).build())}
             .style(NodeStyleBuilder{}.width(row_height).height(row_height).hit_self(false).build());
     const auto color = enabled ? theme.colors.on_surface : theme.colors.on_surface.modulate({.38f, .38f, .38f, .38f});
-    auto caption = text(name)
+    auto caption = compose::text(name)
                        .color(color)
                        .format(theme.typography.get(TypographyRole::BodyLarge).format())
                        .style(NodeStyleBuilder{}.hit_test_visible(false).build());

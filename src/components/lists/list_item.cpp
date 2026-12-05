@@ -66,7 +66,7 @@ auto slot(const Option<ListItemSlot> &custom, ref<str> default_text, ref<str> id
         return Some(custom->compose(compose::Key{identity}, style, source));
     if (default_text.is_empty())
         return None();
-    return Some(text(default_text, source).color(style.color).format(style.text_style.view()));
+    return Some(compose::text(default_text, source).color(style.color).format(style.text_style.view()));
 }
 
 auto make_list_item(ListItemSlots slots, Option<ClickAction> clicked, SemanticsRole role, Option<bool> checked,

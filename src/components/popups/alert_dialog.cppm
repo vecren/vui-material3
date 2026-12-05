@@ -53,6 +53,10 @@ auto basic_alert_dialog(Element content, Action<void(PopupCloseReason)> on_dismi
                         const DialogOptions &options = {}, source_location source = source_location::current())
     -> Element;
 [[vui::compose]]
+auto basic_alert_dialog(Element content, Action<ComposeResult<empty>(PopupCloseReason)> on_dismiss_request,
+                        const DialogOptions &options = {}, source_location source = source_location::current())
+    -> Element;
+[[vui::compose]]
 auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dismiss_request,
                   const DialogOptions &options = {}, source_location source = source_location::current()) -> Element;
 } // namespace vui::material3

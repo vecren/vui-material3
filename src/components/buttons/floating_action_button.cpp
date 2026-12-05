@@ -865,7 +865,7 @@ auto extended_floating_action_button(ButtonSlots slots, ClickAction clicked, boo
                 auto label =
                     label_slot
                         ? label_slot->compose(compose::Key{"content"_str}, scope)
-                        : text(name.as_str())
+                        : compose::text(name.as_str())
                               .format(scope.text_style.view())
                               .color(scope.color)
                               .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_test_visible(false).build());

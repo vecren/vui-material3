@@ -146,8 +146,9 @@ auto slot_box(Element content, ref<str> key, Insets padding = {}) -> Element {
     return section_inset(compose::Stack{rstd::move(content)}.style(NodeStyleBuilder{}.hit_self(false).build()), padding)
         .key(compose::Key{key});
 }
-auto alert_dialog_pane(Element content, Vec<Element> overlays, Action<void(PopupCloseReason)> on_dismiss_request,
-                       const DialogOptions &options, source_location source) -> Element {
+template <class Close>
+auto alert_dialog_pane(Element content, Vec<Element> overlays, Close on_dismiss_request, const DialogOptions &options,
+                       source_location source) -> Element {
     if ((options.width && (!finite(*options.width) || *options.width <= 0)) || !valid_color(options.scrim))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
@@ -160,14 +161,17 @@ auto alert_dialog_pane(Element content, Vec<Element> overlays, Action<void(Popup
     popup_options.outside_press = options.outside_press;
     popup_options.backdrop = options.scrim ? *options.scrim : Color{0, 0, 0, .32f};
     popup_options.content_insets = {window_inset, window_inset, window_inset, window_inset};
-    return popup_with_overlays(
-        rstd::move(pane), rstd::move(overlays),
-        [on_dismiss_request](PopupCloseReason reason) { on_dismiss_request(reason); },
-        rstd::move(popup_options), source);
+    return popup_with_overlays(rstd::move(pane), rstd::move(overlays), rstd::move(on_dismiss_request),
+                               rstd::move(popup_options), source);
 }
 } // namespace
 
 auto basic_alert_dialog(Element content, Action<void(PopupCloseReason)> on_dismiss_request,
+                        const DialogOptions &options, source_location source) -> Element {
+    return alert_dialog_pane(rstd::move(content), {}, rstd::move(on_dismiss_request), options, source);
+}
+
+auto basic_alert_dialog(Element content, Action<ComposeResult<empty>(PopupCloseReason)> on_dismiss_request,
                         const DialogOptions &options, source_location source) -> Element {
     return alert_dialog_pane(rstd::move(content), {}, rstd::move(on_dismiss_request), options, source);
 }

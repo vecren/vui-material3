@@ -291,7 +291,7 @@ auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickActi
         const auto color = options.enabled ? label_color : disabled(colors.get(ItemInactiveLabelTextColor));
         const ButtonContentScope label_scope{color, format, ItemIconSize, label_gap};
         auto caption = options.label_content ? options.label_content->compose(compose::Key{"label"_str}, label_scope)
-                                             : text(label).format(format).color(color);
+                                             : compose::text(label).format(format).color(color);
         auto caption_box = compose::Stack{rstd::move(caption)}.style(centered);
         if (!options.always_show_label) {
             auto reference = compose::node();
@@ -360,7 +360,7 @@ auto short_navigation_bar_item(String label, ButtonSlot icon, bool selected, Cli
     if (has_label) {
         const ButtonContentScope label_scope{label_color, format, ItemIconSize, gap};
         auto caption = options.label_content ? options.label_content->compose(compose::Key{"label"_str}, label_scope)
-                                             : text(label).format(format).color(label_color);
+                                             : compose::text(label).format(format).color(label_color);
         parts.push(element(ShortNavigationContentLayout{}, elements({rstd::move(caption)})).style(centered));
     }
     const auto vertical_alignment = has_label && !horizontal ? Alignment::Start : Alignment::Center;

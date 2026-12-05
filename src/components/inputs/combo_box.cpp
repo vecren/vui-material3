@@ -407,7 +407,7 @@ auto combo_text(ref<str> value, TextFormat format, Color color) -> Element {
     format.wrap = TextWrap::None;
     format.max_lines = 1;
     format.overflow = TextOverflow::Ellipsis;
-    return text(value).format(format).color(color).hit_test_visible(false);
+    return compose::text(value).format(format).color(color).hit_test_visible(false);
 }
 } // namespace
 

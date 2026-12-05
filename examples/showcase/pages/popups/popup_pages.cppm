@@ -22,7 +22,7 @@ constexpr ref<str> project_members[]{"Alex Morgan"_str, "Jamie Chen"_str, "Sam R
 
 auto dialog_label(ref<str> value) -> DialogSlot {
     return DialogSlot{[value = String::make(value)](const DialogContentStyle &style) {
-        return with_semantics(text(value.as_str())
+        return with_semantics(compose::text(value.as_str())
                                   .format(style.text.view())
                                   .color(style.color)
                                   .style(NodeStyleBuilder{}.hit_test_visible(false).build()),

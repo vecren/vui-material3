@@ -61,7 +61,7 @@ auto search_entry(ref<str> query, const ButtonContentScope &scope, ClickAction o
     auto format = scope.text_style.view();
     format.max_lines = 1;
     format.overflow = TextOverflow::Ellipsis;
-    auto hint = text(query->is_empty() ? "Search books"_str : query).color(scope.color).format(format);
+    auto hint = compose::text(query->is_empty() ? "Search books"_str : query).color(scope.color).format(format);
     auto content = compose::Row{symbol(symbols::search(), 24, scope.color).unwrap(), center_in_row(rstd::move(hint))}
                        .gap(12)
                        .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_test_visible(false).build());

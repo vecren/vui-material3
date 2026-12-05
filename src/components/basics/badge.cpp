@@ -59,7 +59,7 @@ auto badge_content(String label, BadgeOptions options, source_location source) -
         format.wrap = TextWrap::None;
         format.max_lines = 1;
         format.overflow = TextOverflow::Ellipsis;
-        auto caption = text(label, source).format(format).color(foreground);
+        auto caption = compose::text(label, source).format(format).color(foreground);
         auto padding = native(LayoutKind::Leaf, {}, source).style(NodeStyleBuilder{}.width(4).build());
         mark = compose::Row{{padding, rstd::move(caption), rstd::move(padding)}, source}
                    .style(style.build())

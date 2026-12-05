@@ -113,7 +113,7 @@ auto scrollable_secondary_preview(const Theme &theme, Scalar width) -> Element {
     const auto current = compose::read(selected.value()).value();
     auto items = make_tabs(slice<Choice>::from_array(choices), selected);
     items[usize(1)].content = Some(ButtonSlot{[] [[vui::compose]] (const ButtonContentScope &scope) -> Element {
-        auto title = text("Unread"_str).color(scope.color).format(scope.text_style.view());
+        auto title = compose::text("Unread"_str).color(scope.color).format(scope.text_style.view());
         auto mark = badge(BadgeOptions{.semantic_label = "New notifications"_Str});
         return badged_box(rstd::move(title), rstd::move(mark));
     }});

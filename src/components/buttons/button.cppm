@@ -98,6 +98,7 @@ struct [[pmacro::derive("rstd::Clone")]] ButtonOptions {
 };
 
 using ClickAction = Action<void()>;
+using ClickResultAction = Action<ComposeResult<empty>()>;
 using ButtonContent = ContentFor<Color>;
 struct ButtonIconOptions {
     Option<Scalar> size;
@@ -148,6 +149,15 @@ auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options = {},
 [[vui::compose]]
 auto button(String label, ButtonSlot content, ClickAction clicked, ButtonOptions options = {},
             source_location source = source_location::current()) -> Element;
+[[vui::compose]]
+auto button(String label, ClickResultAction clicked, ButtonOptions options = {},
+            source_location source = source_location::current()) -> Element;
+[[vui::compose]]
+auto button(ButtonSlots slots, ClickResultAction clicked, ButtonOptions options = {},
+            source_location source = source_location::current()) -> Element;
+[[vui::compose]]
+auto button(String label, ButtonSlot content, ClickResultAction clicked, ButtonOptions options = {},
+            source_location source = source_location::current()) -> Element;
 
 [[vui::compose]]
 auto busy_button(String label, ClickAction clicked, BusyButtonState state = {}, ButtonOptions options = {},
@@ -156,17 +166,27 @@ auto busy_button(String label, ClickAction clicked, BusyButtonState state = {}, 
 auto busy_button(ButtonSlots slots, ClickAction clicked, BusyButtonState state = {}, ButtonOptions options = {},
                  source_location source = source_location::current()) -> Element;
 
+namespace detail {
 template <class F>
-    requires(
-        requires(F &content, const ButtonContentScope &scope) {
-            { content(scope) } -> rstd::mtp::convertible_to<Element>;
-        } ||
-        requires(F &content, compose::CompositionContext &context, const ButtonContentScope &scope) {
-            { content(context, scope) } -> rstd::mtp::convertible_to<Element>;
-        })
+concept ButtonSlotBody = requires(F &content, const ButtonContentScope &scope) {
+    { content(scope) } -> rstd::mtp::convertible_to<Element>;
+} || requires(F &content, compose::CompositionContext &context, const ButtonContentScope &scope) {
+    { content(context, scope) } -> rstd::mtp::convertible_to<Element>;
+};
+}
+
+template <detail::ButtonSlotBody F>
 auto button(String label,
             [[clang::annotate("vui.compose.content.v2"), clang::annotate("vui.compose.deferred.v2")]] F content,
             ClickAction clicked, ButtonOptions options = {}, source_location source = source_location::current())
+    -> Element {
+    return button(rstd::move(label), ButtonSlot{rstd::move(content)}, rstd::move(clicked), rstd::move(options), source);
+}
+
+template <detail::ButtonSlotBody F>
+auto button(String label,
+            [[clang::annotate("vui.compose.content.v2"), clang::annotate("vui.compose.deferred.v2")]] F content,
+            ClickResultAction clicked, ButtonOptions options = {}, source_location source = source_location::current())
     -> Element {
     return button(rstd::move(label), ButtonSlot{rstd::move(content)}, rstd::move(clicked), rstd::move(options), source);
 }

@@ -132,7 +132,7 @@ auto window_title_bar(String title, Scalar width, const WindowCaptionControls &c
                                   .hit_self(false)
                                   .build())
                        .reference(controls.buttons_region);
-    auto caption = text(title.as_str())
+    auto caption = compose::text(title.as_str())
                        .format(format)
                        .color(theme.colors.on_surface)
                        .style(NodeStyleBuilder{}

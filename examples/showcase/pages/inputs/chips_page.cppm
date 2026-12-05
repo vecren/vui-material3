@@ -28,7 +28,7 @@ auto initials(ref<str> value, Color background, Color foreground) -> ChipSlot {
     return ChipSlot{[value = String::make(value), background, foreground](const ChipContentScope &scope) {
         auto format = scope.text_style.view();
         format.size = 11;
-        auto caption = text(value.as_str())
+        auto caption = compose::text(value.as_str())
                            .format(format)
                            .color(foreground)
                            .style(NodeStyleBuilder{}.horizontal(Alignment::Center).vertical(Alignment::Center).build());

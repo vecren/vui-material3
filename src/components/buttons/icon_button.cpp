@@ -133,8 +133,9 @@ auto icon_style(const Theme &theme, IconButtonVariant variant, const IconButtonM
     return style;
 }
 
-auto make_icon_button(ref<str> label, ButtonSlot content, ClickAction clicked, IconButtonOptions options,
-                      Option<bool> checked, source_location source) -> Element {
+template <class A>
+auto make_icon_button(ref<str> label, ButtonSlot content, A clicked, IconButtonOptions options, Option<bool> checked,
+                      source_location source) -> Element {
     if (unsigned(options.variant) > unsigned(IconButtonVariant::Outlined) ||
         unsigned(options.size) > unsigned(ButtonSize::ExtraLarge) ||
         unsigned(options.width) > unsigned(IconButtonWidth::Wide) ||
@@ -171,7 +172,8 @@ auto make_icon_button(ref<str> label, ButtonSlot content, ClickAction clicked, I
                                                                                    .vertical(Alignment::Center)
                                                                                    .hit_self(false)
                                                                                    .build());
-    auto element = button_surface(rstd::move(icon), rstd::move(clicked), style, {target, shapes.pressed}, active.motion,
+    auto element = button_surface(rstd::move(icon), rstd::move(clicked),
+                                  {.style = style, .shapes = {target, shapes.pressed}, .motion = active.motion},
                                   {.enabled = options.enabled,
                                    .interaction_source = rstd::move(options.interaction_source),
                                    .indication = options.indication,
@@ -216,6 +218,11 @@ auto icon_toggle_button_style(const Theme &theme, IconButtonVariant variant, boo
 }
 
 auto icon_button(String label, ButtonSlot content, ClickAction clicked, IconButtonOptions options,
+                 source_location source) -> Element {
+    return make_icon_button(label, rstd::move(content), rstd::move(clicked), rstd::move(options), None(), source);
+}
+
+auto icon_button(String label, ButtonSlot content, ClickResultAction clicked, IconButtonOptions options,
                  source_location source) -> Element {
     return make_icon_button(label, rstd::move(content), rstd::move(clicked), rstd::move(options), None(), source);
 }

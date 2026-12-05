@@ -316,7 +316,7 @@ auto transitions_panel(const Theme &theme, Scalar width, Rc<MotionPreview> previ
     if (available < 350) {
         auto short_label = [](ref<str> name) {
             return ButtonSlot{[name = String::make(name)](const ButtonContentScope &scope) {
-                return text(name.as_str())
+                return compose::text(name.as_str())
                     .format(scope.text_style.view())
                     .color(scope.color)
                     .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_test_visible(false).build());

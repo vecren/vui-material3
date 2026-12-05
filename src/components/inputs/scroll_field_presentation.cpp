@@ -266,7 +266,7 @@ auto scroll_field_default_item(String label, const ScrollFieldItemScope &scope, 
                                      theme.typography.get(TypographyRole::DisplayLargeEmphasized),
                                      item_color(colors, scope.selected, scope.enabled), theme.motion.fast_spatial,
                                      scope.selected};
-    return text(label.as_str(), source)
+    return compose::text(label.as_str(), source)
         .color(scope.color)
         .format(scope.format.view())
         .behavior(compose::Key{"scroll-field-text"_str}, AnimateScrollFieldText{style});

@@ -149,7 +149,7 @@ auto segmented_buttons_page(const Theme &theme, Scalar width, State<SegmentedBut
          .label = "Include archived"_Str,
          .selected = demo.archived,
          .content = Some(ButtonSlot{[](const ButtonContentScope &scope) {
-             return text("Archived"_str)
+             return compose::text("Archived"_str)
                  .format(scope.text_style.view())
                  .color(scope.color)
                  .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_test_visible(false).build());

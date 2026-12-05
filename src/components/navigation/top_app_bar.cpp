@@ -321,7 +321,7 @@ auto slot_box(Element content) -> Element {
 
 auto bar_label(ref<str> label, TextFormat format, Color color) -> Element {
     return with_semantics(
-        text(label).format(format).color(color).style(NodeStyleBuilder{}.hit_test_visible(false).build()),
+        compose::text(label).format(format).color(color).style(NodeStyleBuilder{}.hit_test_visible(false).build()),
         {.role = SemanticsRole::Text, .label = String::make(label)});
 }
 

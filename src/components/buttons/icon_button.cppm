@@ -46,6 +46,9 @@ auto icon_toggle_button_style(const Theme &theme, IconButtonVariant variant, boo
 auto icon_button(String label, ButtonSlot content, ClickAction clicked, IconButtonOptions options = {},
                  source_location source = source_location::current()) -> Element;
 [[vui::compose]]
+auto icon_button(String label, ButtonSlot content, ClickResultAction clicked, IconButtonOptions options = {},
+                 source_location source = source_location::current()) -> Element;
+[[vui::compose]]
 auto icon_toggle_button(String label, ButtonSlot content, bool checked, Action<void(bool)> on_change,
                         IconButtonOptions options = {}, source_location source = source_location::current()) -> Element;
 }

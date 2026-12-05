@@ -32,7 +32,7 @@ auto search_bar(const TextEdit &query, const NodeRef &anchor, ClickAction open, 
     format.overflow = TextOverflow::Ellipsis;
     if (options.right_to_left)
         format.alignment = TextAlignment::Right;
-    auto display = text(empty ? placeholder.as_str() : committed, source)
+    auto display = compose::text(empty ? placeholder.as_str() : committed, source)
                        .format(format)
                        .color(options.enabled ? text_color : muted(theme.colors.on_surface, .38f))
                        .style(NodeStyleBuilder{}

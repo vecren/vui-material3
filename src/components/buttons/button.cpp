@@ -6,6 +6,7 @@ import :components.buttons.button;
 import :components.buttons.button_surface;
 import :components.indicators.progress_indicator;
 import :styles.theme;
+import :styles.text;
 import vui.material3.tokens.button;
 import vui.material3.tokens.foundation;
 
@@ -171,7 +172,8 @@ auto resolve_button(const ButtonOptions &options, bool leading = false, bool tra
 
 auto button_label(const ButtonSlots &slots, const ButtonContentScope &scope) -> Element {
     if (slots.content)
-        return compose::Row{slots.content->compose(compose::Key{"content"_str}, scope)}
+        return compose::Row{detail::provide_text_style(slots.content->compose(compose::Key{"content"_str}, scope),
+                                                       scope.text_style, scope.color)}
             .layout(LayoutStyle{.vertical = Alignment::Center})
             .hit_self(false);
 
@@ -179,7 +181,8 @@ auto button_label(const ButtonSlots &slots, const ButtonContentScope &scope) -> 
 }
 
 auto button_icon_frame(const ButtonSlot &slot, const ButtonContentScope &scope) -> Element {
-    return compose::Stack{slot.compose(compose::Key{"icon"_str}, scope)}
+    return compose::Stack{
+        detail::provide_text_style(slot.compose(compose::Key{"icon"_str}, scope), scope.text_style, scope.color)}
         .layout(LayoutStyle{.width = Some(Scalar(scope.icon_size)),
                             .height = Some(Scalar(scope.icon_size)),
                             .vertical = Alignment::Center})
@@ -387,7 +390,9 @@ auto button(Element content, ClickAction clicked, ButtonOptions options, source_
 
 auto button(ButtonContent content, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
     auto resolved = vui::compose::require(resolve_button(options));
-    auto face = content.compose(compose::Key{"content"_str}, resolved.content_scope.color);
+    const auto &scope = resolved.content_scope;
+    auto face = detail::provide_text_style(content.compose(compose::Key{"content"_str}, scope.color), scope.text_style,
+                                           scope.color);
     return button_surface(rstd::move(face), rstd::move(clicked), rstd::move(resolved.surface), options, source);
 }
 
@@ -417,7 +422,8 @@ auto button_content(ButtonSlots slots, const ButtonContentScope &scope, bool rig
 }
 
 namespace {
-auto slot_button(ButtonSlots slots, ClickAction clicked, ButtonOptions options, source_location source,
+template <class Click>
+auto slot_button(ButtonSlots slots, Click clicked, ButtonOptions options, source_location source,
                  const BusyButtonState *busy = nullptr) -> Element {
     const bool showing_progress = busy && busy->busy;
     auto resolved = vui::compose::require(resolve_button(options, slots.leading.is_some(), slots.trailing.is_some()));
@@ -453,6 +459,20 @@ auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options, sourc
 }
 
 auto button(String label, ButtonSlot content, ClickAction clicked, ButtonOptions options, source_location source)
+    -> Element {
+    return button(ButtonSlots{.label = rstd::move(label), .content = Some(rstd::move(content))}, rstd::move(clicked),
+                  rstd::move(options), source);
+}
+
+auto button(String label, ClickResultAction clicked, ButtonOptions options, source_location source) -> Element {
+    return button(ButtonSlots{rstd::move(label)}, rstd::move(clicked), rstd::move(options), source);
+}
+
+auto button(ButtonSlots slots, ClickResultAction clicked, ButtonOptions options, source_location source) -> Element {
+    return slot_button(rstd::move(slots), rstd::move(clicked), rstd::move(options), source);
+}
+
+auto button(String label, ButtonSlot content, ClickResultAction clicked, ButtonOptions options, source_location source)
     -> Element {
     return button(ButtonSlots{.label = rstd::move(label), .content = Some(rstd::move(content))}, rstd::move(clicked),
                   rstd::move(options), source);

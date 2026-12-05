@@ -278,10 +278,10 @@ auto menu_item(DropdownMenuItemSlots slots, ClickAction clicked, MenuItemPresent
                                    theme.typography.get(TypographyRole::LabelLarge).format(), appearance.leading_size,
                                    appearance.icon_spacing};
     auto label = slots.content ? slots.content->compose(compose::Key{"label"_str}, scope)
-                               : text(slots.label).format(scope.text_style.view()).color(scope.color).style(text_style);
+                               : compose::text(slots.label).format(scope.text_style.view()).color(scope.color).style(text_style);
     auto labels = elements({rstd::move(label)});
     if (slots.supporting_text)
-        labels.push(text(*slots.supporting_text)
+        labels.push(compose::text(*slots.supporting_text)
                         .color(appearance.supporting_color)
                         .format(theme.typography.get(SegmentedMenuTokens::ItemSupportingTextFont).format())
                         .style(text_style));
@@ -298,7 +298,7 @@ auto menu_item(DropdownMenuItemSlots slots, ClickAction clicked, MenuItemPresent
                        .key(compose::Key{"leading"_str}));
     Vec<Element> trailing;
     if (slots.trailing_text)
-        trailing.push(text(*slots.trailing_text)
+        trailing.push(compose::text(*slots.trailing_text)
                           .format(scope.text_style.view())
                           .color(appearance.trailing_text_color)
                           .style(text_style));
@@ -648,7 +648,7 @@ auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options, s
 auto dropdown_menu_group_label(String label, MenuColorStyle colors, bool right_to_left, source_location source)
     -> Element {
     const auto theme = vui::compose::require(current_theme());
-    auto caption = text(label, source)
+    auto caption = compose::text(label, source)
                        .format(theme.typography.get(TypographyRole::LabelLarge).format())
                        .color(theme.colors.get(menu_palette(colors).normal.supporting))
                        .style(NodeStyleBuilder{}
