@@ -20,7 +20,7 @@ constexpr Serial keyboard_timeout = 1'500'000'000;
 constexpr Serial frame_interval = 8'333'333;
 constexpr Scalar hidden_scale = .8;
 
-auto after(Serial now, Serial delay) -> Serial { return now + min(delay, ~Serial{} - now); }
+auto after(Serial now, Serial delay) -> Serial { return now + min(delay, ~Serial {} - now); }
 auto effect_error(UiError error) -> ComposeError { return ComposeError(ComposeStage::Effect, Some(error)); }
 auto effect_error(InputError error) -> ComposeError {
     auto failure = ComposeError(ComposeStage::Effect);
@@ -33,12 +33,12 @@ struct TooltipEntry {
     NodeRef anchor;
     TooltipContent content;
     TooltipOptions options;
-    bool closing{};
+    bool closing {};
 };
 
 struct TooltipOverlay {
     compose::State<Serial> revision;
-    Serial changed{};
+    Serial changed {};
     Option<TooltipEntry> entry;
 
     void invalidate() { (void)revision.set(++changed); }
@@ -46,7 +46,7 @@ struct TooltipOverlay {
     void show(Serial owner, const NodeRef &anchor, const TooltipContent &content, TooltipOptions options) {
         if (entry && entry->owner == owner && !entry->closing)
             return;
-        entry = Some(TooltipEntry{owner, changed + 1, anchor, content, options});
+        entry = Some(TooltipEntry { owner, changed + 1, anchor, content, options });
         invalidate();
     }
 
@@ -82,8 +82,10 @@ struct TooltipEnvironment {
     auto operator==(const TooltipEnvironment &other) const -> bool { return overlay.get() == other.overlay.get(); }
 };
 
-const CompositionLocal<StableValue<TooltipEnvironment>> local_tooltip_host{StableValue{TooltipEnvironment{}}};
-enum class TooltipTrigger { Hover, Keyboard, LongPress };
+const CompositionLocal<StableValue<TooltipEnvironment>> local_tooltip_host { StableValue { TooltipEnvironment {} } };
+enum class TooltipTrigger { Hover,
+                            Keyboard,
+                            LongPress };
 } // namespace
 
 struct TooltipAnchor {
@@ -91,15 +93,15 @@ struct TooltipAnchor {
     NodeRef anchor;
     TooltipContent content;
     TooltipOptions options;
-    Serial owner{new_session()};
-    UiSession *session{};
+    Serial owner { new_session() };
+    UiSession *session {};
     UiId target;
     MotionRegistration driver;
     Binding events, availability, focus, passive_hover;
     EffectLease long_press;
     Option<TooltipTrigger> trigger;
     Option<Serial> deadline;
-    bool pending_hover{};
+    bool pending_hover {};
 
     void wake() { (void)session->motion().request(driver.id); }
 
@@ -187,13 +189,13 @@ struct TooltipAnimation {
     Rc<TooltipOverlay> overlay;
     Serial activation;
     MotionScheme scheme;
-    UiSession *session{};
+    UiSession *session {};
     UiId target;
     Size size;
     MotionRegistration driver;
     Binding geometry;
     PresentationLease presentation;
-    SpringTransition opacity{0}, scale{hidden_scale};
+    SpringTransition opacity { 0 }, scale { hidden_scale };
 
     void wake() { (void)session->motion().request(driver.id); }
 
@@ -208,7 +210,7 @@ struct TooltipAnimation {
         const auto factor = scale.sample(now).value;
         PresentationBatch frame;
         frame.opacity(target, alpha);
-        frame.transform(target, {factor, 0, 0, factor, (1 - factor) * size.width / 2, (1 - factor) * size.height / 2});
+        frame.transform(target, { factor, 0, 0, factor, (1 - factor) * size.width / 2, (1 - factor) * size.height / 2 });
         rstd_try(context.write(presentation, frame));
         if (opacity.running(now) || scale.running(now)) {
             rstd_try(context.request_tick(after(now, frame_interval)));
@@ -222,7 +224,8 @@ struct TooltipAnimation {
 } // namespace vui::material3
 
 namespace rstd {
-template <> struct Impl<vui::MotionDriver, vui::material3::TooltipAnchor> : ImplBase<vui::material3::TooltipAnchor> {
+template <>
+struct Impl<vui::MotionDriver, vui::material3::TooltipAnchor> : ImplBase<vui::material3::TooltipAnchor> {
     auto sample(vui::MotionContext &context, vui::FrameTiming) -> Result<vui::MotionStatus, vui::MotionError> {
         return self().sample(context);
     }
@@ -243,9 +246,9 @@ struct TooltipTriggerBinding {
     NodeRef anchor;
     TooltipContent content;
     TooltipOptions options;
-    bool hover_only{};
+    bool hover_only {};
 
-    auto create() const -> State { return {overlay.clone(), anchor, content, options}; }
+    auto create() const -> State { return { overlay.clone(), anchor, content, options }; }
 
     void update(State &state, BehaviorContext &) const {
         if (state.overlay.get() != overlay.get())
@@ -279,22 +282,24 @@ struct TooltipTriggerBinding {
             state.passive_hover = rstd_try(input.on_passive_hover_changed(state.target, [weak = weak.clone()](bool inside) {
                 if (auto live = weak.upgrade())
                     live->get()->hover(inside);
-            }), Err(effect_error(_e)));
+            }),
+                                           Err(effect_error(_e)));
             return Ok(rstd::move(lease));
         }
         state.events = context.document().bindings().make();
         const auto guard = state.events.guard();
-        for (auto type : {EventType::PointerEnter, EventType::PointerLeave}) {
-            rstd_try(input.on(state.target, type, guard,
-                              [weak = weak.clone()](auto &, const auto &event) {
-                                  if (event.input.pointer_kind == PointerKind::Mouse)
-                                      if (auto live = weak.upgrade())
-                                          live->get()->hover(event.input.type == EventType::PointerEnter);
-                              }),
+        for (auto type : { EventType::PointerEnter, EventType::PointerLeave }) {
+            rstd_try(input.on(state.target, type, guard, [weak = weak.clone()](auto &, const auto &event) {
+                if (event.input.pointer_kind == PointerKind::Mouse)
+                    if (auto live = weak.upgrade())
+                        live->get()->hover(event.input.type == EventType::PointerEnter);
+            }),
                      Err(effect_error(_e)));
         }
         rstd_try(input.on(
-                     state.target, EventType::PointerDown, guard,
+                     state.target,
+                     EventType::PointerDown,
+                     guard,
                      [weak = weak.clone()](auto &, const auto &) {
                          if (auto live = weak.upgrade())
                              live->get()->hide();
@@ -308,14 +313,16 @@ struct TooltipTriggerBinding {
                                                       }),
                                Err(effect_error(_e)));
         state.long_press = rstd_try(bind_tooltip_long_press(
-            context.session(), state.target, Action<void(bool)>{[weak = weak.clone()](bool pressed) {
+            context.session(),
+            state.target,
+            Action<void(bool)> { [weak = weak.clone()](bool pressed) {
                 if (auto live = weak.upgrade()) {
                     if (pressed)
                         live->get()->show(TooltipTrigger::LongPress);
                     else if (live->get()->trigger == Some(TooltipTrigger::LongPress))
                         live->get()->hide();
                 }
-            }}));
+            } }));
         state.focus_changed(input.focus_state(state.target));
         return Ok(rstd::move(lease));
     }
@@ -328,7 +335,7 @@ struct AnimateTooltip {
     MotionScheme scheme;
     bool closing;
 
-    auto create() const -> State { return {overlay.clone(), activation, scheme}; }
+    auto create() const -> State { return { overlay.clone(), activation, scheme }; }
     void update(State &state, BehaviorContext &) const {
         if (state.session) {
             state.scheme = scheme;
@@ -349,24 +356,23 @@ struct AnimateTooltip {
             }
         });
         auto &document = context.document();
-        const PropertyKey properties[]{{state.target, PresentationProperty::Opacity},
-                                       {state.target, PresentationProperty::Transform}};
+        const PropertyKey properties[] { { state.target, PresentationProperty::Opacity },
+                                         { state.target, PresentationProperty::Transform } };
         state.presentation =
             rstd_try(document.take_over(slice<PropertyKey>::from_array(properties), TakeoverPolicy::RejectOccupied),
                      Err(effect_error(_e)));
         state.driver = rstd_try(context.session().motion().bind(weak.clone()), Err(effect_error(UiError::Limit)));
-        state.geometry = rstd_try(document.on_geometry_changed(state.target, state.target,
-                                                               [weak = weak.clone()](const auto &relative) {
-                                                                   if (auto live = weak.upgrade(); live && relative) {
-                                                                       auto &state = *live->get();
-                                                                       const auto size = Size{relative->bounds.width,
-                                                                                              relative->bounds.height};
-                                                                       if (state.size != size) {
-                                                                           state.size = size;
-                                                                           state.wake();
-                                                                       }
-                                                                   }
-                                                               }),
+        state.geometry = rstd_try(document.on_geometry_changed(state.target, state.target, [weak = weak.clone()](const auto &relative) {
+            if (auto live = weak.upgrade(); live && relative) {
+                auto &state = *live->get();
+                const auto size = Size { relative->bounds.width,
+                                         relative->bounds.height };
+                if (state.size != size) {
+                    state.size = size;
+                    state.wake();
+                }
+            }
+        }),
                                   Err(effect_error(_e)));
         return Ok(rstd::move(cleanup));
     }
@@ -380,7 +386,7 @@ struct TooltipKeys {
     Rc<TooltipOverlay> overlay;
     NodeRef panel;
 
-    auto create() const -> State { return {overlay.clone(), panel}; }
+    auto create() const -> State { return { overlay.clone(), panel }; }
     void update(State &state, BehaviorContext &) const { state.panel = panel; }
 
     auto attach(State &, BehaviorContext &context, Weak<State> weak) const -> ComposeResult<EffectLease> {
@@ -400,7 +406,7 @@ struct TooltipKeys {
                 auto &input = session.input();
                 if (anchor.is_err() || panel.is_err() || !input.focus_state(*anchor).has_focus)
                     return;
-                bool focused{};
+                bool focused {};
                 for (auto candidate : input.focus_candidates()) {
                     auto within = session.document().is_descendant(*panel, candidate);
                     if (within.is_ok() && *within) {
@@ -417,15 +423,17 @@ struct TooltipKeys {
         };
         rstd_try(session.input().on(context.target(), EventType::KeyDown, binding.guard(), key, RoutePhase::Capture),
                  Err(effect_error(_e)));
-        return Ok(EffectLease([binding = rstd::move(binding)]() mutable { binding.disconnect(); }));
+        return Ok(EffectLease([binding = rstd::move(binding)]() mutable {
+            binding.disconnect();
+        }));
     }
 };
 
 auto tooltip_popup(const Rc<TooltipOverlay> &overlay, const TooltipEntry &entry, Element content, const NodeRef &panel,
                    const MotionScheme &motion, source_location source) -> Element {
     const auto receives_input = entry.options.interactive && !entry.closing;
-    auto bubble = compose::Stack{{rstd::move(content)}, source}
-                      .style(NodeStyleBuilder{}
+    auto bubble = compose::Stack { { rstd::move(content) }, source }
+                      .style(NodeStyleBuilder {}
                                  .hit_test_visible(receives_input)
                                  .enabled(receives_input)
                                  .hit_self(receives_input)
@@ -433,28 +441,30 @@ auto tooltip_popup(const Rc<TooltipOverlay> &overlay, const TooltipEntry &entry,
                                  .build())
                       .reference(panel);
     if (entry.options.animate)
-        bubble = rstd::move(bubble).behavior(compose::Key{"material3.tooltip.motion"_str},
-                                             AnimateTooltip{overlay.clone(), entry.activation, motion, entry.closing});
+        bubble = rstd::move(bubble).behavior(compose::Key { "material3.tooltip.motion"_str },
+                                             AnimateTooltip { overlay.clone(), entry.activation, motion, entry.closing });
     if (entry.closing)
-        bubble = with_semantics(rstd::move(bubble), {.exclude_subtree = true});
+        bubble = with_semantics(rstd::move(bubble), { .exclude_subtree = true });
     compose::PopupOptions options;
     options.modal = false;
     options.restore_focus = entry.options.interactive ? RestoreFocus::Previous : RestoreFocus::None;
     options.escape = EscapePolicy::Ignore;
-    options.backdrop = {0, 0, 0, 0};
-    options.content_insets = {4, 4, 4, 4};
-    options.placement = Some(PopupPlacement{
-        entry.anchor, Action<Point(Rect, Rect, Size)>{[placement = entry.options](Rect anchor, Rect area, Size extent) {
+    options.backdrop = { 0, 0, 0, 0 };
+    options.content_insets = { 4, 4, 4, 4 };
+    options.placement = Some(PopupPlacement {
+        entry.anchor,
+        Action<Point(Rect, Rect, Size)> { [placement = entry.options](Rect anchor, Rect area, Size extent) {
             return tooltip_position(anchor, area, extent, placement);
-        }}});
+        } } });
     return popup(
                rstd::move(bubble),
                [weak = overlay.downgrade(), activation = entry.activation](PopupCloseReason) {
                    if (auto live = weak.upgrade())
                        live->get()->close_activation(activation);
                },
-               rstd::move(options), source)
-        .key(compose::Key{entry.activation});
+               rstd::move(options),
+               source)
+        .key(compose::Key { entry.activation });
 }
 } // namespace
 
@@ -462,23 +472,27 @@ auto tooltip_host(Content body, source_location source) -> Element {
     auto revision = compose::state<Serial>(0);
     (void)compose::read(revision.value());
     auto overlay =
-        require(remember<Rc<TooltipOverlay>>([revision] { return rstd::rc::make_rc<TooltipOverlay>(revision); }).get())
+        require(remember<Rc<TooltipOverlay>>([revision] {
+                    return rstd::rc::make_rc<TooltipOverlay>(revision);
+                }).get())
             ->clone();
     NodeRef panel;
     Vec<Element> layers;
     if (overlay->entry) {
         const auto &entry = *overlay->entry;
-        const auto scope = TooltipScope{Action<void()>{[weak = overlay.downgrade(), activation = entry.activation] {
+        const auto scope = TooltipScope { Action<void()> { [weak = overlay.downgrade(), activation = entry.activation] {
             if (auto live = weak.upgrade())
                 live->get()->close_activation(activation);
-        }}};
-        auto bubble = entry.content.compose(compose::Key{entry.activation}, scope, source);
+        } } };
+        auto bubble = entry.content.compose(compose::Key { entry.activation }, scope, source);
         layers.push(tooltip_popup(overlay, entry, rstd::move(bubble), panel, require(current_theme()).motion, source));
     }
-    return window_popup_host(provide({local_tooltip_host.provides(StableValue{TooltipEnvironment{overlay.clone()}})},
-                                     rstd::move(body), source),
-                             rstd::move(layers), source)
-        .behavior(compose::Key{"material3.tooltip.keys"_str}, TooltipKeys{overlay, panel});
+    return window_popup_host(provide({ local_tooltip_host.provides(StableValue { TooltipEnvironment { overlay.clone() } }) },
+                                     rstd::move(body),
+                                     source),
+                             rstd::move(layers),
+                             source)
+        .behavior(compose::Key { "material3.tooltip.keys"_str }, TooltipKeys { overlay, panel });
 }
 
 auto tooltip_box(Element anchor, TooltipContent content, TooltipOptions options, source_location source) -> Element {
@@ -489,10 +503,10 @@ auto tooltip_box(Element anchor, TooltipContent content, TooltipOptions options,
         return anchor;
     auto reference = compose::node();
     const auto hover_only = options.passive_hover;
-    auto style = NodeStyle{.layout = anchor.data().style.layout, .hit_self = false};
+    auto style = NodeStyle { .layout = anchor.data().style.layout, .hit_self = false };
     style.layout.padding = style.layout.gap = 0;
-    return compose::Stack{{rstd::move(anchor)}, source}.style(style).reference(reference).behavior(
-        compose::Key{hover_only ? "material3.tooltip.passive-hover"_str : "material3.tooltip.anchor"_str},
-        TooltipTriggerBinding{overlay, reference, rstd::move(content), options, hover_only});
+    return compose::Stack { { rstd::move(anchor) }, source }.style(style).reference(reference).behavior(
+        compose::Key { hover_only ? "material3.tooltip.passive-hover"_str : "material3.tooltip.anchor"_str },
+        TooltipTriggerBinding { overlay, reference, rstd::move(content), options, hover_only });
 }
 } // namespace vui::material3

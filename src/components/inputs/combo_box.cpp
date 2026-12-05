@@ -34,11 +34,11 @@ struct ComboModel {
     Option<compose::Key> selected;
     Action<void(compose::Key)> choose;
     ComboBoxOptions options;
-    bool editable{};
+    bool editable {};
 
     auto index() const -> Option<usize> {
         if (selected)
-            for (usize i{}; i < items.len(); ++i)
+            for (usize i {}; i < items.len(); ++i)
                 if (items[i].key == *selected)
                     return Some(usize(i));
         return None();
@@ -58,7 +58,7 @@ struct ComboModel {
             options.max_popup_height != other.options.max_popup_height || selected != other.selected ||
             items.len() != other.items.len())
             return false;
-        for (usize i{}; i < items.len(); ++i)
+        for (usize i {}; i < items.len(); ++i)
             if (items[i].key != other.items[i].key || items[i].text.as_str() != other.items[i].text.as_str() ||
                 items[i].enabled != other.items[i].enabled)
                 return false;
@@ -93,7 +93,7 @@ struct ComboControl {
 
 struct ComboOverlay {
     compose::State<Serial> revision;
-    Serial change{}, activation{};
+    Serial change {}, activation {};
     Weak<ComboControl> previous;
     Rc<ComboControl> active;
 
@@ -153,7 +153,7 @@ struct ComboEnvironment {
     auto operator==(const ComboEnvironment &other) const -> bool { return overlay.get() == other.overlay.get(); }
 };
 
-const CompositionLocal<StableValue<ComboEnvironment>> local_combo_host{StableValue{ComboEnvironment{}}};
+const CompositionLocal<StableValue<ComboEnvironment>> local_combo_host { StableValue { ComboEnvironment {} } };
 
 auto navigation_key(const InputEvent &event) -> bool {
     const auto key = event.key;
@@ -188,7 +188,7 @@ void publish_model(const Rc<ComboControl> &owner, const Rc<ComboOverlay> &overla
         host.get()->close(control.get());
     } else if (changed && host->active.get() == control.get()) {
         if (control->highlighted) {
-            bool available{};
+            bool available {};
             for (const auto &item : model->items)
                 available |= item.enabled && item.key == *control->highlighted;
             if (!available)
@@ -216,43 +216,42 @@ struct ComboAnchor {
         auto lease = context.document().bindings().make();
         const auto guard = lease.guard();
         auto &input = context.session().input();
-        for (const auto type : {EventType::PointerEnter, EventType::PointerLeave})
-            rstd_try(input.on(context.target(), type, guard,
-                         [hovered = hovered](EventContext &, const RoutedEvent &event) {
-                             if (event.input.pointer_kind != PointerKind::Touch)
-                                 (void)hovered.set(event.input.type == EventType::PointerEnter);
-                         }), Err(input_error(_e)));
-        rstd_try(input.on(context.target(), EventType::FocusLost, guard,
-                     [owner = owner.clone(), overlay = overlay.clone(), &input, &ui = context.document()](
-                         EventContext &, const RoutedEvent &) mutable {
-                         if (!owner->contains_focus(ui, input))
-                             overlay.get()->close(owner.get());
-                     }), Err(input_error(_e)));
-        rstd_try(input.on(context.target(), EventType::KeyDown, guard,
-                     [owner = owner.clone(), overlay = overlay.clone()](EventContext &context,
-                                                                       const RoutedEvent &event) mutable {
-                         if (context.default_prevented() || !owner->model || !owner->model->options.enabled)
-                             return;
-                         if (overlay->active.get() == owner.get()) {
-                             if (!event.input.repeat && (event.input.key == vui::Key::Escape ||
-                                                         event.input.key == vui::Key::Cancel)) {
-                                 context.prevent_default();
-                                 context.stop_propagation();
-                                 overlay.get()->close(owner.get());
-                             }
-                             return;
-                         }
-                         if (!navigation_key(event.input))
-                             return;
-                         const auto model = owner->model.clone();
-                         const auto current = model->index();
-                         const auto next = next_index(event.input.key, current, model->items.len(),
-                                                      [&](usize index) { return model->items[index].enabled; });
-                         context.prevent_default();
-                         context.stop_propagation();
-                         if (next && next != current)
-                             model->choose(compose::Key(model->items[*next].key));
-                     }), Err(input_error(_e)));
+        for (const auto type : { EventType::PointerEnter, EventType::PointerLeave })
+            rstd_try(input.on(context.target(), type, guard, [hovered = hovered](EventContext &, const RoutedEvent &event) {
+                if (event.input.pointer_kind != PointerKind::Touch)
+                    (void)hovered.set(event.input.type == EventType::PointerEnter);
+            }),
+                     Err(input_error(_e)));
+        rstd_try(input.on(context.target(), EventType::FocusLost, guard, [owner = owner.clone(), overlay = overlay.clone(), &input, &ui = context.document()](EventContext &, const RoutedEvent &) mutable {
+            if (!owner->contains_focus(ui, input))
+                overlay.get()->close(owner.get());
+        }),
+                 Err(input_error(_e)));
+        rstd_try(input.on(context.target(), EventType::KeyDown, guard, [owner = owner.clone(), overlay = overlay.clone()](EventContext &context, const RoutedEvent &event) mutable {
+            if (context.default_prevented() || !owner->model || !owner->model->options.enabled)
+                return;
+            if (overlay->active.get() == owner.get()) {
+                if (!event.input.repeat && (event.input.key == vui::Key::Escape ||
+                                            event.input.key == vui::Key::Cancel)) {
+                    context.prevent_default();
+                    context.stop_propagation();
+                    overlay.get()->close(owner.get());
+                }
+                return;
+            }
+            if (!navigation_key(event.input))
+                return;
+            const auto model = owner->model.clone();
+            const auto current = model->index();
+            const auto next = next_index(event.input.key, current, model->items.len(), [&](usize index) {
+                return model->items[index].enabled;
+            });
+            context.prevent_default();
+            context.stop_propagation();
+            if (next && next != current)
+                model->choose(compose::Key(model->items[*next].key));
+        }),
+                 Err(input_error(_e)));
         return Ok(EffectLease([lease = rstd::move(lease), owner = owner.clone(), overlay = overlay.clone()]() mutable {
             overlay.get()->close(owner.get());
             lease.disconnect();
@@ -276,12 +275,14 @@ struct EditableComboAnchor {
         const auto &items = control.model->items;
         Option<usize> current;
         if (control.highlighted)
-            for (usize i{}; i < items.len(); ++i)
+            for (usize i {}; i < items.len(); ++i)
                 if (items[i].key == *control.highlighted) {
                     current = Some(usize(i));
                     break;
                 }
-        const auto next = next_index(key, current, items.len(), [&](usize i) { return items[i].enabled; });
+        const auto next = next_index(key, current, items.len(), [&](usize i) {
+            return items[i].enabled;
+        });
         if (!next)
             return;
         control.highlighted = Some(compose::Key(items[*next].key));
@@ -303,9 +304,10 @@ struct EditableComboAnchor {
         auto &ui = context.document();
         auto lease = ui.bindings().make();
         rstd_try(input.on(
-                     context.target(), EventType::KeyDown, lease.guard(),
-                     [owner = owner.clone(), overlay = overlay.clone(), editor = editor.clone(), focus = focus, &input,
-                      &ui](EventContext &context, const RoutedEvent &event) mutable {
+                     context.target(),
+                     EventType::KeyDown,
+                     lease.guard(),
+                     [owner = owner.clone(), overlay = overlay.clone(), editor = editor.clone(), focus = focus, &input, &ui](EventContext &context, const RoutedEvent &event) mutable {
                          if (context.default_prevented() || !owner->model || !owner->model->options.enabled ||
                              focus.target() != Some(UiId(event.target)))
                              return;
@@ -336,8 +338,7 @@ struct EditableComboAnchor {
                  Err(input_error(_e)));
         auto focus_changed =
             rstd_try(input.on_focus_changed(context.target(),
-                                            [owner = owner.downgrade(), overlay = overlay.downgrade(), &input,
-                                             &ui](const FocusState &state) {
+                                            [owner = owner.downgrade(), overlay = overlay.downgrade(), &input, &ui](const FocusState &state) {
                                                 if (state.has_focus)
                                                     return;
                                                 auto control = owner.upgrade();
@@ -346,8 +347,7 @@ struct EditableComboAnchor {
                                                     host->get()->close(control->get());
                                             }),
                      Err(input_error(_e)));
-        return Ok(EffectLease([lease = rstd::move(lease), focus_changed = rstd::move(focus_changed),
-                               owner = owner.clone(), overlay = overlay.clone()]() mutable {
+        return Ok(EffectLease([lease = rstd::move(lease), focus_changed = rstd::move(focus_changed), owner = owner.clone(), overlay = overlay.clone()]() mutable {
             overlay.get()->close(owner.get());
             focus_changed.disconnect();
             lease.disconnect();
@@ -356,7 +356,7 @@ struct EditableComboAnchor {
 };
 
 struct ComboGeometry {
-    Scalar notch_left{}, notch_right{};
+    Scalar notch_left {}, notch_right {};
 };
 
 struct ComboLayout {
@@ -366,11 +366,11 @@ struct ComboLayout {
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
         constexpr auto reserved = field_inset * 2 + indicator_size;
         const auto text_width = limits.max_width ? Some(max(Scalar(0), *limits.max_width - reserved)) : None<Scalar>();
-        const auto value = rstd_try(context.measure_child(usize(0), {text_width, limits.max_height}));
-        const auto label = rstd_try(context.measure_child(usize(1), {text_width, limits.max_height}));
+        const auto value = rstd_try(context.measure_child(usize(0), { text_width, limits.max_height }));
+        const auto label = rstd_try(context.measure_child(usize(1), { text_width, limits.max_height }));
         const auto width = max(max(field_min_width, limits.min_width), max(value.width, label.width) + reserved);
         const auto height = max(field_height, limits.min_height);
-        return Ok(Size{min(width, limits.max_width.unwrap_or(width)), min(height, limits.max_height.unwrap_or(height))});
+        return Ok(Size { min(width, limits.max_width.unwrap_or(width)), min(height, limits.max_height.unwrap_or(height)) });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
@@ -380,7 +380,7 @@ struct ComboLayout {
             const auto text = rstd_try(context.desired_child(index));
             const auto width = min(available, text.width);
             const auto x = rtl ? size.width - start - width : start;
-            return Ok(Rect{x, ((float_label ? 0 : size.height) - text.height) / 2, width, text.height});
+            return Ok(Rect { x, ((float_label ? 0 : size.height) - text.height) / 2, width, text.height });
         };
         const auto value = rstd_try(position(usize(0), false));
         const auto label = rstd_try(position(usize(1), floating));
@@ -389,10 +389,10 @@ struct ComboLayout {
         const auto left = floating && label.width > 0 ? label.x - field_notch_padding : 0;
         const auto right = floating && label.width > 0 ? label.x + label.width + field_notch_padding : 0;
         if (geometry->notch_left != left || geometry->notch_right != right) {
-            *geometry.get() = {left, right};
+            *geometry.get() = { left, right };
             context.request_paint();
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
@@ -419,20 +419,20 @@ struct ComboDecoration {
     Scalar stroke;
     bool rtl;
 
-    auto create() const -> State { return {geometry.clone(), shape, outline, arrow, stroke, rtl}; }
+    auto create() const -> State { return { geometry.clone(), shape, outline, arrow, stroke, rtl }; }
     void update(State &state, BehaviorContext &) const { state = create(); }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         auto &paint = context.paint();
         const auto size = paint.size();
-        rstd_try(draw_field_outline(paint.canvas(), shape.resolve({0, 0, size.width, size.height}, rtl).normalized(),
-                                   stroke, outline, geometry->notch_left, geometry->notch_right));
+        rstd_try(draw_field_outline(paint.canvas(), shape.resolve({ 0, 0, size.width, size.height }, rtl).normalized(), stroke, outline, geometry->notch_left, geometry->notch_right));
         const auto inset = min(field_inset, size.width / 3) + indicator_size / 2;
         const auto x = rtl ? inset : size.width - inset, y = size.height / 2;
         if (size.width >= indicator_size + 2 * field_inset) {
-            const PathCommand commands[]{{PathVerb::Move, {x - 4, y - 2}},
-                                         {PathVerb::Line, {x + 4, y - 2}},
-                                         {PathVerb::Line, {x, y + 2}}, {PathVerb::Close}};
+            const PathCommand commands[] { { PathVerb::Move, { x - 4, y - 2 } },
+                                           { PathVerb::Line, { x + 4, y - 2 } },
+                                           { PathVerb::Line, { x, y + 2 } },
+                                           { PathVerb::Close } };
             const auto marker = rstd_try(Path::create(slice<PathCommand>::from_array(commands)), Err(UiError::InvalidValue));
             paint.canvas().fill_path(marker, arrow);
         }
@@ -442,7 +442,8 @@ struct ComboDecoration {
 } // namespace vui::material3
 
 namespace rstd {
-template <> struct Impl<vui::DrawModifier, vui::material3::ComboDecoration>
+template <>
+struct Impl<vui::DrawModifier, vui::material3::ComboDecoration>
     : ImplBase<vui::material3::ComboDecoration> {
     auto draw(vui::ModifierDrawContext &context) -> Result<empty, vui::UiError> { return self().draw(context); }
 };
@@ -464,7 +465,9 @@ struct ComboMenuKeys {
         auto lease = context.document().bindings().make();
         auto &input = context.session().input();
         rstd_try(input.on(
-                     context.target(), EventType::PointerDown, lease.guard(),
+                     context.target(),
+                     EventType::PointerDown,
+                     lease.guard(),
                      [control = control, &input, &ui = context.document()](EventContext &context, const RoutedEvent &) {
                          if (auto owner = control.upgrade(); owner && (*owner)->model && (*owner)->model->editable &&
                                                              (*owner)->contains_focus(ui, input))
@@ -472,38 +475,40 @@ struct ComboMenuKeys {
                      },
                      RoutePhase::Capture),
                  Err(input_error(_e)));
-        rstd_try(input.on(context.target(), EventType::KeyDown, lease.guard(),
-                     [weak, &input](EventContext &context, const RoutedEvent &event) {
-                         if (context.default_prevented() || !navigation_key(event.input))
-                             return;
-                         auto live = weak.upgrade();
-                         if (!live)
-                             return;
-                         const auto &rows = *live->get();
-                         Option<usize> focused;
-                         for (usize i{}; i < rows->len(); ++i) {
-                             const auto id = (*rows)[i].id();
-                             if (id.is_ok() && input.focused() == Some(UiId(*id))) {
-                                 focused = Some(usize(i));
-                                 break;
-                             }
-                         }
-                         const auto next = next_index(event.input.key, focused, rows->len(),
-                                                      [&](usize i) { return (*rows)[i].id().is_ok(); });
-                         context.prevent_default();
-                         context.stop_propagation();
-                         if (next)
-                             (void)input.request_focus(Some(UiId((*rows)[*next].id().unwrap())));
-                     }, RoutePhase::Capture), Err(input_error(_e)));
+        rstd_try(input.on(context.target(), EventType::KeyDown, lease.guard(), [weak, &input](EventContext &context, const RoutedEvent &event) {
+            if (context.default_prevented() || !navigation_key(event.input))
+                return;
+            auto live = weak.upgrade();
+            if (!live)
+                return;
+            const auto &rows = *live->get();
+            Option<usize> focused;
+            for (usize i {}; i < rows->len(); ++i) {
+                const auto id = (*rows)[i].id();
+                if (id.is_ok() && input.focused() == Some(UiId(*id))) {
+                    focused = Some(usize(i));
+                    break;
+                }
+            }
+            const auto next = next_index(event.input.key, focused, rows->len(), [&](usize i) {
+                return (*rows)[i].id().is_ok();
+            });
+            context.prevent_default();
+            context.stop_propagation();
+            if (next)
+                (void)input.request_focus(Some(UiId((*rows)[*next].id().unwrap())));
+        },
+                          RoutePhase::Capture),
+                 Err(input_error(_e)));
         auto focus = rstd_try(input.on_focus_changed(context.target(),
-            [control = control, overlay = overlay, generation = generation, &input,
-             &ui = context.document()](const FocusState &state) {
-                auto owner = control.upgrade();
-                if (state.has_focus || !owner || owner->get()->contains_focus(ui, input))
-                    return;
-                if (auto host = overlay.upgrade())
-                    host->get()->close_activation(generation);
-            }), Err(input_error(_e)));
+                                                     [control = control, overlay = overlay, generation = generation, &input, &ui = context.document()](const FocusState &state) {
+                                                         auto owner = control.upgrade();
+                                                         if (state.has_focus || !owner || owner->get()->contains_focus(ui, input))
+                                                             return;
+                                                         if (auto host = overlay.upgrade())
+                                                             host->get()->close_activation(generation);
+                                                     }),
+                              Err(input_error(_e)));
         return Ok(EffectLease([lease = rstd::move(lease), focus = rstd::move(focus)]() mutable {
             focus.disconnect();
             lease.disconnect();
@@ -512,13 +517,11 @@ struct ComboMenuKeys {
 };
 
 auto check_icon() -> ButtonSlot {
-    return ButtonSlot{[](const ButtonContentScope &scope) {
-        static constexpr PathCommand check[]{{PathVerb::Move, {9.55, 18}}, {PathVerb::Line, {3.85, 12.3}},
-            {PathVerb::Line, {5.275, 10.875}}, {PathVerb::Line, {9.55, 15.15}},
-            {PathVerb::Line, {18.725, 5.975}}, {PathVerb::Line, {20.15, 7.4}}, {PathVerb::Close}};
-        static constexpr IconPathSegment segments[]{{0, slice<PathCommand>::from_array(check), {}}};
-        return symbol(VectorIcon{slice<IconPathSegment>::from_array(segments)}, scope.icon_size, scope.color).unwrap();
-    }};
+    return ButtonSlot { [](const ButtonContentScope &scope) {
+        static constexpr PathCommand check[] { { PathVerb::Move, { 9.55, 18 } }, { PathVerb::Line, { 3.85, 12.3 } }, { PathVerb::Line, { 5.275, 10.875 } }, { PathVerb::Line, { 9.55, 15.15 } }, { PathVerb::Line, { 18.725, 5.975 } }, { PathVerb::Line, { 20.15, 7.4 } }, { PathVerb::Close } };
+        static constexpr IconPathSegment segments[] { { 0, slice<PathCommand>::from_array(check), {} } };
+        return symbol(VectorIcon { slice<IconPathSegment>::from_array(segments) }, scope.icon_size, scope.color).unwrap();
+    } };
 }
 
 [[vui::compose]]
@@ -534,7 +537,7 @@ auto combo_menu(Rc<ComboOverlay> overlay, Rc<ComboControl> control, bool expande
     Vec<NodeRef> enabled;
     Vec<ComboRowTarget> targets;
     Option<NodeRef> chosen;
-    for (usize i{}; i < model.items.len(); ++i) {
+    for (usize i {}; i < model.items.len(); ++i) {
         const auto &item = model.items[i];
         auto group = compose::group(item.key);
         auto row = compose::node();
@@ -542,90 +545,97 @@ auto combo_menu(Rc<ComboOverlay> overlay, Rc<ComboControl> control, bool expande
         if (item.enabled) {
             enabled.push(NodeRef(row));
             if (model.editable)
-                targets.push({compose::Key(item.key), row});
+                targets.push({ compose::Key(item.key), row });
             if (selected)
                 chosen = Some(NodeRef(row));
         }
         entries.push(
             dropdown_menu_item(
-                {.label = item.text.clone(), .selected_leading = selected ? Some(check_icon()) : None<ButtonSlot>()},
-                ClickAction{[overlay = overlay.downgrade(), generation, key = compose::Key(item.key)] {
+                { .label = item.text.clone(), .selected_leading = selected ? Some(check_icon()) : None<ButtonSlot>() },
+                ClickAction { [overlay = overlay.downgrade(), generation, key = compose::Key(item.key)] {
                     if (auto live = overlay.upgrade())
                         live->get()->choose(generation, key);
-                }},
-                {.enabled = item.enabled,
-                 .right_to_left = rtl,
-                 .selected = Some(bool(selected)),
-                 .shape = Some(ShapeSpec::rounded(12)),
-                 .selected_shape = Some(ShapeSpec::rounded(12)),
-                 .reference = Some(NodeRef(row)),
-                 .item_height = Some(Scalar(48)),
-                 .highlighted = model.editable && control->highlighted == Some(compose::Key(item.key))},
+                } },
+                { .enabled = item.enabled,
+                  .right_to_left = rtl,
+                  .selected = Some(bool(selected)),
+                  .shape = Some(ShapeSpec::rounded(12)),
+                  .selected_shape = Some(ShapeSpec::rounded(12)),
+                  .reference = Some(NodeRef(row)),
+                  .item_height = Some(Scalar(48)),
+                  .highlighted = model.editable && control->highlighted == Some(compose::Key(item.key)) },
                 source)
                 .key(item.key));
     }
     if (!chosen && !enabled.is_empty())
         chosen = Some(NodeRef(enabled[usize(0)]));
     auto group = dropdown_menu_group(rstd::move(entries),
-        {.shape = Some(ShapeSpec::rounded(16)), .inactive_shape = Some(ShapeSpec::rounded(16)),
-         .container_color = Some(Color(theme.colors.surface_container)), .vertical_padding = Some(Scalar(8))}, source);
+                                     { .shape = Some(ShapeSpec::rounded(16)), .inactive_shape = Some(ShapeSpec::rounded(16)), .container_color = Some(Color(theme.colors.surface_container)), .vertical_padding = Some(Scalar(8)) },
+                                     source);
     auto menu = compose::node();
     compose::on_commit([control = control.clone(), menu, rows = make_rc<Vec<ComboRowTarget>>(rstd::move(targets))](
                            CommittedContext &) mutable -> ComposeResult<empty> {
         control.get()->menu = menu;
         control.get()->rows = rows.clone();
-        return Ok(empty{});
+        return Ok(empty {});
     });
-    group = rstd::move(group).reference(menu).behavior(compose::Key{"combo-menu-keys"_str},
-        ComboMenuKeys{make_rc<Vec<NodeRef>>(rstd::move(enabled)), control.downgrade(), overlay.downgrade(), generation});
+    group = rstd::move(group).reference(menu).behavior(compose::Key { "combo-menu-keys"_str },
+                                                       ComboMenuKeys { make_rc<Vec<NodeRef>>(rstd::move(enabled)), control.downgrade(), overlay.downgrade(), generation });
     return dropdown_menu(
-        expanded, control->anchor, elements({rstd::move(group)}),
-        Action<void(PopupCloseReason)>{[overlay = overlay.downgrade(), generation](PopupCloseReason) {
+        expanded,
+        control->anchor,
+        elements({ rstd::move(group) }),
+        Action<void(PopupCloseReason)> { [overlay = overlay.downgrade(), generation](PopupCloseReason) {
             if (auto live = overlay.upgrade())
                 live->get()->close_activation(generation);
-        }},
-        {.offset = {0, menu_gap},
-         .right_to_left = rtl,
-         .escape = model.editable ? EscapePolicy::Ignore : EscapePolicy::RequestClose,
-         .max_height = model.options.max_popup_height,
-         .initial_focus = model.editable ? None<NodeRef>() : rstd::move(chosen),
-         .max_width = model.options.max_popup_width,
-         .modal = !model.editable,
-         .outside_press_anchor_inside = true,
-         .input = {.focus = Some(FocusBoundary::Unrestricted), .pointer = Some(PointerBoundary::Unrestricted)},
-         .match_anchor_width = true},
+        } },
+        { .offset = { 0, menu_gap },
+          .right_to_left = rtl,
+          .escape = model.editable ? EscapePolicy::Ignore : EscapePolicy::RequestClose,
+          .max_height = model.options.max_popup_height,
+          .initial_focus = model.editable ? None<NodeRef>() : rstd::move(chosen),
+          .max_width = model.options.max_popup_width,
+          .modal = !model.editable,
+          .outside_press_anchor_inside = true,
+          .input = { .focus = Some(FocusBoundary::Unrestricted), .pointer = Some(PointerBoundary::Unrestricted) },
+          .match_anchor_width = true },
         source);
 }
 } // namespace
 
 auto combo_box_host(Content body, source_location source) -> Element {
-    return combo_box_host(rstd::move(body), ComboBoxHostContent{
-        [source](Element panel, Vec<Element> overlays) {
-            return window_popup_host(rstd::move(panel), rstd::move(overlays), source);
-        }}, source);
+    return combo_box_host(rstd::move(body), ComboBoxHostContent { [source](Element panel, Vec<Element> overlays) {
+                              return window_popup_host(rstd::move(panel), rstd::move(overlays), source);
+                          } },
+                          source);
 }
 
 auto combo_box_host(Content body, ComboBoxHostContent host, source_location source) -> Element {
     auto revision = compose::state(Serial(0));
     (void)compose::read(revision.value());
-    auto overlay = require(remember<Rc<ComboOverlay>>([revision] { return make_rc<ComboOverlay>(revision); }).get(),
-                           source)->clone();
+    auto overlay = require(remember<Rc<ComboOverlay>>([revision] {
+                               return make_rc<ComboOverlay>(revision);
+                           }).get(),
+                           source)
+                       ->clone();
     Vec<Element> layers;
-    if (auto control = overlay->active ? overlay->active.clone() : overlay->previous.upgrade().unwrap_or(Rc<ComboControl>{})) {
-        auto menu_instance = compose::group(compose::Key{overlay->activation});
+    if (auto control = overlay->active ? overlay->active.clone() : overlay->previous.upgrade().unwrap_or(Rc<ComboControl> {})) {
+        auto menu_instance = compose::group(compose::Key { overlay->activation });
         layers.push(combo_menu(overlay.clone(), rstd::move(control), bool(overlay->active), source)
-                        .key(compose::Key{overlay->activation}));
+                        .key(compose::Key { overlay->activation }));
     }
-    auto panel = provide({local_combo_host.provides(StableValue{ComboEnvironment{overlay.clone()}})},
-                         rstd::move(body), source);
-    return host.compose(compose::Key{"combo-box-owner"_str}, rstd::move(panel), rstd::move(layers), source);
+    auto panel = provide({ local_combo_host.provides(StableValue { ComboEnvironment { overlay.clone() } }) },
+                         rstd::move(body),
+                         source);
+    return host.compose(compose::Key { "combo-box-owner"_str }, rstd::move(panel), rstd::move(layers), source);
 }
 
 auto combo_box(String label, Vec<ComboBoxItem> items, Option<compose::Key> selected, Action<void(compose::Key)> on_selected,
                ComboBoxOptions options, source_location source) -> Element {
     require((!options.max_popup_width || (finite(*options.max_popup_width) && *options.max_popup_width > 0)) &&
                 (!options.max_popup_height || (finite(*options.max_popup_height) && *options.max_popup_height > 0)),
-            "invalid combo box popup size"_str, source);
+            "invalid combo box popup size"_str,
+            source);
     auto overlay = compose::read(local_combo_host).value().value.overlay.clone();
     require(bool(overlay), "combo box requires combo_box_host"_str, source);
     const auto theme = require(current_theme(), source);
@@ -633,8 +643,11 @@ auto combo_box(String label, Vec<ComboBoxItem> items, Option<compose::Key> selec
     const auto open = compose::state(false);
     const auto focused = compose::state(false);
     const auto hovered = compose::state(false);
-    auto owner = require(remember<Rc<ComboControl>>([anchor, open] { return make_rc<ComboControl>(anchor, open); }).get(),
-                         source)->clone();
+    auto owner = require(remember<Rc<ComboControl>>([anchor, open] {
+                             return make_rc<ComboControl>(anchor, open);
+                         }).get(),
+                         source)
+                     ->clone();
     auto model = make_rc<ComboModel>(rstd::move(items), rstd::move(selected), rstd::move(on_selected), options);
     const auto index = model->index();
     const auto value = index ? model->items[*index].text.as_str() : ""_str;
@@ -643,40 +656,57 @@ auto combo_box(String label, Vec<ComboBoxItem> items, Option<compose::Key> selec
     const bool hot = options.enabled && compose::read(hovered.value()).value();
     const bool floating = options.show_label && (active || !value->is_empty());
     const auto &colors = theme.colors;
-    auto opacity = [](Color color, float amount) { return color.modulate({amount, amount, amount, amount}); };
+    auto opacity = [](Color color, float amount) {
+        return color.modulate({ amount, amount, amount, amount });
+    };
     const auto outline = !options.enabled ? opacity(colors.on_surface, .12f)
-                         : active ? colors.primary : hot ? colors.on_surface : colors.outline;
+                         : active         ? colors.primary
+                         : hot            ? colors.on_surface
+                                          : colors.outline;
     const auto foreground = options.enabled ? colors.on_surface : opacity(colors.on_surface, .38f);
-    const auto caption = !options.enabled ? foreground : active ? colors.primary : colors.on_surface_variant;
+    const auto caption = !options.enabled ? foreground : active ? colors.primary
+                                                                : colors.on_surface_variant;
     const auto text_format = theme.typography.get(TypographyRole::BodyMedium).format();
     auto caption_format = text_format;
     if (floating) {
         caption_format.size = 11;
         caption_format.line_height = Some(Scalar(16));
     }
-    auto geometry = require(remember<Rc<ComboGeometry>>([] { return make_rc<ComboGeometry>(); }).get(), source)->clone();
-    auto face = element(ComboLayout{geometry.clone(), floating, options.right_to_left},
-                        elements({combo_text(value, text_format, foreground),
-                                  combo_text(options.show_label ? label.as_str() : ""_str, caption_format, caption)}), source)
-                    .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_test_visible(false).build())
-                    .behavior(compose::Key{"combo-outline"_str},
-                              ComboDecoration{rstd::move(geometry),
-                                  theme.shapes.get(tokens::OutlinedTextFieldTokens::ContainerShape),
-                                  outline, foreground, active ? Scalar(2) : Scalar(1), options.right_to_left});
-    auto element = pressable(rstd::move(face), ClickAction{[overlay = overlay.clone(), owner = owner.clone()]() mutable {
-        overlay.get()->toggle(owner);
-    }}, {.focus_on_press = true, .second_key = vui::Key::Unknown}, source)
-        .style(NodeStyleBuilder{}.enabled(options.enabled).build()).reference(anchor);
-    element = on_focus_changed(rstd::move(element), FocusChangedAction{[focused](FocusState state) {
-        (void)focused.set(state.is_focused);
-    }});
+    auto geometry = require(remember<Rc<ComboGeometry>>([] {
+                                return make_rc<ComboGeometry>();
+                            }).get(),
+                            source)
+                        ->clone();
+    auto face = element(ComboLayout { geometry.clone(), floating, options.right_to_left },
+                        elements({ combo_text(value, text_format, foreground),
+                                   combo_text(options.show_label ? label.as_str() : ""_str, caption_format, caption) }),
+                        source)
+                    .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_test_visible(false).build())
+                    .behavior(compose::Key { "combo-outline"_str },
+                              ComboDecoration { rstd::move(geometry),
+                                                theme.shapes.get(tokens::OutlinedTextFieldTokens::ContainerShape),
+                                                outline,
+                                                foreground,
+                                                active ? Scalar(2) : Scalar(1),
+                                                options.right_to_left });
+    auto element = pressable(rstd::move(face), ClickAction { [overlay = overlay.clone(), owner = owner.clone()]() mutable {
+                                 overlay.get()->toggle(owner);
+                             } },
+                             { .focus_on_press = true, .second_key = vui::Key::Unknown },
+                             source)
+                       .style(NodeStyleBuilder {}.enabled(options.enabled).build())
+                       .reference(anchor);
+    element = on_focus_changed(rstd::move(element), FocusChangedAction { [focused](FocusState state) {
+                                   (void)focused.set(state.is_focused);
+                               } });
     auto semantics = Button::default_semantics();
     semantics.role = SemanticsRole::ComboBox;
     semantics.expanded = Some(bool(expanded));
     semantics.label = rstd::move(label);
     semantics.value = String::make(value);
-    return with_semantics(rstd::move(element).behavior(compose::Key{"combo-anchor"_str},
-        ComboAnchor{rstd::move(overlay), rstd::move(owner), rstd::move(model), hovered}), rstd::move(semantics));
+    return with_semantics(rstd::move(element).behavior(compose::Key { "combo-anchor"_str },
+                                                       ComboAnchor { rstd::move(overlay), rstd::move(owner), rstd::move(model), hovered }),
+                          rstd::move(semantics));
 }
 
 auto editable_combo_box(const TextEdit &editor, String label, Vec<ComboBoxItem> items, Option<compose::Key> selected,
@@ -686,66 +716,73 @@ auto editable_combo_box(const TextEdit &editor, String label, Vec<ComboBoxItem> 
     auto &config = options.combo;
     require((!config.max_popup_width || (finite(*config.max_popup_width) && *config.max_popup_width > 0)) &&
                 (!config.max_popup_height || (finite(*config.max_popup_height) && *config.max_popup_height > 0)),
-            "invalid combo box popup size"_str, source);
+            "invalid combo box popup size"_str,
+            source);
     auto overlay = compose::read(local_combo_host).value().value.overlay.clone();
     require(bool(overlay), "editable combo box requires combo_box_host"_str, source);
     const auto anchor = compose::node();
     const auto open = compose::state(false);
-    const auto focus = *require(remember<FocusRequester>([] { return FocusRequester{}; }).get(), source);
+    const auto focus = *require(remember<FocusRequester>([] {
+                                    return FocusRequester {};
+                                }).get(),
+                                source);
     auto owner =
-        require(remember<Rc<ComboControl>>([anchor, open] { return make_rc<ComboControl>(anchor, open); }).get(),
+        require(remember<Rc<ComboControl>>([anchor, open] {
+                    return make_rc<ComboControl>(anchor, open);
+                }).get(),
                 source)
             ->clone();
     const bool expanded = compose::read(open.value()).value() && !items.is_empty();
     auto model = make_rc<ComboModel>(rstd::move(items), rstd::move(selected), rstd::move(on_selected), config, true);
-    auto toggle = ClickAction{[overlay = overlay.clone(), owner = owner.clone(), focus]() mutable {
+    auto toggle = ClickAction { [overlay = overlay.clone(), owner = owner.clone(), focus]() mutable {
         (void)focus.request_focus();
         overlay.get()->toggle(owner);
-    }};
-    auto trailing = TextFieldContent{
+    } };
+    auto trailing = TextFieldContent {
         [toggle, expanded, label = options.toggle_label.is_empty() ? label.clone() : rstd::move(options.toggle_label)](
             const TextFieldContentScope &scope) -> Element {
-            auto icon = ButtonSlot{[expanded](const ButtonContentScope &face) {
+            auto icon = ButtonSlot { [expanded](const ButtonContentScope &face) {
                 const auto y = expanded ? Scalar(1) : Scalar(-1);
-                const PathCommand commands[]{{PathVerb::Move, {7, 12 + y * 2}},
-                                             {PathVerb::Line, {17, 12 + y * 2}},
-                                             {PathVerb::Line, {12, 12 - y * 3}},
-                                             {PathVerb::Close}};
-                const IconPathSegment segments[]{{0, slice<PathCommand>::from_array(commands), {}}};
-                return symbol(VectorIcon{slice<IconPathSegment>::from_array(segments)}, face.icon_size, face.color)
+                const PathCommand commands[] { { PathVerb::Move, { 7, 12 + y * 2 } },
+                                               { PathVerb::Line, { 17, 12 + y * 2 } },
+                                               { PathVerb::Line, { 12, 12 - y * 3 } },
+                                               { PathVerb::Close } };
+                const IconPathSegment segments[] { { 0, slice<PathCommand>::from_array(commands), {} } };
+                return symbol(VectorIcon { slice<IconPathSegment>::from_array(segments) }, face.icon_size, face.color)
                     .unwrap();
-            }};
-            auto button = icon_button(label.clone(), rstd::move(icon), toggle, {.enabled = scope.enabled});
+            } };
+            auto button = icon_button(label.clone(), rstd::move(icon), toggle, { .enabled = scope.enabled });
             auto semantics = Button::default_semantics();
             semantics.label = label.clone();
             semantics.expanded = Some(bool(expanded));
             return with_semantics(rstd::move(button), rstd::move(semantics));
-        }};
+        }
+    };
     auto field = text_field(editor,
-                            {.label = config.show_label ? label.clone() : String{},
-                             .placeholder = rstd::move(options.placeholder),
-                             .trailing = Some(rstd::move(trailing)),
-                             .semantic_label = rstd::move(label)},
-                            {.variant = options.variant,
-                             .enabled = config.enabled,
-                             .right_to_left = config.right_to_left,
-                             .submitted = rstd::move(options.submitted),
-                             .input = {.propagate_escape = true},
-                             .focus_requester = Some(FocusRequester(focus)),
-                             .size = TextFieldSize::Small,
-                             .edited = Some(TextFieldEditedAction{
-                                 [overlay = overlay.clone(), owner = owner.clone()](const TextEditState &) mutable {
-                                     overlay.get()->open(owner);
-                                     if (owner->highlighted) {
-                                         owner.get()->highlighted = None();
-                                         overlay.get()->invalidate();
-                                     }
-                                 }})},
+                            { .label = config.show_label ? label.clone() : String {},
+                              .placeholder = rstd::move(options.placeholder),
+                              .trailing = Some(rstd::move(trailing)),
+                              .semantic_label = rstd::move(label) },
+                            { .variant = options.variant,
+                              .enabled = config.enabled,
+                              .right_to_left = config.right_to_left,
+                              .submitted = rstd::move(options.submitted),
+                              .input = { .propagate_escape = true },
+                              .focus_requester = Some(FocusRequester(focus)),
+                              .size = TextFieldSize::Small,
+                              .edited = Some(TextFieldEditedAction {
+                                  [overlay = overlay.clone(), owner = owner.clone()](const TextEditState &) mutable {
+                                      overlay.get()->open(owner);
+                                      if (owner->highlighted) {
+                                          owner.get()->highlighted = None();
+                                          overlay.get()->invalidate();
+                                      }
+                                  } }) },
                             source);
-    return focus_properties(rstd::move(field), {.retain_on_pointer_press_inside = true})
+    return focus_properties(rstd::move(field), { .retain_on_pointer_press_inside = true })
         .reference(anchor)
         .behavior(
-            compose::Key{"editable-combo-anchor"_str},
-            EditableComboAnchor{rstd::move(overlay), rstd::move(owner), rstd::move(model), editor.clone(), focus});
+            compose::Key { "editable-combo-anchor"_str },
+            EditableComboAnchor { rstd::move(overlay), rstd::move(owner), rstd::move(model), editor.clone(), focus });
 }
 } // namespace vui::material3

@@ -7,15 +7,20 @@ using vui::compose::ContentFor;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-enum class TooltipPlacement { Above, Below, Left, Right, Start, End };
+enum class TooltipPlacement { Above,
+                              Below,
+                              Left,
+                              Right,
+                              Start,
+                              End };
 
 struct TooltipOptions {
-    TooltipPlacement placement{TooltipPlacement::Above};
-    bool right_to_left{}, interactive{}, enabled{true}, animate{true};
-    Scalar gap{4};
-    Serial hover_delay_ns{};
+    TooltipPlacement placement { TooltipPlacement::Above };
+    bool right_to_left {}, interactive {}, enabled { true }, animate { true };
+    Scalar gap { 4 };
+    Serial hover_delay_ns {};
     // Track mouse hover without making the anchor participate in pointer or focus routing.
-    bool passive_hover{};
+    bool passive_hover {};
     auto operator==(const TooltipOptions &) const -> bool = default;
 };
 
@@ -28,7 +33,7 @@ struct TooltipStyle {
     Option<Color> container_color, content_color, title_color;
     Option<ShapeSpec> shape;
     Option<Scalar> shadow_elevation;
-    bool right_to_left{};
+    bool right_to_left {};
 };
 
 struct [[pmacro::derive("rstd::Clone")]] RichTooltipSlots {

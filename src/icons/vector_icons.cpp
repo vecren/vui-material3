@@ -18,13 +18,13 @@ auto make_path(slice<PathCommand> commands) -> Result<Path, UiError> {
 }
 
 auto interpolate(Point from, Point to, Scalar progress) -> Point {
-    return {from.x + (to.x - from.x) * progress, from.y + (to.y - from.y) * progress};
+    return { from.x + (to.x - from.x) * progress, from.y + (to.y - from.y) * progress };
 }
 
 void paint_icon(Canvas &canvas, const Path &path, Point origin, Scalar extent, Color color) {
     const auto scale = extent / 24;
     canvas.save();
-    canvas.transform({scale, 0, 0, scale, origin.x, origin.y});
+    canvas.transform({ scale, 0, 0, scale, origin.x, origin.y });
     canvas.fill_path(Path(path), color);
     canvas.restore();
 }
@@ -41,7 +41,7 @@ struct IconPaint {
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
             state = *this;
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         rstd_try(context.draw_content());
@@ -49,8 +49,8 @@ struct IconPaint {
         const auto size = paint.size();
         const auto extent = min(size.width, size.height);
         if (extent > 0)
-            paint_icon(paint.canvas(), path, {(size.width - extent) / 2, (size.height - extent) / 2}, extent, color);
-        return Ok(empty{});
+            paint_icon(paint.canvas(), path, { (size.width - extent) / 2, (size.height - extent) / 2 }, extent, color);
+        return Ok(empty {});
     }
 };
 } // namespace
@@ -59,7 +59,7 @@ auto VectorIcon::path(Scalar fill) const -> Result<Path, UiError> {
     if (!finite(fill) || segments.is_empty() || segments[usize()].start != 0)
         return Err(UiError::InvalidValue);
     fill = min(Scalar(1), max(Scalar(0), fill));
-    usize selected{};
+    usize selected {};
     for (usize i(1); i < segments.len(); ++i) {
         const auto start = segments[i].start;
         if (!finite(start) || start <= segments[i - usize(1)].start || start > 1)
@@ -79,13 +79,11 @@ auto VectorIcon::path(Scalar fill) const -> Result<Path, UiError> {
     const auto progress = (fill - segment.start) / (end - segment.start);
     Vec<PathCommand> commands;
     commands.reserve(segment.from.len());
-    for (usize i{}; i < segment.from.len(); ++i) {
+    for (usize i {}; i < segment.from.len(); ++i) {
         const auto &from = segment.from[i], &to = segment.to[i];
         if (from.verb != to.verb)
             return Err(UiError::InvalidValue);
-        commands.push(PathCommand{from.verb, interpolate(from.end, to.end, progress),
-                                  interpolate(from.control1, to.control1, progress),
-                                  interpolate(from.control2, to.control2, progress)});
+        commands.push(PathCommand { from.verb, interpolate(from.end, to.end, progress), interpolate(from.control1, to.control1, progress), interpolate(from.control2, to.control2, progress) });
     }
     return make_path(commands.as_slice());
 }
@@ -95,14 +93,14 @@ auto symbol(VectorIcon icon, Scalar size, Color color, Scalar fill) -> Result<El
         return Err(UiError::InvalidValue);
     auto path = rstd_try(icon.path(fill));
     return Ok(native(LayoutKind::Leaf)
-                  .style(NodeStyleBuilder{}
+                  .style(NodeStyleBuilder {}
                              .width(size)
                              .height(size)
                              .horizontal(Alignment::Center)
                              .vertical(Alignment::Center)
                              .hit_test_visible(false)
                              .build())
-                  .behavior(compose::Key{"vector-icon"_str}, IconPaint{rstd::move(path), color}));
+                  .behavior(compose::Key { "vector-icon"_str }, IconPaint { rstd::move(path), color }));
 }
 
 auto draw_symbol(Canvas &canvas, VectorIcon icon, Point origin, Scalar size, Color color, Scalar fill)
@@ -111,6 +109,6 @@ auto draw_symbol(Canvas &canvas, VectorIcon icon, Point origin, Scalar size, Col
         return Err(UiError::InvalidValue);
     auto path = rstd_try(icon.path(fill));
     paint_icon(canvas, path, origin, size, color);
-    return Ok(empty{});
+    return Ok(empty {});
 }
 } // namespace vui::material3

@@ -6,7 +6,13 @@ using vui::compose::ComposeResult;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-enum class ChipVariant { Assist, ElevatedAssist, Filter, ElevatedFilter, Input, Suggestion, ElevatedSuggestion };
+enum class ChipVariant { Assist,
+                         ElevatedAssist,
+                         Filter,
+                         ElevatedFilter,
+                         Input,
+                         Suggestion,
+                         ElevatedSuggestion };
 
 struct ChipStateColors {
     Color container, label, leading, trailing, outline;
@@ -40,7 +46,7 @@ struct [[pmacro::derive("rstd::Clone")]] ChipDismiss {
 };
 
 struct [[pmacro::derive("rstd::Clone")]] ChipOptions {
-    bool enabled{true}, right_to_left{};
+    bool enabled { true }, right_to_left {};
     Option<ChipColors> colors;
     Option<ChipShapes> shapes;
     Option<Insets> content_padding;
@@ -49,7 +55,7 @@ struct [[pmacro::derive("rstd::Clone")]] ChipOptions {
     Option<ButtonInteractionSource> interaction_source;
     Option<Scalar> minimum_interactive_size;
     // Filter chips can show a check in place of the leading slot when selected.
-    bool show_selection_indicator{};
+    bool show_selection_indicator {};
 };
 
 auto chip_colors(const Theme &theme, ChipVariant variant) -> ChipColors;

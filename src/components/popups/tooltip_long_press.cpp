@@ -49,13 +49,15 @@ auto motion_error(MotionError error) -> ComposeError {
 } // namespace
 
 struct TooltipLongPress {
-    enum class Phase { Pending, ClaimQueued, Held };
+    enum class Phase { Pending,
+                       ClaimQueued,
+                       Held };
     struct Press {
         PointerKey pointer;
         SequenceId sequence;
         Point origin;
         Serial deadline;
-        Phase phase{Phase::Pending};
+        Phase phase { Phase::Pending };
     };
 
     UiSession &session;
@@ -96,7 +98,7 @@ struct TooltipLongPress {
                 return InputDecision::reject();
             const auto now = document.animation_sample_time().unwrap_or(Serial(0));
             press = Some(
-                Press{key, input.sequence, input.position, now + rstd::cmp::min(long_press_delay_ns, ~Serial{} - now)});
+                Press { key, input.sequence, input.position, now + rstd::cmp::min(long_press_delay_ns, ~Serial {} - now) });
             if (session.motion().request(timer.id).is_err()) {
                 reset();
                 return InputDecision::reject();
@@ -129,7 +131,7 @@ struct TooltipLongPress {
 
     void pointer_up(EventContext &context, const RoutedEvent &event) {
         const auto &input = event.input;
-        if (matches({input.device, input.pointer}, input.sequence) && press->phase == Phase::Held &&
+        if (matches({ input.device, input.pointer }, input.sequence) && press->phase == Phase::Held &&
             (input.pointer_kind == PointerKind::Touch || input.button == PointerButton::Primary)) {
             context.prevent_default();
             context.stop_propagation();
@@ -142,7 +144,7 @@ struct TooltipLongPress {
             return false;
 
         auto &input = session.input();
-        bool active{};
+        bool active {};
         for (const auto &contact : input.contacts())
             if (contact.key == key && contact.sequence == sequence && contact.active) {
                 active = !moved(press->origin, contact.position);
@@ -214,18 +216,20 @@ auto bind_tooltip_long_press(UiSession &session, UiId anchor, Action<void(bool)>
     state.get()->timer = rstd_try(session.motion().bind(state.downgrade()), Err(motion_error(_e)));
     auto &input = session.input();
     state.get()->participant = rstd_try(input.arena().bind(anchor, state.downgrade()), Err(effect_error(_e)));
-    state.get()->release = rstd_try(input.bind_on(anchor, EventType::PointerUp, state.downgrade(),
-                                                  [](TooltipLongPress &state, EventContext &context,
-                                                     const RoutedEvent &event) { state.pointer_up(context, event); }),
+    state.get()->release = rstd_try(input.bind_on(anchor, EventType::PointerUp, state.downgrade(), [](TooltipLongPress &state, EventContext &context, const RoutedEvent &event) {
+        state.pointer_up(context, event);
+    }),
                                     Err(effect_error(_e)));
     auto &document = session.document();
     const auto role = NodeStateKey::of<TooltipHoldBinding>();
-    auto binding = TooltipHoldBinding{state->participant.binding.guard()};
+    auto binding = TooltipHoldBinding { state->participant.binding.guard() };
     if (auto previous = document.state<TooltipHoldBinding>(anchor, role))
         *previous = rstd::move(binding);
     else
         rstd_try(document.attach_state(anchor, rstd::move(binding), role),
                  Err(ComposeError(ComposeStage::Effect, Some(_e))));
-    return Ok(EffectLease([state = rstd::move(state)]() mutable { state.get()->reset(); }));
+    return Ok(EffectLease([state = rstd::move(state)]() mutable {
+        state.get()->reset();
+    }));
 }
 } // namespace vui::material3

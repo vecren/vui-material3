@@ -38,7 +38,8 @@ struct PreparedLayout {
 void draw_layout(Canvas &canvas, const TextLayout &layout, Point origin, Scalar size, Color color) {
     const auto box = layout.typographic_bounds();
     canvas.text(TextLayout(layout),
-                {origin.x + (size - box.width) / 2 - box.x, origin.y + (size - box.height) / 2 - box.y}, color);
+                { origin.x + (size - box.width) / 2 - box.x, origin.y + (size - box.height) / 2 - box.y },
+                color);
 }
 
 struct SymbolPaint {
@@ -54,12 +55,12 @@ struct SymbolPaint {
                      Err(ComposeError(ComposeStage::Effect, Some<UiError>(_e))));
             state = *this;
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         rstd_try(context.draw_content());
         draw_layout(context.paint().canvas(), layout, {}, size, color);
-        return Ok(empty{});
+        return Ok(empty {});
     }
 };
 } // namespace
@@ -68,7 +69,7 @@ struct MaterialSymbols::Impl {
     FontSource source;
     mutable SystemTextService service;
     mutable Vec<PreparedLayout> layouts;
-    mutable usize next{};
+    mutable usize next {};
 
     Impl(FontCollection collection, FontSource value) : source(value), service(rstd::move(collection)) {}
 };
@@ -81,7 +82,7 @@ auto MaterialSymbols::operator=(MaterialSymbols &&) -> MaterialSymbols & = defau
 MaterialSymbols::~MaterialSymbols() = default;
 
 auto MaterialSymbols::create(slice<unsigned char> bytes) -> Result<MaterialSymbols, TextError> {
-    auto collection = rstd_try(FontCollection::create({.system_fonts = false}));
+    auto collection = rstd_try(FontCollection::create({ .system_fonts = false }));
     auto source = rstd_try(collection.register_font(bytes));
     auto axes = rstd_try(collection.axes(source));
     for (const auto &axis : axes)
@@ -94,7 +95,7 @@ auto MaterialSymbols::prepare(Index codepoint, Scalar size, Scalar fill) const -
     if (!impl_ || !finite(size) || size <= 0 || !finite(fill))
         return Err(TextError::InvalidValue);
     const auto sample = Index(min(Scalar(1), max(Scalar(0), fill)) * fill_steps + .5);
-    const LayoutKey key{codepoint, size, sample};
+    const LayoutKey key { codepoint, size, sample };
     const auto &font = *impl_.get();
     for (const auto &entry : font.layouts)
         if (entry.key == key)
@@ -105,21 +106,21 @@ auto MaterialSymbols::prepare(Index codepoint, Scalar size, Scalar fill) const -
         return Err(TextError::InvalidValue);
     String text;
     text.push(*character);
-    FontVariation axis{fill_axis, Scalar(sample) / fill_steps};
-    TextRequest request{.text = text.as_str(),
-                        .size = size,
-                        .direction = TextDirection::LeftToRight,
-                        .wrap = TextWrap::None,
-                        .source = Some(FontSource(font.source)),
-                        .line_metrics = vectext::TextLineMetrics::PrimaryFont,
-                        .line_advance = vectext::TextLineAdvance::FontHeight};
+    FontVariation axis { fill_axis, Scalar(sample) / fill_steps };
+    TextRequest request { .text = text.as_str(),
+                          .size = size,
+                          .direction = TextDirection::LeftToRight,
+                          .wrap = TextWrap::None,
+                          .source = Some(FontSource(font.source)),
+                          .line_metrics = vectext::TextLineMetrics::PrimaryFont,
+                          .line_advance = vectext::TextLineAdvance::FontHeight };
     request.variations = slice<FontVariation>::from_raw_parts(&axis, usize(1));
     auto layout = rstd_try(font.service.layout(request));
     auto glyphs = layout.glyphs();
     if (glyphs.len() != usize(1) || glyphs[usize()].missing || !glyphs[usize()].drawable)
         return Err(TextError::InvalidIndex);
 
-    PreparedLayout entry{key, layout};
+    PreparedLayout entry { key, layout };
     if (font.layouts.len() < usize(layout_capacity)) {
         font.layouts.push(rstd::move(entry));
     } else {
@@ -131,13 +132,13 @@ auto MaterialSymbols::prepare(Index codepoint, Scalar size, Scalar fill) const -
 
 auto MaterialSymbols::preload(Index codepoint, Scalar size, Scalar fill) const -> Result<empty, TextError> {
     rstd_try(prepare(codepoint, size, fill));
-    return Ok(empty{});
+    return Ok(empty {});
 }
 
 auto MaterialSymbols::preload_fill(Index codepoint, Scalar size) const -> Result<empty, TextError> {
-    for (Index sample{}; sample <= fill_steps; ++sample)
+    for (Index sample {}; sample <= fill_steps; ++sample)
         rstd_try(preload(codepoint, size, Scalar(sample) / fill_steps));
-    return Ok(empty{});
+    return Ok(empty {});
 }
 
 auto MaterialSymbols::draw(Canvas &canvas, Index codepoint, Point origin, Scalar size, Color color, Scalar fill) const
@@ -147,7 +148,7 @@ auto MaterialSymbols::draw(Canvas &canvas, Index codepoint, Point origin, Scalar
     auto layout = rstd_try(prepare(codepoint, size, fill));
     if (color.a > 0)
         draw_layout(canvas, layout, origin, size, color);
-    return Ok(empty{});
+    return Ok(empty {});
 }
 
 auto symbol(const MaterialSymbols &font, Index codepoint, Scalar size, Color color, Scalar fill)
@@ -156,13 +157,13 @@ auto symbol(const MaterialSymbols &font, Index codepoint, Scalar size, Color col
         return Err(TextError::InvalidValue);
     auto layout = rstd_try(font.prepare(codepoint, size, fill));
     return Ok(native(LayoutKind::Leaf)
-                  .style(NodeStyleBuilder{}
+                  .style(NodeStyleBuilder {}
                              .width(size)
                              .height(size)
                              .horizontal(Alignment::Center)
                              .vertical(Alignment::Center)
                              .hit_test_visible(false)
                              .build())
-                  .behavior(compose::Key{"material-symbol"_str}, SymbolPaint{rstd::move(layout), size, color}));
+                  .behavior(compose::Key { "material-symbol"_str }, SymbolPaint { rstd::move(layout), size, color }));
 }
 } // namespace vui::material3

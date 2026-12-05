@@ -32,15 +32,15 @@ auto effect_error(ControlError error) -> ComposeError {
 }
 
 struct SplitHandlePresentation {
-    UiSession *session{};
+    UiSession *session {};
     UiId view, visual;
     SplitViewStatus status;
     HandleStyle style;
     Binding painter, interactions, focus;
     MotionRegistration motion;
-    Serial started{};
-    Scalar from{}, value{}, target{};
-    bool visual_focus{};
+    Serial started {};
+    Scalar from {}, value {}, target {};
+    bool visual_focus {};
 
     auto paint(PaintContext &context) -> Result<empty, UiError> {
         auto size = context.size();
@@ -50,14 +50,16 @@ struct SplitHandlePresentation {
         const auto width = rstd::min(size.width, vertical_bar ? thickness : length);
         const auto height = rstd::min(size.height, vertical_bar ? length : thickness);
         if (width <= 0 || height <= 0)
-            return Ok(empty{});
-        Rect bounds{(size.width - width) / 2, (size.height - height) / 2, width, height};
+            return Ok(empty {});
+        Rect bounds { (size.width - width) / 2, (size.height - height) / 2, width, height };
         const auto shape = (status.resizing ? style.medium : style.full).resolve(bounds);
         context.canvas().fill(shape, status.resizing ? style.active : style.rest);
-        const auto layer = status.resizing ? 0.f : status.hovered ? HoverOpacity : visual_focus ? FocusOpacity : 0.f;
+        const auto layer = status.resizing ? 0.f : status.hovered ? HoverOpacity
+                                               : visual_focus     ? FocusOpacity
+                                                                  : 0.f;
         if (layer > 0)
-            context.canvas().fill(shape, style.layer.modulate({layer, layer, layer, layer}));
-        return Ok(empty{});
+            context.canvas().fill(shape, style.layer.modulate({ layer, layer, layer, layer }));
+        return Ok(empty {});
     }
     auto sample(MotionContext &context, FrameTiming) -> Result<MotionStatus, MotionError> {
         if (value == target)
@@ -127,7 +129,7 @@ struct PresentSplitHandle {
             if (state.session)
                 rstd_try(context.document().invalidate_paint(state.visual), Err(effect_error(_e)));
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
@@ -143,11 +145,10 @@ struct PresentSplitHandle {
         });
         state.painter = rstd_try(ui.bind_paint(state.visual, receiver.clone()), Err(effect_error(_e)));
         state.motion = rstd_try(session.motion().bind(receiver.clone()), Err(effect_error(UiError::Limit)));
-        state.interactions = rstd_try(SplitView::on_status_changed(ui, state.view,
-                                                                   [weak = receiver.clone()](SplitViewStatus status) {
-                                                                       if (auto current = weak.upgrade())
-                                                                           current->get()->refresh(status);
-                                                                   }),
+        state.interactions = rstd_try(SplitView::on_status_changed(ui, state.view, [weak = receiver.clone()](SplitViewStatus status) {
+                                          if (auto current = weak.upgrade())
+                                              current->get()->refresh(status);
+                                      }),
                                       Err(effect_error(_e)));
         auto focus = session.input().on_focus_changed(state.view, [weak = receiver.clone()](const FocusState &) {
             if (auto current = weak.upgrade()) {
@@ -177,23 +178,21 @@ auto split_view(Element leading, Element trailing, SplitViewOptions options, Nod
     if (!options.handle)
         return compose::split_view(rstd::move(leading), rstd::move(trailing), {}, options.control, source)
             .reference(view);
-    options.control.divider_cursors = {Some(CursorShape::Grab), Some(CursorShape::Grabbing)};
+    options.control.divider_cursors = { Some(CursorShape::Grab), Some(CursorShape::Grabbing) };
     NodeRef handle;
     auto visual = native(LayoutKind::Leaf, {}, source)
-                      .style(NodeStyle{.layout = LayoutStyleBuilder{}
-                                                     .horizontal(Alignment::Stretch)
-                                                     .vertical(Alignment::Stretch)
-                                                     .build(),
-                                       .opacity = options.handle_opacity,
-                                       .hit_test_visible = false,
-                                       .hit_self = false})
+                      .style(NodeStyle { .layout = LayoutStyleBuilder {}
+                                                       .horizontal(Alignment::Stretch)
+                                                       .vertical(Alignment::Stretch)
+                                                       .build(),
+                                         .opacity = options.handle_opacity,
+                                         .hit_test_visible = false,
+                                         .hit_self = false })
                       .reference(handle);
-    return compose::split_view(rstd::move(leading), rstd::move(trailing), Some(rstd::move(visual)), options.control,
-                               source)
+    return compose::split_view(rstd::move(leading), rstd::move(trailing), Some(rstd::move(visual)), options.control, source)
         .reference(view)
-        .behavior(compose::Key{"material3.split_handle"_str},
-                  PresentSplitHandle{handle,
-                                     {theme->colors.outline, theme->colors.on_surface, theme->colors.inverse_on_surface,
-                                      theme->shapes.full, theme->shapes.medium}});
+        .behavior(compose::Key { "material3.split_handle"_str },
+                  PresentSplitHandle { handle,
+                                       { theme->colors.outline, theme->colors.on_surface, theme->colors.inverse_on_surface, theme->shapes.full, theme->shapes.medium } });
 }
 }

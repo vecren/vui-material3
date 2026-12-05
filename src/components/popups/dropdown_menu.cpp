@@ -42,27 +42,17 @@ struct MenuPalette {
     float disabled_opacity;
 };
 
-constexpr MenuPalette standard_palette{
-    {standard::ContainerColor, standard::ItemLabelTextColor, standard::ItemLeadingIconColor,
-     standard::ItemTrailingIconColor, standard::ItemSupportingTextColor, standard::ItemTrailingSupportingTextColor},
-    {standard::ItemSelectedContainerColor, standard::ItemSelectedLabelTextColor, standard::ItemSelectedLeadingIconColor,
-     standard::ItemSelectedTrailingIconColor, standard::ItemSelectedSupportingTextColor,
-     standard::ItemSelectedTrailingSupportingTextColor},
-    {standard::ContainerColor, standard::ItemDisabledLabelTextColor, standard::ItemDisabledLeadingIconColor,
-     standard::ItemDisabledTrailingIconColor, standard::ItemDisabledSupportingTextColor,
-     standard::ItemDisabledTrailingSupportingTextColor},
+constexpr MenuPalette standard_palette {
+    { standard::ContainerColor, standard::ItemLabelTextColor, standard::ItemLeadingIconColor, standard::ItemTrailingIconColor, standard::ItemSupportingTextColor, standard::ItemTrailingSupportingTextColor },
+    { standard::ItemSelectedContainerColor, standard::ItemSelectedLabelTextColor, standard::ItemSelectedLeadingIconColor, standard::ItemSelectedTrailingIconColor, standard::ItemSelectedSupportingTextColor, standard::ItemSelectedTrailingSupportingTextColor },
+    { standard::ContainerColor, standard::ItemDisabledLabelTextColor, standard::ItemDisabledLeadingIconColor, standard::ItemDisabledTrailingIconColor, standard::ItemDisabledSupportingTextColor, standard::ItemDisabledTrailingSupportingTextColor },
     standard::ItemDisabledLabelTextOpacity,
 };
 
-constexpr MenuPalette vibrant_palette{
-    {vibrant::ContainerColor, vibrant::ItemLabelTextColor, vibrant::ItemLeadingIconColor,
-     vibrant::ItemTrailingIconColor, vibrant::ItemSupportingTextColor, vibrant::ItemTrailingSupportingTextColor},
-    {vibrant::ItemSelectedContainerColor, vibrant::ItemSelectedLabelTextColor, vibrant::ItemSelectedLeadingIconColor,
-     vibrant::ItemSelectedTrailingIconColor, vibrant::ItemSelectedSupportingTextColor,
-     vibrant::ItemSelectedTrailingSupportingTextColor},
-    {vibrant::ContainerColor, vibrant::ItemDisabledLabelTextColor, vibrant::ItemDisabledLeadingIconColor,
-     vibrant::ItemDisabledTrailingIconColor, vibrant::ItemDisabledSupportingTextColor,
-     vibrant::ItemDisabledTrailingSupportingTextColor},
+constexpr MenuPalette vibrant_palette {
+    { vibrant::ContainerColor, vibrant::ItemLabelTextColor, vibrant::ItemLeadingIconColor, vibrant::ItemTrailingIconColor, vibrant::ItemSupportingTextColor, vibrant::ItemTrailingSupportingTextColor },
+    { vibrant::ItemSelectedContainerColor, vibrant::ItemSelectedLabelTextColor, vibrant::ItemSelectedLeadingIconColor, vibrant::ItemSelectedTrailingIconColor, vibrant::ItemSelectedSupportingTextColor, vibrant::ItemSelectedTrailingSupportingTextColor },
+    { vibrant::ContainerColor, vibrant::ItemDisabledLabelTextColor, vibrant::ItemDisabledLeadingIconColor, vibrant::ItemDisabledTrailingIconColor, vibrant::ItemDisabledSupportingTextColor, vibrant::ItemDisabledTrailingSupportingTextColor },
     vibrant::ItemDisabledLabelTextOpacity,
 };
 
@@ -92,19 +82,19 @@ auto submenu_position(Rect anchor, Rect area, Size content, Point offset, bool r
     const auto edge = area.x + area.width;
     const auto y = anchor.y + offset.y;
     if (preferred >= area.x && preferred <= edge - content.width)
-        return {preferred, y};
+        return { preferred, y };
     const auto visible_width = [&](Scalar x) {
         return max(Scalar(0), min(x + content.width, edge) - max(x, area.x));
     };
-    return {visible_width(alternate) > visible_width(preferred) ? alternate : preferred, y};
+    return { visible_width(alternate) > visible_width(preferred) ? alternate : preferred, y };
 }
 
 struct MenuPlacement {
     Point offset;
-    bool right_to_left{}, align_end{};
-    MenuAnchorPosition anchor_position{MenuAnchorPosition::Below};
-    Scalar horizontal_margin{};
-    bool submenu{};
+    bool right_to_left {}, align_end {};
+    MenuAnchorPosition anchor_position { MenuAnchorPosition::Below };
+    Scalar horizontal_margin {};
+    bool submenu {};
 
     auto operator()(Rect anchor, Rect area, Size content) const -> Point {
         if (submenu)
@@ -117,20 +107,18 @@ struct MenuPlacement {
         const auto window_y =
             anchor.y + anchor.height / 2 < area.y + area.height / 2 ? area.y : area.y + area.height - content.height;
         const auto position = [&](slice<Scalar> horizontal, slice<Scalar> vertical) -> Point {
-            return {menu_coordinate(horizontal, area.x, area.width, content.width, horizontal_margin,
-                                    right_to_left ? -offset.x : offset.x),
-                    menu_coordinate(vertical, area.y, area.height, content.height, menu_vertical_margin, offset.y)};
+            return { menu_coordinate(horizontal, area.x, area.width, content.width, horizontal_margin, right_to_left ? -offset.x : offset.x),
+                     menu_coordinate(vertical, area.y, area.height, content.height, menu_vertical_margin, offset.y) };
         };
 
         if (anchor_position == MenuAnchorPosition::Below || anchor_position == MenuAnchorPosition::Above) {
             const auto left = anchor.x;
             const auto right = anchor_right - content.width;
             const auto right_first = right_to_left != align_end;
-            const Scalar horizontal[]{right_first ? right : left, right_first ? left : right, window_x};
+            const Scalar horizontal[] { right_first ? right : left, right_first ? left : right, window_x };
             const auto above = anchor.y - content.height;
             const auto below_first = anchor_position == MenuAnchorPosition::Below;
-            const Scalar vertical[]{below_first ? anchor_bottom : above, below_first ? above : anchor_bottom,
-                                    anchor.y - content.height / 2, window_y};
+            const Scalar vertical[] { below_first ? anchor_bottom : above, below_first ? above : anchor_bottom, anchor.y - content.height / 2, window_y };
             return position(slice<Scalar>::from_array(horizontal), slice<Scalar>::from_array(vertical));
         }
 
@@ -139,8 +127,8 @@ struct MenuPlacement {
         const auto left_first =
             anchor_position == MenuAnchorPosition::Left ||
             anchor_position == (right_to_left ? MenuAnchorPosition::End : MenuAnchorPosition::Start);
-        const Scalar horizontal[]{left_first ? left : right, left_first ? right : left, window_x};
-        const Scalar vertical[]{anchor.y, anchor_bottom - content.height, window_y};
+        const Scalar horizontal[] { left_first ? left : right, left_first ? right : left, window_x };
+        const Scalar vertical[] { anchor.y, anchor_bottom - content.height, window_y };
         return position(slice<Scalar>::from_array(horizontal), slice<Scalar>::from_array(vertical));
     }
 };
@@ -150,7 +138,7 @@ struct MenuRowLayout {
     Scalar gap;
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
-        LayoutConstraints remaining{limits.max_width, limits.max_height};
+        LayoutConstraints remaining { limits.max_width, limits.max_height };
         Size total;
         for (usize i(1); i < context.child_count(); ++i) {
             const auto icon = rstd_try(context.measure_child(i, remaining));
@@ -162,13 +150,13 @@ struct MenuRowLayout {
             total.height = max(total.height, icon.height);
         }
         const auto label = rstd_try(context.measure_child(usize(), remaining));
-        return Ok(Size{total.width + label.width, max(total.height, label.height)});
+        return Ok(Size { total.width + label.width, max(total.height, label.height) });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
-        Scalar start{}, end = size.width;
+        Scalar start {}, end = size.width;
         auto place = [&](usize index, Scalar x, Scalar width) -> Result<empty, UiError> {
-            return context.arrange_child(index, {rtl ? size.width - x - width : x, 0, width, size.height});
+            return context.arrange_child(index, { rtl ? size.width - x - width : x, 0, width, size.height });
         };
         usize index(1);
         if (leading) {
@@ -196,17 +184,17 @@ struct MenuRowLayout {
     }
 };
 
-auto opacity(Color color, float value) -> Color { return color.modulate({value, value, value, value}); }
+auto opacity(Color color, float value) -> Color { return color.modulate({ value, value, value, value }); }
 
 auto menu_icon(const ButtonSlot &slot, ref<str> key, ButtonContentScope scope, Color color, Scalar size) -> Element {
     scope.color = color;
     scope.icon_size = size;
-    return compose::Stack{slot.compose(compose::Key{key}, scope)}.style(NodeStyleBuilder{}
-                                                                            .min_width(size)
-                                                                            .min_height(size)
-                                                                            .vertical(Alignment::Center)
-                                                                            .hit_test_visible(false)
-                                                                            .build());
+    return compose::Stack { slot.compose(compose::Key { key }, scope) }.style(NodeStyleBuilder {}
+                                                                                  .min_width(size)
+                                                                                  .min_height(size)
+                                                                                  .vertical(Alignment::Center)
+                                                                                  .hit_test_visible(false)
+                                                                                  .build());
 }
 
 auto valid_position(MenuPosition position) -> bool { return position.index < position.count; }
@@ -215,9 +203,9 @@ auto stacked_shape(MenuPosition position, ShapeSpec single, ShapeSpec middle, Sc
     if (position.count == 1)
         return single;
     if (position.index == 0)
-        return ShapeSpec::rounded({outer, outer, inner, inner});
+        return ShapeSpec::rounded({ outer, outer, inner, inner });
     if (position.index == position.count - 1)
-        return ShapeSpec::rounded({inner, inner, outer, outer});
+        return ShapeSpec::rounded({ inner, inner, outer, outer });
     return middle;
 }
 
@@ -228,7 +216,7 @@ struct MenuItemPresentation {
     Scalar leading_size, trailing_size, icon_spacing;
     bool enabled, right_to_left;
     Option<bool> checked, selected;
-    bool expressive{};
+    bool expressive {};
 };
 
 struct MenuInset {
@@ -245,13 +233,12 @@ struct MenuInset {
         if (limits.max_height)
             limits.max_height = Some(Scalar(*limits.max_height - height));
         auto child = rstd_try(context.measure_child(usize(), limits));
-        return Ok(Size{child.width + width, child.height + height});
+        return Ok(Size { child.width + width, child.height + height });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
         const auto x = min(padding.left, size.width), y = min(padding.top, size.height);
-        return context.arrange_child(usize(), {x, y, max(Scalar(0), size.width - x - padding.right),
-                                               max(Scalar(0), size.height - y - padding.bottom)});
+        return context.arrange_child(usize(), { x, y, max(Scalar(0), size.width - x - padding.right), max(Scalar(0), size.height - y - padding.bottom) });
     }
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
@@ -264,8 +251,8 @@ struct MenuInset {
 };
 
 auto menu_inset(Element content, Insets padding, source_location source) -> Element {
-    return element(MenuInset{padding}, elements({rstd::move(content)}), source)
-        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build());
+    return element(MenuInset { padding }, elements({ rstd::move(content) }), source)
+        .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build());
 }
 
 auto menu_item(DropdownMenuItemSlots slots, ClickAction clicked, MenuItemPresentation appearance, const Theme &theme,
@@ -273,29 +260,30 @@ auto menu_item(DropdownMenuItemSlots slots, ClickAction clicked, MenuItemPresent
     -> Element {
     const auto label_align = appearance.right_to_left ? Alignment::End : Alignment::Start;
     const auto text_style =
-        NodeStyleBuilder{}.horizontal(label_align).vertical(Alignment::Center).hit_test_visible(false).build();
-    const ButtonContentScope scope{appearance.enabled ? appearance.style.content : appearance.style.disabled_content,
-                                   theme.typography.get(TypographyRole::LabelLarge).format(), appearance.leading_size,
-                                   appearance.icon_spacing};
-    auto label = slots.content ? slots.content->compose(compose::Key{"label"_str}, scope)
+        NodeStyleBuilder {}.horizontal(label_align).vertical(Alignment::Center).hit_test_visible(false).build();
+    const ButtonContentScope scope { appearance.enabled ? appearance.style.content : appearance.style.disabled_content,
+                                     theme.typography.get(TypographyRole::LabelLarge).format(),
+                                     appearance.leading_size,
+                                     appearance.icon_spacing };
+    auto label = slots.content ? slots.content->compose(compose::Key { "label"_str }, scope)
                                : compose::text(slots.label).format(scope.text_style.view()).color(scope.color).style(text_style);
-    auto labels = elements({rstd::move(label)});
+    auto labels = elements({ rstd::move(label) });
     if (slots.supporting_text)
         labels.push(compose::text(*slots.supporting_text)
                         .color(appearance.supporting_color)
                         .format(theme.typography.get(SegmentedMenuTokens::ItemSupportingTextFont).format())
                         .style(text_style));
     Vec<Element> parts;
-    parts.push(compose::Column{rstd::move(labels)}.style(text_style).key(compose::Key{"label"_str}));
+    parts.push(compose::Column { rstd::move(labels) }.style(text_style).key(compose::Key { "label"_str }));
     const auto selected = appearance.checked.unwrap_or(appearance.selected.unwrap_or(false));
     const auto &leading = selected && slots.selected_leading ? slots.selected_leading : slots.leading;
     if (leading)
         parts.push(menu_icon(*leading, "leading"_str, scope, appearance.leading_color, appearance.leading_size)
-                       .key(compose::Key{"leading"_str}));
+                       .key(compose::Key { "leading"_str }));
     else if (slots.selected_leading)
         parts.push(native(LayoutKind::Leaf)
-                       .style(NodeStyleBuilder{}.width(appearance.leading_size).hit_test_visible(false).build())
-                       .key(compose::Key{"leading"_str}));
+                       .style(NodeStyleBuilder {}.width(appearance.leading_size).hit_test_visible(false).build())
+                       .key(compose::Key { "leading"_str }));
     Vec<Element> trailing;
     if (slots.trailing_text)
         trailing.push(compose::text(*slots.trailing_text)
@@ -307,16 +295,16 @@ auto menu_item(DropdownMenuItemSlots slots, ClickAction clicked, MenuItemPresent
             menu_icon(*slots.trailing, "trailing"_str, scope, appearance.trailing_color, appearance.trailing_size));
     const auto has_trailing = !trailing.is_empty();
     if (has_trailing)
-        parts.push(compose::Row{rstd::move(trailing)}
+        parts.push(compose::Row { rstd::move(trailing) }
                        .gap(appearance.icon_spacing)
-                       .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_test_visible(false).build())
-                       .key(compose::Key{"trailing"_str}));
+                       .style(NodeStyleBuilder {}.vertical(Alignment::Center).hit_test_visible(false).build())
+                       .key(compose::Key { "trailing"_str }));
     auto content =
-        element(MenuRowLayout{bool(slots.leading || slots.selected_leading), has_trailing, appearance.right_to_left,
-                              appearance.icon_spacing},
-                rstd::move(parts), source)
+        element(MenuRowLayout { bool(slots.leading || slots.selected_leading), has_trailing, appearance.right_to_left, appearance.icon_spacing },
+                rstd::move(parts),
+                source)
             .style(
-                NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Center).hit_self(false).build());
+                NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Center).hit_self(false).build());
     auto semantics = Button::default_semantics();
     semantics.label = String::make(slots.label);
     if (slots.supporting_text)
@@ -328,14 +316,8 @@ auto menu_item(DropdownMenuItemSlots slots, ClickAction clicked, MenuItemPresent
         semantics.role = SemanticsRole::RadioButton;
         semantics.checked = appearance.selected;
     }
-    auto item = button_surface(rstd::move(content), rstd::move(clicked), appearance.style,
-                               {appearance.shape, appearance.shape}, theme.motion,
-                               {.enabled = appearance.enabled,
-                                .indication = {.focus = appearance.expressive ? ButtonFocusIndication::InsetRing
-                                                                              : ButtonFocusIndication::StateLayer},
-                                .right_to_left = appearance.right_to_left},
-                               source, appearance.expressive, {}, {}, Alignment::Stretch)
-                    .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).enabled(appearance.enabled).build());
+    auto item = button_surface(rstd::move(content), rstd::move(clicked), appearance.style, { appearance.shape, appearance.shape }, theme.motion, { .enabled = appearance.enabled, .indication = { .focus = appearance.expressive ? ButtonFocusIndication::InsetRing : ButtonFocusIndication::StateLayer }, .right_to_left = appearance.right_to_left }, source, appearance.expressive, {}, {}, Alignment::Stretch)
+                    .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).enabled(appearance.enabled).build());
     if (reference)
         item = rstd::move(item).reference(*reference);
     if (focus)
@@ -344,8 +326,7 @@ auto menu_item(DropdownMenuItemSlots slots, ClickAction clicked, MenuItemPresent
     if (!appearance.expressive)
         return accessible;
     const Scalar vertical = slots.supporting_text ? 2 : 0;
-    return menu_inset(rstd::move(accessible), {expressive_item_inset, vertical, expressive_item_inset, vertical},
-                      source);
+    return menu_inset(rstd::move(accessible), { expressive_item_inset, vertical, expressive_item_inset, vertical }, source);
 }
 } // namespace
 
@@ -366,12 +347,12 @@ struct MenuGroupStyle {
 
 struct MenuGroupState {
     MenuGroupStyle style;
-    UiSession *session{};
+    UiSession *session {};
     UiId node;
     MotionId motion;
     SpringTransition inactive;
-    Serial time{};
-    bool hovered{};
+    Serial time {};
+    bool hovered {};
 
     void set_hovered(bool value) {
         if (value == hovered)
@@ -391,11 +372,10 @@ struct MenuGroupState {
         if (from.kind != ShapeKind::RoundedRectangle || to.kind != ShapeKind::RoundedRectangle)
             return inactive.target() == 0 ? from : to;
         const auto progress = max(Scalar(0), min(Scalar(1), amount));
-        const auto mix = [progress](Scalar a, Scalar b) { return a + (b - a) * progress; };
-        return Shape::rounded_rect(bounds, {mix(from.radii.top_left, to.radii.top_left),
-                                            mix(from.radii.top_right, to.radii.top_right),
-                                            mix(from.radii.bottom_right, to.radii.bottom_right),
-                                            mix(from.radii.bottom_left, to.radii.bottom_left)})
+        const auto mix = [progress](Scalar a, Scalar b) {
+            return a + (b - a) * progress;
+        };
+        return Shape::rounded_rect(bounds, { mix(from.radii.top_left, to.radii.top_left), mix(from.radii.top_right, to.radii.top_right), mix(from.radii.bottom_right, to.radii.bottom_right), mix(from.radii.bottom_left, to.radii.bottom_left) })
             .normalized();
     }
 
@@ -407,18 +387,18 @@ struct MenuGroupState {
         if (!inactive.running(time))
             return Ok(MotionStatus::Idle);
         constexpr Serial interval = 16'666'667;
-        rstd_try(context.request_tick(min(time, ~Serial{} - interval) + interval));
+        rstd_try(context.request_tick(min(time, ~Serial {} - interval) + interval));
         return Ok(MotionStatus::Running);
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         const auto size = context.paint().size();
         auto &canvas = context.paint().canvas();
-        const auto shape = outline({0, 0, size.width, size.height});
+        const auto shape = outline({ 0, 0, size.width, size.height });
         if (style.elevation > 0) {
             canvas.shadow(
                 shape,
-                {.color = opacity(style.shadow, .24f), .offset = {0, style.elevation}, .sigma = .75 * style.elevation});
+                { .color = opacity(style.shadow, .24f), .offset = { 0, style.elevation }, .sigma = .75 * style.elevation });
         }
         canvas.fill(shape, style.fill);
         canvas.save();
@@ -428,13 +408,14 @@ struct MenuGroupState {
         rstd_try(rstd::move(rendered));
         if (style.border && style.border->width > 0)
             canvas.border(shape, style.border->width, style.border->color);
-        return Ok(empty{});
+        return Ok(empty {});
     }
 };
 } // namespace vui::material3
 
 namespace rstd {
-template <> struct Impl<vui::MotionDriver, vui::material3::MenuGroupState> : ImplBase<vui::material3::MenuGroupState> {
+template <>
+struct Impl<vui::MotionDriver, vui::material3::MenuGroupState> : ImplBase<vui::material3::MenuGroupState> {
     auto sample(vui::MotionContext &context, vui::FrameTiming) -> Result<vui::MotionStatus, vui::MotionError> {
         return self().sample(context);
     }
@@ -447,10 +428,10 @@ struct MenuGroup {
     using State = MenuGroupState;
     MenuGroupStyle style;
 
-    auto create() const -> State { return {style}; }
+    auto create() const -> State { return { style }; }
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
         if (state.style == style)
-            return Ok(empty{});
+            return Ok(empty {});
         const auto motion_changed = state.style.motion != style.motion;
         state.style = style;
         if (motion_changed && state.inactive.running(state.time)) {
@@ -459,7 +440,7 @@ struct MenuGroup {
         }
         rstd_try(context.document().invalidate_paint(context.target()),
                  Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        return Ok(empty{});
+        return Ok(empty {});
     }
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
         state.session = &context.session();
@@ -469,7 +450,10 @@ struct MenuGroup {
         state.motion = driver.id;
         auto bind = [&](EventType type, bool entered) -> ComposeResult<Binding> {
             auto binding = state.session->input().bind_on(
-                state.node, type, receiver, [entered](State &group, EventContext &, const RoutedEvent &event) {
+                state.node,
+                type,
+                receiver,
+                [entered](State &group, EventContext &, const RoutedEvent &event) {
                     if (event.input.pointer_kind != PointerKind::Touch)
                         group.set_hovered(entered);
                 });
@@ -505,14 +489,15 @@ auto legacy_dropdown_menu_content(Vec<Element> items, LegacyDropdownMenuOptions 
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     auto padding = native(LayoutKind::Leaf)
-                       .style(NodeStyleBuilder{}.height(menu_vertical_padding).hit_test_visible(false).build());
-    const auto fill = NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build();
-    auto entries = compose::Column{rstd::move(items)}.style(fill);
-    auto content = compose::Column{padding, rstd::move(entries), rstd::move(padding)}.style(fill);
+                       .style(NodeStyleBuilder {}.height(menu_vertical_padding).hit_test_visible(false).build());
+    const auto fill = NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build();
+    auto entries = compose::Column { rstd::move(items) }.style(fill);
+    auto content = compose::Column { padding, rstd::move(entries), rstd::move(padding) }.style(fill);
     auto scroll =
         scroll_view(rstd::move(content),
-                    {.motion = {.enabled = true}, .viewport_layout = {.fit_width = true, .fit_height = true}}, source)
-            .style(NodeStyleBuilder{}
+                    { .motion = { .enabled = true }, .viewport_layout = { .fit_width = true, .fit_height = true } },
+                    source)
+            .style(NodeStyleBuilder {}
                        .min_width(menu_min_width)
                        .max_width(menu_max_width)
                        .max_height(options.max_height)
@@ -526,41 +511,44 @@ auto menu_popup_options(NodeRef anchor, MenuPlacement placement, EscapePolicy es
     if (!finite(placement.offset.x) || !finite(placement.offset.y))
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     compose::PopupOptions popup_options;
-    popup_options.backdrop = {0, 0, 0, 0};
+    popup_options.backdrop = { 0, 0, 0, 0 };
     popup_options.escape = escape;
     popup_options.outside_press = outside_press;
     if (placement.submenu) {
         popup_options.modal = false;
         popup_options.restore_focus = RestoreFocus::None;
     }
-    popup_options.placement = Some(PopupPlacement{rstd::move(anchor), Action<Point(Rect, Rect, Size)>{placement}});
+    popup_options.placement = Some(PopupPlacement { rstd::move(anchor), Action<Point(Rect, Rect, Size)> { placement } });
     return Ok(rstd::move(popup_options));
 }
 
 auto expressive_dropdown_menu_content(Element groups, const DropdownMenuOptions &options, source_location source)
     -> Element {
-    const auto min_width = options.min_width ? *options.min_width : options.match_anchor_width ? 0 : menu_min_width;
+    const auto min_width = options.min_width ? *options.min_width : options.match_anchor_width ? 0
+                                                                                               : menu_min_width;
     const auto max_width = options.match_anchor_width ? options.max_width
-                         : Some(Scalar(options.max_width ? *options.max_width : menu_max_width));
+                                                      : Some(Scalar(options.max_width ? *options.max_width : menu_max_width));
     if (!finite(min_width) || min_width < 0 ||
         (max_width && (!finite(*max_width) || *max_width <= 0 || min_width > *max_width)) ||
         (options.max_height && (!finite(*options.max_height) || *options.max_height <= 0)))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    auto entries = compose::Column{{rstd::move(groups)}, source}.style(NodeStyleBuilder{}
-                                                                           .horizontal(Alignment::Stretch)
-                                                                           .hit_self(false)
-                                                                           .min_width(options.min_width ? min_width : 0)
-                                                                           .max_width(options.max_width)
-                                                                           .gap(SegmentedMenuTokens::SegmentedGap)
-                                                                           .build());
+    auto entries = compose::Column { { rstd::move(groups) }, source }.style(NodeStyleBuilder {}
+                                                                                .horizontal(Alignment::Stretch)
+                                                                                .hit_self(false)
+                                                                                .min_width(options.min_width ? min_width : 0)
+                                                                                .max_width(options.max_width)
+                                                                                .gap(SegmentedMenuTokens::SegmentedGap)
+                                                                                .build());
     return scroll_view(rstd::move(entries),
-                       {.motion = {.enabled = true},
-                        .viewport_layout = {.fit_width = !options.match_anchor_width, .fit_height = true,
-                                            .clip_when_fits = false}},
+                       { .motion = { .enabled = true },
+                         .viewport_layout = { .fit_width = !options.match_anchor_width, .fit_height = true, .clip_when_fits = false } },
                        source)
-        .style(NodeStyleBuilder{}
+        .style(NodeStyleBuilder {}
                    .horizontal(options.match_anchor_width ? Alignment::Stretch : Alignment::Start)
-                   .min_width(min_width).max_width(max_width).max_height(options.max_height).build());
+                   .min_width(min_width)
+                   .max_width(max_width)
+                   .max_height(options.max_height)
+                   .build());
 }
 } // namespace
 
@@ -568,8 +556,9 @@ auto legacy_dropdown_menu(NodeRef anchor, Vec<Element> items, Action<void(PopupC
                           LegacyDropdownMenuOptions options, source_location source) -> Element {
     auto popup_options = vui::compose::require(menu_popup_options(
         rstd::move(anchor),
-        {.offset = options.offset, .right_to_left = options.right_to_left, .align_end = options.align_end},
-        options.escape, options.outside_press));
+        { .offset = options.offset, .right_to_left = options.right_to_left, .align_end = options.align_end },
+        options.escape,
+        options.outside_press));
     auto menu = legacy_dropdown_menu_content(rstd::move(items), rstd::move(options), source);
     return popup(rstd::move(menu), rstd::move(on_dismiss_request), rstd::move(popup_options), source);
 }
@@ -578,36 +567,38 @@ auto dropdown_menu(bool expanded, NodeRef anchor, Vec<Element> groups,
                    Action<void(PopupCloseReason)> on_dismiss_request, DropdownMenuOptions options,
                    source_location source) -> Element {
     auto content = fragment(rstd::move(groups), source);
-    return dropdown_menu(expanded, rstd::move(anchor), Content{[content = rstd::move(content)] { return content; }},
-                         rstd::move(on_dismiss_request), rstd::move(options), source);
+    return dropdown_menu(expanded, rstd::move(anchor), Content { [content = rstd::move(content)] {
+                             return content;
+                         } },
+                         rstd::move(on_dismiss_request),
+                         rstd::move(options),
+                         source);
 }
 
 auto dropdown_menu(bool expanded, NodeRef anchor, Content groups, Action<void(PopupCloseReason)> on_dismiss_request,
                    DropdownMenuOptions options, source_location source) -> Element {
-    return dropdown_menu_with_overlays(expanded, rstd::move(anchor), rstd::move(groups), {},
-                                       rstd::move(on_dismiss_request), rstd::move(options), source);
+    return dropdown_menu_with_overlays(expanded, rstd::move(anchor), rstd::move(groups), {}, rstd::move(on_dismiss_request), rstd::move(options), source);
 }
 
 auto dropdown_menu_with_overlays(bool expanded, NodeRef anchor, Content groups, Vec<Element> overlays,
                                  Action<void(PopupCloseReason)> on_dismiss_request, DropdownMenuOptions options,
                                  source_location source) -> Element {
-    const MenuPlacement position{.offset = options.offset,
-                                 .right_to_left = options.right_to_left,
-                                 .anchor_position = options.anchor_position,
-                                 .horizontal_margin = expressive_menu_horizontal_margin,
-                                 .submenu = options.submenu};
+    const MenuPlacement position { .offset = options.offset,
+                                   .right_to_left = options.right_to_left,
+                                   .anchor_position = options.anchor_position,
+                                   .horizontal_margin = expressive_menu_horizontal_margin,
+                                   .submenu = options.submenu };
     auto placement =
         vui::compose::require(menu_popup_options(rstd::move(anchor), position, options.escape, options.outside_press));
     placement.modal = options.modal && !options.submenu;
     placement.input = options.input;
     placement.placement->outside_press_anchor_inside = options.outside_press_anchor_inside;
     if (options.match_anchor_width)
-        placement.placement->match_width = Some(PopupAnchorWidth{options.max_width});
+        placement.placement->match_width = Some(PopupAnchorWidth { options.max_width });
     if (expanded)
         placement.initial_focus = rstd::move(options.initial_focus);
-    auto menu = expressive_dropdown_menu_content(groups.compose(compose::Key{"groups"_str}), options, source);
-    return animate_dropdown_menu(expanded, rstd::move(menu), rstd::move(overlays), rstd::move(placement),
-                                 rstd::move(on_dismiss_request), source);
+    auto menu = expressive_dropdown_menu_content(groups.compose(compose::Key { "groups"_str }), options, source);
+    return animate_dropdown_menu(expanded, rstd::move(menu), rstd::move(overlays), rstd::move(placement), rstd::move(on_dismiss_request), source);
 }
 
 auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options, source_location source) -> Element {
@@ -622,27 +613,23 @@ auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options, s
          (!options.border->color.valid() || !finite(options.border->width) || options.border->width < 0)))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     const auto shape =
-        options.shape.unwrap_or(stacked_shape(options.position, theme.shapes.get(SegmentedMenuTokens::ContainerShape),
-                                              theme.shapes.get(SegmentedMenuTokens::GroupShape),
-                                              ShapeTokens::CornerValueLarge, ShapeTokens::CornerValueSmall));
+        options.shape.unwrap_or(stacked_shape(options.position, theme.shapes.get(SegmentedMenuTokens::ContainerShape), theme.shapes.get(SegmentedMenuTokens::GroupShape), ShapeTokens::CornerValueLarge, ShapeTokens::CornerValueSmall));
     const auto inactive =
         options.inactive_shape.unwrap_or(theme.shapes.get(SegmentedMenuTokens::InactiveContainerShape));
     auto spacer = native(LayoutKind::Leaf)
-                      .style(NodeStyleBuilder{}.height(vertical_padding).hit_test_visible(false).build());
+                      .style(NodeStyleBuilder {}.height(vertical_padding).hit_test_visible(false).build());
     Vec<Element> content;
     content.push(Element(spacer));
     for (auto &item : items) {
         if (options.item_spacing > 0 && content.len() > usize(1))
-            content.push(native(LayoutKind::Leaf).style(NodeStyleBuilder{}
-                .height(options.item_spacing).hit_test_visible(false).build()));
+            content.push(native(LayoutKind::Leaf).style(NodeStyleBuilder {}.height(options.item_spacing).hit_test_visible(false).build()));
         content.push(rstd::move(item));
     }
     content.push(rstd::move(spacer));
-    return compose::Column{rstd::move(content), source}
-        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).build())
-        .behavior(compose::Key{"material3-dropdown-menu-group"_str},
-                  MenuGroup{{shape, inactive, color, theme.colors.shadow, elevation, rstd::move(options.border),
-                             theme.motion.fast_spatial}});
+    return compose::Column { rstd::move(content), source }
+        .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).build())
+        .behavior(compose::Key { "material3-dropdown-menu-group"_str },
+                  MenuGroup { { shape, inactive, color, theme.colors.shadow, elevation, rstd::move(options.border), theme.motion.fast_spatial } });
 }
 
 auto dropdown_menu_group_label(String label, MenuColorStyle colors, bool right_to_left, source_location source)
@@ -651,27 +638,27 @@ auto dropdown_menu_group_label(String label, MenuColorStyle colors, bool right_t
     auto caption = compose::text(label, source)
                        .format(theme.typography.get(TypographyRole::LabelLarge).format())
                        .color(theme.colors.get(menu_palette(colors).normal.supporting))
-                       .style(NodeStyleBuilder{}
+                       .style(NodeStyleBuilder {}
                                   .vertical(Alignment::Center)
                                   .horizontal(right_to_left ? Alignment::End : Alignment::Start)
                                   .hit_test_visible(false)
                                   .build());
-    auto content = with_semantics(compose::Stack{{rstd::move(caption)}, source}.style(
-                                      NodeStyleBuilder{}.min_height(32).hit_test_visible(false).build()),
-                                  {.role = SemanticsRole::Text, .label = String::make(label)});
-    return menu_inset(rstd::move(content), right_to_left ? Insets{4, 0, 12, 0} : Insets{12, 0, 4, 0}, source);
+    auto content = with_semantics(compose::Stack { { rstd::move(caption) }, source }.style(
+                                      NodeStyleBuilder {}.min_height(32).hit_test_visible(false).build()),
+                                  { .role = SemanticsRole::Text, .label = String::make(label) });
+    return menu_inset(rstd::move(content), right_to_left ? Insets { 4, 0, 12, 0 } : Insets { 12, 0, 4, 0 }, source);
 }
 
 auto dropdown_menu_divider(source_location source) -> Element {
     const auto theme = vui::compose::require(current_theme());
     auto line = native(LayoutKind::Leaf, {}, source)
-                    .style(NodeStyleBuilder{}
+                    .style(NodeStyleBuilder {}
                                .height(1)
                                .background(theme.colors.outline_variant)
                                .horizontal(Alignment::Stretch)
                                .hit_test_visible(false)
                                .build());
-    return menu_inset(rstd::move(line), {12, 2, 12, 2}, source);
+    return menu_inset(rstd::move(line), { 12, 2, 12, 2 }, source);
 }
 
 auto legacy_dropdown_menu_item(ButtonSlots slots, ClickAction clicked, LegacyDropdownMenuItemOptions options,
@@ -681,7 +668,7 @@ auto legacy_dropdown_menu_item(ButtonSlots slots, ClickAction clicked, LegacyDro
     auto style = button_style(theme, ButtonVariant::Text);
     style.content = theme.colors.get(ItemLabelTextColor);
     style.disabled_content = opacity(theme.colors.get(ItemDisabledLabelTextColor), ItemDisabledLabelTextOpacity);
-    style.content_padding = {item_padding, 0, item_padding, 0};
+    style.content_padding = { item_padding, 0, item_padding, 0 };
     style.container_height = item_height;
     style.minimum_width = menu_min_width;
 
@@ -692,22 +679,23 @@ auto legacy_dropdown_menu_item(ButtonSlots slots, ClickAction clicked, LegacyDro
         options.enabled ? theme.colors.get(ItemTrailingIconColor)
                         : opacity(theme.colors.get(ItemDisabledTrailingIconColor), ItemDisabledTrailingIconOpacity);
     return menu_item(
-        {rstd::move(slots.label), rstd::move(slots.leading), rstd::move(slots.trailing), rstd::move(slots.content)},
+        { rstd::move(slots.label), rstd::move(slots.leading), rstd::move(slots.trailing), rstd::move(slots.content) },
         rstd::move(clicked),
-        {style,
-         ButtonShape::rounded(0),
-         leading,
-         trailing,
-         {},
-         {},
-         ItemLeadingIconSize,
-         ItemTrailingIconSize,
-         item_padding,
-         options.enabled,
-         options.right_to_left,
-         options.checked,
-         {}},
-        theme, source);
+        { style,
+          ButtonShape::rounded(0),
+          leading,
+          trailing,
+          {},
+          {},
+          ItemLeadingIconSize,
+          ItemTrailingIconSize,
+          item_padding,
+          options.enabled,
+          options.right_to_left,
+          options.checked,
+          {} },
+        theme,
+        source);
 }
 
 auto dropdown_menu_item(DropdownMenuItemSlots slots, ClickAction clicked, DropdownMenuItemOptions options,
@@ -732,7 +720,7 @@ auto dropdown_menu_item(DropdownMenuItemSlots slots, ClickAction clicked, Dropdo
     style.disabled_container = theme.colors.get(palette.disabled.container);
     style.disabled_content = opacity(theme.colors.get(palette.disabled.label), palette.disabled_opacity);
     style.focus = theme.colors.get(SegmentedMenuTokens::ItemFocusIndicatorColor);
-    style.content_padding = {item_padding, 0, item_padding, 0};
+    style.content_padding = { item_padding, 0, item_padding, 0 };
     style.container_height = options.item_height.unwrap_or(SegmentedMenuTokens::Item);
     style.minimum_interactive_size = style.container_height;
     style.minimum_width = menu_min_width;
@@ -740,14 +728,7 @@ auto dropdown_menu_item(DropdownMenuItemSlots slots, ClickAction clicked, Dropdo
     const auto shape =
         selected
             ? options.selected_shape.unwrap_or(theme.shapes.get(SegmentedMenuTokens::ItemSelectedShape))
-            : options.shape.unwrap_or(stacked_shape(options.position, middle, middle, ShapeTokens::CornerValueMedium,
-                                                    ShapeTokens::CornerValueExtraSmall));
-    return menu_item(rstd::move(slots), rstd::move(clicked),
-                     {style, shape, content_color(content_roles.leading), content_color(content_roles.trailing),
-                      content_color(content_roles.supporting), content_color(content_roles.trailing_text),
-                      SegmentedMenuTokens::ItemLeadingIconSize, SegmentedMenuTokens::ItemTrailingIconSize,
-                      expressive_item_icon_spacing, options.enabled, options.right_to_left, options.checked,
-                      options.selected, true},
-                     theme, source, rstd::move(options.reference), rstd::move(options.focus_requester));
+            : options.shape.unwrap_or(stacked_shape(options.position, middle, middle, ShapeTokens::CornerValueMedium, ShapeTokens::CornerValueExtraSmall));
+    return menu_item(rstd::move(slots), rstd::move(clicked), { style, shape, content_color(content_roles.leading), content_color(content_roles.trailing), content_color(content_roles.supporting), content_color(content_roles.trailing_text), SegmentedMenuTokens::ItemLeadingIconSize, SegmentedMenuTokens::ItemTrailingIconSize, expressive_item_icon_spacing, options.enabled, options.right_to_left, options.checked, options.selected, true }, theme, source, rstd::move(options.reference), rstd::move(options.focus_requester));
 }
 } // namespace vui::material3

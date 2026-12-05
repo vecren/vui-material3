@@ -9,26 +9,26 @@ using vui::compose::NodeRef;
 
 export namespace vui::material3 {
 struct AlertDialogLayout {
-    Insets padding{24, 24, 24, 24};
+    Insets padding { 24, 24, 24, 24 };
     Insets header_padding, body_padding, actions_padding;
-    Scalar header_spacing{16}, body_spacing{24};
-    bool center_title{};
+    Scalar header_spacing { 16 }, body_spacing { 24 };
+    bool center_title {};
 };
 
 struct [[pmacro::derive("rstd::Clone")]] DialogOptions {
-    EscapePolicy escape{EscapePolicy::RequestClose};
-    OutsidePressPolicy outside_press{OutsidePressPolicy::RequestClose};
+    EscapePolicy escape { EscapePolicy::RequestClose };
+    OutsidePressPolicy outside_press { OutsidePressPolicy::RequestClose };
     Option<NodeRef> initial_focus;
     Option<Scalar> width;
     Option<Color> scrim;
-    bool right_to_left{};
+    bool right_to_left {};
     Option<ShapeSpec> shape;
     Option<Color> container_color, icon_color, title_color, text_color;
-    Scalar tonal_elevation{};
+    Scalar tonal_elevation {};
     AlertDialogLayout layout;
-    Scalar shadow_elevation{};
+    Scalar shadow_elevation {};
     // With no explicit width, measure the pane's preferred width before wrapping its contents.
-    bool fit_width{};
+    bool fit_width {};
 };
 
 struct DialogContentStyle {

@@ -24,10 +24,10 @@ struct DividerLayout {
         auto maximum_cross = vertical ? limits.max_width : limits.max_height;
         auto cross = max(minimum_cross, thickness);
         cross = min(cross, maximum_cross.unwrap_or(cross));
-        return Ok(vertical ? Size{cross, length} : Size{length, cross});
+        return Ok(vertical ? Size { cross, length } : Size { length, cross });
     }
 
-    auto arrange(LayoutArrangeContext &, Size) -> Result<empty, UiError> { return Ok(empty{}); }
+    auto arrange(LayoutArrangeContext &, Size) -> Result<empty, UiError> { return Ok(empty {}); }
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
         const auto node =
@@ -53,7 +53,7 @@ struct DividerSurface {
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
             state = *this;
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
@@ -61,10 +61,10 @@ struct DividerSurface {
         const auto size = paint.size();
         const auto length = (vertical ? size.height : size.width) - start - end;
         if (length > 0 && size.width > 0 && size.height > 0) {
-            const auto bounds = vertical ? Rect{0, start, size.width, length} : Rect{start, 0, length, size.height};
+            const auto bounds = vertical ? Rect { 0, start, size.width, length } : Rect { start, 0, length, size.height };
             paint.canvas().fill(Shape::rectangle(bounds), color);
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 };
 
@@ -73,18 +73,18 @@ auto divider(DividerOptions options, bool vertical, source_location source) -> E
     const auto color = options.color.unwrap_or(theme.colors.get(tokens::DividerTokens::Color));
     require(color.valid() && finite(options.thickness) && options.thickness >= 0 && finite(options.start_inset) &&
                 options.start_inset >= 0 && finite(options.end_inset) && options.end_inset >= 0,
-            "invalid divider style"_str, source);
+            "invalid divider style"_str,
+            source);
     const auto mirror = !vertical && options.right_to_left;
-    auto style = NodeStyleBuilder{}.hit_test_visible(false);
+    auto style = NodeStyleBuilder {}.hit_test_visible(false);
     if (vertical)
         style.vertical(Alignment::Stretch);
     else
         style.horizontal(Alignment::Stretch);
-    return element(DividerLayout{options.thickness, vertical}, {}, source)
+    return element(DividerLayout { options.thickness, vertical }, {}, source)
         .style(style.build())
-        .behavior(compose::Key{"divider"_str},
-                  DividerSurface{color, mirror ? options.end_inset : options.start_inset,
-                                 mirror ? options.start_inset : options.end_inset, vertical});
+        .behavior(compose::Key { "divider"_str },
+                  DividerSurface { color, mirror ? options.end_inset : options.start_inset, mirror ? options.start_inset : options.end_inset, vertical });
 }
 }
 

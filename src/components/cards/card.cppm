@@ -8,19 +8,21 @@ using vui::compose::ContentFor;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-enum class CardVariant { Filled, Elevated, Outlined };
+enum class CardVariant { Filled,
+                         Elevated,
+                         Outlined };
 
 struct CardColors {
     Color container, content, disabled_container, disabled_content;
 };
 
 struct CardElevation {
-    Scalar resting{}, pressed{}, focused{}, hovered{}, dragged{}, disabled{};
+    Scalar resting {}, pressed {}, focused {}, hovered {}, dragged {}, disabled {};
 };
 
 struct CardBorder {
     Color color, disabled_color;
-    Scalar width{1};
+    Scalar width { 1 };
 };
 
 struct CardStyle {
@@ -31,8 +33,8 @@ struct CardStyle {
 };
 
 struct CardOptions {
-    CardVariant variant{CardVariant::Filled};
-    bool enabled{true}, right_to_left{}, dragged{}, show_checked_icon{true};
+    CardVariant variant { CardVariant::Filled };
+    bool enabled { true }, right_to_left {}, dragged {}, show_checked_icon { true };
     Option<CardStyle> style;
 };
 

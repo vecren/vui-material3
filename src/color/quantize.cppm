@@ -14,9 +14,9 @@ struct ColorPopulation {
 };
 
 struct SeedScoreOptions {
-    u32 desired{4_u32};
-    Argb fallback{0xff4285f4_u32};
-    bool filter{true};
+    u32 desired { 4_u32 };
+    Argb fallback { 0xff4285f4_u32 };
+    bool filter { true };
 };
 
 // Ignores nonopaque pixels. The palette limit is 1 to 256.

@@ -8,15 +8,19 @@ using vui::compose::Element;
 
 export namespace vui::material3 {
 using SnackbarId = Serial;
-enum class SnackbarDuration { Short, Long, Indefinite };
-enum class SnackbarResult { Dismissed, ActionPerformed };
-enum class SnackbarWidth { Fill, FitContent };
+enum class SnackbarDuration { Short,
+                              Long,
+                              Indefinite };
+enum class SnackbarResult { Dismissed,
+                            ActionPerformed };
+enum class SnackbarWidth { Fill,
+                           FitContent };
 using SnackbarActionContent = ContentFor<Element, SnackbarId, Action<void()>>;
 
 struct [[pmacro::derive("rstd::Clone")]] SnackbarRequest {
     String message;
     Option<String> action_label;
-    bool with_dismiss_action{}, action_on_new_line{};
+    bool with_dismiss_action {}, action_on_new_line {};
     Option<SnackbarDuration> duration;
     // When present, resolves the message in the displayed Snackbar's composition instead of using message.
     Option<Action<String()>> message_content;
@@ -41,11 +45,11 @@ struct [[pmacro::derive("rstd::Clone")]] SnackbarSlots {
 };
 
 struct [[pmacro::derive("rstd::Clone")]] SnackbarOptions {
-    bool action_on_new_line{}, right_to_left{};
+    bool action_on_new_line {}, right_to_left {};
     Option<Color> container_color, content_color, action_color, dismiss_color;
     Option<ShapeSpec> shape;
-    SnackbarWidth width{SnackbarWidth::Fill};
-    Scalar minimum_width{}, maximum_width{600};
+    SnackbarWidth width { SnackbarWidth::Fill };
+    Scalar minimum_width {}, maximum_width { 600 };
     Option<TextFormatValue> message_format;
 };
 

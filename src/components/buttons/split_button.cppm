@@ -25,9 +25,9 @@ struct SplitButtonShapes {
 };
 
 struct [[pmacro::derive("rstd::Clone")]] SplitButtonOptions {
-    ButtonVariant variant{ButtonVariant::Filled};
-    ButtonSize size{ButtonSize::Small};
-    bool leading_enabled{true}, trailing_enabled{true}, right_to_left{};
+    ButtonVariant variant { ButtonVariant::Filled };
+    ButtonSize size { ButtonSize::Small };
+    bool leading_enabled { true }, trailing_enabled { true }, right_to_left {};
     Option<ButtonStyle> leading_style, trailing_style;
     Option<SplitButtonShapes> shapes;
     Option<ButtonInteractionSource> leading_interaction_source, trailing_interaction_source;

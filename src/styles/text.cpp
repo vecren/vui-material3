@@ -10,7 +10,7 @@ struct ContentTextStyle {
     Color color;
 };
 
-const compose::CompositionLocal<Option<ContentTextStyle>> content_text_style{None<ContentTextStyle>()};
+const compose::CompositionLocal<Option<ContentTextStyle>> content_text_style { None<ContentTextStyle>() };
 }
 
 auto text(ref<str> value, TextOptions options, source_location source) -> Element {
@@ -22,10 +22,10 @@ auto text(ref<str> value, TextOptions options, source_location source) -> Elemen
     const auto format = style && inherit ? style->format.view() : typography.format();
     const auto color = options.color.unwrap_or(style ? style->color : theme.colors.on_surface);
     return compose::with_semantics(compose::text(value, source).format(format).color(color).hit_test_visible(false),
-                                   {.role = SemanticsRole::Text, .label = String::make(value)});
+                                   { .role = SemanticsRole::Text, .label = String::make(value) });
 }
 
 auto detail::provide_text_style(Element content, const TextFormatValue &format, Color color) -> Element {
-    return compose::provide({content_text_style.provides(Some(ContentTextStyle{format, color}))}, rstd::move(content));
+    return compose::provide({ content_text_style.provides(Some(ContentTextStyle { format, color })) }, rstd::move(content));
 }
 }

@@ -35,7 +35,7 @@ class TonalPalette {
 
 struct SchemePalettes {
     TonalPalette primary, secondary, tertiary, neutral, neutral_variant;
-    TonalPalette error{25_f64, 84_f64};
+    TonalPalette error { 25_f64, 84_f64 };
 };
 
 auto scheme_palettes(const Hct &seed, ColorSchemeVariant variant) -> SchemePalettes;

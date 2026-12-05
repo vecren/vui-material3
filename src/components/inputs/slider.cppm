@@ -9,19 +9,28 @@ using vui::compose::Element;
 using vui::compose::NodeRef;
 
 export namespace vui::material3 {
-enum class SliderVariant { Expressive, Legacy };
-enum class SliderSize { ExtraSmall, Small, Medium, Large, ExtraLarge };
-enum class SliderLabelVisibility { Default, Automatic, Always, Never, Floating };
+enum class SliderVariant { Expressive,
+                           Legacy };
+enum class SliderSize { ExtraSmall,
+                        Small,
+                        Medium,
+                        Large,
+                        ExtraLarge };
+enum class SliderLabelVisibility { Default,
+                                   Automatic,
+                                   Always,
+                                   Never,
+                                   Floating };
 
 struct SliderStyle {
     Color active, inactive, thumb;
-    Color focus{0, 0, 0, 0};
-    Scalar length{200}, thickness{8}, thumb_size{20};
+    Color focus { 0, 0, 0, 0 };
+    Scalar length { 200 }, thickness { 8 }, thumb_size { 20 };
     ShapeSpec active_shape, inactive_shape, thumb_shape;
     Option<Scalar> thumb_height, pressed_thumb_size;
-    Scalar gap{}, inner_corner{}, stop_size{}, stop_inset{}, tick_size{};
+    Scalar gap {}, inner_corner {}, stop_size {}, stop_inset {}, tick_size {};
     Color active_stop, inactive_stop;
-    bool inactive_ticks{true};
+    bool inactive_ticks { true };
 
     friend auto operator==(const SliderStyle &, const SliderStyle &) -> bool = default;
 };
@@ -29,7 +38,7 @@ struct SliderStyle {
 struct SliderTrackIcon {
     VectorIcon icon;
     Color color;
-    Scalar size{24}, padding{10};
+    Scalar size { 24 }, padding { 10 };
 };
 
 struct SliderTrackScope {
@@ -37,14 +46,14 @@ struct SliderTrackScope {
     vui::SliderOptions input;
     // Single sliders expose the minimum and current value.
     SliderRange values;
-    bool range{}, centered{}, enabled{true};
+    bool range {}, centered {}, enabled { true };
 };
 
 struct SliderThumbScope {
     SliderStyle style;
     vui::SliderOptions input;
     Scalar value;
-    bool enabled{true};
+    bool enabled { true };
 };
 
 using SliderTrackContent = compose::ContentFor<const SliderTrackScope &>;
@@ -61,10 +70,10 @@ struct [[pmacro::derive("rstd::Clone")]] SliderOptions {
     Option<SliderStyle> style;
     SliderSlots slots;
     Option<NodeRef> reference;
-    SliderVariant variant{SliderVariant::Expressive};
-    SliderLabelVisibility label_visibility{SliderLabelVisibility::Default};
+    SliderVariant variant { SliderVariant::Expressive };
+    SliderLabelVisibility label_visibility { SliderLabelVisibility::Default };
     Option<Action<String(Scalar)>> format_value;
-    bool centered{}, enabled{true};
+    bool centered {}, enabled { true };
     compose::SliderInteractionCallbacks interaction;
 };
 
@@ -78,9 +87,9 @@ struct [[pmacro::derive("rstd::Clone")]] RangeSliderOptions {
     Option<SliderStyle> style;
     RangeSliderSlots slots;
     Option<NodeRef> reference;
-    bool enabled{true};
+    bool enabled { true };
     compose::SliderInteractionCallbacks interaction;
-    SliderLabelVisibility label_visibility{SliderLabelVisibility::Default};
+    SliderLabelVisibility label_visibility { SliderLabelVisibility::Default };
     Option<Action<String(Scalar)>> format_value;
 };
 

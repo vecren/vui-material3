@@ -9,14 +9,15 @@ struct [[pmacro::derive("rstd::Clone")]] BadgeOptions {
     Option<Color> container_color, content_color;
     // Describe the badge in the context of its anchor, including status for a dot badge.
     String semantic_label;
-    Option<Index> max_count{Some(Index(999))};
+    Option<Index> max_count { Some(Index(999)) };
 };
 
-enum class BadgePlacement { TopEnd, TopStart };
+enum class BadgePlacement { TopEnd,
+                            TopStart };
 
 struct BadgedBoxOptions {
-    BadgePlacement placement{BadgePlacement::TopEnd};
-    bool right_to_left{};
+    BadgePlacement placement { BadgePlacement::TopEnd };
+    bool right_to_left {};
 };
 
 [[vui::compose]]

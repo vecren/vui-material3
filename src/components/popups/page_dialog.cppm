@@ -7,13 +7,14 @@ using vui::compose::Element;
 using vui::compose::NodeRef;
 
 export namespace vui::material3 {
-enum class PageDialogPresentation { Centered, FillContent };
+enum class PageDialogPresentation { Centered,
+                                    FillContent };
 
 struct [[pmacro::derive("rstd::Clone")]] PageDialogOptions {
-    PageDialogPresentation presentation{PageDialogPresentation::Centered};
-    bool modal{true};
-    EscapePolicy escape{EscapePolicy::RequestClose};
-    OutsidePressPolicy outside_press{OutsidePressPolicy::RequestClose};
+    PageDialogPresentation presentation { PageDialogPresentation::Centered };
+    bool modal { true };
+    EscapePolicy escape { EscapePolicy::RequestClose };
+    OutsidePressPolicy outside_press { OutsidePressPolicy::RequestClose };
     Option<NodeRef> initial_focus;
     // Placement within the popup host. The scrim still covers the host.
     Insets window_insets;
@@ -23,7 +24,7 @@ struct [[pmacro::derive("rstd::Clone")]] PageDialogOptions {
     Option<Scalar> width, height, max_width, max_height;
     Option<Color> scrim, container_color;
     Option<ShapeSpec> shape;
-    bool right_to_left{};
+    bool right_to_left {};
     Option<String> label;
 };
 

@@ -11,8 +11,10 @@ using vui::compose::Element;
 export namespace vui::material3 {
 using CivilDate = rstd::time::Date;
 
-enum class DatePickerMode { Calendar, Input };
-enum class DateInputOrder { Iso, MonthDayYear };
+enum class DatePickerMode { Calendar,
+                            Input };
+enum class DateInputOrder { Iso,
+                            MonthDayYear };
 
 struct DateRangeSelection {
     Option<CivilDate> start, end;
@@ -21,7 +23,7 @@ struct DateRangeSelection {
 
 struct DatePickerStateOptions {
     Option<CivilDate> initial_month, today;
-    DatePickerMode initial_mode{DatePickerMode::Calendar};
+    DatePickerMode initial_mode { DatePickerMode::Calendar };
 };
 
 struct DatePickerValue {
@@ -47,30 +49,30 @@ using DatePickerConfirmAction = Action<ComposeResult<empty>(CivilDate)>;
 using DateRangePickerConfirmAction = Action<ComposeResult<empty>(DateRangeSelection)>;
 
 struct DatePickerOptions {
-    Scalar width{336};
-    DatePickerMode mode{DatePickerMode::Calendar};
+    Scalar width { 336 };
+    DatePickerMode mode { DatePickerMode::Calendar };
     Option<CivilDate> minimum, maximum, today;
     Option<DateMonthAction> month_changed;
     Option<Action<bool(CivilDate)>> selectable;
-    unsigned first_weekday{}; // Sunday is zero.
-    bool enabled{true}, right_to_left{};
-    DateInputOrder input_order{};
-    Scalar range_viewport_height{320}, docked_viewport_height{380};
+    unsigned first_weekday {}; // Sunday is zero.
+    bool enabled { true }, right_to_left {};
+    DateInputOrder input_order {};
+    Scalar range_viewport_height { 320 }, docked_viewport_height { 380 };
 
     auto clone() const -> DatePickerOptions {
-        return {width,
-                mode,
-                minimum,
-                maximum,
-                today,
-                month_changed ? Some(DateMonthAction(*month_changed)) : None<DateMonthAction>(),
-                selectable ? Some(Action<bool(CivilDate)>(*selectable)) : None<Action<bool(CivilDate)>>(),
-                first_weekday,
-                enabled,
-                right_to_left,
-                input_order,
-                range_viewport_height,
-                docked_viewport_height};
+        return { width,
+                 mode,
+                 minimum,
+                 maximum,
+                 today,
+                 month_changed ? Some(DateMonthAction(*month_changed)) : None<DateMonthAction>(),
+                 selectable ? Some(Action<bool(CivilDate)>(*selectable)) : None<Action<bool(CivilDate)>>(),
+                 first_weekday,
+                 enabled,
+                 right_to_left,
+                 input_order,
+                 range_viewport_height,
+                 docked_viewport_height };
     }
 };
 

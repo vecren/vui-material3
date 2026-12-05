@@ -16,7 +16,7 @@ using rstd::rc::Weak;
 
 export namespace showcase {
 struct IconModes {
-    bool favorite{}, alternate{};
+    bool favorite {}, alternate {};
     friend auto operator==(const IconModes &, const IconModes &) -> bool = default;
 };
 
@@ -35,16 +35,16 @@ struct IconPose {
 
 struct IconMotionState {
     IconPose pose;
-    UiDocument *document{};
+    UiDocument *document {};
     UiId id;
     MotionRegistration motion;
     Spring spring;
-    Serial sampled{}, started{};
-    bool running{};
+    Serial sampled {}, started {};
+    bool running {};
 
     auto value(Serial time) const -> ScalarMotion {
         if (!running)
-            return {spring.target};
+            return { spring.target };
         return time > started ? spring.sample(time - started) : spring.initial;
     }
 
@@ -59,7 +59,7 @@ struct IconMotionState {
         if (!running)
             return Ok(MotionStatus::Idle);
         constexpr Serial interval = 8'333'333;
-        rstd_try(context.request_tick(sampled <= ~Serial{} - interval ? sampled + interval : ~Serial{}));
+        rstd_try(context.request_tick(sampled <= ~Serial {} - interval ? sampled + interval : ~Serial {}));
         return Ok(MotionStatus::Running);
     }
 
@@ -68,9 +68,9 @@ struct IconMotionState {
         auto &paint = context.paint();
         const auto size = paint.size();
         if (size.width <= 0 || size.height <= 0)
-            return Ok(empty{});
+            return Ok(empty {});
         const Scalar extent = min(animated_icon_size, min(size.width, size.height));
-        const Point origin{(size.width - extent) / 2, (size.height - extent) / 2};
+        const Point origin { (size.width - extent) / 2, (size.height - extent) / 2 };
         auto &canvas = paint.canvas();
         const auto amount = min(Scalar(1), max(Scalar(0), value(sampled).value));
         if (!pose.second) {
@@ -79,13 +79,11 @@ struct IconMotionState {
             const auto incoming = float(amount);
             const auto outgoing = 1 - incoming;
             if (outgoing > 0)
-                rstd_try(draw_symbol(canvas, pose.first, origin, extent,
-                                     pose.color.modulate({outgoing, outgoing, outgoing, outgoing})));
+                rstd_try(draw_symbol(canvas, pose.first, origin, extent, pose.color.modulate({ outgoing, outgoing, outgoing, outgoing })));
             if (incoming > 0)
-                rstd_try(draw_symbol(canvas, *pose.second, origin, extent,
-                                     pose.color.modulate({incoming, incoming, incoming, incoming})));
+                rstd_try(draw_symbol(canvas, *pose.second, origin, extent, pose.color.modulate({ incoming, incoming, incoming, incoming })));
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 };
 
@@ -95,7 +93,7 @@ struct IconMotion {
 
     auto create() const -> State {
         const Scalar initial = pose.selected ? 1 : 0;
-        return {.pose = pose, .spring = pose.spec.make({initial}, initial)};
+        return { .pose = pose, .spring = pose.spec.make({ initial }, initial) };
     }
 
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
@@ -125,21 +123,21 @@ struct IconMotion {
         if (changed || recolored)
             rstd_try(context.document().invalidate_paint(context.target()),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        return Ok(empty{});
+        return Ok(empty {});
     }
 };
 
 auto animated_icon(VectorIcon first, Option<VectorIcon> second, Color color, SpringSpec spec, bool selected)
     -> Element {
     return native(LayoutKind::Leaf)
-        .style(NodeStyleBuilder{}
+        .style(NodeStyleBuilder {}
                    .width(animated_icon_size)
                    .height(animated_icon_size)
                    .horizontal(Alignment::Center)
                    .vertical(Alignment::Center)
                    .hit_test_visible(false)
                    .build())
-        .behavior(compose::Key{"symbol-motion"_str}, IconMotion{{first, second, color, spec, selected}});
+        .behavior(compose::Key { "symbol-motion"_str }, IconMotion { { first, second, color, spec, selected } });
 }
 } // namespace
 } // namespace showcase
@@ -149,23 +147,25 @@ auto icons_panel(const Theme &theme, Scalar width, Scalar padding, IconModes mod
                  ClickAction switch_icon) -> Element {
     const auto spring = theme.motion.default_effects;
     auto favorite = vui::material3::button(
-        ButtonSlots{
+        ButtonSlots {
             .label = "Favorite"_Str,
-            .leading = Some(ButtonSlot{[spring, filled = mode.favorite](const ButtonContentScope &scope) {
+            .leading = Some(ButtonSlot { [spring, filled = mode.favorite](const ButtonContentScope &scope) {
                 return animated_icon(symbols::favorite(), None(), scope.color, spring, filled);
-            }}),
+            } }),
         },
-        rstd::move(toggle_favorite), {.size = Some(ButtonSize::Medium)});
+        rstd::move(toggle_favorite),
+        { .size = Some(ButtonSize::Medium) });
     auto swap = vui::material3::button(
-        ButtonSlots{
+        ButtonSlots {
             .label = "Switch icon"_Str,
-            .leading = Some(ButtonSlot{[spring, alternate = mode.alternate](const ButtonContentScope &scope) {
+            .leading = Some(ButtonSlot { [spring, alternate = mode.alternate](const ButtonContentScope &scope) {
                 return animated_icon(symbols::home(), Some(symbols::settings()), scope.color, spring, alternate);
-            }}),
+            } }),
         },
-        rstd::move(switch_icon), {.variant = ButtonVariant::FilledTonal, .size = Some(ButtonSize::Medium)});
-    auto content = width - padding * 2 >= 350 ? compose::Row{rstd::move(favorite), rstd::move(swap)}.gap(12)
-                                              : compose::Column{rstd::move(favorite), rstd::move(swap)}.gap(8);
+        rstd::move(switch_icon),
+        { .variant = ButtonVariant::FilledTonal, .size = Some(ButtonSize::Medium) });
+    auto content = width - padding * 2 >= 350 ? compose::Row { rstd::move(favorite), rstd::move(swap) }.gap(12)
+                                              : compose::Column { rstd::move(favorite), rstd::move(swap) }.gap(8);
     return panel(rstd::move(content), theme, width, padding);
 }
 } // namespace showcase

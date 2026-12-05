@@ -15,8 +15,8 @@ struct PullToRefreshIndicatorScope {
 using PullToRefreshIndicator = ContentFor<const PullToRefreshIndicatorScope &>;
 
 struct [[pmacro::derive("rstd::Clone")]] PullToRefreshOptions {
-    bool enabled{true};
-    Scalar threshold{80};
+    bool enabled { true };
+    Scalar threshold { 80 };
     Option<PullToRefreshIndicator> indicator;
 };
 

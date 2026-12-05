@@ -9,8 +9,8 @@ auto state_layer_color(Color background, Color content, float opacity) -> Color;
 auto button_content(ButtonSlots slots, const ButtonContentScope &scope, bool right_to_left) -> Element;
 
 struct ButtonWidthReveal {
-    Scalar fraction{1};
-    Alignment alignment{Alignment::End};
+    Scalar fraction { 1 };
+    Alignment alignment { Alignment::End };
 
     auto operator==(const ButtonWidthReveal &) const -> bool = default;
 };
@@ -32,7 +32,7 @@ struct ButtonSelectionLabel {
 
 struct ButtonContentFrame {
     Option<Scalar> width, height;
-    Alignment vertical_content_alignment{Alignment::Center};
+    Alignment vertical_content_alignment { Alignment::Center };
     // When set, selection drives the container fill apart from the interaction shape.
     Option<bool> selected;
     Option<ButtonSelectionMotion> selection_motion;
@@ -44,7 +44,7 @@ struct ButtonSurfaceSpec {
     ButtonStyle style;
     ButtonShapes shapes;
     MotionScheme motion;
-    bool animate_configuration{true};
+    bool animate_configuration { true };
     Option<Scalar> resting_z_index;
     Option<ButtonWidthReveal> width_reveal;
     Option<ButtonContentFrame> content_frame;

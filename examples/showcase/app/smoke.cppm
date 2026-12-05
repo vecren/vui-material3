@@ -7,7 +7,14 @@ namespace showcase {
 using namespace rstd::prelude;
 using namespace vui;
 
-enum class SmokeAction { Wait, FillFavorite, SwitchIcon, DarkTheme, ShowHome, ResizeWide, ResizeCompact, Close };
+enum class SmokeAction { Wait,
+                         FillFavorite,
+                         SwitchIcon,
+                         DarkTheme,
+                         ShowHome,
+                         ResizeWide,
+                         ResizeCompact,
+                         Close };
 
 class ShowcaseSmoke {
     struct Draw {
@@ -19,15 +26,15 @@ class ShowcaseSmoke {
         Path outline, filled, home, settings;
         Option<Draw> favorite;
         Option<RenderId> switching;
-        bool fixed_box{true}, intermediate{}, full{}, swapped{}, recolored{};
+        bool fixed_box { true }, intermediate {}, full {}, swapped {}, recolored {};
 
         IconFrames();
         void observe(const UiFrame &frame, SmokeAction last_action);
     } icons_;
 
-    SmokeAction last_action_{SmokeAction::Wait};
-    Serial last_revision_{};
-    rstd::time::Instant started_{rstd::time::Instant::now()};
+    SmokeAction last_action_ { SmokeAction::Wait };
+    Serial last_revision_ {};
+    rstd::time::Instant started_ { rstd::time::Instant::now() };
     Option<UiId> scroll_;
 
     auto check_layout(UiSession &, Size, Scalar header_height, const compose::NodeRef &scroll,
@@ -41,9 +48,9 @@ class ShowcaseSmoke {
 };
 
 class ShowcaseDemosSmoke {
-    usize next_{};
-    bool pickers_only_{};
-    rstd::time::Instant started_{rstd::time::Instant::now()};
+    usize next_ {};
+    bool pickers_only_ {};
+    rstd::time::Instant started_ { rstd::time::Instant::now() };
 
   public:
     explicit ShowcaseDemosSmoke(bool pickers_only = false) : pickers_only_(pickers_only) {}

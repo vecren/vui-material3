@@ -18,7 +18,7 @@ struct FieldColors {
     Scalar thickness;
 };
 
-auto alpha(Color color, float amount) -> Color { return color.modulate({amount, amount, amount, amount}); }
+auto alpha(Color color, float amount) -> Color { return color.modulate({ amount, amount, amount, amount }); }
 
 auto field_colors(const Theme &theme, const TextFieldOptions &options, bool focused, bool hovered, bool error)
     -> FieldColors {
@@ -27,8 +27,8 @@ auto field_colors(const Theme &theme, const TextFieldOptions &options, bool focu
     const auto variant = scheme.on_surface_variant;
     const auto primary = scheme.primary;
     const auto error_accent = hovered && !focused ? scheme.on_error_container : scheme.error;
-    const Color transparent{0, 0, 0, 0};
-    FieldColors result{
+    const Color transparent { 0, 0, 0, 0 };
+    FieldColors result {
         outlined ? transparent : scheme.get(Filled::ContainerColor),
         scheme.get(outlined ? Outlined::OutlineColor : Filled::ActiveIndicatorColor),
         scheme.on_surface,
@@ -72,22 +72,24 @@ auto decoration_text(ref<str> value, Color color, const TypographyStyle &typogra
     -> Element {
     auto format = typography_for(typography, multiline);
     format.overflow = multiline ? TextOverflow::Clip : TextOverflow::Ellipsis;
-    return compose::text(value).format(format).color(color).style(NodeStyleBuilder{}.hit_test_visible(false).build());
+    return compose::text(value).format(format).color(color).style(NodeStyleBuilder {}.hit_test_visible(false).build());
 }
 }
 
 auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions options, source_location source)
     -> Element {
     require(options.min_lines > 0 && (options.max_lines == 0 || options.max_lines >= options.min_lines),
-            "text field line range is invalid"_str, source);
-    require(unsigned(options.variant) <= unsigned(TextFieldVariant::Outlined), "text field variant is invalid"_str,
+            "text field line range is invalid"_str,
             source);
+    require(unsigned(options.variant) <= unsigned(TextFieldVariant::Outlined), "text field variant is invalid"_str, source);
     require(unsigned(options.size) <= unsigned(TextFieldSize::Small), "text field size is invalid"_str, source);
     const auto theme = require(current_theme(), source);
     const auto edited = compose::read(model.value()).value();
     const auto focused = compose::state(false);
     const auto hovered = compose::state(false);
-    const auto local_focus = compose::remember<FocusRequester>([] { return FocusRequester{}; });
+    const auto local_focus = compose::remember<FocusRequester>([] {
+        return FocusRequester {};
+    });
     const auto focus = options.focus_requester ? *options.focus_requester : *require(local_focus.get(), source);
     const auto has_focus = options.enabled && compose::read(focused.value()).value();
     const auto has_hover = options.enabled && compose::read(hovered.value()).value();
@@ -112,38 +114,39 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
         editor_format.alignment = TextAlignment::Right;
 
     auto editor = basic_text_field(model,
-                                   {.appearance = {.format = editor_format,
-                                                   .text = colors.input,
-                                                   .placeholder = colors.hint,
-                                                   .selection = colors.selection,
-                                                   .caret = colors.caret,
-                                                   .composition = colors.caret,
-                                                   .caret_width = 2,
-                                                   .caret_blink_rate = 1},
-                                    .placeholder = affixes ? slots.placeholder.clone() : String{},
-                                    .semantic_label = semantic_label.clone(),
-                                    .read_only = options.read_only,
-                                    .min_lines = multiline ? options.min_lines : Index(1),
-                                    .max_lines = max_lines,
-                                    .propagate_escape = options.input.propagate_escape,
-                                    .input_action = options.input_action,
-                                    .submitted = options.submitted.take(),
-                                    .edited = options.edited.take(),
-                                    .secure = options.input.secure,
-                                    .obfuscation = options.input.obfuscation},
+                                   { .appearance = { .format = editor_format,
+                                                     .text = colors.input,
+                                                     .placeholder = colors.hint,
+                                                     .selection = colors.selection,
+                                                     .caret = colors.caret,
+                                                     .composition = colors.caret,
+                                                     .caret_width = 2,
+                                                     .caret_blink_rate = 1 },
+                                     .placeholder = affixes ? slots.placeholder.clone() : String {},
+                                     .semantic_label = semantic_label.clone(),
+                                     .read_only = options.read_only,
+                                     .min_lines = multiline ? options.min_lines : Index(1),
+                                     .max_lines = max_lines,
+                                     .propagate_escape = options.input.propagate_escape,
+                                     .input_action = options.input_action,
+                                     .submitted = options.submitted.take(),
+                                     .edited = options.edited.take(),
+                                     .secure = options.input.secure,
+                                     .obfuscation = options.input.obfuscation },
                                    source);
-    editor = rstd::move(editor).style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).build());
+    editor = rstd::move(editor).style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).build());
     editor = on_focus_changed(focus_requester(rstd::move(editor), focus),
-                              FocusChangedAction{[focused](FocusState state) { (void)focused.set(state.is_focused); }});
+                              FocusChangedAction { [focused](FocusState state) {
+                                  (void)focused.set(state.is_focused);
+                              } });
 
     TextFieldParts parts;
     Vec<Element> children;
     const auto add = [&](TextFieldPart part, Element child) {
         parts.indices[unsigned(part)] = Some(children.len());
-        children.push(rstd::move(child).key(compose::Key{Serial(unsigned(part))}));
+        children.push(rstd::move(child).key(compose::Key { Serial(unsigned(part)) }));
     };
-    const auto add_text = [&](TextFieldPart part, ref<str> value, Color color, const TypographyStyle &style,
-                              bool multiline = false) {
+    const auto add_text = [&](TextFieldPart part, ref<str> value, Color color, const TypographyStyle &style, bool multiline = false) {
         if (!value->is_empty())
             add(part, decoration_text(value, color, style, multiline));
     };
@@ -155,42 +158,45 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
     }
     if (slots.leading)
         add(TextFieldPart::Leading,
-            slots.leading->compose(compose::Key{"text-field-leading"_str}, {colors.leading, options.enabled}, source));
+            slots.leading->compose(compose::Key { "text-field-leading"_str }, { colors.leading, options.enabled }, source));
     if (slots.trailing)
-        add(TextFieldPart::Trailing, slots.trailing->compose(compose::Key{"text-field-trailing"_str},
-                                                             {colors.trailing, options.enabled}, source));
+        add(TextFieldPart::Trailing, slots.trailing->compose(compose::Key { "text-field-trailing"_str }, { colors.trailing, options.enabled }, source));
     if (!support->is_empty()) {
         auto caption = decoration_text(support, colors.supporting, supporting_style, true);
         add(TextFieldPart::Supporting,
-            with_semantics(rstd::move(caption), {.role = SemanticsRole::Text, .label = String::make(support)}));
+            with_semantics(rstd::move(caption), { .role = SemanticsRole::Text, .label = String::make(support) }));
     }
     if (options.counter_limit) {
         auto counter = rstd::format("{} / {}", count, options.counter_limit);
         auto caption = decoration_text(counter.as_str(), colors.supporting, supporting_style);
         add(TextFieldPart::Counter,
-            with_semantics(rstd::move(caption), {.role = SemanticsRole::Text, .label = rstd::move(counter)}));
+            with_semantics(rstd::move(caption), { .role = SemanticsRole::Text, .label = rstd::move(counter) }));
     }
     const auto geometry = require(compose::remember<Rc<TextFieldGeometry>>([floating] {
                                       return rstd::rc::make_rc<TextFieldGeometry>(
-                                          TextFieldGeometry{.label_progress = floating ? Scalar(1) : Scalar(0)});
+                                          TextFieldGeometry { .label_progress = floating ? Scalar(1) : Scalar(0) });
                                   }).get(),
                                   source)
                               ->clone();
     return text_field_layout(
-        rstd::move(children), parts,
-        {.variant = options.variant,
-         .enabled = options.enabled,
-         .right_to_left = options.right_to_left,
-         .floating = floating,
-         .max_lines = max_lines,
-         .shape = theme.shapes.get(outlined ? Outlined::ContainerShape : Filled::ContainerShape),
-         .container = colors.container,
-         .indicator = colors.indicator,
-         .thickness = colors.thickness,
-         .label_scale = body.size > 0 && supporting_style.size > 0 ? supporting_style.size / body.size : Scalar(1),
-         .label_line_height = has_label ? supporting_style.line_height : Scalar(0),
-         .motion = theme.motion.fast_spatial,
-         .size = options.size},
-        geometry, focus, hovered, source);
+        rstd::move(children),
+        parts,
+        { .variant = options.variant,
+          .enabled = options.enabled,
+          .right_to_left = options.right_to_left,
+          .floating = floating,
+          .max_lines = max_lines,
+          .shape = theme.shapes.get(outlined ? Outlined::ContainerShape : Filled::ContainerShape),
+          .container = colors.container,
+          .indicator = colors.indicator,
+          .thickness = colors.thickness,
+          .label_scale = body.size > 0 && supporting_style.size > 0 ? supporting_style.size / body.size : Scalar(1),
+          .label_line_height = has_label ? supporting_style.line_height : Scalar(0),
+          .motion = theme.motion.fast_spatial,
+          .size = options.size },
+        geometry,
+        focus,
+        hovered,
+        source);
 }
 }

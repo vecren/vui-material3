@@ -9,16 +9,24 @@ using vui::compose::ContentFor;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-enum class ButtonVariant { Filled, Outlined, FilledTonal, Text, Elevated };
-enum class ButtonSize { ExtraSmall, Small, Medium, Large, ExtraLarge };
+enum class ButtonVariant { Filled,
+                           Outlined,
+                           FilledTonal,
+                           Text,
+                           Elevated };
+enum class ButtonSize { ExtraSmall,
+                        Small,
+                        Medium,
+                        Large,
+                        ExtraLarge };
 
 using ButtonShape = ShapeSpec;
 
 struct ButtonShapes {
     ButtonShape normal;
-    ButtonShape pressed{ButtonShape::rounded(8)};
-    Option<ButtonShape> hovered{};
-    Option<ButtonShape> focused{};
+    ButtonShape pressed { ButtonShape::rounded(8) };
+    Option<ButtonShape> hovered {};
+    Option<ButtonShape> focused {};
     friend auto operator==(const ButtonShapes &, const ButtonShapes &) -> bool = default;
 };
 
@@ -44,41 +52,44 @@ auto button_shapes_for(Scalar height, bool precision_pointer = false) -> ButtonS
 auto button_shapes_for(const Theme &theme, Scalar height, bool precision_pointer = false) -> ButtonShapes;
 
 struct ButtonElevation {
-    Scalar normal{}, pressed{}, focused{}, hovered{}, disabled{};
+    Scalar normal {}, pressed {}, focused {}, hovered {}, disabled {};
 
     friend auto operator==(const ButtonElevation &, const ButtonElevation &) -> bool = default;
 };
 
 struct ButtonStyle {
     Color container, content, outline, focus, disabled_container, disabled_content;
-    Scalar radius{24};
-    Insets content_padding{24, 8, 24, 8};
-    Scalar outline_width{1};
+    Scalar radius { 24 };
+    Insets content_padding { 24, 8, 24, 8 };
+    Scalar outline_width { 1 };
     Option<Color> disabled_outline;
     ButtonElevation elevation;
-    Color shadow_color{0, 0, 0, .24f};
-    Scalar minimum_width{58}, container_height{40}, minimum_interactive_size{48};
+    Color shadow_color { 0, 0, 0, .24f };
+    Scalar minimum_width { 58 }, container_height { 40 }, minimum_interactive_size { 48 };
     Option<Color> focus_inner;
 
     friend auto operator==(const ButtonStyle &, const ButtonStyle &) -> bool = default;
 };
 
-enum class ButtonFocusIndication { StateLayer, InsetRing, None };
+enum class ButtonFocusIndication { StateLayer,
+                                   InsetRing,
+                                   None };
 struct ButtonIndication {
-    bool press{true}, hover{true};
-    ButtonFocusIndication focus{ButtonFocusIndication::StateLayer};
+    bool press { true }, hover { true };
+    ButtonFocusIndication focus { ButtonFocusIndication::StateLayer };
     friend auto operator==(const ButtonIndication &, const ButtonIndication &) -> bool = default;
 };
 
 class ButtonInteractionSource {
     using Events = Signal<void(UiDocument &, const ButtonInteraction &)>;
-    rstd::rc::Rc<Events> events_{rstd::rc::make_rc<Events>()};
+    rstd::rc::Rc<Events> events_ { rstd::rc::make_rc<Events>() };
 
   public:
     auto same_instance(const ButtonInteractionSource &other) const -> bool {
         return events_.get() == other.events_.get();
     }
-    template <class F> auto subscribe(UiDocument &document, F callback) const -> Result<Binding, SignalError> {
+    template <class F>
+    auto subscribe(UiDocument &document, F callback) const -> Result<Binding, SignalError> {
         auto events = events_;
         return events.get()->connect(document.bindings(), rstd::move(callback));
     }
@@ -86,15 +97,15 @@ class ButtonInteractionSource {
 };
 
 struct [[pmacro::derive("rstd::Clone")]] ButtonOptions {
-    ButtonVariant variant{ButtonVariant::Filled};
-    bool enabled{true};
+    ButtonVariant variant { ButtonVariant::Filled };
+    bool enabled { true };
     Option<ButtonStyle> style;
     Option<ButtonSize> size;
     Option<ButtonShapes> shapes;
     Option<TextFormatValue> label_format;
     Option<ButtonInteractionSource> interaction_source;
     ButtonIndication indication;
-    bool precision_pointer{}, right_to_left{};
+    bool precision_pointer {}, right_to_left {};
 };
 
 using ClickAction = Action<void()>;
@@ -103,7 +114,7 @@ using ButtonContent = ContentFor<Color>;
 struct ButtonIconOptions {
     Option<Scalar> size;
     Option<Color> color;
-    Scalar fill{};
+    Scalar fill {};
 };
 struct ButtonContentScope {
     Color color;
@@ -122,7 +133,7 @@ struct [[pmacro::derive("rstd::Clone")]] ButtonSlots {
 };
 
 struct BusyButtonState {
-    bool busy{};
+    bool busy {};
     // An empty value while busy displays indeterminate progress; otherwise the value is normalized to [0, 1].
     Option<Scalar> progress;
 };
@@ -180,7 +191,7 @@ auto button(String label,
             [[clang::annotate("vui.compose.content.v2"), clang::annotate("vui.compose.deferred.v2")]] F content,
             ClickAction clicked, ButtonOptions options = {}, source_location source = source_location::current())
     -> Element {
-    return button(rstd::move(label), ButtonSlot{rstd::move(content)}, rstd::move(clicked), rstd::move(options), source);
+    return button(rstd::move(label), ButtonSlot { rstd::move(content) }, rstd::move(clicked), rstd::move(options), source);
 }
 
 template <detail::ButtonSlotBody F>
@@ -188,6 +199,6 @@ auto button(String label,
             [[clang::annotate("vui.compose.content.v2"), clang::annotate("vui.compose.deferred.v2")]] F content,
             ClickResultAction clicked, ButtonOptions options = {}, source_location source = source_location::current())
     -> Element {
-    return button(rstd::move(label), ButtonSlot{rstd::move(content)}, rstd::move(clicked), rstd::move(options), source);
+    return button(rstd::move(label), ButtonSlot { rstd::move(content) }, rstd::move(clicked), rstd::move(options), source);
 }
 }

@@ -22,27 +22,27 @@ using namespace tokens::SheetBottomTokens;
 using enum BottomSheetValue;
 constexpr Scalar handle_hit_height = 48;
 constexpr Scalar positional_threshold = 56, velocity_threshold = 125;
-constexpr PanOptions sheet_pan{.axis = PanAxis::Vertical};
+constexpr PanOptions sheet_pan { .axis = PanAxis::Vertical };
 
 auto clamp(Scalar value, Scalar low, Scalar high) -> Scalar { return min(high, max(low, value)); }
 
 auto normalize(BottomSheetValue value, const BottomSheetOptions &options, bool modal, source_location source)
     -> BottomSheetValue {
-    require(value == Hidden || value == PartiallyExpanded || value == Expanded, "invalid bottom sheet value"_str,
-            source);
+    require(value == Hidden || value == PartiallyExpanded || value == Expanded, "invalid bottom sheet value"_str, source);
     require(finite(options.max_width) && options.max_width > 0 && finite(options.peek_height) &&
                 options.peek_height >= 0 && (!options.container_color || options.container_color->valid()) &&
                 (!options.wide_side_margin || (finite(*options.wide_side_margin) && *options.wide_side_margin >= 0)) &&
                 finite(options.top_margin) && options.top_margin >= 0,
-            "invalid bottom sheet options"_str, source);
+            "invalid bottom sheet options"_str,
+            source);
     return value == PartiallyExpanded && (!options.allow_partial || (!modal && options.peek_height == 0)) ? Expanded
                                                                                                           : value;
 }
 
 struct BottomAnchors {
-    Scalar height{}, partial{};
-    bool allow_partial{}, hide_on_drag{};
-    Scalar overflow{}, scroll{};
+    Scalar height {}, partial {};
+    bool allow_partial {}, hide_on_drag {};
+    Scalar overflow {}, scroll {};
 
     auto has_partial() const -> bool { return allow_partial && partial > 0 && partial < height; }
 
@@ -61,7 +61,8 @@ struct BottomAnchors {
         return 1 + (visible - partial) / (height - partial);
     }
 
-    auto drag_min() const -> Scalar { return hide_on_drag ? 0 : has_partial() ? partial : height; }
+    auto drag_min() const -> Scalar { return hide_on_drag ? 0 : has_partial() ? partial
+                                                                              : height; }
 
     auto past_dismiss_threshold(Scalar visible, Scalar speed) const -> bool {
         const auto down = height - visible;
@@ -102,7 +103,8 @@ struct BottomAnchors {
     }
 };
 
-template <class Layout> struct SheetElement {
+template <class Layout>
+struct SheetElement {
     Layout layout;
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
@@ -130,30 +132,30 @@ struct BottomStageLayout {
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
         const auto pane_index = usize(has_body);
-        Size body{}, pane{};
+        Size body {}, pane {};
         if (has_body)
-            body = rstd_try(context.measure_child(usize(), {limits.max_width, limits.max_height}));
+            body = rstd_try(context.measure_child(usize(), { limits.max_width, limits.max_height }));
         if (context.child_count() > pane_index) {
             const auto width = limits.max_width ? sheet_width(*limits.max_width) : max_width;
             const auto height = !scroll_content && limits.max_height
                                     ? Some(max(Scalar(0), *limits.max_height - top_margin))
                                     : None<Scalar>();
             const auto minimum = context.measuring_intrinsics() ? Scalar(0) : width;
-            pane = rstd_try(context.measure_child(pane_index, {Some(Scalar(width)), height, minimum, 0}));
+            pane = rstd_try(context.measure_child(pane_index, { Some(Scalar(width)), height, minimum, 0 }));
         }
         const auto width = max(limits.min_width, max(body.width, pane.width));
         const auto pane_height = pane.height > 0 ? pane.height + top_margin : Scalar(0);
         const auto height = max(limits.min_height,
                                 max(body.height, min(pane_height, limits.max_height.unwrap_or(pane_height))));
         if (context.measuring_intrinsics())
-            return Ok(Size{width, height});
-        return Ok(Size{limits.max_width.unwrap_or(width), limits.max_height.unwrap_or(height)});
+            return Ok(Size { width, height });
+        return Ok(Size { limits.max_width.unwrap_or(width), limits.max_height.unwrap_or(height) });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
         const auto pane_index = usize(has_body);
         if (has_body)
-            rstd_try(context.arrange_child(usize(), {0, 0, size.width, size.height}));
+            rstd_try(context.arrange_child(usize(), { 0, 0, size.width, size.height }));
         if (context.child_count() == pane_index) {
             *anchors.get() = {};
             return context.set_clip({});
@@ -164,12 +166,12 @@ struct BottomStageLayout {
         const auto panel_height = scroll_content ? pane.height : height;
         const auto partial = allow_partial && !modal ? min(peek_height, height) : height / 2;
         const auto overflow = panel_height - height;
-        *anchors.get() = {height, partial, allow_partial, hide_on_drag, overflow, min(anchors->scroll, overflow)};
+        *anchors.get() = { height, partial, allow_partial, hide_on_drag, overflow, min(anchors->scroll, overflow) };
         const auto visible = anchors->visible_at(frame->value);
         const auto scroll = height > 0 ? anchors->scroll * (visible / height) : Scalar(0);
         rstd_try(context.arrange_child(pane_index,
-                                      {(size.width - width) / 2, size.height - visible - scroll, width, panel_height}));
-        return context.set_clip({true, Shape::rectangle({0, 0, size.width, size.height})});
+                                       { (size.width - width) / 2, size.height - visible - scroll, width, panel_height }));
+        return context.set_clip({ true, Shape::rectangle({ 0, 0, size.width, size.height }) });
     }
 };
 
@@ -178,33 +180,32 @@ struct BottomContentLayout {
     bool has_handle;
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
-        Size handle{};
+        Size handle {};
         if (has_handle)
-            handle = rstd_try(context.measure_child(usize(), {limits.max_width, limits.max_height}));
+            handle = rstd_try(context.measure_child(usize(), { limits.max_width, limits.max_height }));
         auto height = limits.max_height ? Some(max(Scalar(0), *limits.max_height - handle.height)) : None<Scalar>();
-        const auto content = rstd_try(context.measure_child(usize(has_handle), {limits.max_width, height}));
-        return Ok(Size{max(limits.min_width, max(content.width, handle.width)),
-                       max(limits.min_height, handle.height + content.height)});
+        const auto content = rstd_try(context.measure_child(usize(has_handle), { limits.max_width, height }));
+        return Ok(Size { max(limits.min_width, max(content.width, handle.width)),
+                         max(limits.min_height, handle.height + content.height) });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
-        Scalar handle_height{};
+        Scalar handle_height {};
         if (has_handle) {
             const auto handle = rstd_try(context.desired_child(usize()));
             handle_height = min(size.height, handle.height);
-            rstd_try(context.arrange_child(usize(), {(size.width - min(size.width, handle.width)) / 2, 0,
-                                                     min(size.width, handle.width), handle_height}));
+            rstd_try(context.arrange_child(usize(), { (size.width - min(size.width, handle.width)) / 2, 0, min(size.width, handle.width), handle_height }));
         }
-        rstd_try(context.arrange_child(usize(has_handle), {0, handle_height, size.width, size.height - handle_height}));
-        return context.set_clip({true, shape.resolve({0, 0, size.width, size.height})});
+        rstd_try(context.arrange_child(usize(has_handle), { 0, handle_height, size.width, size.height - handle_height }));
+        return context.set_clip({ true, shape.resolve({ 0, 0, size.width, size.height }) });
     }
 };
 
 struct BottomDragContact {
     PointerKey key;
     Point origin;
-    Scalar last_y{}, initial{};
-    bool dragging{}, moved{}, first_delta{};
+    Scalar last_y {}, initial {};
+    bool dragging {}, moved {}, first_delta {};
 };
 }
 
@@ -214,14 +215,14 @@ struct BottomDragState {
     Action<void(BottomSheetValue)> change;
     BottomSheetValue value;
     Color focus_color;
-    bool surface{}, gestures_enabled{true};
-    PanRecognizer pan{sheet_pan};
-    VelocityTracker velocity{};
+    bool surface {}, gestures_enabled { true };
+    PanRecognizer pan { sheet_pan };
+    VelocityTracker velocity {};
     Option<BottomDragContact> contact;
     Option<Decay> fling;
-    Serial fling_start{};
+    Serial fling_start {};
     MotionId scroll_driver;
-    bool focused{};
+    bool focused {};
 
     auto can_drag() const -> bool {
         return gestures_enabled && value != Hidden && !frame->back_from &&
@@ -229,8 +230,8 @@ struct BottomDragState {
     }
 
     void start(const InputEvent &input) {
-        const PointerKey key{input.device, input.pointer};
-        contact = Some(BottomDragContact{key, input.position, input.position.y, anchors->visible_at(frame->value)});
+        const PointerKey key { input.device, input.pointer };
+        contact = Some(BottomDragContact { key, input.position, input.position.y, anchors->visible_at(frame->value) });
         velocity.add(input);
     }
 
@@ -274,7 +275,7 @@ struct BottomDragState {
             (speed < 0 && anchors->scroll <= 0) || (speed > 0 && anchors->scroll >= anchors->overflow))
             return;
         fling_start = frame->session->document().animation_sample_time().unwrap_or(frame->time);
-        fling = Some(Decay{{anchors->scroll, speed}});
+        fling = Some(Decay { { anchors->scroll, speed } });
         (void)frame->session->motion().request(scroll_driver);
     }
 
@@ -288,7 +289,7 @@ struct BottomDragState {
             fling = None();
             return Ok(MotionStatus::Idle);
         }
-        rstd_try(context.request_tick(now + min(Serial(8'333'333), ~Serial{} - now)));
+        rstd_try(context.request_tick(now + min(Serial(8'333'333), ~Serial {} - now)));
         return Ok(MotionStatus::Running);
     }
 
@@ -329,7 +330,7 @@ struct BottomDragState {
             scroll_to(before + remaining * scale);
             if (anchors->scroll != before) {
                 const auto used = (anchors->scroll - before) / scale;
-                (void)context.consume_scroll({0, clamp(used, min(Scalar(0), remaining), max(Scalar(0), remaining))});
+                (void)context.consume_scroll({ 0, clamp(used, min(Scalar(0), remaining), max(Scalar(0), remaining)) });
             }
             return;
         }
@@ -343,7 +344,7 @@ struct BottomDragState {
             (void)context.document().invalidate_paint(event.current);
             return;
         }
-        const PointerKey key{input.device, input.pointer};
+        const PointerKey key { input.device, input.pointer };
         const bool primary = input.pointer_kind == PointerKind::Touch || input.button == PointerButton::Primary;
         if (input.type == EventType::PointerDown) {
             if (surface || contact || !primary || context.default_prevented())
@@ -377,7 +378,7 @@ struct BottomDragState {
                 if (!contact->first_delta)
                     move(input);
                 velocity.add(input);
-                const auto speed = -velocity.velocity(key).unwrap_or(Point{}).y;
+                const auto speed = -velocity.velocity(key).unwrap_or(Point {}).y;
                 const auto visible = anchors->visible_at(frame->value);
                 if ((surface || frame->scrim_fade) && anchors->hide_on_drag && !anchors->has_partial()) {
                     if (anchors->past_dismiss_threshold(visible, speed))
@@ -414,9 +415,10 @@ struct BottomDragState {
             const auto height = min(size.height, Scalar(16));
             if (width >= 2 && height >= 2)
                 paint.canvas().border(
-                    Shape::rounded_rect({(size.width - width) / 2, (size.height - height) / 2, width, height},
+                    Shape::rounded_rect({ (size.width - width) / 2, (size.height - height) / 2, width, height },
                                         height / 2),
-                    2, focus_color);
+                    2,
+                    focus_color);
         }
         return context.draw_content();
     }
@@ -425,19 +427,23 @@ struct BottomDragState {
 
 namespace rstd {
 using vui::material3::BottomDragState;
-template <> struct Impl<vui::Behavior, BottomDragState> : ImplBase<BottomDragState> {
+template <>
+struct Impl<vui::Behavior, BottomDragState> : ImplBase<BottomDragState> {
     void handle(vui::EventContext &context, const vui::RoutedEvent &event) { self().handle(context, event); }
 };
-template <> struct Impl<vui::InputParticipant, BottomDragState> : ImplBase<BottomDragState> {
+template <>
+struct Impl<vui::InputParticipant, BottomDragState> : ImplBase<BottomDragState> {
     auto observe(vui::InputContext &context, const vui::InputPacket &packet) -> vui::InputDecision {
         return self().observe(context, packet);
     }
     void cancel(vui::InputContext &context, vui::CancelReason reason) { self().cancel(context, reason); }
 };
-template <> struct Impl<vui::DrawModifier, BottomDragState> : ImplBase<BottomDragState> {
+template <>
+struct Impl<vui::DrawModifier, BottomDragState> : ImplBase<BottomDragState> {
     auto draw(vui::ModifierDrawContext &context) -> Result<empty, vui::UiError> { return self().draw(context); }
 };
-template <> struct Impl<vui::MotionDriver, BottomDragState> : ImplBase<BottomDragState> {
+template <>
+struct Impl<vui::MotionDriver, BottomDragState> : ImplBase<BottomDragState> {
     auto sample(vui::MotionContext &context, vui::FrameTiming) -> Result<vui::MotionStatus, vui::MotionError> {
         return self().sample(context);
     }
@@ -453,10 +459,10 @@ struct BottomDrag {
     Action<void(BottomSheetValue)> change;
     BottomSheetValue value;
     Color focus_color;
-    bool surface{}, gestures_enabled{true};
+    bool surface {}, gestures_enabled { true };
 
     auto create() const -> State {
-        return {frame.clone(), anchors.clone(), change, value, focus_color, surface, gestures_enabled};
+        return { frame.clone(), anchors.clone(), change, value, focus_color, surface, gestures_enabled };
     }
 
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
@@ -475,7 +481,7 @@ struct BottomDrag {
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
             state.focus_color = focus_color;
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
@@ -491,8 +497,7 @@ struct BottomDrag {
             state.scroll_driver = registered.id;
             scroll = rstd::move(registered.binding);
         }
-        return Ok(EffectLease([binding = rstd::move(participant.binding), receiver = rstd::move(receiver),
-                               scroll = rstd::move(scroll)]() mutable {
+        return Ok(EffectLease([binding = rstd::move(participant.binding), receiver = rstd::move(receiver), scroll = rstd::move(scroll)]() mutable {
             scroll.disconnect();
             binding.disconnect();
             auto live = receiver.upgrade();
@@ -534,10 +539,10 @@ struct BottomNestedDragState {
             (phase == ScrollNestedPhase::PreScroll && next <= visible))
             return {};
         if (!contact)
-            contact = Some(Contact{offer.source, visible});
+            contact = Some(Contact { offer.source, visible });
         (void)frame.get()->drag_to(anchors->progress_at(next),
                                    Some(Scalar(!anchors->past_dismiss_threshold(next, 0))));
-        return {0, next - visible};
+        return { 0, next - visible };
     }
 
     void cancel() {
@@ -572,7 +577,7 @@ struct BottomNestedDragState {
         if (!contact && target == value)
             return {};
         settle(target);
-        return {0, speed};
+        return { 0, speed };
     }
 
     void finish(const ScrollNestedDragFinish &event) {
@@ -593,7 +598,7 @@ struct BottomNestedDrag {
     BottomSheetValue value;
     bool enabled;
 
-    auto create() const -> State { return {frame.clone(), anchors.clone(), change, value, enabled, {}}; }
+    auto create() const -> State { return { frame.clone(), anchors.clone(), change, value, enabled, {} }; }
 
     auto update(State &state, BehaviorContext &) const -> ComposeResult<empty> {
         if (state.value != value || !enabled)
@@ -601,16 +606,17 @@ struct BottomNestedDrag {
         state.change = change;
         state.value = value;
         state.enabled = enabled;
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto attach(State &, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
         auto binding = rstd_try(
             ScrollView::on_nested_scroll(
-                context.document(), context.target(),
+                context.document(),
+                context.target(),
                 [receiver = receiver.clone()](ScrollNestedPhase phase, const ScrollNestedOffer &offer) {
                     auto live = receiver.upgrade();
-                    return live ? live->get()->offer(phase, offer) : Point{};
+                    return live ? live->get()->offer(phase, offer) : Point {};
                 },
                 [receiver = receiver.clone()](const ScrollNestedDragFinish &event) {
                     if (auto live = receiver.upgrade())
@@ -629,7 +635,7 @@ auto bottom_handle(BottomSheetValue value, const SheetTransition &transition, co
                    const Rc<BottomAnchors> &anchors, const Action<void(BottomSheetValue)> &change,
                    bool gestures_enabled, bool reachable_lower_anchor, source_location source) -> Element {
     auto grip = native(LayoutKind::Leaf)
-                    .style(NodeStyleBuilder{}
+                    .style(NodeStyleBuilder {}
                                .width(DockedDragHandleWidth)
                                .height(DockedDragHandleHeight)
                                .radius(DockedDragHandleHeight / 2)
@@ -638,9 +644,9 @@ auto bottom_handle(BottomSheetValue value, const SheetTransition &transition, co
                                .vertical(Alignment::Center)
                                .hit_test_visible(false)
                                .build());
-    auto style = NodeStyleBuilder{}.width(handle_hit_height).height(handle_hit_height).build();
+    auto style = NodeStyleBuilder {}.width(handle_hit_height).height(handle_hit_height).build();
     if (!gestures_enabled || !reachable_lower_anchor)
-        return compose::Stack{{rstd::move(grip)}, source}.style(
+        return compose::Stack { { rstd::move(grip) }, source }.style(
             NodeStyleBuilder(style).hit_test_visible(false).build());
     auto action = [value, anchors = anchors.clone(), change] {
         const auto target = anchors->tap_from(value);
@@ -648,11 +654,10 @@ auto bottom_handle(BottomSheetValue value, const SheetTransition &transition, co
             change(target);
     };
     auto handle =
-        pressable(rstd::move(grip), rstd::move(action), {.focus_on_press = false, .pointer_enabled = false}, source)
+        pressable(rstd::move(grip), rstd::move(action), { .focus_on_press = false, .pointer_enabled = false }, source)
             .style(style)
-            .behavior(compose::Key{"bottom-sheet-drag"_str},
-                      BottomDrag{transition.frame.clone(), anchors.clone(), change, value,
-                                 theme.colors.get(FocusIndicatorColor)});
+            .behavior(compose::Key { "bottom-sheet-drag"_str },
+                      BottomDrag { transition.frame.clone(), anchors.clone(), change, value, theme.colors.get(FocusIndicatorColor) });
     auto semantics = Button::default_semantics();
     semantics.label = String::make("Bottom sheet handle"_str);
     return with_semantics(rstd::move(handle), rstd::move(semantics));
@@ -666,88 +671,83 @@ auto bottom_stage(Option<Element> body, BottomSheetValue value, const Content &s
     const bool has_body = bool(body);
     const bool hide_on_drag = options.hide_on_drag ? *options.hide_on_drag : modal;
     if (body)
-        children.push(compose::Stack{{body.unwrap()}, source}
-                          .style(NodeStyleBuilder{}
+        children.push(compose::Stack { { body.unwrap() }, source }
+                          .style(NodeStyleBuilder {}
                                      .horizontal(Alignment::Stretch)
                                      .vertical(Alignment::Stretch)
                                      .hit_self(false)
                                      .build())
-                          .key(compose::Key{"bottom-sheet-body"_str}));
+                          .key(compose::Key { "bottom-sheet-body"_str }));
 
     if (transition.visible) {
         Vec<Element> parts;
         if (options.show_drag_handle)
-            parts.push(bottom_handle(value, transition, theme, anchors, change,
-                                     options.gestures_enabled && !options.scroll_content,
-                                     options.allow_partial || hide_on_drag, source)
-                           .key(compose::Key{"handle"_str}));
-        parts.push(compose::Stack{{sheet.compose(compose::Key{"bottom-sheet-content"_str}, source)}, source}
-                       .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build())
-                       .key(compose::Key{"content"_str}));
+            parts.push(bottom_handle(value, transition, theme, anchors, change, options.gestures_enabled && !options.scroll_content, options.allow_partial || hide_on_drag, source)
+                           .key(compose::Key { "handle"_str }));
+        parts.push(compose::Stack { { sheet.compose(compose::Key { "bottom-sheet-content"_str }, source) }, source }
+                       .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build())
+                       .key(compose::Key { "content"_str }));
         const auto shape = options.shape ? *options.shape : theme.shapes.get(DockedContainerShape);
         auto contents =
-            element(SheetElement{BottomContentLayout{shape, options.show_drag_handle}}, rstd::move(parts), source)
-                .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build());
+            element(SheetElement { BottomContentLayout { shape, options.show_drag_handle } }, rstd::move(parts), source)
+                .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build());
         const auto color = options.container_color ? *options.container_color : theme.colors.get(DockedContainerColor);
         const auto elevation = modal ? DockedModalContainerElevation : DockedStandardContainerElevation;
         const bool interactive = value != Hidden;
         auto panel = popup_surface(rstd::move(contents), shape, color, elevation)
-                         .style(NodeStyleBuilder{}
+                         .style(NodeStyleBuilder {}
                                     .horizontal(Alignment::Stretch)
                                     .enabled(interactive)
                                     .hit_test_visible(interactive)
                                     .build())
-                         .key(compose::Key{"bottom-sheet-panel"_str});
+                         .key(compose::Key { "bottom-sheet-panel"_str });
         if (options.scroll_content)
             panel = rstd::move(panel).behavior(
-                compose::Key{"bottom-sheet-panel-scroll"_str},
-                BottomDrag{transition.frame.clone(), anchors.clone(), change, value, {}, true,
-                           options.gestures_enabled});
+                compose::Key { "bottom-sheet-panel-scroll"_str },
+                BottomDrag { transition.frame.clone(), anchors.clone(), change, value, {}, true, options.gestures_enabled });
         else if (options.nested_drag)
             panel = rstd::move(panel).behavior(
-                compose::Key{"bottom-sheet-nested-drag"_str},
-                BottomNestedDrag{transition.frame.clone(), anchors.clone(), change, value, options.gestures_enabled});
-        children.push(with_semantics(rstd::move(panel), {.role = modal ? SemanticsRole::Dialog : SemanticsRole::Generic,
-                                                         .label = String::make("Bottom sheet"_str),
-                                                         .exclude_subtree = !interactive}));
+                compose::Key { "bottom-sheet-nested-drag"_str },
+                BottomNestedDrag { transition.frame.clone(), anchors.clone(), change, value, options.gestures_enabled });
+        children.push(with_semantics(rstd::move(panel), { .role = modal ? SemanticsRole::Dialog : SemanticsRole::Generic, .label = String::make("Bottom sheet"_str), .exclude_subtree = !interactive }));
     }
-    return element(SheetElement{BottomStageLayout{transition.frame.clone(), anchors.clone(), options.max_width,
-                                                  options.peek_height, options.wide_side_margin, options.top_margin,
-                                                  options.allow_partial, modal, has_body, options.scroll_content,
-                                                  hide_on_drag}},
-                   rstd::move(children), source)
-        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build());
+    return element(SheetElement { BottomStageLayout { transition.frame.clone(), anchors.clone(), options.max_width, options.peek_height, options.wide_side_margin, options.top_margin, options.allow_partial, modal, has_body, options.scroll_content, hide_on_drag } },
+                   rstd::move(children),
+                   source)
+        .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build());
 }
 
-auto bottom_progress(BottomSheetValue value) -> Scalar { return value == Hidden ? 0 : value == Expanded ? 2 : 1; }
+auto bottom_progress(BottomSheetValue value) -> Scalar { return value == Hidden ? 0 : value == Expanded ? 2
+                                                                                                        : 1; }
 }
 
 auto modal_bottom_sheet(BottomSheetValue value, Content sheet, Action<void(BottomSheetValue)> on_value_change,
                         BottomSheetOptions options, const SheetModalOptions &modal, source_location source) -> Element {
     value = normalize(value, options, true, source);
     return sheet_transition(
-        bottom_progress(value), true,
-        ContentFor<const SheetTransition &>{[value, sheet = rstd::move(sheet), change = rstd::move(on_value_change),
-                                             options, modal = rstd::as<rstd::clone::Clone>(modal).clone(),
-                                             source] [[vui::compose]] (const SheetTransition &transition) -> Element {
+        bottom_progress(value),
+        true,
+        ContentFor<const SheetTransition &> { [value, sheet = rstd::move(sheet), change = rstd::move(on_value_change), options, modal = rstd::as<rstd::clone::Clone>(modal).clone(), source] [[vui::compose]] (const SheetTransition &transition) -> Element {
             const auto theme = require(current_theme(), source);
             const auto anchors =
-                require(remember<Rc<BottomAnchors>>([] { return make_rc<BottomAnchors>(); }).get())->clone();
+                require(remember<Rc<BottomAnchors>>([] {
+                            return make_rc<BottomAnchors>();
+                        }).get())
+                    ->clone();
             auto stage = bottom_stage(None(), value, sheet, change, options, transition, theme, anchors, true, source);
             auto dismiss =
-                Action<void(PopupCloseReason)>{[value, anchors = anchors.clone(), change](PopupCloseReason reason) {
+                Action<void(PopupCloseReason)> { [value, anchors = anchors.clone(), change](PopupCloseReason reason) {
                     if (value != Hidden)
                         change(reason != PopupCloseReason::OutsidePress && value == Expanded && anchors->has_partial()
                                    ? PartiallyExpanded
                                    : Hidden);
-                }};
+                } };
             const bool independent_scrim = options.nested_drag && !options.scroll_content && !options.allow_partial;
-            auto next = Action<Scalar()>{[value, anchors = anchors.clone()] {
+            auto next = Action<Scalar()> { [value, anchors = anchors.clone()] {
                 return value == Expanded && anchors->has_partial() ? Scalar(1) : Scalar(0);
-            }};
-            return modal_sheet_overlay(rstd::move(stage), transition, rstd::move(dismiss), modal, source,
-                                       independent_scrim, Some(rstd::move(next)));
-        }},
+            } };
+            return modal_sheet_overlay(rstd::move(stage), transition, rstd::move(dismiss), modal, source, independent_scrim, Some(rstd::move(next)));
+        } },
         source);
 }
 
@@ -756,17 +756,18 @@ auto bottom_sheet_scaffold(Element body, BottomSheetValue value, Content sheet,
                            source_location source) -> Element {
     value = normalize(value, options, false, source);
     return sheet_transition(
-        bottom_progress(value), false,
-        ContentFor<const SheetTransition &>{[body = rstd::move(body), value, sheet = rstd::move(sheet),
-                                             change = rstd::move(on_value_change), options,
-                                             source] [[vui::compose]] (const SheetTransition &transition) -> Element {
+        bottom_progress(value),
+        false,
+        ContentFor<const SheetTransition &> { [body = rstd::move(body), value, sheet = rstd::move(sheet), change = rstd::move(on_value_change), options, source] [[vui::compose]] (const SheetTransition &transition) -> Element {
             const auto theme = require(current_theme(), source);
             const auto anchors =
-                require(remember<Rc<BottomAnchors>>([] { return make_rc<BottomAnchors>(); }).get())->clone();
-            auto stage = bottom_stage(Some(Element(body)), value, sheet, change, options, transition, theme, anchors,
-                                      false, source);
+                require(remember<Rc<BottomAnchors>>([] {
+                            return make_rc<BottomAnchors>();
+                        }).get())
+                    ->clone();
+            auto stage = bottom_stage(Some(Element(body)), value, sheet, change, options, transition, theme, anchors, false, source);
             return with_sheet_motion(rstd::move(stage), transition, theme.motion);
-        }},
+        } },
         source);
 }
 }

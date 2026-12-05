@@ -8,20 +8,20 @@ export namespace vui::material3 {
 struct ComboBoxItem {
     compose::Key key;
     String text;
-    bool enabled{true};
+    bool enabled { true };
 };
 
 struct ComboBoxOptions {
-    bool enabled{true}, right_to_left{};
+    bool enabled { true }, right_to_left {};
     Option<Scalar> max_popup_width;
     Option<Scalar> max_popup_height;
-    bool show_label{true};
+    bool show_label { true };
 };
 
 struct [[pmacro::derive("rstd::Clone")]] EditableComboBoxOptions {
     ComboBoxOptions combo;
     String placeholder, toggle_label;
-    TextFieldVariant variant{TextFieldVariant::Outlined};
+    TextFieldVariant variant { TextFieldVariant::Outlined };
     Option<compose::TextFieldSubmitAction> submitted;
 };
 
@@ -53,6 +53,6 @@ struct rstd::Impl<rstd::clone::Clone, vui::material3::ComboBoxItem>
     : rstd::DefaultInImpl<rstd::clone::Clone, vui::material3::ComboBoxItem> {
     auto clone() const -> vui::material3::ComboBoxItem {
         const auto &item = this->self();
-        return {vui::compose::Key(item.key), item.text.clone(), item.enabled};
+        return { vui::compose::Key(item.key), item.text.clone(), item.enabled };
     }
 };

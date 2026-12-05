@@ -7,14 +7,18 @@ using vui::compose::Content;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-enum class SideSheetEdge { Start, End, Left, Right };
-enum class SideSheetLayout { Overlay, Coplanar };
+enum class SideSheetEdge { Start,
+                           End,
+                           Left,
+                           Right };
+enum class SideSheetLayout { Overlay,
+                             Coplanar };
 
 struct SideSheetOptions {
-    SideSheetEdge edge{SideSheetEdge::End};
-    SideSheetLayout layout{SideSheetLayout::Overlay};
-    bool right_to_left{}, detached{}, gestures_enabled{true};
-    Scalar width{256};
+    SideSheetEdge edge { SideSheetEdge::End };
+    SideSheetLayout layout { SideSheetLayout::Overlay };
+    bool right_to_left {}, detached {}, gestures_enabled { true };
+    Scalar width { 256 };
     Option<Color> container_color;
     Option<ShapeSpec> shape;
 };

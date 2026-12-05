@@ -38,10 +38,10 @@ struct ContrastCurve {
     }
 };
 
-constexpr ContrastCurve high_emphasis{4.5_f64, 7_f64, 11_f64, 21_f64};
-constexpr ContrastCurve medium_emphasis{3_f64, 4.5_f64, 7_f64, 11_f64};
-constexpr ContrastCurve accent_contrast{3_f64, 4.5_f64, 7_f64, 7_f64};
-constexpr ContrastCurve container_contrast{1_f64, 1_f64, 3_f64, 4.5_f64};
+constexpr ContrastCurve high_emphasis { 4.5_f64, 7_f64, 11_f64, 21_f64 };
+constexpr ContrastCurve medium_emphasis { 3_f64, 4.5_f64, 7_f64, 11_f64 };
+constexpr ContrastCurve accent_contrast { 3_f64, 4.5_f64, 7_f64, 7_f64 };
+constexpr ContrastCurve container_contrast { 1_f64, 1_f64, 3_f64, 4.5_f64 };
 
 auto prefers_light_foreground(f64 tone) -> bool { return tone.round() < 60_f64; }
 
@@ -99,7 +99,9 @@ auto resolve_pair(TonePair tones, bool dark, bool stay_together) -> TonePair {
             tones.nearer = rstd::cmp::min(100._f64, rstd::cmp::max(0._f64, tones.farther - delta * direction));
     }
 
-    const auto should_adjust_tone = [](f64 tone) { return 50_f64 <= tone && tone < 60_f64; };
+    const auto should_adjust_tone = [](f64 tone) {
+        return 50_f64 <= tone && tone < 60_f64;
+    };
     if (should_adjust_tone(tones.nearer) || (stay_together && should_adjust_tone(tones.farther))) {
         tones.nearer = dark ? 60_f64 : 49_f64;
         tones.farther = dark ? rstd::cmp::max(tones.farther, tones.nearer + delta)
@@ -142,7 +144,7 @@ struct SchemeResolver {
     const Hct &seed;
     const SchemePalettes &palettes;
     SeedColorSchemeOptions options;
-    DynamicSchemeColors colors{};
+    DynamicSchemeColors colors {};
 
     auto set_color(ColorRole role, const TonalPalette &palette, f64 tone) -> void {
         colors.roles[unsigned(role)] = palette.tone(tone);
@@ -165,34 +167,25 @@ struct SchemeResolver {
         const auto level = options.contrast_level;
         const auto dark = options.dark;
         const auto background = dark ? 6._f64 : 98._f64;
-        const auto dim = dark ? 6._f64 : ContrastCurve{87_f64, 87_f64, 80_f64, 75_f64}.at(level);
-        const auto bright = dark ? ContrastCurve{24_f64, 24_f64, 29_f64, 34_f64}.at(level) : 98._f64;
+        const auto dim = dark ? 6._f64 : ContrastCurve { 87_f64, 87_f64, 80_f64, 75_f64 }.at(level);
+        const auto bright = dark ? ContrastCurve { 24_f64, 24_f64, 29_f64, 34_f64 }.at(level) : 98._f64;
         const auto highest_surface = dark ? bright : dim;
         const auto inverse = dark ? 90._f64 : 20._f64;
 
         set_color(Background, neutral, background);
-        set_foreground(OnBackground, neutral, dark ? 90_f64 : 10_f64, background, {3_f64, 3_f64, 4.5_f64, 7_f64});
+        set_foreground(OnBackground, neutral, dark ? 90_f64 : 10_f64, background, { 3_f64, 3_f64, 4.5_f64, 7_f64 });
         set_color(Surface, neutral, background);
         set_color(SurfaceDim, neutral, dim);
         set_color(SurfaceBright, neutral, bright);
-        set_color(SurfaceContainerLowest, neutral,
-                  dark ? ContrastCurve{4_f64, 4_f64, 2_f64, 0_f64}.at(level) : 100._f64);
-        set_color(SurfaceContainerLow, neutral,
-                  (dark ? ContrastCurve{10_f64, 10_f64, 11_f64, 12_f64} : ContrastCurve{96_f64, 96_f64, 96_f64, 95_f64})
-                      .at(level));
-        set_color(SurfaceContainer, neutral,
-                  (dark ? ContrastCurve{12_f64, 12_f64, 16_f64, 20_f64} : ContrastCurve{94_f64, 94_f64, 92_f64, 90_f64})
-                      .at(level));
-        set_color(SurfaceContainerHigh, neutral,
-                  (dark ? ContrastCurve{17_f64, 17_f64, 21_f64, 25_f64} : ContrastCurve{92_f64, 92_f64, 88_f64, 85_f64})
-                      .at(level));
-        set_color(SurfaceContainerHighest, neutral,
-                  (dark ? ContrastCurve{22_f64, 22_f64, 26_f64, 30_f64} : ContrastCurve{90_f64, 90_f64, 84_f64, 80_f64})
-                      .at(level));
+        set_color(SurfaceContainerLowest, neutral, dark ? ContrastCurve { 4_f64, 4_f64, 2_f64, 0_f64 }.at(level) : 100._f64);
+        set_color(SurfaceContainerLow, neutral, (dark ? ContrastCurve { 10_f64, 10_f64, 11_f64, 12_f64 } : ContrastCurve { 96_f64, 96_f64, 96_f64, 95_f64 }).at(level));
+        set_color(SurfaceContainer, neutral, (dark ? ContrastCurve { 12_f64, 12_f64, 16_f64, 20_f64 } : ContrastCurve { 94_f64, 94_f64, 92_f64, 90_f64 }).at(level));
+        set_color(SurfaceContainerHigh, neutral, (dark ? ContrastCurve { 17_f64, 17_f64, 21_f64, 25_f64 } : ContrastCurve { 92_f64, 92_f64, 88_f64, 85_f64 }).at(level));
+        set_color(SurfaceContainerHighest, neutral, (dark ? ContrastCurve { 22_f64, 22_f64, 26_f64, 30_f64 } : ContrastCurve { 90_f64, 90_f64, 84_f64, 80_f64 }).at(level));
         set_foreground(OnSurface, neutral, dark ? 90_f64 : 10_f64, highest_surface, high_emphasis);
         set_color(SurfaceVariant, variant, dark ? 30_f64 : 90_f64);
         set_foreground(OnSurfaceVariant, variant, dark ? 80_f64 : 30_f64, highest_surface, medium_emphasis);
-        set_foreground(Outline, variant, dark ? 60_f64 : 50_f64, highest_surface, {1.5_f64, 3_f64, 4.5_f64, 7_f64});
+        set_foreground(Outline, variant, dark ? 60_f64 : 50_f64, highest_surface, { 1.5_f64, 3_f64, 4.5_f64, 7_f64 });
         set_foreground(OutlineVariant, variant, dark ? 30_f64 : 80_f64, highest_surface, container_contrast);
         set_color(InverseSurface, neutral, inverse);
         set_foreground(InverseOnSurface, neutral, dark ? 20_f64 : 95_f64, inverse, high_emphasis);
@@ -205,9 +198,10 @@ struct SchemeResolver {
 
     auto set_accent(AccentRoles roles, AccentTones tones, const TonalPalette &palette, f64 background) -> void {
         const auto level = options.contrast_level;
-        const auto pair = resolve_pair({adjust_tone(tones.container, background, container_contrast.at(level)),
-                                        adjust_tone(tones.accent, background, accent_contrast.at(level))},
-                                       options.dark, false);
+        const auto pair = resolve_pair({ adjust_tone(tones.container, background, container_contrast.at(level)),
+                                         adjust_tone(tones.accent, background, accent_contrast.at(level)) },
+                                       options.dark,
+                                       false);
         set_color(roles.accent, palette, pair.farther);
         set_foreground(roles.on_accent, palette, tones.on_accent, pair.farther, high_emphasis);
         set_color(roles.container, palette, pair.nearer);
@@ -221,7 +215,7 @@ struct SchemeResolver {
         const auto base_fixed = adjust_tone(tones.fixed, background, ratio);
         const auto base_dim = adjust_tone(tones.dim, background, ratio);
         const auto pair =
-            resolve_pair(dark ? TonePair{base_dim, base_fixed} : TonePair{base_fixed, base_dim}, dark, true);
+            resolve_pair(dark ? TonePair { base_dim, base_fixed } : TonePair { base_fixed, base_dim }, dark, true);
         const auto fixed = dark ? pair.farther : pair.nearer;
         const auto dim = dark ? pair.nearer : pair.farther;
 
@@ -241,18 +235,15 @@ struct SchemeResolver {
         const auto variant = options.variant;
         const bool monochrome = variant == ColorSchemeVariant::Monochrome;
         const bool fidelity = variant == ColorSchemeVariant::Fidelity || variant == ColorSchemeVariant::Content;
-        const AccentTones base{dark ? 80._f64 : 40._f64, dark ? 20._f64 : 100._f64, dark ? 30._f64 : 90._f64,
-                               dark ? 90._f64 : 30._f64};
+        const AccentTones base { dark ? 80._f64 : 40._f64, dark ? 20._f64 : 100._f64, dark ? 30._f64 : 90._f64, dark ? 90._f64 : 30._f64 };
         auto primary = base;
         auto secondary = base;
         auto tertiary = base;
         auto error = base;
         if (monochrome) {
-            primary = {dark ? 100._f64 : 0._f64, dark ? 10._f64 : 90._f64, dark ? 85._f64 : 25._f64,
-                       dark ? 0._f64 : 100._f64};
-            secondary = {base.accent, dark ? 10._f64 : 100._f64, dark ? 30._f64 : 85._f64, dark ? 90._f64 : 10._f64};
-            tertiary = {dark ? 90._f64 : 25._f64, dark ? 10._f64 : 90._f64, dark ? 60._f64 : 49._f64,
-                        dark ? 0._f64 : 100._f64};
+            primary = { dark ? 100._f64 : 0._f64, dark ? 10._f64 : 90._f64, dark ? 85._f64 : 25._f64, dark ? 0._f64 : 100._f64 };
+            secondary = { base.accent, dark ? 10._f64 : 100._f64, dark ? 30._f64 : 85._f64, dark ? 90._f64 : 10._f64 };
+            tertiary = { dark ? 90._f64 : 25._f64, dark ? 10._f64 : 90._f64, dark ? 60._f64 : 49._f64, dark ? 0._f64 : 100._f64 };
             error.on_container = dark ? 90._f64 : 10._f64;
         } else if (fidelity) {
             primary.container = seed.tone();
@@ -263,22 +254,17 @@ struct SchemeResolver {
             tertiary.on_container = foreground_tone(tertiary.container, 4.5_f64);
         }
 
-        set_accent({Primary, OnPrimary, PrimaryContainer, OnPrimaryContainer}, primary, palettes.primary, background);
-        set_accent({Secondary, OnSecondary, SecondaryContainer, OnSecondaryContainer}, secondary, palettes.secondary,
-                   background);
-        set_accent({Tertiary, OnTertiary, TertiaryContainer, OnTertiaryContainer}, tertiary, palettes.tertiary,
-                   background);
-        set_accent({Error, OnError, ErrorContainer, OnErrorContainer}, error, palettes.error, background);
+        set_accent({ Primary, OnPrimary, PrimaryContainer, OnPrimaryContainer }, primary, palettes.primary, background);
+        set_accent({ Secondary, OnSecondary, SecondaryContainer, OnSecondaryContainer }, secondary, palettes.secondary, background);
+        set_accent({ Tertiary, OnTertiary, TertiaryContainer, OnTertiaryContainer }, tertiary, palettes.tertiary, background);
+        set_accent({ Error, OnError, ErrorContainer, OnErrorContainer }, error, palettes.error, background);
 
-        const FixedTones baseline{90_f64, 80_f64, 10_f64, 30_f64};
-        const auto fixed_primary = monochrome ? FixedTones{40_f64, 30_f64, 100_f64, 90_f64} : baseline;
-        const auto fixed_secondary = monochrome ? FixedTones{80_f64, 70_f64, 10_f64, 25_f64} : baseline;
-        set_fixed({PrimaryFixed, PrimaryFixedDim, OnPrimaryFixed, OnPrimaryFixedVariant}, fixed_primary,
-                  palettes.primary, background);
-        set_fixed({SecondaryFixed, SecondaryFixedDim, OnSecondaryFixed, OnSecondaryFixedVariant}, fixed_secondary,
-                  palettes.secondary, background);
-        set_fixed({TertiaryFixed, TertiaryFixedDim, OnTertiaryFixed, OnTertiaryFixedVariant}, fixed_primary,
-                  palettes.tertiary, background);
+        const FixedTones baseline { 90_f64, 80_f64, 10_f64, 30_f64 };
+        const auto fixed_primary = monochrome ? FixedTones { 40_f64, 30_f64, 100_f64, 90_f64 } : baseline;
+        const auto fixed_secondary = monochrome ? FixedTones { 80_f64, 70_f64, 10_f64, 25_f64 } : baseline;
+        set_fixed({ PrimaryFixed, PrimaryFixedDim, OnPrimaryFixed, OnPrimaryFixedVariant }, fixed_primary, palettes.primary, background);
+        set_fixed({ SecondaryFixed, SecondaryFixedDim, OnSecondaryFixed, OnSecondaryFixedVariant }, fixed_secondary, palettes.secondary, background);
+        set_fixed({ TertiaryFixed, TertiaryFixedDim, OnTertiaryFixed, OnTertiaryFixedVariant }, fixed_primary, palettes.tertiary, background);
         return colors;
     }
 };
@@ -286,6 +272,6 @@ struct SchemeResolver {
 
 auto resolve_dynamic_scheme(const Hct &seed, const SchemePalettes &palettes, SeedColorSchemeOptions options)
     -> DynamicSchemeColors {
-    return SchemeResolver{seed, palettes, options}.resolve();
+    return SchemeResolver { seed, palettes, options }.resolve();
 }
 } // namespace vui::material3

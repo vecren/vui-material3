@@ -8,11 +8,11 @@ using vui::compose::NodeRef;
 export namespace vui::material3 {
 struct ScrollbarStyle {
     Color thumb, hovered_thumb, pressed_thumb, dragged_thumb;
-    Color track{0, 0, 0, 0};
-    Scalar thickness{4}, minimum_thumb_length{24}, maximum_thumb_fraction{.9};
-    Scalar main_axis_inset{2}, cross_axis_inset{};
-    Serial fade_delay_ns{400'000'000}, fade_duration_ns{250'000'000};
-    Scalar idle_thickness{4};
+    Color track { 0, 0, 0, 0 };
+    Scalar thickness { 4 }, minimum_thumb_length { 24 }, maximum_thumb_fraction { .9 };
+    Scalar main_axis_inset { 2 }, cross_axis_inset {};
+    Serial fade_delay_ns { 400'000'000 }, fade_duration_ns { 250'000'000 };
+    Scalar idle_thickness { 4 };
     // Insets the expanded thumb on both sides and centers the idle thumb on the same rail.
     Option<Scalar> thumb_cross_padding;
 
@@ -20,8 +20,8 @@ struct ScrollbarStyle {
 };
 
 struct ScrollbarOptions {
-    ScrollbarAxis axis{ScrollbarAxis::Vertical};
-    bool right_to_left{}, reverse_direction{}, fade{true};
+    ScrollbarAxis axis { ScrollbarAxis::Vertical };
+    bool right_to_left {}, reverse_direction {}, fade { true };
     Option<ScrollbarStyle> style;
 };
 

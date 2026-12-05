@@ -10,15 +10,15 @@ struct ToggleButtonShapes {
 };
 
 struct [[pmacro::derive("rstd::Clone")]] ToggleButtonOptions {
-    ButtonVariant variant{ButtonVariant::Filled};
-    bool enabled{true};
-    ButtonSize size{ButtonSize::Small};
+    ButtonVariant variant { ButtonVariant::Filled };
+    bool enabled { true };
+    ButtonSize size { ButtonSize::Small };
     Option<ButtonStyle> style, checked_style;
     Option<ToggleButtonShapes> shapes;
     Option<TextFormatValue> label_format;
     Option<ButtonInteractionSource> interaction_source;
     ButtonIndication indication;
-    bool precision_pointer{}, right_to_left{};
+    bool precision_pointer {}, right_to_left {};
 };
 
 auto toggle_button_shapes(const Theme &theme, ButtonSize size = ButtonSize::Small) -> ToggleButtonShapes;

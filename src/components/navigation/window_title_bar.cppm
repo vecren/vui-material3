@@ -15,9 +15,9 @@ struct [[pmacro::derive("rstd::Clone")]] WindowTitleBarAction {
 };
 
 struct WindowTitleBarIconButtonOptions {
-    Size container{32, 24};
-    Scalar icon_size{18}, radius{12};
-    bool enabled{true};
+    Size container { 32, 24 };
+    Scalar icon_size { 18 }, radius { 12 };
+    bool enabled { true };
 };
 
 [[vui::compose]]

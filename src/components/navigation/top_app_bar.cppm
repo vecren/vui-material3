@@ -6,11 +6,17 @@ using vui::compose::ComposeResult;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-enum class TopAppBarVariant { Small, Medium, Large, MediumFlexible, LargeFlexible, Search };
-enum class TopAppBarAlignment { Start, Center };
+enum class TopAppBarVariant { Small,
+                              Medium,
+                              Large,
+                              MediumFlexible,
+                              LargeFlexible,
+                              Search };
+enum class TopAppBarAlignment { Start,
+                                Center };
 
 struct [[pmacro::derive("rstd::Clone")]] TopAppBarSlots {
-    String title{}, subtitle{};
+    String title {}, subtitle {};
     Option<ButtonSlot> navigation, actions;
     // Custom titles and subtitles can be composed in both rows of a collapsible bar.
     Option<ButtonSlot> title_content, subtitle_content;
@@ -19,16 +25,16 @@ struct [[pmacro::derive("rstd::Clone")]] TopAppBarSlots {
 };
 
 struct TopAppBarOptions {
-    TopAppBarVariant variant{TopAppBarVariant::Small};
-    TopAppBarAlignment alignment{TopAppBarAlignment::Start};
+    TopAppBarVariant variant { TopAppBarVariant::Small };
+    TopAppBarAlignment alignment { TopAppBarAlignment::Start };
     Insets insets;
     Option<Scalar> collapsed_height, expanded_height;
-    Scalar collapse_fraction{}, overlap_fraction{};
-    bool right_to_left{};
+    Scalar collapse_fraction {}, overlap_fraction {};
+    bool right_to_left {};
     Option<Color> container_color, scrolled_container_color;
     Option<Color> navigation_color, action_color, title_color, subtitle_color;
     Option<Color> search_container_color, scrolled_search_container_color, search_content_color;
-    Scalar minimum_title_width{};
+    Scalar minimum_title_width {};
 };
 
 // Preferred heights include the supplied insets. Flexible expanded rows can grow to fit their content.

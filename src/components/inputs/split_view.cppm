@@ -8,9 +8,9 @@ export namespace vui::material3 {
 inline constexpr Scalar SplitDividerExtent = 24;
 
 struct SplitViewOptions {
-    compose::SplitViewOptions control{.layout = {{.divider = SplitDividerExtent}}};
-    bool handle{true};
-    Scalar handle_opacity{1};
+    compose::SplitViewOptions control { .layout = { { .divider = SplitDividerExtent } } };
+    bool handle { true };
+    Scalar handle_opacity { 1 };
 };
 
 [[vui::compose]]

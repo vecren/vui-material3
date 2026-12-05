@@ -26,7 +26,7 @@ struct PullRefreshState {
     ClickAction refresh;
     Scalar threshold;
     bool enabled, refreshing;
-    Scalar distance{};
+    Scalar distance {};
     Option<UiId> source;
 
     auto offset() const -> Scalar {
@@ -40,8 +40,8 @@ struct PullRefreshState {
     auto publish(Scalar position) -> Result<empty, UiError> {
         const auto fraction = min(Scalar(1), max(Scalar(0), position / threshold));
         rstd_try(pose.publish(position - indicator_size, fraction));
-        rstd_try(progress.set({fraction}), Err(UiError::InvalidValue));
-        return Ok(empty{});
+        rstd_try(progress.set({ fraction }), Err(UiError::InvalidValue));
+        return Ok(empty {});
     }
 
     auto offer(ScrollNestedPhase phase, const ScrollNestedOffer &offer) -> Point {
@@ -49,7 +49,7 @@ struct PullRefreshState {
             return {};
         const auto delta = offer.available.y;
         if (phase == ScrollNestedPhase::PreFling)
-            return {0, distance > 0 && delta < 0 ? delta : 0};
+            return { 0, distance > 0 && delta < 0 ? delta : 0 };
         const bool stretch = phase == ScrollNestedPhase::PostScroll && delta < 0;
         const bool retract = phase == ScrollNestedPhase::PreScroll && delta > 0 && source;
         if (!stretch && !retract)
@@ -67,7 +67,7 @@ struct PullRefreshState {
         if (!source)
             source = Some(UiId(offer.source));
         pose.curve.snap(position, pose.now());
-        return {0, before - distance};
+        return { 0, before - distance };
     }
 
     void finish(const ScrollNestedDragFinish &event) {
@@ -115,12 +115,12 @@ struct PullRefresh {
     bool enabled, refreshing;
 
     auto create() const -> State {
-        return {detail::GestureOffset{.spring = spring, .indicator = true},
-                progress,
-                refresh,
-                threshold,
-                enabled,
-                refreshing};
+        return { detail::GestureOffset { .spring = spring, .indicator = true },
+                 progress,
+                 refresh,
+                 threshold,
+                 enabled,
+                 refreshing };
     }
 
     void update(State &state, BehaviorContext &) const {
@@ -152,10 +152,11 @@ struct PullRefresh {
         rstd_try(state.publish(initial), Err(ComposeError(ComposeStage::Effect, Some(_e))));
         auto scroll_binding =
             rstd_try(ScrollView::on_nested_scroll(
-                         context.document(), context.target(),
+                         context.document(),
+                         context.target(),
                          [receiver = receiver.clone()](ScrollNestedPhase phase, const ScrollNestedOffer &offer) {
                              auto live = receiver.upgrade();
-                             return live ? live->get()->offer(phase, offer) : Point{};
+                             return live ? live->get()->offer(phase, offer) : Point {};
                          },
                          [receiver = receiver.clone()](const ScrollNestedDragFinish &event) {
                              if (auto live = receiver.upgrade())
@@ -174,20 +175,21 @@ auto pull_to_refresh(Element content, bool refreshing, ClickAction on_refresh, P
                      source_location source) -> Element {
     require(finite(options.threshold) && options.threshold > 0, "invalid refresh threshold"_str, source);
     const auto theme = require(current_theme(), source);
-    auto progress = compose::state(ProgressValue{});
+    auto progress = compose::state(ProgressValue {});
     auto indicator = compose::node();
     auto glyph =
         options.indicator
-            ? options.indicator->compose(compose::Key{"refresh-indicator-content"_str},
-                                         PullToRefreshIndicatorScope{progress.value(), refreshing}, source)
-            : circular_progress_indicator({.extent = Some(Scalar(20)),
-                                           .thickness = Some(Scalar(2)),
-                                           .live_value = refreshing ? state::Value<ProgressValue>() : progress.value()},
+            ? options.indicator->compose(compose::Key { "refresh-indicator-content"_str },
+                                         PullToRefreshIndicatorScope { progress.value(), refreshing },
+                                         source)
+            : circular_progress_indicator({ .extent = Some(Scalar(20)),
+                                            .thickness = Some(Scalar(2)),
+                                            .live_value = refreshing ? state::Value<ProgressValue>() : progress.value() },
                                           source);
-    auto center = compose::Stack{{rstd::move(glyph)}, source}.style(
-        NodeStyleBuilder{}.vertical(Alignment::Center).horizontal(Alignment::Center).build());
-    auto mark = compose::Stack{{rstd::move(center)}, source}
-                    .style(NodeStyleBuilder{}
+    auto center = compose::Stack { { rstd::move(glyph) }, source }.style(
+        NodeStyleBuilder {}.vertical(Alignment::Center).horizontal(Alignment::Center).build());
+    auto mark = compose::Stack { { rstd::move(center) }, source }
+                    .style(NodeStyleBuilder {}
                                .width(indicator_size)
                                .height(indicator_size)
                                .radius(indicator_size / 2)
@@ -196,10 +198,9 @@ auto pull_to_refresh(Element content, bool refreshing, ClickAction on_refresh, P
                                .hit_test_visible(false)
                                .build())
                     .reference(indicator);
-    return element(detail::GestureLayout{true}, elements({rstd::move(content), rstd::move(mark)}), source)
-        .style(NodeStyleBuilder{}.hit_self(false).build())
-        .behavior(compose::Key{"pull-to-refresh"_str},
-                  PullRefresh{indicator, progress, rstd::move(on_refresh), theme.motion.fast_effects, options.threshold,
-                              options.enabled, refreshing});
+    return element(detail::GestureLayout { true }, elements({ rstd::move(content), rstd::move(mark) }), source)
+        .style(NodeStyleBuilder {}.hit_self(false).build())
+        .behavior(compose::Key { "pull-to-refresh"_str },
+                  PullRefresh { indicator, progress, rstd::move(on_refresh), theme.motion.fast_effects, options.threshold, options.enabled, refreshing });
 }
 }

@@ -19,14 +19,13 @@ constexpr float disabled_alpha = .38f;
 
 auto unit(Scalar amount) -> Scalar { return min(Scalar(1), max(Scalar(0), amount)); }
 
-auto opacity(Color color, float amount) -> Color { return color.modulate({amount, amount, amount, amount}); }
+auto opacity(Color color, float amount) -> Color { return color.modulate({ amount, amount, amount, amount }); }
 
 auto mix(Scalar from, Scalar to, Scalar amount) -> Scalar { return from + (to - from) * amount; }
 
 auto mix_color(Color from, Color to, Scalar amount) -> Color {
     const auto alpha = float(mix(from.a, to.a, amount));
-    return {min(alpha, float(mix(from.r, to.r, amount))), min(alpha, float(mix(from.g, to.g, amount))),
-            min(alpha, float(mix(from.b, to.b, amount))), alpha};
+    return { min(alpha, float(mix(from.r, to.r, amount))), min(alpha, float(mix(from.g, to.g, amount))), min(alpha, float(mix(from.b, to.b, amount))), alpha };
 }
 
 auto item_format(const TypographyStyle &style) -> TextFormat {
@@ -55,8 +54,8 @@ struct ScrollFieldLayout {
         const auto bounded_width = min(wanted_width, limits.max_width.unwrap_or(wanted_width));
         const auto bounded_height = min(wanted_height, limits.max_height.unwrap_or(wanted_height));
         for (usize item; item < context.child_count(); ++item)
-            rstd_try(context.measure_child(item, {Some(Scalar(bounded_width)), {}}));
-        return Ok(Size{bounded_width, bounded_height});
+            rstd_try(context.measure_child(item, { Some(Scalar(bounded_width)), {} }));
+        return Ok(Size { bounded_width, bounded_height });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
@@ -66,9 +65,10 @@ struct ScrollFieldLayout {
             const auto center = origin + Scalar(item.to_primitive()) * item_height;
             const auto item_width = min(size.width, desired.width);
             rstd_try(context.arrange_child(
-                item, {(size.width - item_width) / 2, center - desired.height / 2, item_width, desired.height}));
+                item,
+                { (size.width - item_width) / 2, center - desired.height / 2, item_width, desired.height }));
         }
-        return context.set_clip({true, shape.resolve({0, 0, size.width, size.height})});
+        return context.set_clip({ true, shape.resolve({ 0, 0, size.width, size.height }) });
     }
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
@@ -108,7 +108,7 @@ struct ScrollFieldTextStyle {
 
 struct ScrollFieldSurfaceState {
     ScrollFieldSurfaceStyle style;
-    bool focused{};
+    bool focused {};
 
     void handle(EventContext &context, const RoutedEvent &event) {
         if (event.target != event.current)
@@ -122,13 +122,12 @@ struct ScrollFieldSurfaceState {
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         auto &paint = context.paint();
         const auto size = paint.size();
-        const auto outline = style.shape.resolve({0, 0, size.width, size.height});
+        const auto outline = style.shape.resolve({ 0, 0, size.width, size.height });
         auto color = style.container;
         if (style.enabled && focused) {
             const auto focus = opacity(style.focus, tokens::StateLayerTokens::FocusOpacity);
             const auto keep = 1 - focus.a;
-            color = {focus.r + color.r * keep, focus.g + color.g * keep, focus.b + color.b * keep,
-                     focus.a + color.a * keep};
+            color = { focus.r + color.r * keep, focus.g + color.g * keep, focus.b + color.b * keep, focus.a + color.a * keep };
         }
         if (color.a > 0)
             paint.canvas().fill(outline, color);
@@ -138,12 +137,12 @@ struct ScrollFieldSurfaceState {
 
 struct ScrollFieldTextState {
     ScrollFieldTextStyle style;
-    SpringTransition selection, color_fraction{1};
+    SpringTransition selection, color_fraction { 1 };
     Color color_from;
-    UiSession *session{};
+    UiSession *session {};
     UiId node;
     MotionId driver;
-    Serial time{};
+    Serial time {};
 
     explicit ScrollFieldTextState(ScrollFieldTextStyle style)
         : style(style), selection(style.selected ? 1 : 0), color_from(style.color) {}
@@ -159,10 +158,10 @@ struct ScrollFieldTextState {
 
     auto update(const ScrollFieldTextStyle &next) -> ComposeResult<empty> {
         if (style == next)
-            return Ok(empty{});
+            return Ok(empty {});
         if (!session) {
             *this = ScrollFieldTextState(next);
-            return Ok(empty{});
+            return Ok(empty {});
         }
         time = max(time, session->document().animation_sample_time().unwrap_or(time));
         if (style.color != next.color) {
@@ -174,7 +173,7 @@ struct ScrollFieldTextState {
         style = next;
         rstd_try(publish(), Err(ComposeError(ComposeStage::Effect, Some(_e))));
         rstd_try(session->motion().request(driver), Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
@@ -183,7 +182,7 @@ struct ScrollFieldTextState {
         if (!selection.running(time) && !color_fraction.running(time))
             return Ok(MotionStatus::Idle);
         constexpr Serial interval = 8'333'333;
-        rstd_try(context.request_tick(time + min(interval, ~Serial{} - time)));
+        rstd_try(context.request_tick(time + min(interval, ~Serial {} - time)));
         return Ok(MotionStatus::Running);
     }
 };
@@ -193,13 +192,16 @@ namespace rstd {
 using vui::material3::ScrollFieldSurfaceState;
 using vui::material3::ScrollFieldTextState;
 
-template <> struct Impl<vui::Behavior, ScrollFieldSurfaceState> : ImplBase<ScrollFieldSurfaceState> {
+template <>
+struct Impl<vui::Behavior, ScrollFieldSurfaceState> : ImplBase<ScrollFieldSurfaceState> {
     void handle(vui::EventContext &context, const vui::RoutedEvent &event) { self().handle(context, event); }
 };
-template <> struct Impl<vui::DrawModifier, ScrollFieldSurfaceState> : ImplBase<ScrollFieldSurfaceState> {
+template <>
+struct Impl<vui::DrawModifier, ScrollFieldSurfaceState> : ImplBase<ScrollFieldSurfaceState> {
     auto draw(vui::ModifierDrawContext &context) -> Result<empty, vui::UiError> { return self().draw(context); }
 };
-template <> struct Impl<vui::MotionDriver, ScrollFieldTextState> : ImplBase<ScrollFieldTextState> {
+template <>
+struct Impl<vui::MotionDriver, ScrollFieldTextState> : ImplBase<ScrollFieldTextState> {
     auto sample(vui::MotionContext &context, vui::FrameTiming) -> Result<vui::MotionStatus, vui::MotionError> {
         return self().sample(context);
     }
@@ -212,7 +214,7 @@ struct ScrollFieldSurface {
     using State = ScrollFieldSurfaceState;
     ScrollFieldSurfaceStyle style;
 
-    auto create() const -> State { return {style}; }
+    auto create() const -> State { return { style }; }
 
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
         if (state.style != style) {
@@ -220,7 +222,7 @@ struct ScrollFieldSurface {
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
             state.style = style;
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 };
 
@@ -238,38 +240,41 @@ struct AnimateScrollFieldText {
         state.session = &context.session();
         state.node = context.target();
         state.driver = registered.id;
-        return Ok(EffectLease([binding = rstd::move(registered.binding)]() mutable { binding.disconnect(); }));
+        return Ok(EffectLease([binding = rstd::move(registered.binding)]() mutable {
+            binding.disconnect();
+        }));
     }
 };
 }
 
 auto scroll_field_colors(const Theme &theme) -> ScrollFieldColors {
     const auto &colors = theme.colors;
-    return {colors.surface_container_lowest,
-            colors.outline,
-            colors.on_surface,
-            opacity(colors.surface_container_lowest, disabled_alpha),
-            opacity(colors.on_surface, disabled_alpha),
-            opacity(colors.on_surface, disabled_alpha)};
+    return { colors.surface_container_lowest,
+             colors.outline,
+             colors.on_surface,
+             opacity(colors.surface_container_lowest, disabled_alpha),
+             opacity(colors.on_surface, disabled_alpha),
+             opacity(colors.on_surface, disabled_alpha) };
 }
 
 auto scroll_field_item_scope(Index index, bool selected, bool enabled, const Theme &theme,
                              const ScrollFieldColors &colors) -> ScrollFieldItemScope {
     const auto typography =
         theme.typography.get(selected ? TypographyRole::DisplayLargeEmphasized : TypographyRole::DisplayMedium);
-    return {index, selected, enabled, item_color(colors, selected, enabled), item_format(typography)};
+    return { index, selected, enabled, item_color(colors, selected, enabled), item_format(typography) };
 }
 
 auto scroll_field_default_item(String label, const ScrollFieldItemScope &scope, const Theme &theme,
                                const ScrollFieldColors &colors, source_location source) -> Element {
-    const ScrollFieldTextStyle style{theme.typography.get(TypographyRole::DisplayMedium),
-                                     theme.typography.get(TypographyRole::DisplayLargeEmphasized),
-                                     item_color(colors, scope.selected, scope.enabled), theme.motion.fast_spatial,
-                                     scope.selected};
+    const ScrollFieldTextStyle style { theme.typography.get(TypographyRole::DisplayMedium),
+                                       theme.typography.get(TypographyRole::DisplayLargeEmphasized),
+                                       item_color(colors, scope.selected, scope.enabled),
+                                       theme.motion.fast_spatial,
+                                       scope.selected };
     return compose::text(label.as_str(), source)
         .color(scope.color)
         .format(scope.format.view())
-        .behavior(compose::Key{"scroll-field-text"_str}, AnimateScrollFieldText{style});
+        .behavior(compose::Key { "scroll-field-text"_str }, AnimateScrollFieldText { style });
 }
 
 auto scroll_field_presentation(Vec<Element> items, long long first_page, Rc<Scalar> position,
@@ -278,18 +283,18 @@ auto scroll_field_presentation(Vec<Element> items, long long first_page, Rc<Scal
     Vec<Element> children;
     auto page = Serial(first_page);
     for (auto &item : items) {
-        auto child = compose::Stack{{rstd::move(item)}, source}
-                         .style(NodeStyleBuilder{}.enabled(false).hit_self(false).hit_test_visible(false).build())
-                         .key(compose::Key{page++});
-        children.push(with_semantics(rstd::move(child), {.exclude_subtree = true}));
+        auto child = compose::Stack { { rstd::move(item) }, source }
+                         .style(NodeStyleBuilder {}.enabled(false).hit_self(false).hit_test_visible(false).build())
+                         .key(compose::Key { page++ });
+        children.push(with_semantics(rstd::move(child), { .exclude_subtree = true }));
     }
-    const auto style = NodeStyleBuilder{}.enabled(options.enabled).focusable(options.enabled).hit_self(true).build();
+    const auto style = NodeStyleBuilder {}.enabled(options.enabled).focusable(options.enabled).hit_self(true).build();
     const auto color = options.enabled ? colors.container : colors.disabled_container;
-    return element(ScrollFieldLayout{first_page, rstd::move(position), options.width, options.height,
-                                     options.item_height, shape},
-                   rstd::move(children), source)
+    return element(ScrollFieldLayout { first_page, rstd::move(position), options.width, options.height, options.item_height, shape },
+                   rstd::move(children),
+                   source)
         .style(style)
-        .behavior(compose::Key{"scroll-field-surface"_str},
-                  ScrollFieldSurface{{shape, color, focus_color, options.enabled}});
+        .behavior(compose::Key { "scroll-field-surface"_str },
+                  ScrollFieldSurface { { shape, color, focus_color, options.enabled } });
 }
 }

@@ -19,11 +19,11 @@ struct ListExpansionMotionState {
     SpringTransition spring;
     Option<Serial> duration_ns;
     Scalar from, target;
-    Serial started{};
+    Serial started {};
     MotionRegistration binding;
-    UiDocument *document{};
+    UiDocument *document {};
     UiId node;
-    Serial time{};
+    Serial time {};
 
     auto amount_at(Serial now) const -> Scalar {
         if (!duration_ns)
@@ -59,7 +59,7 @@ struct ListExpansionMotionState {
             *progress.get() = amount;
             rstd_try(document->invalidate_layout(node), Err(MotionError::Unavailable));
         }
-        const auto remaining = duration_ns ? *duration_ns - min(*duration_ns, time - started) : Serial{};
+        const auto remaining = duration_ns ? *duration_ns - min(*duration_ns, time - started) : Serial {};
         const bool running = duration_ns ? from != target && remaining != 0 : spring.running(time);
         if (!running) {
             if (target == 0)
@@ -68,7 +68,7 @@ struct ListExpansionMotionState {
         }
         constexpr Serial interval = 8'333'333;
         const auto delay = duration_ns ? min(interval, remaining) : interval;
-        rstd_try(context.request_tick(time + min(delay, ~Serial{} - time)));
+        rstd_try(context.request_tick(time + min(delay, ~Serial {} - time)));
         return Ok(MotionStatus::Running);
     }
 };
@@ -96,7 +96,7 @@ struct ListExpansionMotion {
 
     auto create() const -> State {
         const Scalar initial = expanded ? 1 : 0;
-        return {progress.clone(), mounted, SpringTransition(initial), duration_ns, initial, initial};
+        return { progress.clone(), mounted, SpringTransition(initial), duration_ns, initial, initial };
     }
 
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
@@ -112,15 +112,15 @@ struct ListExpansionMotion {
 
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
         if (!state.document)
-            return Ok(empty{});
+            return Ok(empty {});
         const auto time = max(state.time, context.document().animation_sample_time().unwrap_or(state.time));
         if (!state.retarget(expanded ? 1 : 0, time, motion, duration_ns))
-            return Ok(empty{});
+            return Ok(empty {});
         if (expanded)
             rstd_try(mounted.set(true));
         rstd_try(context.session().motion().request(state.binding.id),
                  Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
-        return Ok(empty{});
+        return Ok(empty {});
     }
 };
 
@@ -130,10 +130,10 @@ struct ListExpansionLayout {
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
         if (context.child_count() == usize())
-            return Ok(Size{limits.min_width, limits.min_height});
+            return Ok(Size { limits.min_width, limits.min_height });
         const auto content =
-            rstd_try(context.measure_child(usize(), {limits.max_width, limits.max_height, limits.min_width, 0}));
-        return Ok(Size{content.width, max(limits.min_height, content.height * *progress)});
+            rstd_try(context.measure_child(usize(), { limits.max_width, limits.max_height, limits.min_width, 0 }));
+        return Ok(Size { content.width, max(limits.min_height, content.height * *progress) });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
@@ -141,10 +141,11 @@ struct ListExpansionLayout {
             return context.set_clip({});
         const auto content = rstd_try(context.desired_child(usize()));
         const auto overflow = min(Scalar(0), size.height - content.height);
-        const auto y = alignment == Alignment::Start ? 0 : alignment == Alignment::Center ? overflow / 2 : overflow;
-        rstd_try(context.arrange_child(usize(), {0, y, size.width, content.height}));
+        const auto y = alignment == Alignment::Start ? 0 : alignment == Alignment::Center ? overflow / 2
+                                                                                          : overflow;
+        rstd_try(context.arrange_child(usize(), { 0, y, size.width, content.height }));
         const bool clipped = size.height < content.height;
-        return context.set_clip({clipped, Shape::rectangle({0, 0, size.width, size.height})});
+        return context.set_clip({ clipped, Shape::rectangle({ 0, 0, size.width, size.height }) });
     }
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
@@ -161,7 +162,8 @@ auto make_list_item_expansion(bool expanded, Content content, ListItemExpansionO
     -> Element {
     require(options.alignment == Alignment::Start || options.alignment == Alignment::Center ||
                 options.alignment == Alignment::End,
-            "list item expansion alignment is invalid"_str, source);
+            "list item expansion alignment is invalid"_str,
+            source);
     const auto mounted = compose::state(expanded);
     const bool retained = compose::read(mounted.value()).value();
     const auto progress = require(remember<Rc<Scalar>>([expanded] {
@@ -171,20 +173,19 @@ auto make_list_item_expansion(bool expanded, Content content, ListItemExpansionO
     const auto theme = require(current_theme());
     Vec<Element> children;
     if (expanded || retained) {
-        auto body = compose::Stack{{content.compose(compose::Key{"list-expansion-content"_str}, source)}, source}.style(
-            NodeStyleBuilder{}
+        auto body = compose::Stack { { content.compose(compose::Key { "list-expansion-content"_str }, source) }, source }.style(
+            NodeStyleBuilder {}
                 .horizontal(Alignment::Stretch)
                 .hit_self(false)
                 .enabled(expanded)
                 .hit_test_visible(expanded)
                 .build());
-        children.push(expanded ? rstd::move(body) : with_semantics(rstd::move(body), {.exclude_subtree = true}));
+        children.push(expanded ? rstd::move(body) : with_semantics(rstd::move(body), { .exclude_subtree = true }));
     }
-    return element(ListExpansionLayout{progress.clone(), options.alignment}, rstd::move(children), source)
-        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build())
-        .behavior(compose::Key{"list-expansion-motion"_str},
-                  ListExpansionMotion{progress.clone(), mounted, theme.motion.fast_spatial, options.duration_ns,
-                                      expanded});
+    return element(ListExpansionLayout { progress.clone(), options.alignment }, rstd::move(children), source)
+        .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build())
+        .behavior(compose::Key { "list-expansion-motion"_str },
+                  ListExpansionMotion { progress.clone(), mounted, theme.motion.fast_spatial, options.duration_ns, expanded });
 }
 }
 

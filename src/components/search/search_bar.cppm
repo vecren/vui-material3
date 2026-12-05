@@ -22,13 +22,12 @@ struct SearchSlots {
     Option<SearchSlot> leading, trailing;
 
     auto clone() const -> SearchSlots {
-        return {placeholder.clone(), semantic_label.clone(), leading ? Some(SearchSlot(*leading)) : None<SearchSlot>(),
-                trailing ? Some(SearchSlot(*trailing)) : None<SearchSlot>()};
+        return { placeholder.clone(), semantic_label.clone(), leading ? Some(SearchSlot(*leading)) : None<SearchSlot>(), trailing ? Some(SearchSlot(*trailing)) : None<SearchSlot>() };
     }
 };
 
 struct SearchBarOptions {
-    bool enabled{true}, right_to_left{};
+    bool enabled { true }, right_to_left {};
     Option<Color> container_color;
     Option<bool> expanded;
 };
@@ -46,8 +45,7 @@ struct SearchAppBarSlots {
     Option<ButtonSlot> navigation, actions;
 
     auto clone() const -> SearchAppBarSlots {
-        return {input.clone(), navigation ? Some(ButtonSlot(*navigation)) : None<ButtonSlot>(),
-                actions ? Some(ButtonSlot(*actions)) : None<ButtonSlot>()};
+        return { input.clone(), navigation ? Some(ButtonSlot(*navigation)) : None<ButtonSlot>(), actions ? Some(ButtonSlot(*actions)) : None<ButtonSlot>() };
     }
 };
 

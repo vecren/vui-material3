@@ -8,19 +8,19 @@ using vui::compose::Element;
 
 namespace vui::material3 {
 struct SheetMotionFrame {
-    Scalar value{};
+    Scalar value {};
     SpringTransition spring;
-    bool dragging{};
-    Serial time{};
-    UiSession *session{};
+    bool dragging {};
+    Serial time {};
+    UiSession *session {};
     UiId stage, scrim;
     MotionId driver;
     Option<Scalar> back_from;
-    Scalar back_to{};
+    Scalar back_to {};
 
     struct ScrimFade {
         Scalar from, target;
-        Serial since{};
+        Serial since {};
         auto running(Serial now) const -> bool;
         auto sample(Serial now) const -> Scalar;
         auto retarget(Scalar opacity, Serial now) -> bool;
@@ -39,7 +39,7 @@ struct SheetTransition {
     bool visible;
     Scalar target;
 
-    auto clone() const -> SheetTransition { return {frame.clone(), retained, visible, target}; }
+    auto clone() const -> SheetTransition { return { frame.clone(), retained, visible, target }; }
 };
 
 [[vui::compose]]

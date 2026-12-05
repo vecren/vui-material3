@@ -22,8 +22,8 @@ auto has_page_background(const UiFrame &frame, Option<RenderId> viewport, Color 
         return false;
     const auto plan = frame.plan();
     const auto size = frame.surface().logical_size;
-    const Rect bounds{0, 0, size.width, size.height};
-    for (Index pass{}; usize(pass) < plan.pass_count(); ++pass) {
+    const Rect bounds { 0, 0, size.width, size.height };
+    for (Index pass {}; usize(pass) < plan.pass_count(); ++pass) {
         for (const auto &draw : plan.draws(pass)) {
             if (!draw.is_Shape())
                 continue;
@@ -44,13 +44,13 @@ ShowcaseSmoke::IconFrames::IconFrames()
 void ShowcaseSmoke::IconFrames::observe(const UiFrame &frame, SmokeAction last_action) {
     Vec<Draw> homes, gears;
     const auto plan = frame.plan();
-    for (Index pass{}; usize(pass) < plan.pass_count(); ++pass) {
+    for (Index pass {}; usize(pass) < plan.pass_count(); ++pass) {
         for (const auto &draw : plan.draws(pass)) {
             if (!draw.is_Path())
                 continue;
             const auto &path = draw.as_Path();
             const auto commands = path.path.commands();
-            const Draw icon{path.node, path.transform, path.color};
+            const Draw icon { path.node, path.transform, path.color };
             if (!favorite && commands == outline.commands())
                 favorite = Some(Draw(icon));
             if (favorite && favorite->node == icon.node) {
@@ -70,7 +70,7 @@ void ShowcaseSmoke::IconFrames::observe(const UiFrame &frame, SmokeAction last_a
         }
     }
     for (const auto &gear : gears) {
-        bool has_home{};
+        bool has_home {};
         for (const auto &home : homes) {
             if (home.node != gear.node)
                 continue;
@@ -92,7 +92,7 @@ auto ShowcaseSmoke::check_layout(UiSession &session, Size size, Scalar header_he
         return Err(UiError::InvalidId);
     }
     const auto transform = rstd_try(snapshot->local_to_surface(scroll_id));
-    const auto origin = transform.map({0, 0});
+    const auto origin = transform.map({ 0, 0 });
     const auto viewport = rstd_try(ScrollView::metrics(session.document(), scroll_id)).viewport;
     const auto rail = compact ? 0 : tokens::NavigationRailCollapsedTokens::ContainerWidth;
     if (bar.id().is_ok() != compact || f64(origin.x - rail).abs().to_primitive() > .01 ||
@@ -101,7 +101,7 @@ auto ShowcaseSmoke::check_layout(UiSession &session, Size size, Scalar header_he
         return Err(UiError::InvalidValue);
     }
     const auto semantics = session.semantics().snapshot();
-    unsigned active_destinations{};
+    unsigned active_destinations {};
     for (const auto &node : semantics.nodes()) {
         if (node.properties.role != SemanticsRole::Tab || node.properties.selected != Some(true))
             continue;
@@ -120,7 +120,7 @@ auto ShowcaseSmoke::check_layout(UiSession &session, Size size, Scalar header_he
     }
     scroll_ = Some(UiId(scroll_id));
     println("Showcase resize width={} scroll preserved rail={} app bar={}", size.width, !compact, compact);
-    return Ok(empty{});
+    return Ok(empty {});
 }
 
 auto ShowcaseSmoke::advance(const UiFrame &frame, bool animating, UiSession &session, Size size, Scalar header_height,
@@ -162,8 +162,15 @@ auto ShowcaseSmoke::advance(const UiFrame &frame, bool animating, UiSession &ses
             return Ok(next);
         eprintln("Showcase smoke timed out after action {} at width {} outline={} fill={} intermediate={} "
                  "fixed box={} crossfade={} swapped={} recolored={}",
-                 unsigned(last_action_), size.width, icons_.favorite.is_some(), icons_.full, icons_.intermediate,
-                 icons_.fixed_box, icons_.switching.is_some(), icons_.swapped, icons_.recolored);
+                 unsigned(last_action_),
+                 size.width,
+                 icons_.favorite.is_some(),
+                 icons_.full,
+                 icons_.intermediate,
+                 icons_.fixed_box,
+                 icons_.switching.is_some(),
+                 icons_.swapped,
+                 icons_.recolored);
         return Err(UiError::Limit);
     }
     const auto viewport_id = rstd_try(viewport.id(), Err(UiError::InvalidId));
@@ -182,26 +189,26 @@ auto ShowcaseSmoke::advance(const UiFrame &frame, bool animating, UiSession &ses
 }
 
 auto ShowcaseSmoke::verify_icon_pixels() -> bool {
-    constexpr SurfaceInfo surface{{128, 32}, 1, 1};
-    constexpr Color white{1, 1, 1, 1};
+    constexpr SurfaceInfo surface { { 128, 32 }, 1, 1 };
+    constexpr Color white { 1, 1, 1, 1 };
     DisplayListRecorder canvas;
-    if (draw_symbol(canvas, symbols::search(), {4, 4}, 24, white).is_err())
+    if (draw_symbol(canvas, symbols::search(), { 4, 4 }, 24, white).is_err())
         return false;
     const auto heart = symbols::favorite();
-    for (Index i{}; i < 3; ++i)
-        if (draw_symbol(canvas, heart, {Scalar(36 + 32 * i), 4}, 24, white, Scalar(i) / 2).is_err())
+    for (Index i {}; i < 3; ++i)
+        if (draw_symbol(canvas, heart, { Scalar(36 + 32 * i), 4 }, 24, white, Scalar(i) / 2).is_err())
             return false;
     auto content = rstd::move(canvas).finish();
     if (content.is_err())
         return false;
     RenderScene scene(1);
-    TransactionBuilder edit({1, 0, 1, 1});
-    const RenderId root{1, 0, 1};
+    TransactionBuilder edit({ 1, 0, 1, 1 });
+    const RenderId root { 1, 0, 1 };
     edit.create(root, {}, rstd::move(content).unwrap());
     edit.root(Some(RenderId(root)));
     if (scene.apply(rstd::move(edit).finish()).is_err())
         return false;
-    auto plan = FramePlanner{}.build(scene, surface, 1);
+    auto plan = FramePlanner {}.build(scene, surface, 1);
     gpu::Renderer renderer;
     if (plan.is_err() || renderer.initialize().is_err() || renderer.prepare(rstd::move(plan).unwrap()).is_err() ||
         renderer.submit().is_err() || renderer.wait().is_err())
@@ -209,10 +216,12 @@ auto ShowcaseSmoke::verify_icon_pixels() -> bool {
     auto pixels = renderer.readback();
     if (pixels.is_err() || pixels->width != 128 || pixels->height != 32)
         return false;
-    auto alpha = [&](Index x, Index y) { return unsigned(pixels->rgba[usize((y * pixels->width + x) * 4 + 3)]); };
-    unsigned coverage[3]{};
-    bool antialias{};
-    for (Index i{}; i < 3; ++i) {
+    auto alpha = [&](Index x, Index y) {
+        return unsigned(pixels->rgba[usize((y * pixels->width + x) * 4 + 3)]);
+    };
+    unsigned coverage[3] {};
+    bool antialias {};
+    for (Index i {}; i < 3; ++i) {
         for (Index y = 4; y < 28; ++y) {
             for (Index x = 36 + 32 * i; x < 60 + 32 * i; ++x) {
                 const auto value = alpha(x, y);
@@ -222,114 +231,117 @@ auto ShowcaseSmoke::verify_icon_pixels() -> bool {
         }
     }
     const auto hole = alpha(13, 13), rim = alpha(13, 8);
-    println("Showcase path pixels search hole={} rim={} heart={}/{}/{} aa={}", hole, rim, coverage[0], coverage[1],
-            coverage[2], antialias);
+    println("Showcase path pixels search hole={} rim={} heart={}/{}/{} aa={}", hole, rim, coverage[0], coverage[1], coverage[2], antialias);
     return hole == 0 && rim == 255 && coverage[0] > 0 && coverage[0] < coverage[1] && coverage[1] < coverage[2] &&
            antialias;
 }
 
 auto ShowcaseDemosSmoke::advance(UiSession &session, Page page, const compose::NodeRef &scroll,
                                  const compose::Action<void(Page)> &navigate) -> Result<bool, UiError> {
-    enum class Check { Present, Absent, Activate, Progress, Value };
+    enum class Check { Present,
+                       Absent,
+                       Activate,
+                       Progress,
+                       Value };
     struct Sample {
         Page page;
         ref<str> label;
         SemanticsRole role;
         Check check;
-        bool find_by_scrolling{};
-        ref<str> value{""_str};
+        bool find_by_scrolling {};
+        ref<str> value { ""_str };
     };
     using enum SemanticsRole;
     using enum Check;
-    constexpr Sample samples[]{
-        {Page::Components, "Open navigation drawer"_str, Button, Activate},
-        {Page::Components, "Close navigation drawer"_str, Button, Activate},
-        {Page::Components, "Close navigation drawer"_str, Button, Absent},
-        {Page::Menu, "Export format"_str, ComboBox, Activate, true},
-        {Page::Menu, "Markdown"_str, RadioButton, Activate},
-        {Page::Menu, "Export format"_str, ComboBox, Value, false, "Markdown"_str},
-        {Page::Menu, "Project owner"_str, TextField, Present, true},
-        {Page::Menu, "Show project members"_str, Button, Activate, true},
-        {Page::Menu, "Jamie Chen"_str, RadioButton, Activate},
-        {Page::Menu, "Project owner"_str, TextField, Value, false, "Jamie Chen"_str},
-        {Page::SplitView, "Release checklist"_str, RadioButton, Activate, true},
-        {Page::SplitView, "In review"_str, Text, Present},
-        {Page::Dialog, "Edit notifications"_str, Button, Activate, true},
-        {Page::Dialog, "Notification settings"_str, Dialog, Present},
-        {Page::Dialog, "Save settings"_str, Button, Activate},
-        {Page::Dialog, "Notification settings saved"_str, Text, Present},
-        {Page::Dialog, "Notification settings"_str, Dialog, Absent},
-        {Page::Button, "Save changes"_str, Button, Activate, true},
-        {Page::Button, "Save changes"_str, Button, Progress},
-        {Page::Button, "Changes saved"_str, Text, Present},
-        {Page::Button, "Sync project"_str, Button, Activate, true},
-        {Page::Button, "Finish sync"_str, Button, Activate, true},
-        {Page::Button, "Project synced"_str, Text, Present},
-        {Page::Snackbar, "Pause sync"_str, Button, Activate, true},
-        {Page::Snackbar, "Resume sync"_str, Button, Present},
-        {Page::Snackbar, "Queue retry"_str, Button, Activate},
-        {Page::Snackbar, "Queue retry"_str, Button, Activate},
-        {Page::Snackbar, "Resume sync"_str, Button, Absent},
-        {Page::Snackbar, "Resume sync"_str, Button, Activate},
-        {Page::Snackbar, "Sync resumed"_str, Text, Present},
-        {Page::TextFields, "Compact filled field"_str, TextField, Present, true},
-        {Page::TextFields, "Compact outlined field"_str, TextField, Present, true},
-        {Page::TextFields, "Phone"_str, TextField, Value, true, "4155550132"_str},
-        {Page::Indicators, "Conservative loading fit"_str, ProgressBar, Present, true},
-        {Page::Indicators, "Radial loading fit"_str, ProgressBar, Present, true},
-        {Page::Indicators, "Large active loading shape"_str, ProgressBar, Present, true},
-        {Page::Indicators, "Animated progress value"_str, ProgressBar, Present, true},
-        {Page::Indicators, "Disjoint indeterminate progress"_str, ProgressBar, Present, true},
-        {Page::Search, "Field notes"_str, Text, Present, true},
-        {Page::Tooltip, "Install update"_str, Button, Present, true},
-        {Page::Toolbars, "More actions"_str, Button, Activate, true},
-        {Page::Toolbars, "Settings"_str, Button, Activate},
-        {Page::Toolbars, "Collapse"_str, Button, Activate, true},
-        {Page::Toolbars, "Expand"_str, Button, Present},
-        {Page::Gestures, "Refresh files"_str, Button, Activate, true},
-        {Page::Gestures, "Finish refresh"_str, Button, Activate},
-        {Page::Gestures, "Refreshes completed: 1"_str, Text, Present},
-        {Page::Sheets, "Open scrollable sheet"_str, Button, Activate, true},
-        {Page::Sheets, "Download queue"_str, Text, Present},
-        {Page::Sheets, "Done"_str, Button, Activate},
-        {Page::Sheets, "Download queue"_str, Text, Absent},
-        {Page::Components, "Split view"_str, Button, Present, true},
+    constexpr Sample samples[] {
+        { Page::Components, "Open navigation drawer"_str, Button, Activate },
+        { Page::Components, "Close navigation drawer"_str, Button, Activate },
+        { Page::Components, "Close navigation drawer"_str, Button, Absent },
+        { Page::Menu, "Export format"_str, ComboBox, Activate, true },
+        { Page::Menu, "Markdown"_str, RadioButton, Activate },
+        { Page::Menu, "Export format"_str, ComboBox, Value, false, "Markdown"_str },
+        { Page::Menu, "Project owner"_str, TextField, Present, true },
+        { Page::Menu, "Show project members"_str, Button, Activate, true },
+        { Page::Menu, "Jamie Chen"_str, RadioButton, Activate },
+        { Page::Menu, "Project owner"_str, TextField, Value, false, "Jamie Chen"_str },
+        { Page::SplitView, "Release checklist"_str, RadioButton, Activate, true },
+        { Page::SplitView, "In review"_str, Text, Present },
+        { Page::Dialog, "Edit notifications"_str, Button, Activate, true },
+        { Page::Dialog, "Notification settings"_str, Dialog, Present },
+        { Page::Dialog, "Save settings"_str, Button, Activate },
+        { Page::Dialog, "Notification settings saved"_str, Text, Present },
+        { Page::Dialog, "Notification settings"_str, Dialog, Absent },
+        { Page::Button, "Save changes"_str, Button, Activate, true },
+        { Page::Button, "Save changes"_str, Button, Progress },
+        { Page::Button, "Changes saved"_str, Text, Present },
+        { Page::Button, "Sync project"_str, Button, Activate, true },
+        { Page::Button, "Finish sync"_str, Button, Activate, true },
+        { Page::Button, "Project synced"_str, Text, Present },
+        { Page::Snackbar, "Pause sync"_str, Button, Activate, true },
+        { Page::Snackbar, "Resume sync"_str, Button, Present },
+        { Page::Snackbar, "Queue retry"_str, Button, Activate },
+        { Page::Snackbar, "Queue retry"_str, Button, Activate },
+        { Page::Snackbar, "Resume sync"_str, Button, Absent },
+        { Page::Snackbar, "Resume sync"_str, Button, Activate },
+        { Page::Snackbar, "Sync resumed"_str, Text, Present },
+        { Page::TextFields, "Compact filled field"_str, TextField, Present, true },
+        { Page::TextFields, "Compact outlined field"_str, TextField, Present, true },
+        { Page::TextFields, "Phone"_str, TextField, Value, true, "4155550132"_str },
+        { Page::Indicators, "Conservative loading fit"_str, ProgressBar, Present, true },
+        { Page::Indicators, "Radial loading fit"_str, ProgressBar, Present, true },
+        { Page::Indicators, "Large active loading shape"_str, ProgressBar, Present, true },
+        { Page::Indicators, "Animated progress value"_str, ProgressBar, Present, true },
+        { Page::Indicators, "Disjoint indeterminate progress"_str, ProgressBar, Present, true },
+        { Page::Search, "Field notes"_str, Text, Present, true },
+        { Page::Tooltip, "Install update"_str, Button, Present, true },
+        { Page::Toolbars, "More actions"_str, Button, Activate, true },
+        { Page::Toolbars, "Settings"_str, Button, Activate },
+        { Page::Toolbars, "Collapse"_str, Button, Activate, true },
+        { Page::Toolbars, "Expand"_str, Button, Present },
+        { Page::Gestures, "Refresh files"_str, Button, Activate, true },
+        { Page::Gestures, "Finish refresh"_str, Button, Activate },
+        { Page::Gestures, "Refreshes completed: 1"_str, Text, Present },
+        { Page::Sheets, "Open scrollable sheet"_str, Button, Activate, true },
+        { Page::Sheets, "Download queue"_str, Text, Present },
+        { Page::Sheets, "Done"_str, Button, Activate },
+        { Page::Sheets, "Download queue"_str, Text, Absent },
+        { Page::Components, "Split view"_str, Button, Present, true },
     };
-    constexpr Sample pickers[]{
-        {Page::DatePickers, "Edit date"_str, Button, Activate, true},
-        {Page::DatePickers, "2026-05-14"_str, Button, Activate},
-        {Page::DatePickers, "OK"_str, Button, Activate},
-        {Page::DatePickers, "05/14/2026"_str, Text, Present},
-        {Page::DatePickers, "Open calendar"_str, Button, Activate, true},
-        {Page::DatePickers, "Choose month"_str, Button, Activate},
-        {Page::DatePickers, "June"_str, Button, Activate},
-        {Page::DatePickers, "2026-06-01"_str, Button, Activate},
-        {Page::DatePickers, "OK"_str, Button, Activate},
-        {Page::DatePickers, "Date"_str, TextField, Value, false, "06/01/2026"_str},
-        {Page::DatePickers, "Edit date range"_str, Button, Activate, true},
-        {Page::DatePickers, "2026-05-14"_str, Button, Activate},
-        {Page::DatePickers, "2026-05-18"_str, Button, Activate},
-        {Page::DatePickers, "Cancel"_str, Button, Activate},
-        {Page::DatePickers, "Start date – End date"_str, Text, Present},
-        {Page::TimePickers, "Edit time"_str, Button, Activate, true},
-        {Page::TimePickers, "10 hours"_str, Button, Activate},
-        {Page::TimePickers, "5 minutes"_str, Button, Activate},
-        {Page::TimePickers, "OK"_str, Button, Activate},
-        {Page::TimePickers, "10:05 AM"_str, Text, Present},
-        {Page::TimePickers, "Scroll time"_str, Button, Activate, true},
-        {Page::TimePickers, "Hours"_str, Slider, Present},
-        {Page::TimePickers, "Cancel"_str, Button, Activate},
-        {Page::TimePickers, "Enter time"_str, Button, Activate, true},
-        {Page::TimePickers, "Hour"_str, TextField, Present},
-        {Page::TimePickers, "Cancel"_str, Button, Activate},
-        {Page::TimePickers, "Horizontal dial"_str, Button, Activate, true},
-        {Page::TimePickers, "10 hours"_str, Button, Activate},
-        {Page::TimePickers, "Cancel"_str, Button, Activate},
+    constexpr Sample pickers[] {
+        { Page::DatePickers, "Edit date"_str, Button, Activate, true },
+        { Page::DatePickers, "2026-05-14"_str, Button, Activate },
+        { Page::DatePickers, "OK"_str, Button, Activate },
+        { Page::DatePickers, "05/14/2026"_str, Text, Present },
+        { Page::DatePickers, "Open calendar"_str, Button, Activate, true },
+        { Page::DatePickers, "Choose month"_str, Button, Activate },
+        { Page::DatePickers, "June"_str, Button, Activate },
+        { Page::DatePickers, "2026-06-01"_str, Button, Activate },
+        { Page::DatePickers, "OK"_str, Button, Activate },
+        { Page::DatePickers, "Date"_str, TextField, Value, false, "06/01/2026"_str },
+        { Page::DatePickers, "Edit date range"_str, Button, Activate, true },
+        { Page::DatePickers, "2026-05-14"_str, Button, Activate },
+        { Page::DatePickers, "2026-05-18"_str, Button, Activate },
+        { Page::DatePickers, "Cancel"_str, Button, Activate },
+        { Page::DatePickers, "Start date – End date"_str, Text, Present },
+        { Page::TimePickers, "Edit time"_str, Button, Activate, true },
+        { Page::TimePickers, "10 hours"_str, Button, Activate },
+        { Page::TimePickers, "5 minutes"_str, Button, Activate },
+        { Page::TimePickers, "OK"_str, Button, Activate },
+        { Page::TimePickers, "10:05 AM"_str, Text, Present },
+        { Page::TimePickers, "Scroll time"_str, Button, Activate, true },
+        { Page::TimePickers, "Hours"_str, Slider, Present },
+        { Page::TimePickers, "Cancel"_str, Button, Activate },
+        { Page::TimePickers, "Enter time"_str, Button, Activate, true },
+        { Page::TimePickers, "Hour"_str, TextField, Present },
+        { Page::TimePickers, "Cancel"_str, Button, Activate },
+        { Page::TimePickers, "Horizontal dial"_str, Button, Activate, true },
+        { Page::TimePickers, "10 hours"_str, Button, Activate },
+        { Page::TimePickers, "Cancel"_str, Button, Activate },
     };
     const usize exposed_demos = pickers_only_ ? usize() : usize(sizeof(samples) / sizeof(samples[0]));
     const auto total = exposed_demos + usize(sizeof(pickers) / sizeof(pickers[0]));
     const auto &sample = next_ < exposed_demos ? samples[next_.to_primitive()]
-                                              : pickers[(next_ - exposed_demos).to_primitive()];
+                                               : pickers[(next_ - exposed_demos).to_primitive()];
     if (sample.page != page) {
         navigate(sample.page);
         started_ = rstd::time::Instant::now();
@@ -346,7 +358,7 @@ auto ShowcaseDemosSmoke::advance(UiSession &session, Page page, const compose::N
         return Ok(finished);
     };
     const auto semantics = session.semantics().snapshot();
-    bool found{};
+    bool found {};
     for (const auto &node : semantics.nodes()) {
         const auto &properties = node.properties;
         if (properties.role != sample.role || properties.label.as_str() != sample.label)
@@ -380,7 +392,7 @@ auto ShowcaseDemosSmoke::advance(UiSession &session, Page page, const compose::N
             if (metrics && metrics->offset.y < metrics->maximum.y) {
                 const auto next =
                     rstd::cmp::min(metrics->maximum.y, metrics->offset.y + metrics->viewport.height * .75);
-                rstd_try(ScrollView::set_offset(session.document(), *id, {0, next}));
+                rstd_try(ScrollView::set_offset(session.document(), *id, { 0, next }));
             }
         }
     return Ok(false);

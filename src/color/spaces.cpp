@@ -16,25 +16,25 @@ constexpr f64 lab_e = 216.0_f64 / 24389.0_f64;
 constexpr f64 lab_kappa = 24389.0_f64 / 27.0_f64;
 constexpr f64 ucs_chroma_factor = .0228_f64;
 constexpr f64 ucs_lightness_factor = .007_f64;
-constexpr f64 srgb_to_xyz[3][3]{
-    {.41233895_f64, .35762064_f64, .18051042_f64},
-    {.2126_f64, .7152_f64, .0722_f64},
-    {.01932141_f64, .11916382_f64, .95034478_f64},
+constexpr f64 srgb_to_xyz[3][3] {
+    { .41233895_f64, .35762064_f64, .18051042_f64 },
+    { .2126_f64, .7152_f64, .0722_f64 },
+    { .01932141_f64, .11916382_f64, .95034478_f64 },
 };
-constexpr f64 xyz_to_srgb[3][3]{
-    {3.2413774792388685_f64, -1.5376652402851851_f64, -.49885366846268053_f64},
-    {-.9691452513005321_f64, 1.8758853451067872_f64, .04156585616912061_f64},
-    {.05562093689691305_f64, -.20395524564742123_f64, 1.0571799111220335_f64},
+constexpr f64 xyz_to_srgb[3][3] {
+    { 3.2413774792388685_f64, -1.5376652402851851_f64, -.49885366846268053_f64 },
+    { -.9691452513005321_f64, 1.8758853451067872_f64, .04156585616912061_f64 },
+    { .05562093689691305_f64, -.20395524564742123_f64, 1.0571799111220335_f64 },
 };
-constexpr f64 xyz_to_cam16_rgb[3][3]{
-    {.401288_f64, .650173_f64, -.051461_f64},
-    {-.250268_f64, 1.204414_f64, .045854_f64},
-    {-.002079_f64, .048952_f64, .953127_f64},
+constexpr f64 xyz_to_cam16_rgb[3][3] {
+    { .401288_f64, .650173_f64, -.051461_f64 },
+    { -.250268_f64, 1.204414_f64, .045854_f64 },
+    { -.002079_f64, .048952_f64, .953127_f64 },
 };
-constexpr f64 cam16_rgb_to_xyz[3][3]{
-    {1.86206786_f64, -1.01125463_f64, .14918677_f64},
-    {.38752654_f64, .62144744_f64, -.00897398_f64},
-    {-.01584150_f64, -.03412294_f64, 1.04996444_f64},
+constexpr f64 cam16_rgb_to_xyz[3][3] {
+    { 1.86206786_f64, -1.01125463_f64, .14918677_f64 },
+    { .38752654_f64, .62144744_f64, -.00897398_f64 },
+    { -.01584150_f64, -.03412294_f64, 1.04996444_f64 },
 };
 
 auto all_finite(Xyz values) -> bool { return values.x.is_finite() && values.y.is_finite() && values.z.is_finite(); }
@@ -73,7 +73,8 @@ auto bounded_tone(f64 tone) -> f64 {
     return tone.is_finite() ? rstd::cmp::min(100.0_f64, rstd::cmp::max(0.0_f64, tone)) : 0.0_f64;
 }
 
-auto sign(f64 value) -> f64 { return value < 0_f64 ? -1_f64 : value > 0_f64 ? 1_f64 : 0_f64; }
+auto sign(f64 value) -> f64 { return value < 0_f64 ? -1_f64 : value > 0_f64 ? 1_f64
+                                                                            : 0_f64; }
 
 auto chroma_factor(const ViewingConditions &viewing) -> f64 {
     const auto base = 1.64_f64 - (.29_f64).powf(viewing.n());
@@ -113,13 +114,11 @@ auto argb_from_color(Color color) -> Result<Argb, UiError> {
     if (alpha == 0_u8)
         return Ok(0_u32);
     const auto scale = 100_f64 / opacity;
-    return Ok(argb_from_rgba(delinearize(f64(color.r) * scale), delinearize(f64(color.g) * scale),
-                             delinearize(f64(color.b) * scale), alpha));
+    return Ok(argb_from_rgba(delinearize(f64(color.r) * scale), delinearize(f64(color.g) * scale), delinearize(f64(color.b) * scale), alpha));
 }
 
 auto color_from_argb(Argb argb) -> Color {
-    return Color::from_srgba8(red_from_argb(argb).to_primitive(), green_from_argb(argb).to_primitive(),
-                              blue_from_argb(argb).to_primitive(), alpha_from_argb(argb).to_primitive())
+    return Color::from_srgba8(red_from_argb(argb).to_primitive(), green_from_argb(argb).to_primitive(), blue_from_argb(argb).to_primitive(), alpha_from_argb(argb).to_primitive())
         .unwrap();
 }
 
@@ -128,7 +127,7 @@ auto argb_from_linear_rgb(f64 red, f64 green, f64 blue) -> Argb {
 }
 
 auto xyz_from_argb(Argb argb) -> Xyz {
-    return multiply({linearize(red_from_argb(argb)), linearize(green_from_argb(argb)), linearize(blue_from_argb(argb))},
+    return multiply({ linearize(red_from_argb(argb)), linearize(green_from_argb(argb)), linearize(blue_from_argb(argb)) },
                     srgb_to_xyz);
 }
 
@@ -141,7 +140,7 @@ auto lab_from_xyz(Xyz xyz) -> Lab {
     const auto fx = lab_f(xyz.x / white_point_d65.x);
     const auto fy = lab_f(xyz.y / white_point_d65.y);
     const auto fz = lab_f(xyz.z / white_point_d65.z);
-    return {116_f64 * fy - 16_f64, 500_f64 * (fx - fy), 200_f64 * (fy - fz)};
+    return { 116_f64 * fy - 16_f64, 500_f64 * (fx - fy), 200_f64 * (fy - fz) };
 }
 
 auto xyz_from_lab(Lab lab) -> Xyz {
@@ -197,7 +196,9 @@ auto ViewingConditions::make(Xyz white_point, f64 adapting_luminance, f64 backgr
     if (!n.is_finite() || n <= 0_f64 || !fl.is_finite() || fl <= 0_f64)
         return Err(UiError::InvalidValue);
 
-    const auto interpolate = [](f64 a, f64 b, f64 t) { return (1_f64 - t) * a + t * b; };
+    const auto interpolate = [](f64 a, f64 b, f64 t) {
+        return (1_f64 - t) * a + t * b;
+    };
     ViewingConditions viewing;
     viewing.n_ = n;
     viewing.nbb_ = .725_f64 / n.powf(.2_f64);
@@ -259,11 +260,11 @@ auto Cam16::from_jch(f64 j, f64 chroma, f64 hue, const ViewingConditions &viewin
     const auto jstar = (1_f64 + 100_f64 * ucs_lightness_factor) * j / (1_f64 + ucs_lightness_factor * j);
     const auto mstar = (1_f64 / ucs_chroma_factor) * (ucs_chroma_factor * m).ln_1p();
     const auto radians = hue * (pi / 180_f64);
-    return {hue, chroma, j, q, m, s, jstar, mstar * radians.cos(), mstar * radians.sin()};
+    return { hue, chroma, j, q, m, s, jstar, mstar * radians.cos(), mstar * radians.sin() };
 }
 
 auto Cam16::from_ucs(f64 jstar, f64 astar, f64 bstar, const ViewingConditions &viewing) -> Cam16 {
-    if (!all_finite({jstar, astar, bstar}))
+    if (!all_finite({ jstar, astar, bstar }))
         return {};
     const auto mstar = astar.hypot(bstar);
     const auto m = (ucs_chroma_factor * mstar).exp_m1() / ucs_chroma_factor;
@@ -272,7 +273,7 @@ auto Cam16::from_ucs(f64 jstar, f64 astar, f64 bstar, const ViewingConditions &v
 }
 
 auto Cam16::xyz(const ViewingConditions &viewing) const -> Xyz {
-    if (!all_finite({j, chroma, hue}) || j <= 0_f64 || chroma < 0_f64)
+    if (!all_finite({ j, chroma, hue }) || j <= 0_f64 || chroma < 0_f64)
         return {};
     const auto t = (chroma / (j / 100_f64).sqrt() / chroma_factor(viewing)).powf(1.0_f64 / .9_f64);
     const auto radians = hue * (pi / 180_f64);

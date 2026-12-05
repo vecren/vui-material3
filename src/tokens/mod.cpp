@@ -10,9 +10,9 @@ using namespace tokens;
 
 auto ShapeSpec::resolve(Rect bounds, bool right_to_left) const -> Shape {
     if (kind != ShapeKind::RoundedRectangle)
-        return Shape{bounds, {}, kind}.normalized();
+        return Shape { bounds, {}, kind }.normalized();
     const auto radius = min(bounds.width, bounds.height) / 2;
-    auto rounded = full_round ? CornerRadii{radius, radius, radius, radius} : radii;
+    auto rounded = full_round ? CornerRadii { radius, radius, radius, radius } : radii;
     if (!(corners & 1))
         rounded.top_left = 0;
     if (!(corners & 2))
@@ -87,7 +87,7 @@ FontFamilyName::FontFamilyName(ref<str> name) {
 auto FontFamilyName::name() const -> ref<str> { return name_.get() ? name_->as_str() : "sans"_str; }
 
 auto TypographyStyle::format() const -> TextFormat {
-    return TextFormatBuilder{}
+    return TextFormatBuilder {}
         .family(family.name())
         .size(size)
         .line_height(line_height)
@@ -100,7 +100,7 @@ auto TypographyStyle::format() const -> TextFormat {
 Typography::Typography() {
     for (unsigned i = 0; i < unsigned(TypographyRole::Count); ++i) {
         const auto &style = TypographyTokens::ByRole[i];
-        styles_[i] = {style.size, style.line_height, style.tracking, style.weight, FontFamilyName(style.family)};
+        styles_[i] = { style.size, style.line_height, style.tracking, style.weight, FontFamilyName(style.family) };
     }
 }
 
@@ -135,24 +135,24 @@ auto MotionScheme::get(MotionRole role) const -> SpringSpec {
 auto MotionScheme::standard() -> MotionScheme {
     using namespace StandardMotionTokens;
     return {
-        {SpringDefaultEffectsStiffness, SpringDefaultEffectsDamping},
-        {SpringDefaultSpatialStiffness, SpringDefaultSpatialDamping},
-        {SpringFastEffectsStiffness, SpringFastEffectsDamping},
-        {SpringFastSpatialStiffness, SpringFastSpatialDamping},
-        {SpringSlowEffectsStiffness, SpringSlowEffectsDamping},
-        {SpringSlowSpatialStiffness, SpringSlowSpatialDamping},
+        { SpringDefaultEffectsStiffness, SpringDefaultEffectsDamping },
+        { SpringDefaultSpatialStiffness, SpringDefaultSpatialDamping },
+        { SpringFastEffectsStiffness, SpringFastEffectsDamping },
+        { SpringFastSpatialStiffness, SpringFastSpatialDamping },
+        { SpringSlowEffectsStiffness, SpringSlowEffectsDamping },
+        { SpringSlowSpatialStiffness, SpringSlowSpatialDamping },
     };
 }
 
 auto MotionScheme::expressive() -> MotionScheme {
     using namespace ExpressiveMotionTokens;
     return {
-        {SpringDefaultEffectsStiffness, SpringDefaultEffectsDamping},
-        {SpringDefaultSpatialStiffness, SpringDefaultSpatialDamping},
-        {SpringFastEffectsStiffness, SpringFastEffectsDamping},
-        {SpringFastSpatialStiffness, SpringFastSpatialDamping},
-        {SpringSlowEffectsStiffness, SpringSlowEffectsDamping},
-        {SpringSlowSpatialStiffness, SpringSlowSpatialDamping},
+        { SpringDefaultEffectsStiffness, SpringDefaultEffectsDamping },
+        { SpringDefaultSpatialStiffness, SpringDefaultSpatialDamping },
+        { SpringFastEffectsStiffness, SpringFastEffectsDamping },
+        { SpringFastSpatialStiffness, SpringFastSpatialDamping },
+        { SpringSlowEffectsStiffness, SpringSlowEffectsDamping },
+        { SpringSlowSpatialStiffness, SpringSlowSpatialDamping },
     };
 }
 } // namespace vui::material3

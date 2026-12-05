@@ -6,7 +6,10 @@ using vui::compose::ContentFor;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-enum class FabPosition { Start, Center, End, EndOverlay };
+enum class FabPosition { Start,
+                         Center,
+                         End,
+                         EndOverlay };
 
 struct ScaffoldBodyScope {
     Insets padding;
@@ -23,7 +26,7 @@ struct ScaffoldSlots {
         const auto copy = [](const Option<Element> &child) {
             return child ? Some(Element(*child)) : None<Element>();
         };
-        return {body, copy(top_bar), copy(bottom_bar), copy(floating_action), copy(snackbar)};
+        return { body, copy(top_bar), copy(bottom_bar), copy(floating_action), copy(snackbar) };
     }
 };
 
@@ -31,9 +34,9 @@ struct ScaffoldOptions {
     // Physical window insets left after any ancestor's layout. Supplied bars handle their own top or bottom insets.
     Insets content_insets;
     Option<Color> container_color;
-    FabPosition fab_position{FabPosition::End};
-    bool right_to_left{};
-    Scalar floating_margin{16};
+    FabPosition fab_position { FabPosition::End };
+    bool right_to_left {};
+    Scalar floating_margin { 16 };
 };
 
 [[vui::compose]]

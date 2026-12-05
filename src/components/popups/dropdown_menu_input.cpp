@@ -13,11 +13,11 @@ using rstd::rc::Weak;
 namespace vui::material3 {
 struct MenuInputState {
     DropdownMenuInputOptions options;
-    UiSession *session{};
+    UiSession *session {};
     Binding events, availability;
     MotionRegistration timer;
     Option<Serial> deadline;
-    bool pending{};
+    bool pending {};
 
     void cancel() {
         pending = false;
@@ -45,7 +45,7 @@ struct MenuInputState {
             return Ok(MotionStatus::Idle);
         const auto now = context.now_ns();
         if (!deadline)
-            deadline = Some(now + min(options.hover_delay_ns, ~Serial{} - now));
+            deadline = Some(now + min(options.hover_delay_ns, ~Serial {} - now));
         if (now < *deadline) {
             rstd_try(context.request_tick(*deadline));
             return Ok(MotionStatus::Running);
@@ -85,13 +85,13 @@ auto effect_error(InputError cause) -> ComposeError {
 struct MenuInput {
     using State = MenuInputState;
     DropdownMenuInputOptions options;
-    bool dismiss_keys{};
+    bool dismiss_keys {};
 
     auto copy_options() const -> DropdownMenuInputOptions {
-        return {options.hover.clone(), options.navigate.clone(), options.navigation_key, options.hover_delay_ns};
+        return { options.hover.clone(), options.navigate.clone(), options.navigation_key, options.hover_delay_ns };
     }
 
-    auto create() const -> State { return {.options = copy_options()}; }
+    auto create() const -> State { return { .options = copy_options() }; }
 
     void update(State &state, BehaviorContext &) const {
         if (!options.hover || options.hover_delay_ns != state.options.hover_delay_ns)
@@ -111,14 +111,13 @@ struct MenuInput {
         const auto guard = state.events.guard();
         state.timer = rstd_try(context.session().motion().bind(weak.clone()),
                                Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        for (auto type : {EventType::PointerEnter, EventType::PointerLeave})
-            rstd_try(input.on(target, type, guard,
-                              [weak = weak.clone()](EventContext &, const RoutedEvent &event) {
-                                  if (event.input.pointer_kind == PointerKind::Touch)
-                                      return;
-                                  if (auto live = weak.upgrade())
-                                      live->get()->hover(event.input.type == EventType::PointerEnter);
-                              }),
+        for (auto type : { EventType::PointerEnter, EventType::PointerLeave })
+            rstd_try(input.on(target, type, guard, [weak = weak.clone()](EventContext &, const RoutedEvent &event) {
+                if (event.input.pointer_kind == PointerKind::Touch)
+                    return;
+                if (auto live = weak.upgrade())
+                    live->get()->hover(event.input.type == EventType::PointerEnter);
+            }),
                      Err(effect_error(_e)));
         state.availability =
             rstd_try(input.on_pointer_availability_changed(target,
@@ -127,11 +126,13 @@ struct MenuInput {
                                                                    live->get()->cancel();
                                                            }),
                      Err(effect_error(_e)));
-        for (auto phase : {RoutePhase::Target, RoutePhase::Bubble})
+        for (auto phase : { RoutePhase::Target, RoutePhase::Bubble })
             rstd_try(input.on(
-                         target, EventType::KeyDown, guard,
+                         target,
+                         EventType::KeyDown,
+                         guard,
                          [weak = weak.clone(), dismiss_keys = dismiss_keys](EventContext &context,
-                                                                          const RoutedEvent &event) {
+                                                                            const RoutedEvent &event) {
                              const auto &key = event.input;
                              if (context.default_prevented() || key.repeat || key.modifiers.alt ||
                                  key.modifiers.control || key.modifiers.meta || key.modifiers.shift)
@@ -155,11 +156,11 @@ struct MenuInput {
 }
 
 auto dropdown_menu_input(Element item, DropdownMenuInputOptions options) -> Element {
-    return rstd::move(item).behavior(compose::Key{"dropdown-menu-input"_str}, MenuInput{rstd::move(options)});
+    return rstd::move(item).behavior(compose::Key { "dropdown-menu-input"_str }, MenuInput { rstd::move(options) });
 }
 
 auto dropdown_menu_back(Element menu, ClickAction close, Key back_key) -> Element {
-    return rstd::move(menu).behavior(compose::Key{"dropdown-menu-back"_str},
-                                    MenuInput{{.navigate = Some(rstd::move(close)), .navigation_key = back_key}, true});
+    return rstd::move(menu).behavior(compose::Key { "dropdown-menu-back"_str },
+                                     MenuInput { { .navigate = Some(rstd::move(close)), .navigation_key = back_key }, true });
 }
 }

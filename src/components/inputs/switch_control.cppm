@@ -24,7 +24,7 @@ struct SwitchThumbScope {
 using SwitchThumbContent = compose::ContentFor<const SwitchThumbScope &>;
 
 struct [[pmacro::derive("rstd::Clone")]] SwitchOptions {
-    bool enabled{true}, right_to_left{};
+    bool enabled { true }, right_to_left {};
     Option<SwitchColors> colors;
     // A supplied slot reserves icon space in both switch states.
     Option<SwitchThumbContent> thumb_content;

@@ -18,9 +18,9 @@ auto item_number(Scalar value, ItemNumber limit) -> ItemNumber {
 }
 
 struct Arrangement {
-    Scalar large{}, medium{}, small{};
-    ItemNumber large_count{};
-    unsigned medium_count{}, small_count{};
+    Scalar large {}, medium {}, small {};
+    ItemNumber large_count {};
+    unsigned medium_count {}, small_count {};
 };
 
 auto fit(Scalar viewport, Scalar spacing, Scalar target, Scalar preferred_small, Scalar min_small, Scalar max_small,
@@ -40,7 +40,7 @@ auto fit(Scalar viewport, Scalar spacing, Scalar target, Scalar preferred_small,
         large_size += adjustment / large;
         medium_size -= adjustment / medium;
     }
-    return {large_size, medium_size, small_size, large_count, medium_count, small_count};
+    return { large_size, medium_size, small_size, large_count, medium_count, small_count };
 }
 
 auto arrange_contained(const CarouselOptions &options, Scalar viewport, Scalar spacing, ItemNumber count, Scalar target,
@@ -72,8 +72,7 @@ auto arrange_contained(const CarouselOptions &options, Scalar viewport, Scalar s
                 const auto medium_count = medium - 1;
                 if (large + medium_count + small_count > count)
                     continue;
-                const auto candidate = fit(viewport, spacing, target, preferred_small, min_small, max_small, large,
-                                           medium_count, small_count);
+                const auto candidate = fit(viewport, spacing, target, preferred_small, min_small, max_small, large, medium_count, small_count);
                 ++priority;
                 if (candidate.large <= 0 || (small_count && candidate.large <= candidate.small) ||
                     (medium_count && (candidate.medium <= candidate.small || candidate.medium >= candidate.large)))
@@ -104,44 +103,44 @@ auto arrange_uncontained(Scalar viewport, Scalar spacing, ItemNumber count, Scal
         max(1ull, item_number(f64((viewport + spacing) / (target + spacing)).floor().to_primitive(), count));
     const auto remainder = viewport - Scalar(large) * (target + spacing);
     if (remainder <= 0 || large == count)
-        return {target, 0, 0, large};
+        return { target, 0, 0, large };
     auto medium = max(min(anchor_size, target), remainder * 1.5);
     if (medium > target * .85)
         medium = min(max(target * .85, remainder * 1.2), target);
-    return {target, medium, 0, large, 1};
+    return { target, medium, 0, large, 1 };
 }
 }
 
 auto CarouselGeometry::Track::keyline(ItemNumber index, Scalar spacing, Scalar viewport) const -> Keyline {
     if (index == 0)
-        return {min(start, Scalar(0)) - spacing - leading_anchor / 2, leading_anchor};
+        return { min(start, Scalar(0)) - spacing - leading_anchor / 2, leading_anchor };
 
     auto edge = start;
     for (unsigned i = 0; i < before; ++i) {
         if (index == ItemNumber(i) + 1)
-            return {edge + leading[i] / 2, leading[i]};
+            return { edge + leading[i] / 2, leading[i] };
         edge += leading[i] + spacing;
     }
     if (index <= last_focal())
-        return {edge + Scalar(index - first_focal()) * (focal_extent + spacing) + focal_extent / 2, focal_extent};
+        return { edge + Scalar(index - first_focal()) * (focal_extent + spacing) + focal_extent / 2, focal_extent };
     edge += Scalar(focal_count) * (focal_extent + spacing);
 
     for (unsigned i = 0; i < after; ++i) {
         if (index == last_focal() + i + 1)
-            return {edge + trailing[i] / 2, trailing[i]};
+            return { edge + trailing[i] / 2, trailing[i] };
         edge += trailing[i] + spacing;
     }
-    return {max(edge - spacing, viewport) + spacing + trailing_anchor / 2, trailing_anchor};
+    return { max(edge - spacing, viewport) + spacing + trailing_anchor / 2, trailing_anchor };
 }
 
 auto CarouselGeometry::blend(Scalar position) const -> Blend {
     if (!maximum)
-        return {start_ + start_steps_, start_ + start_steps_, 0};
+        return { start_ + start_steps_, start_ + start_steps_, 0 };
 
     const auto start_distance = start_distance_[start_steps_];
     const auto end_distance = end_distance_[end_steps_];
     if (start_distance + end_distance > maximum)
-        return {start_ + start_steps_, end_ + end_steps_, bound(position / maximum, 0, 1)};
+        return { start_ + start_steps_, end_ + end_steps_, bound(position / maximum, 0, 1) };
 
     auto distance = start_distance - position;
     const auto *tracks = start_;
@@ -154,15 +153,15 @@ auto CarouselGeometry::blend(Scalar position) const -> Blend {
         steps = end_steps_;
     }
     if (distance <= 0 || steps == 0)
-        return {start_, start_, 0};
+        return { start_, start_, 0 };
     for (unsigned i = 1; i <= steps; ++i) {
         if (distance <= distances[i] || i == steps) {
             const auto width = distances[i] - distances[i - 1];
             const auto fraction = width ? bound((distance - distances[i - 1]) / width, 0, 1) : 1;
-            return {tracks + i - 1, tracks + i, fraction};
+            return { tracks + i - 1, tracks + i, fraction };
         }
     }
-    return {start_, start_, 0};
+    return { start_, start_, 0 };
 }
 
 auto CarouselGeometry::logical_origin(Blend tracks) const -> Scalar {
@@ -183,19 +182,19 @@ auto CarouselGeometry::item(Index index, Scalar position) const -> CarouselItemG
         if (tracks.from == tracks.to)
             return a;
         const auto b = tracks.to->keyline(slot, spacing, viewport);
-        return Keyline{mix(a.center, b.center, tracks.fraction), mix(a.extent, b.extent, tracks.fraction)};
+        return Keyline { mix(a.center, b.center, tracks.fraction), mix(a.extent, b.extent, tracks.fraction) };
     };
     if (keyline <= 0 || keyline >= Scalar(last)) {
         const auto slot = keyline <= 0 ? 0ull : last;
         const auto edge = blend_keyline(slot);
-        return {edge.center + (keyline - Scalar(slot)) * (edge.extent + spacing) - edge.extent / 2, edge.extent};
+        return { edge.center + (keyline - Scalar(slot)) * (edge.extent + spacing) - edge.extent / 2, edge.extent };
     }
     const auto before = static_cast<ItemNumber>(keyline);
     const auto fraction = keyline - Scalar(before);
     const auto a = blend_keyline(before);
     const auto b = blend_keyline(before + 1);
     const auto extent = mix(a.extent, b.extent, fraction);
-    return {mix(a.center, b.center, fraction) - extent / 2, extent};
+    return { mix(a.center, b.center, fraction) - extent / 2, extent };
 }
 
 auto CarouselGeometry::snap(Index index) const -> Scalar {
@@ -270,7 +269,7 @@ auto carousel_geometry(const CarouselOptions &options, Scalar viewport, Index co
     const auto target = bound(requested, min(Scalar(1), viewport), viewport);
     Arrangement arrangement;
     if (full_screen || count == 1) {
-        arrangement = {uncontained ? target : viewport, 0, 0, 1};
+        arrangement = { uncontained ? target : viewport, 0, 0, 1 };
     } else if (uncontained) {
         arrangement = arrange_uncontained(viewport, result.spacing, count_value, target);
     } else {

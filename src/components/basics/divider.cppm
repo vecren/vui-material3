@@ -8,10 +8,10 @@ using vui::compose::Element;
 export namespace vui::material3 {
 struct DividerOptions {
     Option<Color> color;
-    Scalar thickness{tokens::DividerTokens::Thickness};
+    Scalar thickness { tokens::DividerTokens::Thickness };
     // The vertical divider treats start and end as top and bottom.
-    Scalar start_inset{}, end_inset{};
-    bool right_to_left{};
+    Scalar start_inset {}, end_inset {};
+    bool right_to_left {};
 };
 
 [[vui::compose]]

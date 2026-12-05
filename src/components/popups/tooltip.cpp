@@ -24,7 +24,7 @@ constexpr Scalar action_row_min_height = 36, action_bottom = 8;
 
 struct TooltipLayout {
     Scalar horizontal_padding;
-    bool right_to_left{}, has_title{}, has_action{};
+    bool right_to_left {}, has_title {}, has_action {};
 
     auto before(usize index) const -> Scalar {
         if (has_title && index == usize())
@@ -46,38 +46,38 @@ struct TooltipLayout {
         const auto inner_width =
             limits.max_width ? Some(max(Scalar(0), *limits.max_width - 2 * horizontal_padding)) : None<Scalar>();
         const auto count = context.child_count();
-        Scalar padding_height{};
-        for (usize index{}; index < count; ++index)
+        Scalar padding_height {};
+        for (usize index {}; index < count; ++index)
             padding_height += before(index) + after(index);
 
-        Size desired{0, padding_height};
-        for (usize index{}; index < count; ++index) {
+        Size desired { 0, padding_height };
+        for (usize index {}; index < count; ++index) {
             const auto inner_height =
                 limits.max_height ? Some(max(Scalar(0), *limits.max_height - desired.height)) : None<Scalar>();
-            const auto child = rstd_try(context.measure_child(index, {inner_width, inner_height}));
+            const auto child = rstd_try(context.measure_child(index, { inner_width, inner_height }));
             desired.width = max(desired.width, child.width);
             desired.height +=
                 action_at(index) ? max(child.height, action_row_min_height - action_bottom) : child.height;
         }
         desired.width += 2 * horizontal_padding;
-        return Ok(Size{min(desired.width, limits.max_width.unwrap_or(desired.width)),
-                       min(desired.height, limits.max_height.unwrap_or(desired.height))});
+        return Ok(Size { min(desired.width, limits.max_width.unwrap_or(desired.width)),
+                         min(desired.height, limits.max_height.unwrap_or(desired.height)) });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
         const auto inset = min(horizontal_padding, size.width / 2);
         const auto width = size.width - 2 * inset;
-        Scalar y{};
-        for (usize index{}; index < context.child_count(); ++index) {
+        Scalar y {};
+        for (usize index {}; index < context.child_count(); ++index) {
             const auto desired = rstd_try(context.desired_child(index));
             const auto child_width = min(width, desired.width);
             y = min(size.height, y + before(index));
             const auto child_height = min(size.height - y, desired.height);
             const auto x = right_to_left ? size.width - inset - child_width : inset;
-            rstd_try(context.arrange_child(index, {x, y, child_width, child_height}));
+            rstd_try(context.arrange_child(index, { x, y, child_width, child_height }));
             y = min(size.height, y + child_height + after(index));
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
@@ -104,11 +104,11 @@ auto surface(Element content, const Theme &theme, TooltipStyle style, ShapeRole 
     const auto color = style.container_color.unwrap_or(theme.colors.get(container_role));
     const auto shape = style.shape.unwrap_or(theme.shapes.get(shape_role));
     const auto elevation = style.shadow_elevation.unwrap_or(shadow_elevation);
-    if (!color.valid() || !shape.resolve({0, 0, max_width, Plain::MinHeight}, style.right_to_left).valid() ||
+    if (!color.valid() || !shape.resolve({ 0, 0, max_width, Plain::MinHeight }, style.right_to_left).valid() ||
         !finite(elevation) || elevation < 0)
         fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)), source);
     return popup_surface(rstd::move(content), shape, color, elevation, {}, style.right_to_left)
-        .style(NodeStyleBuilder{}.min_width(Plain::MinWidth).min_height(Plain::MinHeight).max_width(max_width).build());
+        .style(NodeStyleBuilder {}.min_width(Plain::MinWidth).min_height(Plain::MinHeight).max_width(max_width).build());
 }
 } // namespace
 
@@ -142,7 +142,7 @@ auto tooltip_position(Rect anchor, Rect available, Size content, TooltipOptions 
         y = above >= available.y ? above : below;
         break;
     }
-    return {min(max(x, available.x), max_x), min(max(y, available.y), max_y)};
+    return { min(max(x, available.x), max_x), min(max(y, available.y), max_y) };
 }
 
 auto plain_tooltip(String label, TooltipStyle style, source_location source) -> Element {
@@ -150,12 +150,10 @@ auto plain_tooltip(String label, TooltipStyle style, source_location source) -> 
     const auto text_color = style.content_color.unwrap_or(theme.colors.get(Plain::SupportingTextColor));
     if (!text_color.valid())
         fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)), source);
-    auto text = tooltip_text(compose::text(label.as_str(), source), theme.typography, Plain::SupportingTextType,
-                             text_color, style.right_to_left);
-    auto content = element(TooltipLayout{Plain::PaddingHorizontal, style.right_to_left}, elements({text}), source)
-                       .style(NodeStyleBuilder{}.hit_self(false).build());
-    return surface(rstd::move(content), theme, style, Plain::ContainerShape, Plain::ContainerColor, plain_max_width, 0,
-                   source);
+    auto text = tooltip_text(compose::text(label.as_str(), source), theme.typography, Plain::SupportingTextType, text_color, style.right_to_left);
+    auto content = element(TooltipLayout { Plain::PaddingHorizontal, style.right_to_left }, elements({ text }), source)
+                       .style(NodeStyleBuilder {}.hit_self(false).build());
+    return surface(rstd::move(content), theme, style, Plain::ContainerShape, Plain::ContainerColor, plain_max_width, 0, source);
 }
 
 auto rich_tooltip(RichTooltipSlots slots, TooltipStyle style, source_location source) -> Element {
@@ -173,12 +171,10 @@ auto rich_tooltip(RichTooltipSlots slots, TooltipStyle style, source_location so
     children.push(
         tooltip_text(rstd::move(slots.content), theme.typography, Rich::SupportingTextFont, content_color, rtl));
     if (has_action)
-        children.push(tooltip_text(slots.action.unwrap(), theme.typography, Rich::ActionLabelTextFont,
-                                   theme.colors.get(Rich::ActionLabelTextColor), rtl));
+        children.push(tooltip_text(slots.action.unwrap(), theme.typography, Rich::ActionLabelTextFont, theme.colors.get(Rich::ActionLabelTextColor), rtl));
     auto content =
-        element(TooltipLayout{rich_horizontal_padding, rtl, has_title, has_action}, rstd::move(children), source)
-            .style(NodeStyleBuilder{}.hit_self(false).build());
-    return surface(rstd::move(content), theme, style, Rich::ContainerShape, Rich::ContainerColor, rich_max_width,
-                   Rich::ContainerElevation, source);
+        element(TooltipLayout { rich_horizontal_padding, rtl, has_title, has_action }, rstd::move(children), source)
+            .style(NodeStyleBuilder {}.hit_self(false).build());
+    return surface(rstd::move(content), theme, style, Rich::ContainerShape, Rich::ContainerColor, rich_max_width, Rich::ContainerElevation, source);
 }
 } // namespace vui::material3

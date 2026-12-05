@@ -20,7 +20,7 @@ auto ratio_of_luminances(f64 first, f64 second) -> f64 {
 }
 
 auto linear_srgb(Argb argb) -> licolor::LinearSrgb {
-    const auto encoded = licolor::decode_srgba8({red_from_argb(argb), green_from_argb(argb), blue_from_argb(argb)});
+    const auto encoded = licolor::decode_srgba8({ red_from_argb(argb), green_from_argb(argb), blue_from_argb(argb) });
     return licolor::convert<licolor::LinearSrgb>(encoded.color);
 }
 

@@ -33,11 +33,13 @@ using rstd::rc::Rc;
 using vectext::SystemTextService;
 
 namespace {
-constexpr Size initial_size{820, 760};
+constexpr Size initial_size { 820, 760 };
 constexpr Scalar showcase_rail_width = tokens::NavigationRailCollapsedTokens::ContainerWidth;
 constexpr Scalar showcase_expanded_rail_width = tokens::NavigationRailExpandedTokens::ContainerWidthMinimum;
 
-enum class NavigationLayout { Compact, ModalRail, InlineRail };
+enum class NavigationLayout { Compact,
+                              ModalRail,
+                              InlineRail };
 
 constexpr auto navigation_layout(Scalar width) -> NavigationLayout {
     if (width < MediumWidthLowerBound)
@@ -52,21 +54,21 @@ struct NavigationViewport {
         const auto scroll = usize(rail ? 1 : 0);
         Size side;
         if (rail)
-            side = rstd_try(context.measure_child(usize(0), {limits.max_width, limits.max_height}));
+            side = rstd_try(context.measure_child(usize(0), { limits.max_width, limits.max_height }));
         const auto remaining = limits.max_width ? Some(max(Scalar(0), *limits.max_width - side.width)) : None<Scalar>();
-        const auto body = rstd_try(context.measure_child(scroll, {remaining, limits.max_height}));
-        return Ok(Size{side.width + body.width, max(side.height, body.height)});
+        const auto body = rstd_try(context.measure_child(scroll, { remaining, limits.max_height }));
+        return Ok(Size { side.width + body.width, max(side.height, body.height) });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
         const auto scroll = usize(rail ? 1 : 0);
-        Scalar leading{};
+        Scalar leading {};
         if (rail) {
             const auto desired = rstd_try(context.desired_child(usize(0)));
             leading = min(size.width, desired.width);
-            rstd_try(context.arrange_child(usize(0), {0, 0, leading, size.height}));
+            rstd_try(context.arrange_child(usize(0), { 0, 0, leading, size.height }));
         }
-        return context.arrange_child(scroll, {leading, 0, size.width - leading, size.height});
+        return context.arrange_child(scroll, { leading, 0, size.width - leading, size.height });
     }
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
@@ -81,9 +83,9 @@ struct NavigationViewport {
 auto scrolling_title(ref<str> title, TextFormat format, Color color, Scalar opacity, Scalar offset, bool exposed)
     -> Element {
     auto title_text = compose::text(title).format(format).color(color).style(
-        NodeStyleBuilder{}.opacity(opacity).transform({1, 0, 0, 1, 0, offset}).hit_test_visible(false).build());
+        NodeStyleBuilder {}.opacity(opacity).transform({ 1, 0, 0, 1, 0, offset }).hit_test_visible(false).build());
     if (exposed)
-        return with_semantics(rstd::move(title_text), {.role = SemanticsRole::Text, .label = String::make(title)});
+        return with_semantics(rstd::move(title_text), { .role = SemanticsRole::Text, .label = String::make(title) });
     return title_text;
 }
 
@@ -92,15 +94,15 @@ struct Destination {
     VectorIcon (*icon)();
 };
 
-constexpr Destination destinations[]{
-    {Page::Components, symbols::home},
-    {Page::Styles, symbols::settings},
+constexpr Destination destinations[] {
+    { Page::Components, symbols::home },
+    { Page::Styles, symbols::settings },
 };
 
 auto destination_icon(const Destination &destination, bool selected) -> ButtonSlot {
-    return ButtonSlot{[icon = destination.icon(), selected](const ButtonContentScope &style) {
+    return ButtonSlot { [icon = destination.icon(), selected](const ButtonContentScope &style) {
         return symbol(icon, style.icon_size, style.color, selected ? 1 : 0).unwrap();
-    }};
+    } };
 }
 
 constexpr auto is_top_level(Page page) -> bool {
@@ -148,9 +150,9 @@ struct Showcase {
     Composition &composition;
     WindowBar window_bar;
     bool client_decorated;
-    Page page{Page::Components};
-    Size size{initial_size};
-    bool dark{}, drawer_open{}, rail_expanded{};
+    Page page { Page::Components };
+    Size size { initial_size };
+    bool dark {}, drawer_open {}, rail_expanded {};
     Option<ShowcaseStates> states;
     PopupDemo popups;
     ColorDemo color_demo;
@@ -179,7 +181,7 @@ struct Showcase {
             rail_expanded = false;
             drawer_open = false;
             if (navigation_layout(next.width) == NavigationLayout::Compact)
-                page_bar = NodeRef{};
+                page_bar = NodeRef {};
         }
         size = next;
         composition.invalidate();
@@ -198,31 +200,32 @@ struct Showcase {
             if (page == Page::TopAppBar)
                 app_bars_demo.leave(states->app_bars);
             if (page == Page::Sheets)
-                states->sheets.set(SheetShowcaseState{}).unwrap();
+                states->sheets.set(SheetShowcaseState {}).unwrap();
             if (page == Page::Search)
                 states->search.active.set(SearchExample::Closed).unwrap();
             if (page == Page::DatePickers || page == Page::TimePickers)
                 states->pickers.update([](PickerDemoState current) {
-                    current.dialog = PickerDialog::None;
-                    return current;
-                }).unwrap();
+                                   current.dialog = PickerDialog::None;
+                                   return current;
+                               })
+                    .unwrap();
             popups.leave(states->popups);
             color_demo.leave(states->color);
             states->title_overlap.set(Scalar(0)).unwrap();
         }
         page = next;
-        page_scroll = NodeRef{};
+        page_scroll = NodeRef {};
         if (page == Page::DatePickers)
-            date_anchor = NodeRef{};
+            date_anchor = NodeRef {};
         app_bar_scroll.reset();
         composition.invalidate();
     }
 
     auto toggle_theme() -> ClickAction {
-        return ClickAction{[this] {
+        return ClickAction { [this] {
             dark = !dark;
             composition.invalidate();
-        }};
+        } };
     }
 
     auto top_level_page() const -> Page { return is_top_level(page) ? page : parent_page(page); }
@@ -250,7 +253,9 @@ struct Showcase {
     }
 
     auto select_destination(Page destination) -> ClickAction {
-        return ClickAction{[this, destination] { navigate(destination); }};
+        return ClickAction { [this, destination] {
+            navigate(destination);
+        } };
     }
 
     auto bottom_bar() -> Element {
@@ -258,9 +263,10 @@ struct Showcase {
         for (const auto &destination : destinations) {
             const bool selected = page == destination.page;
             auto item = short_navigation_bar_item(String::make(page_title(destination.page)),
-                                                  destination_icon(destination, selected), selected,
+                                                  destination_icon(destination, selected),
+                                                  selected,
                                                   select_destination(destination.page));
-            items.push(rstd::move(item).key(compose::Key{Serial(destination.page)}));
+            items.push(rstd::move(item).key(compose::Key { Serial(destination.page) }));
         }
         return short_navigation_bar(rstd::move(items));
     }
@@ -272,11 +278,13 @@ struct Showcase {
         }
         if (navigation_layout(size.width) == NavigationLayout::InlineRail) {
             const auto label = rail_expanded ? "Collapse navigation rail"_str : "Expand navigation rail"_str;
-            return navigation_menu_button(label, rail_expanded,
-                                          ClickAction{[this] { set_rail_expanded(!rail_expanded); }});
+            return navigation_menu_button(label, rail_expanded, ClickAction { [this] {
+                                              set_rail_expanded(!rail_expanded);
+                                          } });
         }
-        return navigation_menu_button("Open navigation drawer"_str, false,
-                                      ClickAction{[this] { set_drawer_open(true); }});
+        return navigation_menu_button("Open navigation drawer"_str, false, ClickAction { [this] {
+                                          set_drawer_open(true);
+                                      } });
     }
 
     auto side_rail(Element control, bool expanded, bool modal, Scalar top) -> Element {
@@ -285,42 +293,42 @@ struct Showcase {
         for (const auto &destination : destinations) {
             const bool selected = top_level_page() == destination.page;
             auto item = wide_navigation_rail_item(String::make(page_title(destination.page)),
-                                                  destination_icon(destination, selected), selected,
-                                                  select_destination(destination.page), {.icon_position = position});
-            items.push(rstd::move(item).key(compose::Key{Serial(destination.page)}));
+                                                  destination_icon(destination, selected),
+                                                  selected,
+                                                  select_destination(destination.page),
+                                                  { .icon_position = position });
+            items.push(rstd::move(item).key(compose::Key { Serial(destination.page) }));
         }
         auto header = center_navigation_control(rstd::move(control), showcase_rail_width);
         if (!modal && !shows_window_bar()) {
             auto mode = theme_button(dark, toggle_theme());
             header =
-                compose::Column{rstd::move(header), center_navigation_control(rstd::move(mode), showcase_rail_width)}
+                compose::Column { rstd::move(header), center_navigation_control(rstd::move(mode), showcase_rail_width) }
                     .gap(4);
         }
-        return wide_navigation_rail(rstd::move(items), expanded,
-                                    {.header = Some(rstd::move(header)),
-                                     .expanded_width = Some(Scalar(showcase_expanded_rail_width)),
-                                     .top_padding = top,
-                                     .modal = modal,
-                                     .header_spacing = modal ? Some(Scalar(24)) : None<Scalar>()});
+        return wide_navigation_rail(rstd::move(items), expanded, { .header = Some(rstd::move(header)), .expanded_width = Some(Scalar(showcase_expanded_rail_width)), .top_padding = top, .modal = modal, .header_spacing = modal ? Some(Scalar(24)) : None<Scalar>() });
     }
 
     auto drawer() -> Element {
-        auto close = ClickAction{[this] { set_drawer_open(false); }};
-        auto sheet = Content{[owner = compose::borrow(*this), close] [[vui::compose]] () -> Element {
+        auto close = ClickAction { [this] {
+            set_drawer_open(false);
+        } };
+        auto sheet = Content { [owner = compose::borrow(*this), close] [[vui::compose]] () -> Element {
             auto sheet_ref = compose::node();
             compose::on_commit([owner, sheet_ref](CommittedContext &) -> ComposeResult<empty> {
                 owner->drawer_sheet = sheet_ref;
-                return Ok(empty{});
+                return Ok(empty {});
             });
             auto control = navigation_menu_button("Close navigation drawer"_str, true, close);
             return owner->side_rail(rstd::move(control), true, true, tokens::NavigationRailExpandedTokens::TopSpace)
                 .reference(sheet_ref);
-        }};
+        } };
         ModalNavigationDrawerOptions options;
         if (navigation_layout(size.width) != NavigationLayout::InlineRail)
-            options.swipe = Some(ModalNavigationDrawerSwipe{ClickAction{[this] { set_drawer_open(true); }}});
-        return modal_wide_navigation_rail(rstd::move(sheet), drawer_open, window_viewport, rstd::move(close),
-                                          rstd::move(options));
+            options.swipe = Some(ModalNavigationDrawerSwipe { ClickAction { [this] {
+                set_drawer_open(true);
+            } } });
+        return modal_wide_navigation_rail(rstd::move(sheet), drawer_open, window_viewport, rstd::move(close), rstd::move(options));
     }
 
     auto compact_app_bar(Scalar title_progress) -> Element {
@@ -330,16 +338,19 @@ struct Showcase {
         return top_app_bar(
             {
                 .title = String::make(title),
-                .navigation = Some(ButtonSlot{
-                    [navigation = rstd::move(navigation)](const ButtonContentScope &) { return Element(navigation); }}),
+                .navigation = Some(ButtonSlot {
+                    [navigation = rstd::move(navigation)](const ButtonContentScope &) {
+                        return Element(navigation);
+                    } }),
                 .actions =
-                    Some(ButtonSlot{[mode = rstd::move(mode)](const ButtonContentScope &) { return Element(mode); }}),
-                .title_content = Some(ButtonSlot{[page = page, title_progress](const ButtonContentScope &scope) {
-                    return scrolling_title(page_title(page), scope.text_style.view(), scope.color, title_progress,
-                                           12 * (1 - title_progress), title_progress >= .5);
-                }}),
+                    Some(ButtonSlot { [mode = rstd::move(mode)](const ButtonContentScope &) {
+                        return Element(mode);
+                    } }),
+                .title_content = Some(ButtonSlot { [page = page, title_progress](const ButtonContentScope &scope) {
+                    return scrolling_title(page_title(page), scope.text_style.view(), scope.color, title_progress, 12 * (1 - title_progress), title_progress >= .5);
+                } }),
             },
-            {.overlap_fraction = title_progress});
+            { .overlap_fraction = title_progress });
     }
 
     auto caption_slots(const Theme &theme, Scalar overlap) -> CaptionSlots {
@@ -348,20 +359,20 @@ struct Showcase {
         auto format = theme.typography.get(TypographyRole::TitleSmall).format();
         format.max_lines = 1;
         format.overflow = TextOverflow::Ellipsis;
-        auto title = compose::Stack{scrolling_title("Vui Material 3"_str, format, theme.colors.on_surface, 1 - overlap,
-                                                    -16 * overlap, overlap < .5),
-                                    scrolling_title(page_title(page), format, theme.colors.on_surface, overlap,
-                                                    16 * (1 - overlap), overlap >= .5)}
-                         .style(NodeStyleBuilder{}.hit_self(false).build());
+        auto title = compose::Stack { scrolling_title("Vui Material 3"_str, format, theme.colors.on_surface, 1 - overlap, -16 * overlap, overlap < .5),
+                                      scrolling_title(page_title(page), format, theme.colors.on_surface, overlap, 16 * (1 - overlap), overlap >= .5) }
+                         .style(NodeStyleBuilder {}.hit_self(false).build());
         auto mode = window_title_bar_icon_button(theme_action(dark, toggle_theme()));
-        return {Some(rstd::move(title)), Some(rstd::move(mode))};
+        return { Some(rstd::move(title)), Some(rstd::move(mode)) };
     }
 
     auto page_content(const Theme &theme, Scalar width, const ShowcaseStates &state, const ColorScheme &preview)
         -> Element {
         switch (page) {
         case Page::Components:
-            return home(theme, width, Action<void(Page)>{[this](Page next) { navigate(next); }});
+            return home(theme, width, Action<void(Page)> { [this](Page next) {
+                            navigate(next);
+                        } });
         case Page::Button:
             return buttons_page(theme, width, state.buttons);
         case Page::SplitButtons:
@@ -422,9 +433,23 @@ struct Showcase {
             return carousel_page(theme, width);
         case Page::Styles:
             return styles_page(
-                theme, width, ClickAction{[this] { navigate(Page::Color); }},
-                ClickAction{[this] { navigate(Page::Elevation); }}, ClickAction{[this] { navigate(Page::Typography); }},
-                ClickAction{[this] { navigate(Page::Shape); }}, ClickAction{[this] { navigate(Page::Motion); }});
+                theme,
+                width,
+                ClickAction { [this] {
+                    navigate(Page::Color);
+                } },
+                ClickAction { [this] {
+                    navigate(Page::Elevation);
+                } },
+                ClickAction { [this] {
+                    navigate(Page::Typography);
+                } },
+                ClickAction { [this] {
+                    navigate(Page::Shape);
+                } },
+                ClickAction { [this] {
+                    navigate(Page::Motion);
+                } });
         case Page::Color:
             return color_page(theme, width, preview, state.color, compose::borrow(color_demo));
         case Page::Elevation:
@@ -445,7 +470,7 @@ struct Showcase {
         const bool show_rail = navigation != NavigationLayout::Compact;
         const bool fade_title = shows_app_bar() || shows_window_bar();
         auto content = with_constraints(
-            compose::Key{"page-width"_str},
+            compose::Key { "page-width"_str },
             [owner = compose::borrow(*this), theme, state, preview, fade_title](CompositionContext &,
                                                                                 LayoutConstraints limits) -> Element {
                 const auto viewport_width = limits.max_width.unwrap_or(Scalar(owner->size.width));
@@ -454,47 +479,43 @@ struct Showcase {
                 auto body = owner->page_content(theme, width, state, preview);
                 const auto title_role = width >= 450 ? TypographyRole::DisplayMedium : TypographyRole::HeadlineLarge;
                 auto heading =
-                    Content{[title = page_title(owner->page), format = theme.typography.get(title_role).format(),
-                             color = theme.colors.on_surface, overlap = state.title_overlap,
-                             fade_title] [[vui::compose]] () -> Element {
+                    Content { [title = page_title(owner->page), format = theme.typography.get(title_role).format(), color = theme.colors.on_surface, overlap = state.title_overlap, fade_title] [[vui::compose]] () -> Element {
                         const auto progress = fade_title ? compose::read(overlap.value()).value() : Scalar(0);
                         return scrolling_title(title, format, color, 1 - progress, 0, progress < .5);
-                    }}.compose(compose::Key{"page-heading"_str});
-                auto content = compose::Column{rstd::move(heading), rstd::move(body)}.gap(22);
-                return compose::Stack{
-                    compose::Stack{rstd::move(content)}.style(
-                        NodeStyleBuilder{}.width(width).horizontal(Alignment::Center).hit_self(false).build())}
-                    .style(NodeStyleBuilder{}.width(viewport_width).padding(margin).hit_self(false).build());
+                    } }.compose(compose::Key { "page-heading"_str });
+                auto content = compose::Column { rstd::move(heading), rstd::move(body) }.gap(22);
+                return compose::Stack {
+                    compose::Stack { rstd::move(content) }.style(
+                        NodeStyleBuilder {}.width(width).horizontal(Alignment::Center).hit_self(false).build())
+                }
+                    .style(NodeStyleBuilder {}.width(viewport_width).padding(margin).hit_self(false).build());
             });
         const auto top_level = is_top_level(page);
         const bool show_bottom_bar = top_level && !show_rail;
-        auto scroll = scroll_view(rstd::move(content), {.motion = {.enabled = true}})
-                          .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).build())
+        auto scroll = scroll_view(rstd::move(content), { .motion = { .enabled = true } })
+                          .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).build())
                           .reference(page_scroll)
-                          .key(compose::Key{Serial(page)});
-        auto scrolling = with_top_app_bar_scroll(rstd::move(scroll), page_scroll, app_bar_scroll,
-                                                 ClickAction{[scroll = app_bar_scroll, overlap = state.title_overlap] {
+                          .key(compose::Key { Serial(page) });
+        auto scrolling = with_top_app_bar_scroll(rstd::move(scroll), page_scroll, app_bar_scroll, ClickAction { [scroll = app_bar_scroll, overlap = state.title_overlap] {
                                                      overlap.set(scroll.progress().overlap_fraction).unwrap();
-                                                 }});
+                                                 } });
         Option<Element> notice;
         if (page == Page::Snackbar)
-            notice = Some(compose::Stack{snackbar_host(state.snackbar)}.padding(12).hit_self(false));
+            notice = Some(compose::Stack { snackbar_host(state.snackbar) }.padding(12).hit_self(false));
         Vec<Element> sections;
         if (shows_window_bar()) {
-            sections.push(Content{[owner = compose::borrow(*this), theme,
-                                   overlap = state.title_overlap] [[vui::compose]] () -> Element {
+            sections.push(Content { [owner = compose::borrow(*this), theme, overlap = state.title_overlap] [[vui::compose]] () -> Element {
                               const auto progress = compose::read(overlap.value()).value();
                               auto caption = owner->caption_slots(theme, progress);
-                              return owner->window_bar.view(theme, owner->size.width, {}, progress, 0,
-                                                            rstd::move(caption));
-                          }}.compose(compose::Key{"window-bar"_str}));
+                              return owner->window_bar.view(theme, owner->size.width, {}, progress, 0, rstd::move(caption));
+                          } }.compose(compose::Key { "window-bar"_str }));
         }
         if (shows_app_bar()) {
-            sections.push(Content{[owner = compose::borrow(*this),
-                                   overlap = state.title_overlap] [[vui::compose]] () -> Element {
+            sections.push(Content { [owner = compose::borrow(*this),
+                                     overlap = state.title_overlap] [[vui::compose]] () -> Element {
                               const auto progress = compose::read(overlap.value()).value();
                               return owner->compact_app_bar(progress).reference(owner->page_bar);
-                          }}.compose(compose::Key{"page-app-bar"_str}));
+                          } }.compose(compose::Key { "page-app-bar"_str }));
         }
         Vec<Element> viewport_children;
         constexpr auto rail_top = tokens::NavigationRailCollapsedTokens::TopSpace;
@@ -502,23 +523,24 @@ struct Showcase {
         if (show_rail) {
             auto control = navigation_button();
             viewport_children.push(side_rail(rstd::move(control), rail_expanded, false, top_padding)
-                                       .key(compose::Key{"navigation-rail"_str}));
+                                       .key(compose::Key { "navigation-rail"_str }));
         }
-        viewport_children.push(rstd::move(scrolling).key(compose::Key{"page-scroll"_str}));
-        auto viewport = element(NavigationViewport{show_rail}, rstd::move(viewport_children))
-                            .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch)
-                                       .hit_self(false).build())
-                            .key(compose::Key{"navigation-viewport"_str});
+        viewport_children.push(rstd::move(scrolling).key(compose::Key { "page-scroll"_str }));
+        auto viewport = element(NavigationViewport { show_rail }, rstd::move(viewport_children))
+                            .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build())
+                            .key(compose::Key { "navigation-viewport"_str });
         Option<Element> top;
         if (!sections.is_empty())
-            top = Some(compose::Column{rstd::move(sections)}.hit_self(false));
-        return scaffold({.body = ContentFor<const ScaffoldBodyScope &>{
-                             [viewport](const ScaffoldBodyScope &scope) { return scope.pad(viewport); }},
-                         .top_bar = rstd::move(top),
-                         .bottom_bar = show_bottom_bar ? Some(bottom_bar()) : None<Element>(),
-                         .snackbar = rstd::move(notice)},
-                        {.container_color = Some(Color(theme.colors.surface))})
-            .layout(LayoutStyleBuilder{}.width(size.width).height(size.height).build())
+            top = Some(compose::Column { rstd::move(sections) }.hit_self(false));
+        return scaffold({ .body = ContentFor<const ScaffoldBodyScope &> {
+                              [viewport](const ScaffoldBodyScope &scope) {
+                                  return scope.pad(viewport);
+                              } },
+                          .top_bar = rstd::move(top),
+                          .bottom_bar = show_bottom_bar ? Some(bottom_bar()) : None<Element>(),
+                          .snackbar = rstd::move(notice) },
+                        { .container_color = Some(Color(theme.colors.surface)) })
+            .layout(LayoutStyleBuilder {}.width(size.width).height(size.height).build())
             .reference(window_viewport);
     }
 
@@ -526,18 +548,18 @@ struct Showcase {
         auto theme = vui::compose::require(current_theme());
         overlays.push(popup_overlays(theme, state.popups, compose::borrow(popups), page == Page::Menu));
         if (page == Page::Sheets)
-            overlays.push(sheet_overlays(theme, state.sheets).key(compose::Key{"sheet-examples"_str}));
+            overlays.push(sheet_overlays(theme, state.sheets).key(compose::Key { "sheet-examples"_str }));
         if (page == Page::Search)
-            overlays.push(search_overlays(theme, state.search).key(compose::Key{"search-examples"_str}));
+            overlays.push(search_overlays(theme, state.search).key(compose::Key { "search-examples"_str }));
         if (page == Page::DatePickers || page == Page::TimePickers)
-            overlays.push(picker_overlays(state.pickers, date_anchor).key(compose::Key{"picker-examples"_str}));
+            overlays.push(picker_overlays(state.pickers, date_anchor).key(compose::Key { "picker-examples"_str }));
         if (page == Page::Color)
             overlays.push(
-                color_overlay(state.color, compose::borrow(color_demo)).key(compose::Key{"color-scheme"_str}));
+                color_overlay(state.color, compose::borrow(color_demo)).key(compose::Key { "color-scheme"_str }));
         if (page == Page::Shape)
             overlays.push(
-                shape_overlay(state.shapes, compose::borrow(shape_demo)).key(compose::Key{"shape-selection"_str}));
-        overlays.push(drawer().key(compose::Key{"navigation-drawer"_str}));
+                shape_overlay(state.shapes, compose::borrow(shape_demo)).key(compose::Key { "shape-selection"_str }));
+        overlays.push(drawer().key(compose::Key { "navigation-drawer"_str }));
         return window_popup_host(rstd::move(body), rstd::move(overlays));
     }
 };
@@ -545,78 +567,88 @@ struct Showcase {
 [[vui::compose]]
 auto showcase_content(Borrowed<Showcase> owner) -> Element {
     auto host = compose::remember<SnackbarHostState>(
-        compose::EffectKeys{compose::Key{Serial(owner->page == Page::Snackbar)}}, [] { return SnackbarHostState{}; });
-    auto make_search_query = [] { return rstd::rc::make_rc<TextEdit>(TextEdit::create(""_str).unwrap()); };
+        compose::EffectKeys { compose::Key { Serial(owner->page == Page::Snackbar) } },
+        [] {
+            return SnackbarHostState {};
+        });
+    auto make_search_query = [] {
+        return rstd::rc::make_rc<TextEdit>(TextEdit::create(""_str).unwrap());
+    };
     auto full_screen_query = compose::remember<Rc<TextEdit>>(make_search_query);
     auto docked_query = compose::remember<Rc<TextEdit>>(make_search_query);
     struct SearchAnchors {
         NodeRef full_screen, docked;
     };
     auto anchors = compose::remember<SearchAnchors>(
-        compose::EffectKeys{compose::Key{Serial(owner->page == Page::Search)}}, [] { return SearchAnchors{}; });
+        compose::EffectKeys { compose::Key { Serial(owner->page == Page::Search) } },
+        [] {
+            return SearchAnchors {};
+        });
     const auto *search_anchors = vui::compose::require(anchors.get());
-    auto search = SearchShowcaseState{
+    auto search = SearchShowcaseState {
         compose::state(SearchExample::Closed),
-        {*vui::compose::require(full_screen_query.get()), search_anchors->full_screen, compose::state(String{})},
-        {*vui::compose::require(docked_query.get()), search_anchors->docked, compose::state(String{})},
+        { *vui::compose::require(full_screen_query.get()), search_anchors->full_screen, compose::state(String {}) },
+        { *vui::compose::require(docked_query.get()), search_anchors->docked, compose::state(String {}) },
     };
-    ShowcaseStates state{
-        compose::state(ButtonDemo{}),
-        compose::state(SplitButtonDemo{}),
-        compose::state(SegmentedButtonDemo{}),
-        compose::state(PopupState{}),
-        {compose::state(ColorSettings{}), compose::state(false)},
-        compose::state(ShapeState{}),
-        compose::state(IndicatorsDemo{}),
-        compose::state(SlidersDemo{}),
-        compose::state(SwitchDemo{}),
-        compose::state(ChipsDemo{}),
-        compose::state(SelectionDemo{}),
-        compose::state(AppBarsState{}),
+    ShowcaseStates state {
+        compose::state(ButtonDemo {}),
+        compose::state(SplitButtonDemo {}),
+        compose::state(SegmentedButtonDemo {}),
+        compose::state(PopupState {}),
+        { compose::state(ColorSettings {}), compose::state(false) },
+        compose::state(ShapeState {}),
+        compose::state(IndicatorsDemo {}),
+        compose::state(SlidersDemo {}),
+        compose::state(SwitchDemo {}),
+        compose::state(ChipsDemo {}),
+        compose::state(SelectionDemo {}),
+        compose::state(AppBarsState {}),
         compose::state(Scalar(0)),
         *vui::compose::require(host.get()),
-        compose::state(SheetShowcaseState{}),
+        compose::state(SheetShowcaseState {}),
         rstd::move(search),
-        compose::state(PickerDemoState{}),
-        remember_time_picker_state(PickerDemoState{}.time, TimePickerMode::Scroll),
+        compose::state(PickerDemoState {}),
+        remember_time_picker_state(PickerDemoState {}.time, TimePickerMode::Scroll),
     };
     compose::on_commit([owner, state](CommittedContext &) -> ComposeResult<empty> {
         owner->states = Some(ShowcaseStates(state));
-        return Ok(empty{});
+        return Ok(empty {});
     });
     const auto settings = compose::read(state.color.settings.value()).value();
     const auto dark = owner->dark;
     auto theme = dark ? dark_theme() : light_theme();
     auto preview = theme.colors;
     if (settings.apply_to_showcase || owner->page == Page::Color) {
-        const auto scheme = remember<ColorScheme>(EffectKeys{compose::Key{Serial(settings.seed.to_primitive())},
-                                                             compose::Key{Serial(settings.variant.to_primitive())},
-                                                             compose::Key{Serial(settings.contrast.to_primitive())},
-                                                             compose::Key{Serial(dark)}},
-                                                  [settings, dark] { return selected_color_scheme(settings, dark); });
+        const auto scheme = remember<ColorScheme>(EffectKeys { compose::Key { Serial(settings.seed.to_primitive()) },
+                                                               compose::Key { Serial(settings.variant.to_primitive()) },
+                                                               compose::Key { Serial(settings.contrast.to_primitive()) },
+                                                               compose::Key { Serial(dark) } },
+                                                  [settings, dark] {
+                                                      return selected_color_scheme(settings, dark);
+                                                  });
         preview = *vui::compose::require(scheme.get());
         if (settings.apply_to_showcase)
             theme.colors = preview;
     }
-    return with_theme(theme, Content{[owner, state, preview] [[vui::compose]] () -> Element {
-                          return tooltip_host(Content{[owner, state, preview] [[vui::compose]] () -> Element {
+    return with_theme(theme, Content { [owner, state, preview] [[vui::compose]] () -> Element {
+                          return tooltip_host(Content { [owner, state, preview] [[vui::compose]] () -> Element {
                               return combo_box_host(
-                                  Content{[owner, state, preview] [[vui::compose]] () -> Element {
-                                      return toolbar_host(Content{[owner, state, preview] {
+                                  Content { [owner, state, preview] [[vui::compose]] () -> Element {
+                                      return toolbar_host(Content { [owner, state, preview] {
                                           return owner->screen_body(state, preview);
-                                      }});
-                                  }},
-                                  ComboBoxHostContent{[owner, state](Element body, Vec<Element> overlays) {
+                                      } });
+                                  } },
+                                  ComboBoxHostContent { [owner, state](Element body, Vec<Element> overlays) {
                                       return owner->screen_with_overlays(rstd::move(body), rstd::move(overlays), state);
-                                  }});
-                          }});
-                      }});
+                                  } });
+                          } });
+                      } });
 }
 
 } // namespace
 
 auto showcase::run(int argc, char **argv) -> int {
-    bool run_smoke{}, run_picker_smoke{}, frameless{};
+    bool run_smoke {}, run_picker_smoke {}, frameless {};
     auto shadow = ClientShadow::Default;
     auto transparency = WindowTransparency::Default;
     for (int i = 1; i < argc; ++i) {
@@ -649,14 +681,14 @@ auto showcase::run(int argc, char **argv) -> int {
     }
 
     Application app;
-    auto opened = app.open({.title = "Vui Material 3 Showcase",
-                            .width = Index(initial_size.width),
-                            .height = Index(initial_size.height),
-                            .validation = false,
-                            .decoration = frameless ? WindowDecoration::Frameless : WindowDecoration::Client,
-                            .client_shadow = shadow,
-                            .client_corner_radius = CornerMedium.radii.top_left,
-                            .transparency = transparency});
+    auto opened = app.open({ .title = "Vui Material 3 Showcase",
+                             .width = Index(initial_size.width),
+                             .height = Index(initial_size.height),
+                             .validation = false,
+                             .decoration = frameless ? WindowDecoration::Frameless : WindowDecoration::Client,
+                             .client_shadow = shadow,
+                             .client_corner_radius = CornerMedium.radii.top_left,
+                             .transparency = transparency });
     if (opened.is_err()) {
         auto error = opened.unwrap_err();
         eprintln("open failed stage={} vk={}", unsigned(error.stage), int(error.result));
@@ -676,15 +708,17 @@ auto showcase::run(int argc, char **argv) -> int {
     auto root = ui.create<vui::Stack>().unwrap();
     ui.mount(root).unwrap();
     auto composition = Composition::create(session, root).unwrap();
-    Showcase showcase{composition, WindowBar{app}, !frameless};
+    Showcase showcase { composition, WindowBar { app }, !frameless };
     Option<ShowcaseSmoke> smoke;
     if (run_smoke) {
-        smoke = Some(ShowcaseSmoke{});
+        smoke = Some(ShowcaseSmoke {});
         showcase.page = Page::Button;
     }
     composition
         .set_content(
-            [owner = compose::borrow(showcase)](CompositionContext &) -> Element { return showcase_content(owner); })
+            [owner = compose::borrow(showcase)](CompositionContext &) -> Element {
+                return showcase_content(owner);
+            })
         .unwrap();
     session.input().set_navigation([&](EventRouter &router, const InputEvent &event) {
         if (event.type == EventType::KeyDown && event.key == vui::Key::Escape && !event.repeat) {
@@ -697,15 +731,15 @@ auto showcase::run(int argc, char **argv) -> int {
             else
                 app.request_close();
         } else {
-            TabNavigation{}(router, event);
+            TabNavigation {}(router, event);
         }
     });
 
-    bool smoke_passed{}, animating{}, picker_smoke_compact{};
+    bool smoke_passed {}, animating {}, picker_smoke_compact {};
     Option<ShowcaseDemosSmoke> demos;
     if (run_picker_smoke)
-        demos = Some(ShowcaseDemosSmoke{true});
-    Serial surface_generation{};
+        demos = Some(ShowcaseDemosSmoke { true });
+    Serial surface_generation {};
     auto hooks = callback_hooks(
         [&](const HostEvents &events) -> Result<empty, UiError> {
             const auto size = events.surface.logical_size;
@@ -715,7 +749,7 @@ auto showcase::run(int argc, char **argv) -> int {
             if (size.width > 0 && size.height > 0 && size != showcase.size) {
                 showcase.resize(size);
             }
-            return ui.set_layout(root, LayoutStyleBuilder{}.width(size.width).height(size.height).build());
+            return ui.set_layout(root, LayoutStyleBuilder {}.width(size.width).height(size.height).build());
         },
         [&](const AdvanceResult &advanced) -> Result<empty, UiError> {
             animating = advanced.animations_active || advanced.state_pending;
@@ -724,44 +758,47 @@ auto showcase::run(int argc, char **argv) -> int {
                 rstd_try(rstd::move(*result), [&](ComposeError error) {
                     const auto file = rstd::ffi::CStr::from_ptr(error.source.file_name()).to_str().unwrap_or(""_str);
                     eprintln("composition failed page={} stage={} ui={} operation={} path={} at {}:{}",
-                             unsigned(showcase.page), unsigned(error.stage),
-                             unsigned(error.ui.unwrap_or(UiError::InvalidValue)), error.operation.as_str(),
-                             error.path.as_str(), file, error.source.line());
+                             unsigned(showcase.page),
+                             unsigned(error.stage),
+                             unsigned(error.ui.unwrap_or(UiError::InvalidValue)),
+                             error.operation.as_str(),
+                             error.path.as_str(),
+                             file,
+                             error.source.line());
                     return Err(error.ui.unwrap_or(UiError::InvalidValue));
                 });
             if (!frameless)
                 rstd_try(showcase.window_bar.publish(surface_generation, showcase.navigation_covers_caption(session)));
             (void)session.motion().poll_events();
-            return Ok(empty{});
+            return Ok(empty {});
         },
         [&](const FrameEvent &event) -> Result<empty, UiError> {
             if ((!smoke && !demos) || smoke_passed)
-                return Ok(empty{});
+                return Ok(empty {});
             const auto frame = event.completed_view();
             if (!frame || frame->identity().surface_generation != surface_generation)
-                return Ok(empty{});
+                return Ok(empty {});
             if (demos) {
                 if (picker_smoke_compact && showcase.size.width > 420)
-                    return Ok(empty{});
+                    return Ok(empty {});
                 const auto done =
-                    rstd_try(demos->advance(session, showcase.page, showcase.page_scroll,
-                                            Action<void(Page)>{[&showcase](Page page) { showcase.navigate(page); }}));
+                    rstd_try(demos->advance(session, showcase.page, showcase.page_scroll, Action<void(Page)> { [&showcase](Page page) {
+                                                showcase.navigate(page);
+                                            } }));
                 if (!done) {
                     app.request_redraw();
                 } else if (run_picker_smoke && !picker_smoke_compact) {
                     picker_smoke_compact = true;
-                    demos = Some(ShowcaseDemosSmoke{true});
+                    demos = Some(ShowcaseDemosSmoke { true });
                     rstd_try(app.resize(420, Index(initial_size.height)), Err(UiError::InvalidValue));
                 } else {
                     smoke_passed = true;
                     app.request_close();
                 }
-                return Ok(empty{});
+                return Ok(empty {});
             }
             const auto action =
-                rstd_try(smoke->advance(*frame, animating, session, showcase.size, showcase.top_height(),
-                                        showcase.page_scroll, showcase.page_bar, showcase.window_viewport,
-                                        (showcase.dark ? dark_theme() : light_theme()).colors.surface));
+                rstd_try(smoke->advance(*frame, animating, session, showcase.size, showcase.top_height(), showcase.page_scroll, showcase.page_bar, showcase.window_viewport, (showcase.dark ? dark_theme() : light_theme()).colors.surface));
             switch (action) {
             case SmokeAction::FillFavorite:
             case SmokeAction::SwitchIcon:
@@ -802,22 +839,23 @@ auto showcase::run(int argc, char **argv) -> int {
                 rstd_try(app.resize(520, Index(initial_size.height)), Err(UiError::InvalidValue));
                 break;
             case SmokeAction::Close:
-                demos = Some(ShowcaseDemosSmoke{});
+                demos = Some(ShowcaseDemosSmoke {});
                 break;
             case SmokeAction::Wait:
                 break;
             }
             app.request_redraw();
-            return Ok(empty{});
+            return Ok(empty {});
         },
-        [] { return true; });
+        [] {
+            return true;
+        });
     auto run = app.run(hooks);
     if (run.is_err()) {
         auto error = run.unwrap_err();
         eprintln("run failed stage={}", unsigned(error.stage));
         if (error.session)
-            eprintln("session failed page={} stage={} ui={}", page_title(showcase.page),
-                     unsigned(error.session->stage), unsigned(error.session->ui.unwrap_or(UiError::InvalidValue)));
+            eprintln("session failed page={} stage={} ui={}", page_title(showcase.page), unsigned(error.session->stage), unsigned(error.session->ui.unwrap_or(UiError::InvalidValue)));
         return 1;
     }
     return (run_smoke || run_picker_smoke) && !smoke_passed ? 1 : 0;

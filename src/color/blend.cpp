@@ -34,7 +34,9 @@ auto blend_cam16_ucs(Argb from, Argb to, f64 amount) -> Argb {
     const auto first = Cam16::from_argb(from);
     const auto last = Cam16::from_argb(to);
     const auto fraction = amount.is_finite() ? rstd::cmp::min(1_f64, rstd::cmp::max(0_f64, amount)) : 0_f64;
-    const auto mix = [fraction](f64 a, f64 b) { return (1_f64 - fraction) * a + fraction * b; };
+    const auto mix = [fraction](f64 a, f64 b) {
+        return (1_f64 - fraction) * a + fraction * b;
+    };
     return Cam16::from_ucs(mix(first.jstar, last.jstar), mix(first.astar, last.astar), mix(first.bstar, last.bstar))
         .argb();
 }
@@ -67,7 +69,7 @@ TemperatureCache::TemperatureCache(Hct source) {
     const auto add = [this](Hct color) {
         const auto index = samples_.len();
         const auto temperature = raw_temperature(color);
-        samples_.push(Sample{color, temperature});
+        samples_.push(Sample { color, temperature });
         if (temperature < samples_[coldest_].temperature)
             coldest_ = index;
         if (temperature >= samples_[warmest_].temperature)
@@ -122,7 +124,9 @@ auto TemperatureCache::analogous(u32 count, u32 divisions) const -> Vec<Hct> {
 
     const auto source = samples_[source_index].color;
     const auto start = source.hue().round().as_cast<u32>();
-    const auto temperature = [this](u32 hue) { return relative(samples_[hue.into<usize>()].temperature); };
+    const auto temperature = [this](u32 hue) {
+        return relative(samples_[hue.into<usize>()].temperature);
+    };
     auto previous = temperature(start);
     auto total = 0_f64;
     for (auto offset = 0_u32; offset < hue_count; ++offset) {
@@ -151,7 +155,9 @@ auto TemperatureCache::analogous(u32 count, u32 divisions) const -> Vec<Hct> {
     while (adjacent.len() < division_count)
         adjacent.push(start % hue_count);
 
-    const auto pick = [&](u32 i) { return Hct(samples_[adjacent[i.into<usize>()].into<usize>()].color); };
+    const auto pick = [&](u32 i) {
+        return Hct(samples_[adjacent[i.into<usize>()].into<usize>()].color);
+    };
     colors.reserve(count.into<usize>());
     const auto counterclockwise = (count - 1_u32) / 2_u32;
     for (auto distance = counterclockwise; distance > 0_u32; --distance)

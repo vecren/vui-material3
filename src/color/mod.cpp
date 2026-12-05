@@ -138,7 +138,7 @@ auto color_scheme(const PackedColor (&values)[unsigned(ColorRole::Count)], Argb 
 
 auto ColorScheme::get(ColorRole role) const -> Color {
     const auto member = color_member(role);
-    return member ? this->*member : Color{0, 0, 0, 0};
+    return member ? this->*member : Color { 0, 0, 0, 0 };
 }
 
 auto color_scheme_from_seed(Color seed, SeedColorSchemeOptions options) -> Result<ColorScheme, UiError> {
@@ -178,8 +178,7 @@ auto interpolate_color_scheme(const ColorScheme &from, const ColorScheme &to, Sc
         return to;
 
     const auto lerp = [amount, remaining = 1 - amount](Color a, Color b) -> Color {
-        return {float(remaining * a.r + amount * b.r), float(remaining * a.g + amount * b.g),
-                float(remaining * a.b + amount * b.b), float(remaining * a.a + amount * b.a)};
+        return { float(remaining * a.r + amount * b.r), float(remaining * a.g + amount * b.g), float(remaining * a.b + amount * b.b), float(remaining * a.a + amount * b.a) };
     };
     ColorScheme scheme;
     for (unsigned index = 0; index < unsigned(ColorRole::Count); ++index) {
@@ -196,32 +195,32 @@ struct ContentRole {
     ColorRole content;
 };
 
-constexpr ContentRole content_roles[]{
-    {ColorRole::Primary, ColorRole::OnPrimary},
-    {ColorRole::Secondary, ColorRole::OnSecondary},
-    {ColorRole::Tertiary, ColorRole::OnTertiary},
-    {ColorRole::Background, ColorRole::OnBackground},
-    {ColorRole::Error, ColorRole::OnError},
-    {ColorRole::PrimaryContainer, ColorRole::OnPrimaryContainer},
-    {ColorRole::SecondaryContainer, ColorRole::OnSecondaryContainer},
-    {ColorRole::TertiaryContainer, ColorRole::OnTertiaryContainer},
-    {ColorRole::ErrorContainer, ColorRole::OnErrorContainer},
-    {ColorRole::InverseSurface, ColorRole::InverseOnSurface},
-    {ColorRole::Surface, ColorRole::OnSurface},
-    {ColorRole::SurfaceVariant, ColorRole::OnSurfaceVariant},
-    {ColorRole::SurfaceBright, ColorRole::OnSurface},
-    {ColorRole::SurfaceContainer, ColorRole::OnSurface},
-    {ColorRole::SurfaceContainerHigh, ColorRole::OnSurface},
-    {ColorRole::SurfaceContainerHighest, ColorRole::OnSurface},
-    {ColorRole::SurfaceContainerLow, ColorRole::OnSurface},
-    {ColorRole::SurfaceContainerLowest, ColorRole::OnSurface},
-    {ColorRole::SurfaceDim, ColorRole::OnSurface},
-    {ColorRole::PrimaryFixed, ColorRole::OnPrimaryFixed},
-    {ColorRole::PrimaryFixedDim, ColorRole::OnPrimaryFixed},
-    {ColorRole::SecondaryFixed, ColorRole::OnSecondaryFixed},
-    {ColorRole::SecondaryFixedDim, ColorRole::OnSecondaryFixed},
-    {ColorRole::TertiaryFixed, ColorRole::OnTertiaryFixed},
-    {ColorRole::TertiaryFixedDim, ColorRole::OnTertiaryFixed},
+constexpr ContentRole content_roles[] {
+    { ColorRole::Primary, ColorRole::OnPrimary },
+    { ColorRole::Secondary, ColorRole::OnSecondary },
+    { ColorRole::Tertiary, ColorRole::OnTertiary },
+    { ColorRole::Background, ColorRole::OnBackground },
+    { ColorRole::Error, ColorRole::OnError },
+    { ColorRole::PrimaryContainer, ColorRole::OnPrimaryContainer },
+    { ColorRole::SecondaryContainer, ColorRole::OnSecondaryContainer },
+    { ColorRole::TertiaryContainer, ColorRole::OnTertiaryContainer },
+    { ColorRole::ErrorContainer, ColorRole::OnErrorContainer },
+    { ColorRole::InverseSurface, ColorRole::InverseOnSurface },
+    { ColorRole::Surface, ColorRole::OnSurface },
+    { ColorRole::SurfaceVariant, ColorRole::OnSurfaceVariant },
+    { ColorRole::SurfaceBright, ColorRole::OnSurface },
+    { ColorRole::SurfaceContainer, ColorRole::OnSurface },
+    { ColorRole::SurfaceContainerHigh, ColorRole::OnSurface },
+    { ColorRole::SurfaceContainerHighest, ColorRole::OnSurface },
+    { ColorRole::SurfaceContainerLow, ColorRole::OnSurface },
+    { ColorRole::SurfaceContainerLowest, ColorRole::OnSurface },
+    { ColorRole::SurfaceDim, ColorRole::OnSurface },
+    { ColorRole::PrimaryFixed, ColorRole::OnPrimaryFixed },
+    { ColorRole::PrimaryFixedDim, ColorRole::OnPrimaryFixed },
+    { ColorRole::SecondaryFixed, ColorRole::OnSecondaryFixed },
+    { ColorRole::SecondaryFixedDim, ColorRole::OnSecondaryFixed },
+    { ColorRole::TertiaryFixed, ColorRole::OnTertiaryFixed },
+    { ColorRole::TertiaryFixedDim, ColorRole::OnTertiaryFixed },
 };
 } // namespace
 

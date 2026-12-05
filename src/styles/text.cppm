@@ -5,7 +5,7 @@ using namespace rstd::prelude;
 
 export namespace vui::material3 {
 struct TextOptions {
-    TypographyRole role{TypographyRole::Count};
+    TypographyRole role { TypographyRole::Count };
     Option<Color> color;
 };
 

@@ -9,30 +9,36 @@ using vui::compose::Element;
 using vui::compose::NodeRef;
 
 export namespace vui::material3 {
-enum class MenuAnchorPosition { Below, Above, Left, Right, Start, End };
+enum class MenuAnchorPosition { Below,
+                                Above,
+                                Left,
+                                Right,
+                                Start,
+                                End };
 
 struct [[pmacro::derive("rstd::Clone")]] DropdownMenuOptions {
     Point offset;
-    bool right_to_left{};
-    EscapePolicy escape{EscapePolicy::RequestClose};
-    OutsidePressPolicy outside_press{OutsidePressPolicy::RequestClose};
+    bool right_to_left {};
+    EscapePolicy escape { EscapePolicy::RequestClose };
+    OutsidePressPolicy outside_press { OutsidePressPolicy::RequestClose };
     Option<Scalar> max_height;
     // A nonmodal panel placed beside an item in its parent menu's overlays.
-    bool submenu{};
+    bool submenu {};
     Option<NodeRef> initial_focus;
-    MenuAnchorPosition anchor_position{MenuAnchorPosition::Below};
+    MenuAnchorPosition anchor_position { MenuAnchorPosition::Below };
     Option<Scalar> min_width, max_width;
-    bool modal{true};
-    bool outside_press_anchor_inside{};
+    bool modal { true };
+    bool outside_press_anchor_inside {};
     PopupInputOptions input;
-    bool match_anchor_width{};
+    bool match_anchor_width {};
 };
 
 struct MenuPosition {
-    Index index{}, count{1};
+    Index index {}, count { 1 };
 };
 
-enum class MenuColorStyle { Standard, Vibrant };
+enum class MenuColorStyle { Standard,
+                            Vibrant };
 
 struct DropdownMenuGroupOptions {
     MenuPosition position;
@@ -40,8 +46,8 @@ struct DropdownMenuGroupOptions {
     Option<Color> container_color;
     Option<Scalar> shadow_elevation;
     Option<ButtonBorder> border;
-    MenuColorStyle colors{MenuColorStyle::Standard};
-    Scalar item_spacing{};
+    MenuColorStyle colors { MenuColorStyle::Standard };
+    Scalar item_spacing {};
     Option<Scalar> vertical_padding;
 };
 
@@ -53,23 +59,23 @@ struct [[pmacro::derive("rstd::Clone")]] DropdownMenuItemSlots {
 };
 
 struct [[pmacro::derive("rstd::Clone")]] DropdownMenuItemOptions {
-    bool enabled{true}, right_to_left{};
+    bool enabled { true }, right_to_left {};
     Option<bool> checked, selected;
     MenuPosition position;
     Option<ShapeSpec> shape, selected_shape;
-    MenuColorStyle colors{MenuColorStyle::Standard};
+    MenuColorStyle colors { MenuColorStyle::Standard };
     // Targets the interactive item rather than its surrounding inset.
     Option<NodeRef> reference;
     Option<compose::FocusRequester> focus_requester;
     Option<Scalar> item_height;
-    bool highlighted{};
+    bool highlighted {};
 };
 
 struct LegacyDropdownMenuOptions {
     Point offset;
-    bool right_to_left{}, align_end{};
-    EscapePolicy escape{EscapePolicy::RequestClose};
-    OutsidePressPolicy outside_press{OutsidePressPolicy::RequestClose};
+    bool right_to_left {}, align_end {};
+    EscapePolicy escape { EscapePolicy::RequestClose };
+    OutsidePressPolicy outside_press { OutsidePressPolicy::RequestClose };
     Option<ShapeSpec> shape;
     Option<Color> container_color;
     Option<Scalar> shadow_elevation;
@@ -78,7 +84,7 @@ struct LegacyDropdownMenuOptions {
 };
 
 struct LegacyDropdownMenuItemOptions {
-    bool enabled{true}, right_to_left{};
+    bool enabled { true }, right_to_left {};
     Option<bool> checked;
 };
 

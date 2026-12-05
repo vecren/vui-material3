@@ -10,16 +10,16 @@ using vui::compose::ComposeResult;
 
 export namespace vui::material3 {
 struct ButtonGroupItemOptions {
-    Scalar preferred_width{}; // Zero uses the measured content width.
-    Scalar compression_limit{tokens::BaselineButtonTokens::TrailingSpace};
-    Scalar weight{};
-    bool enabled{true};
+    Scalar preferred_width {}; // Zero uses the measured content width.
+    Scalar compression_limit { tokens::BaselineButtonTokens::TrailingSpace };
+    Scalar weight {};
+    bool enabled { true };
 };
 
 struct ButtonGroupItemScope {
     ButtonInteractionSource interactions;
     Option<ButtonShapes> shapes;
-    bool right_to_left{};
+    bool right_to_left {};
 };
 
 using ButtonGroupItemSlot = ContentFor<const ButtonGroupItemScope &>;
@@ -36,9 +36,9 @@ struct ButtonGroupItem {
 };
 
 struct [[pmacro::derive("rstd::Clone")]] ButtonGroupOptions {
-    bool connected{}, right_to_left{};
+    bool connected {}, right_to_left {};
     Option<Scalar> gap;
-    Scalar expanded_ratio{.15f};
+    Scalar expanded_ratio { .15f };
     Option<ButtonGroupOverflowSlot> overflow_indicator;
     // Wraps the measured row and receives the trigger, menu content, dismiss action and open state.
     Option<ButtonGroupOverflowPresentation> overflow_presentation;

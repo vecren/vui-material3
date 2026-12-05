@@ -5,7 +5,15 @@ using rstd::rc::Rc;
 using vui::compose::FocusRequester;
 
 namespace vui::material3 {
-enum class TextFieldPart : unsigned { Editor, Label, Prefix, Suffix, Leading, Trailing, Supporting, Counter, Count };
+enum class TextFieldPart : unsigned { Editor,
+                                      Label,
+                                      Prefix,
+                                      Suffix,
+                                      Leading,
+                                      Trailing,
+                                      Supporting,
+                                      Counter,
+                                      Count };
 
 struct TextFieldParts {
     Option<usize> indices[unsigned(TextFieldPart::Count)];
@@ -13,9 +21,9 @@ struct TextFieldParts {
 };
 
 struct TextFieldGeometry {
-    Scalar label_progress{};
+    Scalar label_progress {};
     Rect container;
-    Scalar notch_left{}, notch_right{};
+    Scalar notch_left {}, notch_right {};
     auto operator==(const TextFieldGeometry &) const -> bool = default;
 };
 

@@ -23,14 +23,14 @@ auto color_from_argb(Argb argb) -> Color;
 
 // XYZ uses 0–100 relative luminance, matching the D65 reference white below.
 struct Xyz {
-    f64 x{}, y{}, z{};
+    f64 x {}, y {}, z {};
 };
 
 struct Lab {
-    f64 l{}, a{}, b{};
+    f64 l {}, a {}, b {};
 };
 
-inline constexpr Xyz white_point_d65{95.047_f64, 100.0_f64, 108.883_f64};
+inline constexpr Xyz white_point_d65 { 95.047_f64, 100.0_f64, 108.883_f64 };
 
 auto argb_from_linear_rgb(f64 red, f64 green, f64 blue) -> Argb; // linear sRGB on 0–100
 auto xyz_from_argb(Argb argb) -> Xyz;
@@ -63,12 +63,12 @@ class ViewingConditions {
     ViewingConditions() = default;
     friend struct Cam16;
 
-    f64 n_{}, aw_{}, nbb_{}, c_{}, nc_{}, fl_{}, fl_root_{}, z_{};
+    f64 n_ {}, aw_ {}, nbb_ {}, c_ {}, nc_ {}, fl_ {}, fl_root_ {}, z_ {};
     Xyz discount_;
 };
 
 struct Cam16 {
-    f64 hue{}, chroma{}, j{}, q{}, m{}, s{}, jstar{}, astar{}, bstar{};
+    f64 hue {}, chroma {}, j {}, q {}, m {}, s {}, jstar {}, astar {}, bstar {};
 
     static auto from_argb(Argb argb, const ViewingConditions &viewing = ViewingConditions::standard()) -> Cam16;
     static auto from_xyz(Xyz xyz, const ViewingConditions &viewing = ViewingConditions::standard()) -> Cam16;

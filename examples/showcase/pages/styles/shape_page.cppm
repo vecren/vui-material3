@@ -22,22 +22,22 @@ struct CornerSample {
     ref<str> name;
 };
 
-constexpr CornerSample corner_samples[]{
-    {ShapeRole::CornerNone, "None"_str},
-    {ShapeRole::CornerExtraSmall, "Extra small"_str},
-    {ShapeRole::CornerSmall, "Small"_str},
-    {ShapeRole::CornerMedium, "Medium"_str},
-    {ShapeRole::CornerLarge, "Large"_str},
-    {ShapeRole::CornerLargeIncreased, "Large increased"_str},
-    {ShapeRole::CornerExtraLarge, "Extra large"_str},
-    {ShapeRole::CornerExtraLargeIncreased, "Extra large increased"_str},
-    {ShapeRole::CornerExtraExtraLarge, "Extra extra large"_str},
-    {ShapeRole::CornerFull, "Full"_str},
-    {ShapeRole::CornerExtraSmallTop, "Extra small top"_str},
-    {ShapeRole::CornerLargeStart, "Large start"_str},
-    {ShapeRole::CornerLargeTop, "Large top"_str},
-    {ShapeRole::CornerLargeEnd, "Large end"_str},
-    {ShapeRole::CornerExtraLargeTop, "Extra large top"_str},
+constexpr CornerSample corner_samples[] {
+    { ShapeRole::CornerNone, "None"_str },
+    { ShapeRole::CornerExtraSmall, "Extra small"_str },
+    { ShapeRole::CornerSmall, "Small"_str },
+    { ShapeRole::CornerMedium, "Medium"_str },
+    { ShapeRole::CornerLarge, "Large"_str },
+    { ShapeRole::CornerLargeIncreased, "Large increased"_str },
+    { ShapeRole::CornerExtraLarge, "Extra large"_str },
+    { ShapeRole::CornerExtraLargeIncreased, "Extra large increased"_str },
+    { ShapeRole::CornerExtraExtraLarge, "Extra extra large"_str },
+    { ShapeRole::CornerFull, "Full"_str },
+    { ShapeRole::CornerExtraSmallTop, "Extra small top"_str },
+    { ShapeRole::CornerLargeStart, "Large start"_str },
+    { ShapeRole::CornerLargeTop, "Large top"_str },
+    { ShapeRole::CornerLargeEnd, "Large end"_str },
+    { ShapeRole::CornerExtraLargeTop, "Extra large top"_str },
 };
 
 auto geometry_error(PolygonError error) -> ComposeError {
@@ -56,7 +56,7 @@ auto preset_path(MaterialShape id) -> ComposeResult<Path> {
 
 void draw_path(Canvas &canvas, const Path &path, Point origin, Scalar extent, Color color) {
     canvas.save();
-    canvas.transform({extent, 0, 0, extent, origin.x, origin.y});
+    canvas.transform({ extent, 0, 0, extent, origin.x, origin.y });
     canvas.fill_path(path, color);
     canvas.restore();
 }
@@ -67,7 +67,7 @@ struct TilePaint {
     ShapeSpec shape;
     Option<Path> path;
 
-    auto create() const -> State { return {color, shape, path ? Some(Path(*path)) : None<Path>()}; }
+    auto create() const -> State { return { color, shape, path ? Some(Path(*path)) : None<Path>() }; }
     void update(State &state, BehaviorContext &context) const {
         if (state.color == color && state.shape == shape && state.path == path)
             return;
@@ -79,15 +79,14 @@ struct TilePaint {
         const auto size = paint.size();
         if (path) {
             const auto extent = min(size.width, size.height);
-            draw_path(paint.canvas(), *path, {(size.width - extent) / 2, (size.height - extent) / 2}, extent, color);
+            draw_path(paint.canvas(), *path, { (size.width - extent) / 2, (size.height - extent) / 2 }, extent, color);
         } else {
-            constexpr Size reference{140, 112};
+            constexpr Size reference { 140, 112 };
             const auto scale = min(size.width / reference.width, size.height / reference.height);
             auto &canvas = paint.canvas();
             canvas.save();
-            canvas.transform({scale, 0, 0, scale, (size.width - reference.width * scale) / 2,
-                              (size.height - reference.height * scale) / 2});
-            canvas.fill(shape.resolve({0, 0, reference.width, reference.height}), color);
+            canvas.transform({ scale, 0, 0, scale, (size.width - reference.width * scale) / 2, (size.height - reference.height * scale) / 2 });
+            canvas.fill(shape.resolve({ 0, 0, reference.width, reference.height }), color);
             canvas.restore();
         }
         return context.draw_content();
@@ -96,86 +95,85 @@ struct TilePaint {
 
 auto tile_art(Scalar width, Scalar height, TilePaint paint) -> Element {
     return native(LayoutKind::Leaf)
-        .style(NodeStyleBuilder{}
+        .style(NodeStyleBuilder {}
                    .width(width)
                    .height(height)
                    .horizontal(Alignment::Center)
                    .vertical(Alignment::Center)
                    .hit_test_visible(false)
                    .build())
-        .behavior(compose::Key{"shape-tile"_str}, rstd::move(paint));
+        .behavior(compose::Key { "shape-tile"_str }, rstd::move(paint));
 }
 
 auto tile(const Theme &theme, Scalar width, ref<str> name, Element art) -> Element {
-    auto preview = compose::Stack{rstd::move(art)}.style(NodeStyleBuilder{}
-                                                             .width(width)
-                                                             .height(72)
-                                                             .radius(16)
-                                                             .background(theme.colors.surface_container_low)
-                                                             .hit_self(false)
-                                                             .build());
+    auto preview = compose::Stack { rstd::move(art) }.style(NodeStyleBuilder {}
+                                                                .width(width)
+                                                                .height(72)
+                                                                .radius(16)
+                                                                .background(theme.colors.surface_container_low)
+                                                                .hit_self(false)
+                                                                .build());
     auto format = theme.typography.get(TypographyRole::LabelSmall).format();
     format.alignment = TextAlignment::Center;
     auto text = with_semantics(compose::text(name)
                                    .format(format)
                                    .color(theme.colors.on_surface)
-                                   .style(NodeStyleBuilder{}.width(width).hit_test_visible(false).build()),
-                               {.role = SemanticsRole::Text, .label = String::make(name)});
-    return compose::Column{rstd::move(preview), rstd::move(text)}.style(
-        NodeStyleBuilder{}.width(width).height(112).gap(6).hit_self(false).build());
+                                   .style(NodeStyleBuilder {}.width(width).hit_test_visible(false).build()),
+                               { .role = SemanticsRole::Text, .label = String::make(name) });
+    return compose::Column { rstd::move(preview), rstd::move(text) }.style(
+        NodeStyleBuilder {}.width(width).height(112).gap(6).hit_self(false).build());
 }
 
 auto shape_grid(const Theme &theme, Scalar width, slice<Path> paths, bool expressive) -> Element {
     constexpr Scalar spacing = 8;
-    const unsigned columns = width >= 620 ? 7 : width >= 470 ? 5 : width >= 350 ? 4 : 3;
+    const unsigned columns = width >= 620 ? 7 : width >= 470 ? 5
+                                            : width >= 350   ? 4
+                                                             : 3;
     const auto cell = (width - spacing * (columns - 1)) / columns;
     Vec<Element> rows, entries;
     auto append = [&](Element entry) {
         entries.push(rstd::move(entry));
         if (entries.len() == usize(columns)) {
-            rows.push(compose::Row{rstd::move(entries)}.gap(spacing));
+            rows.push(compose::Row { rstd::move(entries) }.gap(spacing));
             entries = {};
         }
     };
     if (expressive) {
-        usize i{};
+        usize i {};
         for (const auto &entry : material_shapes()) {
-            append(tile(theme, cell, entry.name,
-                        tile_art(48, 48, {.color = theme.colors.tertiary, .path = Some(Path(paths[i++]))})));
+            append(tile(theme, cell, entry.name, tile_art(48, 48, { .color = theme.colors.tertiary, .path = Some(Path(paths[i++])) })));
         }
     } else {
         for (const auto &entry : corner_samples)
-            append(tile(theme, cell, entry.name,
-                        tile_art(min(Scalar(70), cell - 12), 56,
-                                 {.color = theme.colors.primary, .shape = theme.shapes.get(entry.role)})));
+            append(tile(theme, cell, entry.name, tile_art(min(Scalar(70), cell - 12), 56, { .color = theme.colors.primary, .shape = theme.shapes.get(entry.role) })));
     }
     if (!entries.is_empty())
-        rows.push(compose::Row{rstd::move(entries)}.gap(spacing));
-    return compose::Column{rstd::move(rows)}.gap(spacing);
+        rows.push(compose::Row { rstd::move(entries) }.gap(spacing));
+    return compose::Column { rstd::move(rows) }.gap(spacing);
 }
 }
 
 namespace detail {
 struct ShapePlayback {
     Option<Morph> morph;
-    Scalar phase{};
+    Scalar phase {};
     Option<Serial> sampled;
-    UiDocument *document{};
+    UiDocument *document {};
     UiId node;
     NodeRef slider;
 
     auto progress() const -> Scalar { return phase > 1 ? 2 - phase : phase; }
 
     auto repaint() const -> Result<empty, UiError> {
-        return document ? document->invalidate_paint(node) : Result<empty, UiError>(Ok(empty{}));
+        return document ? document->invalidate_paint(node) : Result<empty, UiError>(Ok(empty {}));
     }
 
     auto draw(Canvas &canvas, Size size, Scalar extent, Color color) const -> Result<empty, UiError> {
         if (!morph || extent <= 0)
-            return Ok(empty{});
+            return Ok(empty {});
         auto path = rstd_try(morph->path(progress()), Err(path_error(_e)));
-        draw_path(canvas, path, {(size.width - extent) / 2, (size.height - extent) / 2}, extent, color);
-        return Ok(empty{});
+        draw_path(canvas, path, { (size.width - extent) / 2, (size.height - extent) / 2 }, extent, color);
+        return Ok(empty {});
     }
 };
 
@@ -196,7 +194,7 @@ struct MorphPaint {
             model.sampled = Some(Serial(now));
             if (now > previous) {
                 if (auto slider = model.slider.id()) {
-                    const auto status = Slider::status(*model.document, slider.unwrap()).unwrap_or(SliderStatus{});
+                    const auto status = Slider::status(*model.document, slider.unwrap()).unwrap_or(SliderStatus {});
                     if (!status.dragging) {
                         constexpr Scalar pair_duration_ns = 1'200'000'000;
                         model.phase =
@@ -208,7 +206,7 @@ struct MorphPaint {
                 rstd_try(model.repaint(), Err(MotionError::Unavailable));
             }
             constexpr Serial interval = 8'333'333;
-            rstd_try(context.request_tick(now + min(interval, ~Serial{} - now)));
+            rstd_try(context.request_tick(now + min(interval, ~Serial {} - now)));
             return Ok(MotionStatus::Running);
         }
 
@@ -225,7 +223,7 @@ struct MorphPaint {
     Scalar extent;
     bool playing;
 
-    auto create() const -> State { return {playback.clone(), color, extent, playing, {}}; }
+    auto create() const -> State { return { playback.clone(), color, extent, playing, {} }; }
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
         state.color = color;
         state.preferred_extent = extent;
@@ -237,7 +235,7 @@ struct MorphPaint {
                      Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
         }
         rstd_try(playback.get()->repaint(), Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        return Ok(empty{});
+        return Ok(empty {});
     }
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
         auto binding = rstd_try(context.session().motion().bind(rstd::move(receiver)),
@@ -260,7 +258,7 @@ struct MorphPaint {
 auto animated_shape(Scalar width, Scalar height, Scalar extent, Color ink, Color background,
                     const Rc<ShapePlayback> &playback, bool playing) -> Element {
     return native(LayoutKind::Leaf)
-        .style(NodeStyleBuilder{}
+        .style(NodeStyleBuilder {}
                    .width(width)
                    .height(height)
                    .radius(16)
@@ -268,7 +266,7 @@ auto animated_shape(Scalar width, Scalar height, Scalar extent, Color ink, Color
                    .background(background)
                    .hit_test_visible(false)
                    .build())
-        .behavior(compose::Key{"morph-preview"_str}, MorphPaint{playback.clone(), ink, extent, playing});
+        .behavior(compose::Key { "morph-preview"_str }, MorphPaint { playback.clone(), ink, extent, playing });
 }
 }
 }
@@ -276,9 +274,10 @@ auto animated_shape(Scalar width, Scalar height, Scalar extent, Color ink, Color
 export namespace showcase {
 auto shape_artwork(const Theme &theme, Scalar width) -> Element {
     auto path = vui::compose::require(preset_path(MaterialShape::SoftBurst));
-    return compose::Stack{
-        tile_art(40, 40, {.color = theme.colors.on_tertiary_container, .path = Some(rstd::move(path))})}
-        .style(NodeStyleBuilder{}
+    return compose::Stack {
+        tile_art(40, 40, { .color = theme.colors.on_tertiary_container, .path = Some(rstd::move(path)) })
+    }
+        .style(NodeStyleBuilder {}
                    .width(width)
                    .height(56)
                    .radius(12)
@@ -287,12 +286,13 @@ auto shape_artwork(const Theme &theme, Scalar width) -> Element {
                    .build());
 }
 
-enum class ShapePicker { From, To };
+enum class ShapePicker { From,
+                         To };
 
 struct ShapeState {
-    MaterialShape from{MaterialShape::Circle}, to{MaterialShape::SoftBurst};
+    MaterialShape from { MaterialShape::Circle }, to { MaterialShape::SoftBurst };
     Option<ShapePicker> open;
-    bool playing{};
+    bool playing {};
 
     friend auto operator==(const ShapeState &, const ShapeState &) -> bool = default;
 };
@@ -317,7 +317,7 @@ class ShapeDemo {
             prepared_from_ = Some(from);
             prepared_to_ = Some(to);
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto selector(const Theme &theme, ShapePicker picker, MaterialShape id, Scalar width, State<ShapeState> state)
@@ -325,22 +325,22 @@ class ShapeDemo {
         auto style = button_style(theme, ButtonVariant::FilledTonal);
         style.minimum_width = width;
         auto entry =
-            button(ButtonSlots{.label = String::make(material_shapes()[usize(unsigned(id))].name),
-                               .trailing = Some(ButtonSlot{[](const ButtonContentScope &scope) {
-                                   return symbol(symbols::expand_more(), scope.icon_size, scope.color).unwrap();
-                               }})},
-                   ClickAction{[state, picker] {
+            button(ButtonSlots { .label = String::make(material_shapes()[usize(unsigned(id))].name),
+                                 .trailing = Some(ButtonSlot { [](const ButtonContentScope &scope) {
+                                     return symbol(symbols::expand_more(), scope.icon_size, scope.color).unwrap();
+                                 } }) },
+                   ClickAction { [state, picker] {
                        state
                            .update([picker](ShapeState next) {
                                next.open = Some(ShapePicker(picker));
                                return next;
                            })
                            .unwrap();
-                   }},
-                   {.style = Some(style)});
+                   } },
+                   { .style = Some(style) });
         auto title = label(picker == ShapePicker::From ? "From"_str : "To"_str, theme, TypographyRole::LabelMedium);
-        return compose::Column{rstd::move(title),
-                               rstd::move(entry).reference(picker == ShapePicker::From ? from_anchor_ : to_anchor_)}
+        return compose::Column { rstd::move(title),
+                                 rstd::move(entry).reference(picker == ShapePicker::From ? from_anchor_ : to_anchor_) }
             .gap(2);
     }
 
@@ -349,21 +349,19 @@ class ShapeDemo {
         const auto body = width - 2 * padding;
         const bool compact = body < 540;
         const auto stage_width = compact ? body : 208;
-        auto preview = detail::animated_shape(stage_width, compact ? 176 : 218, 136, theme.colors.primary,
-                                              theme.colors.primary_container, pair_, sample.playing);
+        auto preview = detail::animated_shape(stage_width, compact ? 176 : 218, 136, theme.colors.primary, theme.colors.primary_container, pair_, sample.playing);
         const auto controls_width = compact ? body : body - stage_width - gap;
         const bool stack_pickers = controls_width < 320;
         const auto pick_width = stack_pickers ? controls_width : (controls_width - 8) / 2;
-        auto from = selector(theme, ShapePicker::From, sample.from, pick_width, state).key(compose::Key{"from"_str});
-        auto to = selector(theme, ShapePicker::To, sample.to, pick_width, state).key(compose::Key{"to"_str});
+        auto from = selector(theme, ShapePicker::From, sample.from, pick_width, state).key(compose::Key { "from"_str });
+        auto to = selector(theme, ShapePicker::To, sample.to, pick_width, state).key(compose::Key { "to"_str });
         auto pickers =
-            native(stack_pickers ? LayoutKind::Column : LayoutKind::Row, elements({rstd::move(from), rstd::move(to)}))
+            native(stack_pickers ? LayoutKind::Column : LayoutKind::Row, elements({ rstd::move(from), rstd::move(to) }))
                 .gap(8);
 
         auto track = slider_style(theme);
         track.length = controls_width - track.thumb_size;
-        auto scrub = vui::material3::slider("Morph progress"_Str, pair_->progress(),
-                                            ValueAction{[playback = pair_.clone(), state](Scalar value) mutable {
+        auto scrub = vui::material3::slider("Morph progress"_Str, pair_->progress(), ValueAction { [playback = pair_.clone(), state](Scalar value) mutable {
                                                 playback.get()->phase = value;
                                                 playback.get()->repaint().unwrap();
                                                 state
@@ -372,19 +370,19 @@ class ShapeDemo {
                                                         return next;
                                                     })
                                                     .unwrap();
-                                            }},
-                                            {.style = Some(track), .reference = Some(NodeRef(pair_->slider))});
-        auto play = button(sample.playing ? "Pause"_Str : "Play"_Str, ClickAction{[state] {
+                                            } },
+                                            { .style = Some(track), .reference = Some(NodeRef(pair_->slider)) });
+        auto play = button(sample.playing ? "Pause"_Str : "Play"_Str, ClickAction { [state] {
                                state
                                    .update([](ShapeState next) {
                                        next.playing = !next.playing;
                                        return next;
                                    })
                                    .unwrap();
-                           }});
-        auto controls = compose::Column{rstd::move(pickers), rstd::move(scrub), rstd::move(play)}.gap(6);
+                           } });
+        auto controls = compose::Column { rstd::move(pickers), rstd::move(scrub), rstd::move(play) }.gap(6);
         auto inside = native(compact ? LayoutKind::Column : LayoutKind::Row,
-                             elements({rstd::move(preview), rstd::move(controls)}))
+                             elements({ rstd::move(preview), rstd::move(controls) }))
                           .gap(gap);
         return panel(rstd::move(inside), theme, width, padding);
     }
@@ -398,9 +396,9 @@ class ShapeDemo {
                 return next;
             })
             .unwrap();
-        from_anchor_ = NodeRef{};
-        to_anchor_ = NodeRef{};
-        pair_.get()->slider = NodeRef{};
+        from_anchor_ = NodeRef {};
+        to_anchor_ = NodeRef {};
+        pair_.get()->slider = NodeRef {};
         pair_.get()->sampled = None();
     }
 
@@ -408,18 +406,19 @@ class ShapeDemo {
         if (!selection.open)
             return fragment();
         const bool from = *selection.open == ShapePicker::From;
-        const auto close = Action<void(PopupCloseReason)>{[state](PopupCloseReason) {
+        const auto close = Action<void(PopupCloseReason)> { [state](PopupCloseReason) {
             state
                 .update([](ShapeState next) {
                     next.open = None();
                     return next;
                 })
                 .unwrap();
-        }};
+        } };
         Vec<Element> items;
         for (const auto &entry : material_shapes()) {
             auto item = legacy_dropdown_menu_item(
-                {.label = String::make(entry.name)}, ClickAction{[state, from, id = entry.id] {
+                { .label = String::make(entry.name) },
+                ClickAction { [state, from, id = entry.id] {
                     state
                         .update([from, id](ShapeState next) {
                             (from ? next.from : next.to) = id;
@@ -428,21 +427,20 @@ class ShapeDemo {
                             return next;
                         })
                         .unwrap();
-                }},
-                {.checked = Some((from ? selection.from : selection.to) == entry.id)});
-            items.push(rstd::move(item).key(compose::Key{Serial(entry.id)}));
+                } },
+                { .checked = Some((from ? selection.from : selection.to) == entry.id) });
+            items.push(rstd::move(item).key(compose::Key { Serial(entry.id) }));
         }
-        return legacy_dropdown_menu(from ? from_anchor_ : to_anchor_, rstd::move(items), close,
-                                    {.max_height = Some(Scalar(336))});
+        return legacy_dropdown_menu(from ? from_anchor_ : to_anchor_, rstd::move(items), close, { .max_height = Some(Scalar(336)) });
     }
 
     auto screen(const Theme &theme, Scalar width, const ShapeState &sample, State<ShapeState> state) -> Element {
         vui::compose::require(prepare(sample.from, sample.to));
         auto pair = morph_panel(theme, width, sample, state);
         auto section = [&](ref<str> title, Element content) {
-            return compose::Column{label(title, theme, TypographyRole::TitleLarge), rstd::move(content)}.gap(10);
+            return compose::Column { label(title, theme, TypographyRole::TitleLarge), rstd::move(content) }.gap(10);
         };
-        return compose::Column{
+        return compose::Column {
             section("Morph"_str, rstd::move(pair)),
             section("Expressive shapes"_str, shape_grid(theme, width, presets_.as_slice(), true)),
             section("Component corners"_str, shape_grid(theme, width, {}, false)),

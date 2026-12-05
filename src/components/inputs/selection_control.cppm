@@ -7,7 +7,9 @@ using vui::compose::ComposeResult;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-enum class CheckboxState { Unchecked, Checked, Indeterminate };
+enum class CheckboxState { Unchecked,
+                           Checked,
+                           Indeterminate };
 
 struct CheckboxStateColors {
     Color box, outline, mark;
@@ -20,9 +22,9 @@ struct CheckboxColors {
 };
 
 struct [[pmacro::derive("rstd::Clone")]] CheckboxOptions {
-    bool enabled{true}, error{};
+    bool enabled { true }, error {};
     Option<CheckboxColors> colors;
-    Scalar checkmark_stroke{2}, outline_stroke{2};
+    Scalar checkmark_stroke { 2 }, outline_stroke { 2 };
     Option<ButtonInteractionSource> interaction_source;
 };
 
@@ -45,7 +47,7 @@ struct RadioButtonColors {
 };
 
 struct [[pmacro::derive("rstd::Clone")]] RadioButtonOptions {
-    bool enabled{true};
+    bool enabled { true };
     Option<RadioButtonColors> colors;
     Option<ButtonInteractionSource> interaction_source;
 };

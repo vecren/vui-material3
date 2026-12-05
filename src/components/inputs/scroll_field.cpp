@@ -20,7 +20,7 @@ using ScrollFieldPage = long long;
 constexpr Serial wheel_idle_ns = 100'000'000, frame_ns = 8'333'333;
 constexpr Scalar fling_velocity = 400;
 constexpr ScrollFieldPage max_slots_each_side = 1024;
-constexpr PanOptions vertical_pan{.axis = PanAxis::Vertical};
+constexpr PanOptions vertical_pan { .axis = PanAxis::Vertical };
 
 auto nearest(Scalar page) -> ScrollFieldPage { return ScrollFieldPage(f64(page + .5).floor().to_primitive()); }
 
@@ -29,7 +29,7 @@ auto logical_option(ScrollFieldPage page, Index count) -> Index {
     return Index(slot < 0 ? slot + count : slot);
 }
 
-auto add_time(Serial time, Serial delay) -> Serial { return time + min(delay, ~Serial{} - time); }
+auto add_time(Serial time, Serial delay) -> Serial { return time + min(delay, ~Serial {} - time); }
 
 auto bounded_delta(Scalar delta) -> Scalar { return min(Scalar(1'000'000), max(Scalar(-1'000'000), delta)); }
 
@@ -52,28 +52,28 @@ struct ScrollFieldData {
     state::Graph graph;
     Option<state::Cell<ScrollFieldStatus>> status_signal;
     Option<state::Cell<ScrollFieldPage>> center_signal;
-    Serial identity{new_session()}, time{};
+    Serial identity { new_session() }, time {};
     Option<Serial> wheel_deadline;
     SpringTransition spring;
     SpringSpec motion;
-    UiSession *session{};
+    UiSession *session {};
     UiId node;
     MotionId driver;
-    bool dragging{};
+    bool dragging {};
 
     ScrollFieldData(Index item_count, Index initial)
         : count(item_count), position(make_rc<Scalar>(Scalar(initial))), center(initial), target(initial),
-          status{initial, initial, false}, spring(Scalar(initial), .001, .02) {}
+          status { initial, initial, false }, spring(Scalar(initial), .001, .02) {}
 
     auto publish(Scalar offset, bool moving) -> Result<empty, UiError> {
         const auto page = nearest(offset);
-        const ScrollFieldStatus next{logical_option(page, count), logical_option(target, count), moving};
+        const ScrollFieldStatus next { logical_option(page, count), logical_option(target, count), moving };
         const bool changed = offset != *position;
         if (changed && session)
             rstd_try(session->document().invalidate_layout(node));
         if (status == next && center == page) {
             *position.get() = offset;
-            return Ok(empty{});
+            return Ok(empty {});
         }
 
         auto update = rstd_try(state::begin_update(graph.view()), Err(state_error(_e)));
@@ -91,7 +91,7 @@ struct ScrollFieldData {
             *position.get() = previous_offset;
             return Err(state_error(committed.unwrap_err()));
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto clock() const -> Serial {
@@ -101,7 +101,7 @@ struct ScrollFieldData {
     auto wake() -> Result<empty, UiError> {
         if (session)
             rstd_try(session->motion().request(driver), Err(UiError::Routing));
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto select(ScrollFieldPage page, bool animated) -> Result<empty, UiError> {
@@ -118,7 +118,7 @@ struct ScrollFieldData {
         rstd_try(publish(spring.sample(time).value, moving));
         if (moving)
             return wake();
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto select_logical(Index index, bool animated) -> Result<empty, UiError> {
@@ -197,7 +197,7 @@ namespace {
 struct ScrollFieldContact {
     PointerKey key;
     Point origin, last;
-    bool captured{}, first_delta{}, moved{};
+    bool captured {}, first_delta {}, moved {};
 };
 }
 
@@ -205,8 +205,8 @@ struct ScrollFieldInteraction {
     Rc<ScrollFieldData> data;
     Scalar pitch;
     bool enabled;
-    PanRecognizer pan{vertical_pan};
-    VelocityTracker velocity{};
+    PanRecognizer pan { vertical_pan };
+    VelocityTracker velocity {};
     Option<ScrollFieldContact> contact;
 
     auto interactive() const -> bool { return enabled && data->count > 1; }
@@ -232,7 +232,7 @@ struct ScrollFieldInteraction {
             if (transform.is_ok()) {
                 if (auto inverse = transform->inverse()) {
                     const auto tip = inverse->map(delta), origin = inverse->map({});
-                    return {tip.x - origin.x, tip.y - origin.y};
+                    return { tip.x - origin.x, tip.y - origin.y };
                 }
             }
         }
@@ -244,7 +244,7 @@ struct ScrollFieldInteraction {
             return;
         const auto at = event.position;
         const auto delta = contact->first_delta ? pan.over_slop(contact->key, at)
-                                                : Point{at.x - contact->last.x, at.y - contact->last.y};
+                                                : Point { at.x - contact->last.x, at.y - contact->last.y };
         contact->last = at;
         contact->first_delta = false;
         (void)data.get()->follow(*data->position - bounded_delta(local_vector(delta).y / pitch));
@@ -277,8 +277,8 @@ struct ScrollFieldInteraction {
         } else if (data.get()->wheel(delta / pitch, input.scroll_phase == ScrollPhase::End).is_err()) {
             return;
         }
-        context.consume_scroll({0, delta});
-        if (context.scroll_remaining() == Point{})
+        context.consume_scroll({ 0, delta });
+        if (context.scroll_remaining() == Point {})
             context.prevent_default();
     }
 
@@ -304,10 +304,10 @@ struct ScrollFieldInteraction {
             }
             return;
         }
-        const PointerKey key{input.device, input.pointer};
+        const PointerKey key { input.device, input.pointer };
         const bool primary = input.pointer_kind == PointerKind::Touch || input.button == PointerButton::Primary;
         if (input.type == EventType::PointerDown && !contact && primary && !context.default_prevented()) {
-            contact = Some(ScrollFieldContact{key, input.position, input.position});
+            contact = Some(ScrollFieldContact { key, input.position, input.position });
             velocity.add(input);
             return;
         }
@@ -336,7 +336,7 @@ struct ScrollFieldInteraction {
                 if (!contact->first_delta)
                     drag(input);
                 velocity.add(input);
-                const auto speed = -local_vector(velocity.velocity(key).unwrap_or(Point{})).y;
+                const auto speed = -local_vector(velocity.velocity(key).unwrap_or(Point {})).y;
                 const auto offset = *data->position;
                 const auto page = speed >= fling_velocity    ? ScrollFieldPage(f64(offset).floor().to_primitive()) + 1
                                   : speed <= -fling_velocity ? ScrollFieldPage(f64(offset).ceil().to_primitive()) - 1
@@ -368,18 +368,21 @@ struct ScrollFieldInteraction {
 namespace rstd {
 using vui::material3::ScrollFieldInteraction;
 
-template <> struct Impl<vui::InputParticipant, ScrollFieldInteraction> : ImplBase<ScrollFieldInteraction> {
+template <>
+struct Impl<vui::InputParticipant, ScrollFieldInteraction> : ImplBase<ScrollFieldInteraction> {
     auto observe(vui::InputContext &context, const vui::InputPacket &packet) -> vui::InputDecision {
         return self().observe(context, packet);
     }
     void cancel(vui::InputContext &context, vui::CancelReason reason) { self().cancel(context, reason); }
 };
 
-template <> struct Impl<vui::Behavior, ScrollFieldInteraction> : ImplBase<ScrollFieldInteraction> {
+template <>
+struct Impl<vui::Behavior, ScrollFieldInteraction> : ImplBase<ScrollFieldInteraction> {
     void handle(vui::EventContext &context, const vui::RoutedEvent &event) { self().handle(context, event); }
 };
 
-template <> struct Impl<vui::MotionDriver, ScrollFieldInteraction> : ImplBase<ScrollFieldInteraction> {
+template <>
+struct Impl<vui::MotionDriver, ScrollFieldInteraction> : ImplBase<ScrollFieldInteraction> {
     auto sample(vui::MotionContext &context, vui::FrameTiming) -> Result<vui::MotionStatus, vui::MotionError> {
         return self().data.get()->sample(context);
     }
@@ -395,7 +398,7 @@ struct RunScrollField {
     SpringSpec motion;
     bool enabled;
 
-    auto create() const -> State { return {data.clone(), pitch, enabled}; }
+    auto create() const -> State { return { data.clone(), pitch, enabled }; }
 
     auto update(State &state, BehaviorContext &) const -> ComposeResult<empty> {
         if (!enabled || pitch != state.pitch)
@@ -403,7 +406,7 @@ struct RunScrollField {
         state.pitch = pitch;
         state.enabled = enabled;
         state.data.get()->motion = motion;
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
@@ -424,8 +427,7 @@ struct RunScrollField {
         // A hoisted value can move to another session with a different clock.
         field.time = 0;
         field.spring = SpringTransition(*field.position, .001, .02);
-        return Ok(EffectLease([data = state.data.clone(), participant = rstd::move(participant.binding),
-                               motion = rstd::move(driver.binding)]() mutable {
+        return Ok(EffectLease([data = state.data.clone(), participant = rstd::move(participant.binding), motion = rstd::move(driver.binding)]() mutable {
             participant.disconnect();
             motion.disconnect();
             data.get()->session = nullptr;
@@ -440,7 +442,8 @@ auto scroll_field(ScrollFieldState state, String label, ScrollFieldOptions optio
     require(finite(options.width) && options.width > 0 && finite(options.height) && options.height > 0 &&
                 finite(options.item_height) && options.item_height > 0 &&
                 options.height / options.item_height <= 2 * Scalar(max_slots_each_side - 2),
-            "invalid scroll field dimensions"_str, source);
+            "invalid scroll field dimensions"_str,
+            source);
     const auto theme = require(current_theme(), source);
     const auto colors = options.colors.unwrap_or(scroll_field_colors(theme));
     const auto shape = options.shape.unwrap_or(theme.shapes.large);
@@ -453,31 +456,29 @@ auto scroll_field(ScrollFieldState state, String label, ScrollFieldOptions optio
     for (auto page = first; page <= center + radius; ++page) {
         const auto index = logical_option(page, state.item_count());
         const auto scope = scroll_field_item_scope(index, page == center, options.enabled, theme, colors);
-        auto key = compose::Key{Serial(page)};
+        auto key = compose::Key { Serial(page) };
         auto item = slots.item ? slots.item->compose(key, scope, source)
                                : scroll_field_default_item(default_label(index), scope, theme, colors, source);
         items.push(rstd::move(item).key(rstd::move(key)));
     }
 
-    auto wheel = scroll_field_presentation(rstd::move(items), first, data->position.clone(), options, colors, shape,
-                                           theme.colors.secondary, source);
-    auto semantics = SemanticsProperties{.role = SemanticsRole::Slider,
-                                         .label = rstd::move(label),
-                                         .value = slots.describe ? (*slots.describe)(status.target_option)
-                                                                 : rstd::format("{}", status.target_option),
-                                         .merge_descendants = true};
+    auto wheel = scroll_field_presentation(rstd::move(items), first, data->position.clone(), options, colors, shape, theme.colors.secondary, source);
+    auto semantics = SemanticsProperties { .role = SemanticsRole::Slider,
+                                           .label = rstd::move(label),
+                                           .value = slots.describe ? (*slots.describe)(status.target_option)
+                                                                   : rstd::format("{}", status.target_option),
+                                           .merge_descendants = true };
     if (state.item_count() > 1)
         semantics.progress =
-            Some(SemanticsProgress{0, Scalar(state.item_count() - 1), Some(Scalar(status.target_option))});
+            Some(SemanticsProgress { 0, Scalar(state.item_count() - 1), Some(Scalar(status.target_option)) });
     if (options.enabled) {
         semantics.actions = semantics_action_mask(SemanticsAction::Focus);
         if (state.item_count() > 1)
             semantics.actions |=
                 semantics_action_mask(SemanticsAction::Increment) | semantics_action_mask(SemanticsAction::Decrement);
     }
-    return with_semantics(rstd::move(wheel).behavior(compose::Key{Serial(data->identity)},
-                                                     RunScrollField{data.clone(), options.item_height,
-                                                                    theme.motion.fast_spatial, options.enabled}),
+    return with_semantics(rstd::move(wheel).behavior(compose::Key { Serial(data->identity) },
+                                                     RunScrollField { data.clone(), options.item_height, theme.motion.fast_spatial, options.enabled }),
                           rstd::move(semantics));
 }
 }

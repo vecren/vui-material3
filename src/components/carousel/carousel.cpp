@@ -19,10 +19,10 @@ namespace vui::material3 {
 namespace {
 struct CarouselRequest {
     Index item;
-    bool animated{};
+    bool animated {};
 };
 struct CarouselWindow {
-    Index first{}, count{};
+    Index first {}, count {};
     friend auto operator==(const CarouselWindow &, const CarouselWindow &) -> bool = default;
 };
 struct CarouselRuntime;
@@ -40,7 +40,7 @@ auto parent_of(UiDocument &document, UiId node) -> Result<UiId, UiError> {
 }
 
 struct CarouselData {
-    Serial identity{new_session()};
+    Serial identity { new_session() };
     state::Graph graph;
     state::Cell<CarouselStatus> status_signal;
     CarouselStatus status;
@@ -48,17 +48,17 @@ struct CarouselData {
     Weak<CarouselRuntime> owner;
 
     explicit CarouselData(Index item)
-        : status_signal(graph.cell(CarouselStatus{}).unwrap()), request(Some(CarouselRequest{item})) {}
+        : status_signal(graph.cell(CarouselStatus {}).unwrap()), request(Some(CarouselRequest { item })) {}
 
     auto publish(CarouselStatus next) -> Result<empty, UiError> {
         if (status == next)
-            return Ok(empty{});
+            return Ok(empty {});
         const auto previous = rstd::exchange(status, next);
         if (status_signal.set(CarouselStatus(next)).is_err()) {
             status = previous;
             return Err(UiError::InvalidValue);
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 };
 
@@ -66,9 +66,9 @@ namespace {
 struct CarouselRuntime {
     Rc<CarouselData> state;
     CarouselOptions options;
-    Index count{};
+    Index count {};
     CarouselGeometry geometry;
-    Scalar physical_offset{}, displayed_offset{}, cross_size{};
+    Scalar physical_offset {}, displayed_offset {}, cross_size {};
     Option<CarouselGeometry> measured;
     Option<Index> requested_selection;
     Option<ScrollAnimation> active_jump;
@@ -76,9 +76,9 @@ struct CarouselRuntime {
     Option<State<CarouselWindow>> window;
     CarouselWindow committed_window;
     Option<Binding> observed, semantic_action, key_action;
-    UiDocument *document{};
+    UiDocument *document {};
     UiId node, viewport, scroll;
-    bool refresh_queued{}, geometry_dirty{true};
+    bool refresh_queued {}, geometry_dirty { true };
 
     explicit CarouselRuntime(Rc<CarouselData> data) : state(rstd::move(data)) {}
 
@@ -88,11 +88,11 @@ struct CarouselRuntime {
     auto main(Point value) const -> Scalar { return vertical() ? value.y : value.x; }
     auto cross(Size value) const -> Scalar { return vertical() ? value.width : value.height; }
     auto size(Scalar along, Scalar across) const -> Size {
-        return vertical() ? Size{across, along} : Size{along, across};
+        return vertical() ? Size { across, along } : Size { along, across };
     }
-    auto point(Scalar along) const -> Point { return vertical() ? Point{0, along} : Point{along, 0}; }
+    auto point(Scalar along) const -> Point { return vertical() ? Point { 0, along } : Point { along, 0 }; }
     auto rect(Scalar along, Scalar extent) const -> Rect {
-        return vertical() ? Rect{0, along, cross_size, extent} : Rect{along, 0, extent, cross_size};
+        return vertical() ? Rect { 0, along, cross_size, extent } : Rect { along, 0, extent, cross_size };
     }
     auto logical(Scalar position) const -> Scalar { return reversed() ? geometry.maximum - position : position; }
     auto physical(Scalar position) const -> Scalar { return logical(position); }
@@ -112,20 +112,20 @@ struct CarouselRuntime {
         const auto end = min(geometry.viewport, item.start + item.extent);
         if (end <= start)
             return None();
-        return Some(CarouselItemInfo{rect(start, end - start), item.extent, geometry.item_extent});
+        return Some(CarouselItemInfo { rect(start, end - start), item.extent, geometry.item_extent });
     }
 
     auto configure(const CarouselOptions &next, Index next_count, State<CarouselWindow> observation)
         -> Result<empty, UiError> {
         window = Some(rstd::move(observation));
         if (count == next_count && options == next)
-            return Ok(empty{});
+            return Ok(empty {});
         geometry_dirty = true;
         options = next;
         count = next_count;
         if (document)
             return document->invalidate_layout(node);
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto measure_geometry(Scalar viewport_size, bool intrinsic) -> CarouselGeometry {
@@ -162,29 +162,29 @@ struct CarouselRuntime {
             else if (!active_jump)
                 requested_selection = None();
         }
-        rstd_try(state.get()->publish({current, count, next_position > .001, next_position + .001 < geometry.maximum}));
+        rstd_try(state.get()->publish({ current, count, next_position > .001, next_position + .001 < geometry.maximum }));
         if (!window)
-            return Ok(empty{});
+            return Ok(empty {});
         const auto first = count && geometry.item_extent > 0 ? geometry.first_candidate(next_position) : Index(0);
         const auto last = count && geometry.item_extent > 0 ? geometry.last_candidate(next_position) : Index(0);
-        const CarouselWindow next{first, count && geometry.item_extent > 0 ? last - first + 1 : Index(0)};
+        const CarouselWindow next { first, count && geometry.item_extent > 0 ? last - first + 1 : Index(0) };
         if (next.count > 4096)
             return Err(UiError::Limit);
         if (committed_window != next) {
             rstd_try(window->set(next), Err(UiError::Routing));
             committed_window = next;
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto refresh() -> Result<empty, UiError> {
         auto metrics = rstd_try(ScrollView::metrics(*document, scroll));
-        bool needs_layout{};
+        bool needs_layout {};
         if (reanchor && measured) {
             geometry = *measured;
             needs_layout = true;
             if (geometry.item_extent <= 0 && !state->request)
-                state.get()->request = Some(CarouselRequest{*reanchor});
+                state.get()->request = Some(CarouselRequest { *reanchor });
             if (geometry.item_extent <= 0)
                 reanchor = None();
         }
@@ -193,7 +193,7 @@ struct CarouselRuntime {
             requested_selection = None();
         } else if (geometry.item_extent > 0) {
             auto request = state->request ? state->request
-                           : reanchor     ? Some(CarouselRequest{*reanchor})
+                           : reanchor     ? Some(CarouselRequest { *reanchor })
                                           : None<CarouselRequest>();
             if (request) {
                 const auto index = min(request->item, count - 1);
@@ -225,11 +225,11 @@ struct CarouselRuntime {
 
     auto schedule(const Rc<CarouselRuntime> &owner) -> Result<empty, UiError> {
         if (!document || refresh_queued)
-            return Ok(empty{});
+            return Ok(empty {});
         rstd_try(document->defer([weak = owner.downgrade()](UiDocument &) -> Result<empty, UiError> {
             auto live = weak.upgrade();
             if (!live || !(*live)->document)
-                return Ok(empty{});
+                return Ok(empty {});
             auto &runtime = *live->get();
             runtime.refresh_queued = false;
             auto updated = runtime.refresh();
@@ -238,7 +238,7 @@ struct CarouselRuntime {
             return updated;
         }));
         refresh_queued = true;
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto snap(const ScrollSnapRequest &request) const -> Option<Point> {
@@ -280,8 +280,10 @@ struct CarouselRuntime {
             return Some(Index(0));
         if (event.key == Key::End)
             return Some(count - 1);
-        const auto leading = vertical() ? Key::Up : reversed() ? Key::Right : Key::Left;
-        const auto trailing = vertical() ? Key::Down : reversed() ? Key::Left : Key::Right;
+        const auto leading = vertical() ? Key::Up : reversed() ? Key::Right
+                                                               : Key::Left;
+        const auto trailing = vertical() ? Key::Down : reversed() ? Key::Left
+                                                                  : Key::Right;
         if (event.key == leading && state->status.can_scroll_backward)
             return Some(current ? current - 1 : Index(0));
         if (event.key == trailing && state->status.can_scroll_forward)
@@ -293,7 +295,7 @@ struct CarouselRuntime {
         if (!options.user_scroll_enabled || !count || event.target != event.current || context.default_prevented())
             return;
         if (auto target = interactive_target(event.input); target) {
-            state.get()->request = Some(CarouselRequest{*target, true});
+            state.get()->request = Some(CarouselRequest { *target, true });
             if (schedule(owner).is_ok())
                 context.prevent_default();
         }
@@ -313,7 +315,9 @@ struct CarouselRuntime {
         auto bind = [&](EventType type) -> Result<Binding, UiError> {
             auto binding = ui.bindings().make();
             rstd_try(session.input().on(
-                         root, type, binding.guard(),
+                         root,
+                         type,
+                         binding.guard(),
                          [weak](EventContext &context, const RoutedEvent &event) {
                              if (auto live = weak.upgrade(); live)
                                  live->get()->interact(*live, context, event);
@@ -325,7 +329,9 @@ struct CarouselRuntime {
         auto semantics = rstd_try(bind(EventType::SemanticAction));
         auto keyboard = rstd_try(bind(EventType::KeyDown));
         rstd_try(ScrollView::set_snap_layout(
-            ui, root, Some(Box<ScrollSnapLayout>::make([weak](const ScrollSnapRequest &request) -> Option<Point> {
+            ui,
+            root,
+            Some(Box<ScrollSnapLayout>::make([weak](const ScrollSnapRequest &request) -> Option<Point> {
                 auto live = weak.upgrade();
                 return live ? (*live)->snap(request) : None<Point>();
             }))));
@@ -338,7 +344,7 @@ struct CarouselRuntime {
         scroll = root;
         document = &ui;
         state.get()->owner = weak;
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     void detach() {
@@ -348,7 +354,7 @@ struct CarouselRuntime {
         document = nullptr;
         refresh_queued = false;
         if (!state->request)
-            state.get()->request = Some(CarouselRequest{state->status.current_item});
+            state.get()->request = Some(CarouselRequest { state->status.current_item });
         state.get()->owner = {};
     }
 };
@@ -362,19 +368,20 @@ struct CarouselMaskLayout {
         const auto full = value.measured ? value.measured->item_extent : value.geometry.item_extent;
         const auto width = limits.max_width.unwrap_or(limits.min_width);
         const auto height = limits.max_height.unwrap_or(limits.min_height);
-        const auto natural = value.size(full, value.cross(Size{width, height}));
+        const auto natural = value.size(full, value.cross(Size { width, height }));
         rstd_try(context.measure_child(
-            usize(), {Some(Scalar(natural.width)), Some(Scalar(natural.height)), natural.width, natural.height}));
-        return Ok(Size{width, height});
+            usize(),
+            { Some(Scalar(natural.width)), Some(Scalar(natural.height)), natural.width, natural.height }));
+        return Ok(Size { width, height });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
         const auto full = rstd_try(context.desired_child(usize()));
         const auto start = (runtime->main(size) - runtime->main(full)) / 2;
         const auto slot =
-            runtime->vertical() ? Rect{0, start, full.width, full.height} : Rect{start, 0, full.width, full.height};
+            runtime->vertical() ? Rect { 0, start, full.width, full.height } : Rect { start, 0, full.width, full.height };
         rstd_try(context.arrange_child(usize(), slot));
-        return context.set_clip({true, shape.resolve({0, 0, size.width, size.height}, runtime->reversed())});
+        return context.set_clip({ true, shape.resolve({ 0, 0, size.width, size.height }, runtime->reversed()) });
     }
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
@@ -404,25 +411,25 @@ struct CarouselBody {
             return Err(UiError::InvalidValue);
         if (!intrinsic) {
             const auto item = runtime->size(geometry.item_extent, across);
-            for (usize i{}; i < context.child_count(); ++i)
-                rstd_try(context.measure_child(i, {Some(Scalar(item.width)), Some(Scalar(item.height))}));
+            for (usize i {}; i < context.child_count(); ++i)
+                rstd_try(context.measure_child(i, { Some(Scalar(item.width)), Some(Scalar(item.height)) }));
         }
         return Ok(desired);
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
         const auto &geometry = runtime->geometry;
-        for (usize i{}; i < context.child_count(); ++i) {
+        for (usize i {}; i < context.child_count(); ++i) {
             const auto index = first + Index(i.to_primitive());
             const auto item = index < runtime->count && geometry.item_extent > 0 ? runtime->display_item(index)
-                                                                                 : CarouselItemGeometry{};
+                                                                                 : CarouselItemGeometry {};
             const auto start = item.start + runtime->physical_offset;
             const auto across = runtime->cross(size);
             const auto bounds =
-                runtime->vertical() ? Rect{0, start, across, item.extent} : Rect{start, 0, item.extent, across};
+                runtime->vertical() ? Rect { 0, start, across, item.extent } : Rect { start, 0, item.extent, across };
             rstd_try(context.arrange_child(i, bounds));
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
@@ -434,21 +441,23 @@ struct CarouselBody {
             const auto node = rstd_try(context.resolve(target));
             rstd_try(runtime.get()->attach(runtime, context.session(), node),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
-            return Ok(EffectLease([runtime]() mutable { runtime.get()->detach(); }));
+            return Ok(EffectLease([runtime]() mutable {
+                runtime.get()->detach();
+            }));
         });
         return Ok(node);
     }
 };
 
 auto request_item(Rc<CarouselData> data, Index index, bool animated) -> Result<empty, UiError> {
-    auto request = Some(CarouselRequest{index, animated});
+    auto request = Some(CarouselRequest { index, animated });
     if (auto owner = data->owner.upgrade(); owner) {
         const auto before = rstd::exchange(data.get()->request, request);
         if (auto scheduled = owner->get()->schedule(*owner); scheduled.is_err()) {
             data.get()->request = before;
             return scheduled;
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
     if (data->status.item_count) {
         auto next = data->status;
@@ -458,7 +467,7 @@ auto request_item(Rc<CarouselData> data, Index index, bool animated) -> Result<e
         rstd_try(data.get()->publish(next));
     }
     data.get()->request = request;
-    return Ok(empty{});
+    return Ok(empty {});
 }
 }
 
@@ -487,18 +496,23 @@ auto CarouselState::animate_scroll_to_item(Index index) const -> Result<empty, U
 
 auto carousel(CarouselState state, Index item_count, CarouselItem item, CarouselOptions options,
               Option<CarouselItemKey> key, source_location source) -> Element {
-    const auto nonnegative = [](Scalar value) { return finite(value) && value >= 0; };
+    const auto nonnegative = [](Scalar value) {
+        return finite(value) && value >= 0;
+    };
     require(finite(options.height) && options.height > 0 && nonnegative(options.preferred_item_size) &&
                 nonnegative(options.item_spacing) && nonnegative(options.before_padding) &&
                 nonnegative(options.after_padding) && finite(options.min_small_item_size) &&
                 options.min_small_item_size > 0 && finite(options.max_small_item_size) &&
                 options.max_small_item_size >= options.min_small_item_size,
-            "invalid carousel dimensions"_str, source);
+            "invalid carousel dimensions"_str,
+            source);
     const auto data = CarouselAccess::share(state);
-    auto remembered = compose::remember<Rc<CarouselRuntime>>(EffectKeys{compose::Key{Serial(data->identity)}},
-                                                             [data] { return make_rc<CarouselRuntime>(data); });
+    auto remembered = compose::remember<Rc<CarouselRuntime>>(EffectKeys { compose::Key { Serial(data->identity) } },
+                                                             [data] {
+                                                                 return make_rc<CarouselRuntime>(data);
+                                                             });
     auto runtime = require(remembered.get(), source)->clone();
-    auto window_state = compose::state(CarouselWindow{});
+    auto window_state = compose::state(CarouselWindow {});
     const auto window = compose::read(window_state.value()).value();
     const auto theme = require(current_theme(), source);
     const auto shape = options.shape.unwrap_or(theme.shapes.extra_large);
@@ -506,47 +520,47 @@ auto carousel(CarouselState state, Index item_count, CarouselItem item, Carousel
     Vec<Element> children;
     const auto end = min(window.first + window.count, item_count);
     for (auto index = window.first; index < end; ++index) {
-        auto identity = key ? (*key)(index) : compose::Key{Serial(index)};
+        auto identity = key ? (*key)(index) : compose::Key { Serial(index) };
         auto content = item.compose(compose::Key(identity), index, source);
         Vec<Element> contents;
         contents.push(rstd::move(content));
-        auto mask = element(CarouselMaskLayout{runtime.clone(), shape}, rstd::move(contents), source)
+        auto mask = element(CarouselMaskLayout { runtime.clone(), shape }, rstd::move(contents), source)
                         .key(rstd::move(identity))
-                        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).build());
+                        .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).build());
         children.push(rstd::move(mask));
     }
     compose::on_commit(
         [runtime, options, item_count, window_state](CommittedContext &) mutable -> ComposeResult<empty> {
             rstd_try(runtime.get()->configure(options, item_count, window_state),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
-            return Ok(empty{});
+            return Ok(empty {});
         });
 
-    auto body = element(CarouselBody{runtime, window.first}, rstd::move(children), source);
+    auto body = element(CarouselBody { runtime, window.first }, rstd::move(children), source);
     const auto snap = effective_snap(options);
-    ScrollStyle scroll{.axes = {!vertical, vertical},
-                       .motion = {.enabled = true,
-                                  .inertia = true,
-                                  .deceleration_rate = snap == CarouselSnap::SingleAdvance ? 0 : .135,
-                                  .snap = {.alignment = snap == CarouselSnap::None ? ScrollSnapAlignment::None
-                                                                                   : ScrollSnapAlignment::Start}},
-                       .user_scroll_enabled = options.user_scroll_enabled,
-                       .reverse_semantics = !vertical && options.right_to_left};
+    ScrollStyle scroll { .axes = { !vertical, vertical },
+                         .motion = { .enabled = true,
+                                     .inertia = true,
+                                     .deceleration_rate = snap == CarouselSnap::SingleAdvance ? 0 : .135,
+                                     .snap = { .alignment = snap == CarouselSnap::None ? ScrollSnapAlignment::None
+                                                                                       : ScrollSnapAlignment::Start } },
+                         .user_scroll_enabled = options.user_scroll_enabled,
+                         .reverse_semantics = !vertical && options.right_to_left };
     auto element = scroll_view(rstd::move(body), scroll, source)
-                       .style(NodeStyleBuilder{}.height(options.height).horizontal(Alignment::Stretch).build());
+                       .style(NodeStyleBuilder {}.height(options.height).horizontal(Alignment::Stretch).build());
     auto actions = 0u;
     if (options.user_scroll_enabled && item_count)
         actions = semantics_action_mask(SemanticsAction::Focus) |
                   semantics_action_mask(SemanticsAction::ScrollForward) |
                   semantics_action_mask(SemanticsAction::ScrollBackward) |
                   semantics_action_mask(SemanticsAction::ScrollToPosition);
-    auto collection = SemanticsCollection{.rows = Some(vertical ? item_count : Index(1)),
-                                          .columns = Some(vertical ? Index(1) : item_count),
-                                          .horizontal = !vertical};
+    auto collection = SemanticsCollection { .rows = Some(vertical ? item_count : Index(1)),
+                                            .columns = Some(vertical ? Index(1) : item_count),
+                                            .horizontal = !vertical };
     if (options.user_scroll_enabled && item_count)
         element = focusable(rstd::move(element), Focusability::SystemDefined);
     return with_semantics(rstd::move(element),
-                          {.role = SemanticsRole::ScrollArea, .actions = actions, .collection = Some(collection)})
-        .key(compose::Key{Serial(data->identity)});
+                          { .role = SemanticsRole::ScrollArea, .actions = actions, .collection = Some(collection) })
+        .key(compose::Key { Serial(data->identity) });
 }
 }

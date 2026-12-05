@@ -20,7 +20,7 @@ class TemperatureCache {
         f64 temperature;
     };
     Vec<Sample> samples_;
-    usize coldest_{}, warmest_{};
+    usize coldest_ {}, warmest_ {};
 
     auto relative(f64 temperature) const -> f64;
 

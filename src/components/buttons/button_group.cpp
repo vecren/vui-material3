@@ -34,19 +34,19 @@ struct ItemContent {
 constexpr auto overflow_icon = [](const ButtonContentScope &scope) -> Element {
     const auto diameter = scope.icon_size / 6;
     const auto dot = native(LayoutKind::Leaf)
-                         .style(NodeStyleBuilder{}
+                         .style(NodeStyleBuilder {}
                                     .width(diameter)
                                     .height(diameter)
                                     .radius(diameter / 2)
                                     .background(scope.color)
                                     .hit_test_visible(false)
                                     .build());
-    return compose::Column{dot, dot, dot}.style(NodeStyleBuilder{}
-                                                    .gap(scope.icon_size / 8)
-                                                    .horizontal(Alignment::Center)
-                                                    .vertical(Alignment::Center)
-                                                    .hit_test_visible(false)
-                                                    .build());
+    return compose::Column { dot, dot, dot }.style(NodeStyleBuilder {}
+                                                       .gap(scope.icon_size / 8)
+                                                       .horizontal(Alignment::Center)
+                                                       .vertical(Alignment::Center)
+                                                       .hit_test_visible(false)
+                                                       .build());
 };
 
 auto item_label_format(const Theme &theme) -> TextFormatValue {
@@ -61,14 +61,14 @@ struct GroupLabelLayout {
     bool right_to_left;
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
-        const auto child = rstd_try(context.measure_child(usize(), {None(), limits.max_height}));
-        return Ok(Size{limits.max_width ? min(child.width, *limits.max_width) : child.width, child.height});
+        const auto child = rstd_try(context.measure_child(usize(), { None(), limits.max_height }));
+        return Ok(Size { limits.max_width ? min(child.width, *limits.max_width) : child.width, child.height });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
         const auto child = rstd_try(context.desired_child(usize()));
         const auto x = right_to_left ? size.width - child.width : 0;
-        return context.arrange_child(usize(), {x, 0, child.width, child.height});
+        return context.arrange_child(usize(), { x, 0, child.width, child.height });
     }
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
@@ -84,10 +84,10 @@ auto group_item_slots(const Rc<ItemContent> &item, bool right_to_left) -> Button
     if (item->slots.content)
         return item->read();
     // The label and icons can extend into the trailing padding. The button still clips to its shape.
-    return {item->slots.label.clone(), {}, {}, Some(ButtonSlot{[item, right_to_left](const ButtonContentScope &scope) {
-                auto content = button_content(item->read(), scope, right_to_left);
-                return element(GroupLabelLayout{right_to_left}, elements({rstd::move(content)}));
-            }})};
+    return { item->slots.label.clone(), {}, {}, Some(ButtonSlot { [item, right_to_left](const ButtonContentScope &scope) {
+                 auto content = button_content(item->read(), scope, right_to_left);
+                 return element(GroupLabelLayout { right_to_left }, elements({ rstd::move(content) }));
+             } }) };
 }
 
 void group_item_padding(ButtonStyle &style, const ItemContent &item) {
@@ -96,16 +96,16 @@ void group_item_padding(ButtonStyle &style, const ItemContent &item) {
 }
 
 struct ItemGeometry {
-    Scalar width{}, compression{}, preferred_width{};
+    Scalar width {}, compression {}, preferred_width {};
     Option<ButtonInteractionSource> source;
-    bool visible{};
+    bool visible {};
 };
 
 struct GroupGeometry {
     Vec<ItemGeometry> items;
-    Scalar gap{}, expanded_ratio{};
+    Scalar gap {}, expanded_ratio {};
     SpringSpec motion;
-    bool right_to_left{};
+    bool right_to_left {};
 };
 
 auto same_geometry(const GroupGeometry &a, const GroupGeometry &b) -> bool {
@@ -125,7 +125,7 @@ auto same_geometry(const GroupGeometry &a, const GroupGeometry &b) -> bool {
 
 struct GroupMotion {
     Rc<GroupGeometry> geometry;
-    UiDocument *document{};
+    UiDocument *document {};
     UiId node;
     Weak<GroupMotion> receiver;
     MotionRegistration registration;
@@ -133,7 +133,7 @@ struct GroupMotion {
     Vec<Scalar> from, to;
     Option<usize> pressed;
     SpringTransition progress;
-    Serial time{};
+    Serial time {};
 
     explicit GroupMotion(Rc<GroupGeometry> config) : geometry(rstd::move(config)) { reset(); }
 
@@ -193,7 +193,7 @@ struct GroupMotion {
         if (!progress.running(time))
             return Ok(MotionStatus::Idle);
         constexpr Serial interval = 8'333'333;
-        rstd_try(context.request_tick(min(time, ~Serial{} - interval) + interval));
+        rstd_try(context.request_tick(min(time, ~Serial {} - interval) + interval));
         return Ok(MotionStatus::Running);
     }
 
@@ -205,7 +205,8 @@ struct GroupMotion {
                 continue;
             auto binding = rstd_try(item.source->subscribe(*document,
                                                            [receiver = receiver, i, session = &session](
-                                                               UiDocument &owner, const ButtonInteraction &event) {
+                                                               UiDocument &owner,
+                                                               const ButtonInteraction &event) {
                                                                auto live = receiver.upgrade();
                                                                if (!live || &owner != live->get()->document)
                                                                    return;
@@ -221,7 +222,7 @@ struct GroupMotion {
             next.push(rstd::move(binding));
         }
         interactions = rstd::move(next);
-        return Ok(empty{});
+        return Ok(empty {});
     }
 };
 
@@ -234,15 +235,15 @@ struct GroupLayout final : LayoutStrategy {
         if (!live)
             return Err(UiError::InvalidId);
         const auto &motion = **live;
-        Scalar width{}, height{};
+        Scalar width {}, height {};
         auto count = context.child_count();
         if (count != motion.geometry->items.len())
             return Err(UiError::InvalidValue);
         if (context.measuring_intrinsics()) {
-            for (usize i{}; i + usize(1) < count; ++i) {
+            for (usize i {}; i + usize(1) < count; ++i) {
                 const auto preferred = motion.geometry->items[i].preferred_width;
                 auto limit = preferred > 0 ? Some(Scalar(preferred)) : None<Scalar>();
-                const auto child = rstd_try(context.measure_child(i, {limit, constraints.max_height, preferred}));
+                const auto child = rstd_try(context.measure_child(i, { limit, constraints.max_height, preferred }));
                 if (i > usize())
                     width += motion.geometry->gap;
                 width += child.width;
@@ -250,24 +251,24 @@ struct GroupLayout final : LayoutStrategy {
             }
             // The trigger remains a measured child, but only participates when there is overflow.
             if (count > usize())
-                rstd_try(context.measure_child(count - usize(1), {None(), constraints.max_height}));
-            return Ok(Size{width, height});
+                rstd_try(context.measure_child(count - usize(1), { None(), constraints.max_height }));
+            return Ok(Size { width, height });
         }
         Vec<Size> measurements;
         measurements.reserve(count);
         for (usize i; i < count; ++i) {
-            auto size = context.measure_intrinsic_child(i, {None(), constraints.max_height});
+            auto size = context.measure_intrinsic_child(i, { None(), constraints.max_height });
             const auto preferred = motion.geometry->items[i].preferred_width;
             if (size.is_err() && preferred > 0)
-                measurements.push({preferred, 0});
+                measurements.push({ preferred, 0 });
             else
                 measurements.push(rstd_try(rstd::move(size)));
         }
-        rstd_try(context.subcompose_measurements({constraints, rstd::move(measurements)}));
-        bool gap{};
+        rstd_try(context.subcompose_measurements({ constraints, rstd::move(measurements) }));
+        bool gap {};
         for (usize i; i < count; ++i) {
             auto extent = motion.width(i);
-            auto child = rstd_try(context.measure_child(i, {Some(extent), constraints.max_height, extent}));
+            auto child = rstd_try(context.measure_child(i, { Some(extent), constraints.max_height, extent }));
             if (!motion.geometry->items[i].visible)
                 continue;
             if (gap)
@@ -276,7 +277,7 @@ struct GroupLayout final : LayoutStrategy {
             height = max(height, child.height);
             gap = true;
         }
-        return Ok(Size{width, height});
+        return Ok(Size { width, height });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> override {
@@ -290,16 +291,16 @@ struct GroupLayout final : LayoutStrategy {
             const auto width = motion.width(i);
             const auto desired = rstd_try(context.desired_child(i));
             if (!motion.geometry->items[i].visible) {
-                rstd_try(context.arrange_child(i, {0, 0, desired.width, desired.height}));
+                rstd_try(context.arrange_child(i, { 0, 0, desired.width, desired.height }));
                 continue;
             }
             const auto height = min(size.height, desired.height);
             if (rtl)
                 x -= width;
-            rstd_try(context.arrange_child(i, {x, (size.height - height) / 2, width, height}));
+            rstd_try(context.arrange_child(i, { x, (size.height - height) / 2, width, height }));
             x += rtl ? -motion.geometry->gap : width + motion.geometry->gap;
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 };
 
@@ -308,7 +309,7 @@ struct GroupItemLayout {
         return context.measure_child(usize(), constraints);
     }
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
-        return context.arrange_child(usize(), {0, 0, size.width, size.height});
+        return context.arrange_child(usize(), { 0, 0, size.width, size.height });
     }
 };
 
@@ -316,14 +317,14 @@ struct GroupItemElement {
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
         auto node = previous ? context.edit().existing(*previous) : context.edit().create(LayoutKind::Custom, style);
         context.style(node, style);
-        context.edit().layout(node, GroupItemLayout{});
+        context.edit().layout(node, GroupItemLayout {});
         return Ok(node);
     }
 };
 
 auto item_node(Element content, const compose::Key &key, bool visible) -> Element {
-    return element(GroupItemElement{}, elements({rstd::move(content)}))
-        .style(NodeStyleBuilder{}.visible(visible).hit_self(false).build())
+    return element(GroupItemElement {}, elements({ rstd::move(content) }))
+        .style(NodeStyleBuilder {}.visible(visible).hit_self(false).build())
         .key(key);
 }
 
@@ -339,7 +340,8 @@ struct GroupRow {
 } // namespace vui::material3
 
 namespace rstd {
-template <> struct Impl<vui::MotionDriver, vui::material3::GroupMotion> : ImplBase<vui::material3::GroupMotion> {
+template <>
+struct Impl<vui::MotionDriver, vui::material3::GroupMotion> : ImplBase<vui::material3::GroupMotion> {
     auto sample(vui::MotionContext &context, vui::FrameTiming) -> Result<vui::MotionStatus, vui::MotionError> {
         return self().sample(context);
     }
@@ -370,11 +372,11 @@ auto GroupRow::attach(State &state, BehaviorContext &context, Weak<State> receiv
 
 auto GroupRow::update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
     if (same_geometry(*state.geometry, *geometry))
-        return Ok(empty{});
+        return Ok(empty {});
     state.geometry = geometry;
     state.reset();
     if (!state.document)
-        return Ok(empty{});
+        return Ok(empty {});
     // The layout and motion binding retain the mounted behavior, while sources can change after a resize.
     rstd_try(state.connect(context.session()));
     return context.document().invalidate_layout(context.target()).map_err([](UiError error) {
@@ -391,8 +393,8 @@ auto group_shapes(usize i, usize count) -> ButtonShapes {
     const auto end = right ? outside : InnerCornerCornerSize;
     const auto pressed_start = left ? outside : PressedInnerCornerCornerSize;
     const auto pressed_end = right ? outside : PressedInnerCornerCornerSize;
-    return {ButtonShape::rounded({start, end, end, start}, true),
-            ButtonShape::rounded({pressed_start, pressed_end, pressed_end, pressed_start}, true)};
+    return { ButtonShape::rounded({ start, end, end, start }, true),
+             ButtonShape::rounded({ pressed_start, pressed_end, pressed_end, pressed_start }, true) };
 }
 
 struct GroupContent {
@@ -418,7 +420,7 @@ auto overflow_entries(const Vec<GroupMenuEntry> &entries, ClickAction dismiss) -
 auto group_content(const GroupContent &group, CompositionContext &context) -> Element {
     const auto theme = vui::compose::require(current_theme());
     const auto feedback =
-        vui::compose::require(layout_measurements(context, compose::Key{"button-group-measurements"_str}));
+        vui::compose::require(layout_measurements(context, compose::Key { "button-group-measurements"_str }));
     auto geometry = rstd::rc::make_rc<GroupGeometry>();
     auto &dimensions = *geometry.get();
     const auto &options = group.options;
@@ -431,7 +433,7 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> El
     const auto &items = group.items;
     const auto &measurement = feedback.measured();
     const auto measured = measurement && measurement->children().len() == items.len() + usize(1);
-    const auto constraints = measured ? measurement->constraints() : LayoutConstraints{};
+    const auto constraints = measured ? measurement->constraints() : LayoutConstraints {};
     auto natural_width = [&](usize i) {
         if (measured)
             return measurement->children()[i].width;
@@ -441,14 +443,14 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> El
         const auto preferred = items[i].options.preferred_width;
         return preferred > 0 ? preferred : natural_width(i);
     };
-    Scalar total{};
+    Scalar total {};
     for (usize i; i < items.len(); ++i)
         total += base_width(i) + (i > usize() ? dimensions.gap : 0);
     const auto available = constraints.max_width ? *constraints.max_width : max(total, constraints.min_width);
     const auto indicator_width = min(available, natural_width(items.len()));
     const auto hidden = total > available;
     usize shown;
-    Scalar occupied = hidden ? indicator_width : 0, weight{};
+    Scalar occupied = hidden ? indicator_width : 0, weight {};
     while (shown < items.len()) {
         const auto next = occupied + base_width(shown) + (shown > usize() || hidden ? dimensions.gap : 0);
         if (hidden && next > available)
@@ -459,62 +461,73 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> El
     }
     const auto spare = max(Scalar(0), available - occupied);
 
-    auto menu_state = vui::compose::require(context.state<bool>(compose::Key{"menu"_str}, false));
+    auto menu_state = vui::compose::require(context.state<bool>(compose::Key { "menu"_str }, false));
     const auto open = vui::compose::require(context.read(menu_state.value())).value();
     if (open && !hidden)
-        context.on_commit([menu_state](CommittedContext &) { return menu_state.set(false); });
+        context.on_commit([menu_state](CommittedContext &) {
+            return menu_state.set(false);
+        });
     Vec<Element> children;
     for (usize i; i < items.len(); ++i) {
         const auto &item = items[i];
         const auto visible = i < shown;
         auto identity = item.key.encoded();
         auto stored = vui::compose::require(context.remember<ButtonInteractionSource>(
-            compose::Key{identity.as_str()},
-            []() -> ComposeResult<ButtonInteractionSource> { return Ok(ButtonInteractionSource{}); }));
+            compose::Key { identity.as_str() },
+            []() -> ComposeResult<ButtonInteractionSource> {
+                return Ok(ButtonInteractionSource {});
+            }));
         auto source = *vui::compose::require(stored.get());
         const auto shape_count = visible ? shown : items.len();
         auto child =
-            item.content.compose(compose::Key{"content"_str},
-                                 {source, options.connected ? Some(group_shapes(i, shape_count)) : None<ButtonShapes>(),
-                                  options.right_to_left});
+            item.content.compose(compose::Key { "content"_str },
+                                 { source, options.connected ? Some(group_shapes(i, shape_count)) : None<ButtonShapes>(), options.right_to_left });
         children.push(item_node(rstd::move(child), item.key, visible));
         const auto extra = visible && weight > 0 ? spare * (item.options.weight / weight) : 0;
         const auto width = base_width(i) + extra;
         const auto content_floor = max(Scalar(0), natural_width(i) - item.options.compression_limit);
         const auto compression = min(max(Scalar(0), width - content_floor), item.options.compression_limit);
         dimensions.items.push(
-            {width, visible ? compression : 0, item.options.preferred_width, Some(rstd::move(source)), visible});
+            { width, visible ? compression : 0, item.options.preferred_width, Some(rstd::move(source)), visible });
     }
-    auto dismiss = ClickAction{[menu_state] { (void)menu_state.set(false); }};
-    auto reveal = ClickAction{[menu_state] { (void)menu_state.set(true); }};
+    auto dismiss = ClickAction { [menu_state] {
+        (void)menu_state.set(false);
+    } };
+    auto reveal = ClickAction { [menu_state] {
+        (void)menu_state.set(true);
+    } };
     auto trigger = options.overflow_indicator
-                       ? options.overflow_indicator->compose(compose::Key{"trigger"_str}, rstd::move(reveal))
-                       : icon_button("More actions"_Str, ButtonSlot{overflow_icon}, rstd::move(reveal),
-                                     {.variant = IconButtonVariant::Filled});
+                       ? options.overflow_indicator->compose(compose::Key { "trigger"_str }, rstd::move(reveal))
+                       : icon_button("More actions"_Str, ButtonSlot { overflow_icon }, rstd::move(reveal), { .variant = IconButtonVariant::Filled });
     NodeRef anchor;
     if (options.overflow_presentation) {
-        anchor = vui::compose::require(context.node(compose::Key{"overflow-anchor"_str}));
+        anchor = vui::compose::require(context.node(compose::Key { "overflow-anchor"_str }));
         trigger = rstd::move(trigger).reference(anchor);
     }
-    children.push(item_node(rstd::move(trigger), compose::Key{"button-group-overflow"_str}, hidden));
-    dimensions.items.push({hidden ? indicator_width : natural_width(items.len()), 0, 0, {}, hidden});
+    children.push(item_node(rstd::move(trigger), compose::Key { "button-group-overflow"_str }, hidden));
+    dimensions.items.push({ hidden ? indicator_width : natural_width(items.len()), 0, 0, {}, hidden });
     auto strip = native(LayoutKind::Stack, rstd::move(children))
-                     .style(NodeStyleBuilder{}.hit_self(false).build())
-                     .behavior(compose::Key{"button-group-layout"_str}, GroupRow{rstd::move(geometry)});
+                     .style(NodeStyleBuilder {}.hit_self(false).build())
+                     .behavior(compose::Key { "button-group-layout"_str }, GroupRow { rstd::move(geometry) });
     strip = feedback.bind(rstd::move(strip));
     SemanticsProperties semantics;
-    semantics.collection = Some(SemanticsCollection{Some(Index(1)), Some(Index(shown.to_primitive() + hidden)), true});
-    auto body = with_semantics(rstd::move(strip), rstd::move(semantics)).key(compose::Key{"items"_str});
+    semantics.collection = Some(SemanticsCollection { Some(Index(1)), Some(Index(shown.to_primitive() + hidden)), true });
+    auto body = with_semantics(rstd::move(strip), rstd::move(semantics)).key(compose::Key { "items"_str });
     if (options.overflow_presentation) {
         Vec<GroupMenuEntry> entries;
         if (hidden && open)
             for (usize i = shown; i < items.len(); ++i)
-                entries.push({compose::Key(items[i].key), items[i].overflow});
+                entries.push({ compose::Key(items[i].key), items[i].overflow });
         return options.overflow_presentation->compose(
-            compose::Key{"overflow-presentation"_str}, rstd::move(body), anchor,
-            Content{[entries = rstd::rc::make_rc<Vec<GroupMenuEntry>>(rstd::move(entries)),
-                     dismiss] [[vui::compose]] () -> Element { return overflow_entries(*entries, dismiss); }},
-            dismiss, hidden && open);
+            compose::Key { "overflow-presentation"_str },
+            rstd::move(body),
+            anchor,
+            Content { [entries = rstd::rc::make_rc<Vec<GroupMenuEntry>>(rstd::move(entries)),
+                       dismiss] [[vui::compose]] () -> Element {
+                return overflow_entries(*entries, dismiss);
+            } },
+            dismiss,
+            hidden && open);
     }
     if (!hidden || !open)
         return popup_host(rstd::move(body));
@@ -526,12 +539,12 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> El
     const auto edge = min(available, max(menu_min_width, row_width));
     const auto extent = min(edge, menu_max_width);
     const auto menu_edge = options.right_to_left ? Alignment::Start : Alignment::End;
-    auto menu = legacy_dropdown_menu_content(rstd::move(entries), {.right_to_left = options.right_to_left});
+    auto menu = legacy_dropdown_menu_content(rstd::move(entries), { .right_to_left = options.right_to_left });
     auto aligned =
-        compose::Stack{rstd::move(menu)}.style(NodeStyleBuilder{}.horizontal(menu_edge).hit_self(false).build());
-    auto anchored = compose::Stack{rstd::move(aligned)}.style(NodeStyleBuilder{}.width(extent).hit_self(false).build());
+        compose::Stack { rstd::move(menu) }.style(NodeStyleBuilder {}.horizontal(menu_edge).hit_self(false).build());
+    auto anchored = compose::Stack { rstd::move(aligned) }.style(NodeStyleBuilder {}.width(extent).hit_self(false).build());
     compose::PopupOptions popup_options;
-    popup_options.backdrop = {0, 0, 0, 0};
+    popup_options.backdrop = { 0, 0, 0, 0 };
     auto row_height = overflow_width;
     if (measured) {
         row_height = measurement->children()[items.len()].height;
@@ -544,69 +557,60 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> El
     popup_options.content_insets.right = available - extent - popup_options.content_insets.left;
     return popup_host(
         rstd::move(body),
-        {popup(rstd::move(anchored), [dismiss](PopupCloseReason) { dismiss(); }, rstd::move(popup_options))});
+        { popup(rstd::move(anchored), [dismiss](PopupCloseReason) {
+            dismiss();
+        },
+                rstd::move(popup_options)) });
 }
 } // namespace
 
 auto button_group_item(compose::Key key, ButtonSlots slots, ClickAction clicked, ButtonGroupItemOptions options)
     -> ButtonGroupItem {
-    auto content = rstd::rc::make_rc<ItemContent>(ItemContent{rstd::move(slots)});
+    auto content = rstd::rc::make_rc<ItemContent>(ItemContent { rstd::move(slots) });
     if (options.compression_limit > BaselineButtonTokens::TrailingSpace)
         options.compression_limit = BaselineButtonTokens::TrailingSpace;
-    return {rstd::move(key),
-            ButtonGroupItemSlot{
-                [content, clicked, enabled = options.enabled](const ButtonGroupItemScope &scope) -> Element {
-                    const auto theme = vui::compose::require(current_theme());
-                    auto style = button_style(theme);
-                    group_item_padding(style, *content);
-                    return button(group_item_slots(content, scope.right_to_left), clicked,
-                                  {.enabled = enabled,
-                                   .style = Some(style),
-                                   .shapes = scope.shapes,
-                                   .label_format = Some(item_label_format(theme)),
-                                   .interaction_source = Some(ButtonInteractionSource(scope.interactions)),
-                                   .right_to_left = scope.right_to_left});
-                }},
-            ButtonGroupMenuSlot{[content, clicked, enabled = options.enabled](ClickAction dismiss) {
-                return legacy_dropdown_menu_item(content->read(), ClickAction{[clicked, dismiss] {
-                                                     clicked();
-                                                     dismiss();
-                                                 }},
-                                                 {.enabled = enabled});
-            }},
-            options};
+    return { rstd::move(key),
+             ButtonGroupItemSlot {
+                 [content, clicked, enabled = options.enabled](const ButtonGroupItemScope &scope) -> Element {
+                     const auto theme = vui::compose::require(current_theme());
+                     auto style = button_style(theme);
+                     group_item_padding(style, *content);
+                     return button(group_item_slots(content, scope.right_to_left), clicked, { .enabled = enabled, .style = Some(style), .shapes = scope.shapes, .label_format = Some(item_label_format(theme)), .interaction_source = Some(ButtonInteractionSource(scope.interactions)), .right_to_left = scope.right_to_left });
+                 } },
+             ButtonGroupMenuSlot { [content, clicked, enabled = options.enabled](ClickAction dismiss) {
+                 return legacy_dropdown_menu_item(content->read(), ClickAction { [clicked, dismiss] {
+                                                      clicked();
+                                                      dismiss();
+                                                  } },
+                                                  { .enabled = enabled });
+             } },
+             options };
 }
 
 auto button_group_item(compose::Key key, ButtonSlots slots, bool checked, Action<void(bool)> changed,
                        ButtonGroupItemOptions options) -> ButtonGroupItem {
-    auto content = rstd::rc::make_rc<ItemContent>(ItemContent{rstd::move(slots)});
+    auto content = rstd::rc::make_rc<ItemContent>(ItemContent { rstd::move(slots) });
     if (options.compression_limit > BaselineButtonTokens::TrailingSpace)
         options.compression_limit = BaselineButtonTokens::TrailingSpace;
-    return {rstd::move(key),
-            ButtonGroupItemSlot{
-                [content, checked, changed, enabled = options.enabled](const ButtonGroupItemScope &scope) -> Element {
-                    const auto theme = vui::compose::require(current_theme());
-                    auto style = toggle_button_style(theme, ButtonVariant::Filled, checked);
-                    group_item_padding(style, *content);
-                    Option<ToggleButtonShapes> shapes;
-                    if (scope.shapes)
-                        shapes = Some(ToggleButtonShapes{scope.shapes->normal, scope.shapes->pressed, ButtonShape{}});
-                    return toggle_button(group_item_slots(content, scope.right_to_left), checked, changed,
-                                         {.enabled = enabled,
-                                          .style = Some(style),
-                                          .shapes = rstd::move(shapes),
-                                          .label_format = Some(item_label_format(theme)),
-                                          .interaction_source = Some(ButtonInteractionSource(scope.interactions)),
-                                          .right_to_left = scope.right_to_left});
-                }},
-            ButtonGroupMenuSlot{[content, checked, changed, enabled = options.enabled](ClickAction dismiss) {
-                return legacy_dropdown_menu_item(content->read(), ClickAction{[checked, changed, dismiss] {
-                                                     changed(!checked);
-                                                     dismiss();
-                                                 }},
-                                                 {.enabled = enabled, .checked = Some(bool(checked))});
-            }},
-            options};
+    return { rstd::move(key),
+             ButtonGroupItemSlot {
+                 [content, checked, changed, enabled = options.enabled](const ButtonGroupItemScope &scope) -> Element {
+                     const auto theme = vui::compose::require(current_theme());
+                     auto style = toggle_button_style(theme, ButtonVariant::Filled, checked);
+                     group_item_padding(style, *content);
+                     Option<ToggleButtonShapes> shapes;
+                     if (scope.shapes)
+                         shapes = Some(ToggleButtonShapes { scope.shapes->normal, scope.shapes->pressed, ButtonShape {} });
+                     return toggle_button(group_item_slots(content, scope.right_to_left), checked, changed, { .enabled = enabled, .style = Some(style), .shapes = rstd::move(shapes), .label_format = Some(item_label_format(theme)), .interaction_source = Some(ButtonInteractionSource(scope.interactions)), .right_to_left = scope.right_to_left });
+                 } },
+             ButtonGroupMenuSlot { [content, checked, changed, enabled = options.enabled](ClickAction dismiss) {
+                 return legacy_dropdown_menu_item(content->read(), ClickAction { [checked, changed, dismiss] {
+                                                      changed(!checked);
+                                                      dismiss();
+                                                  } },
+                                                  { .enabled = enabled, .checked = Some(bool(checked)) });
+             } },
+             options };
 }
 
 auto button_group(compose::Key key, Vec<ButtonGroupItem> items, ButtonGroupOptions options, source_location source)
@@ -619,14 +623,18 @@ auto button_group(compose::Key key, Vec<ButtonGroupItem> items, ButtonGroupOptio
         if (!finite(item.preferred_width) || item.preferred_width < 0 || !finite(item.compression_limit) ||
             item.compression_limit < 0 || !finite(item.weight) || item.weight < 0)
             vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-        if (items[i].key == compose::Key{"button-group-overflow"_str})
+        if (items[i].key == compose::Key { "button-group-overflow"_str })
             vui::compose::fail(ComposeError(ComposeStage::Key));
         for (usize j; j < i; ++j)
             if (items[i].key == items[j].key)
                 vui::compose::fail(ComposeError(ComposeStage::Key));
     }
-    auto group = rstd::rc::make_rc<GroupContent>(GroupContent{rstd::move(items), rstd::move(options)});
+    auto group = rstd::rc::make_rc<GroupContent>(GroupContent { rstd::move(items), rstd::move(options) });
     return component<GroupContent>(
-        rstd::move(key), [group](CompositionContext &scope) { return group_content(*group, scope); }, source);
+        rstd::move(key),
+        [group](CompositionContext &scope) {
+            return group_content(*group, scope);
+        },
+        source);
 }
 }

@@ -34,7 +34,8 @@ struct SnackbarLayout {
     }
     auto text_width(Scalar width, Scalar actions_start) const -> Scalar {
         const auto end = action_on_new_line ? width : actions_start;
-        const auto gap = action_on_new_line ? content_inset : has_dismiss ? Scalar(0) : text_gap;
+        const auto gap = action_on_new_line ? content_inset : has_dismiss ? Scalar(0)
+                                                                          : text_gap;
         return max(Scalar(0), end - action_start(width) - gap);
     }
     auto dismiss_index() const -> usize { return has_action ? usize(2) : usize(1); }
@@ -45,7 +46,7 @@ struct SnackbarLayout {
         auto end = action_end(width);
         const auto start = action_start(width);
         const auto button_limit = [&](Scalar available) -> LayoutConstraints {
-            return {Some(Scalar(available)), limits.max_height};
+            return { Some(Scalar(available)), limits.max_height };
         };
         Size dismiss, action;
         if (has_dismiss) {
@@ -62,7 +63,7 @@ struct SnackbarLayout {
                                      ? Some(max(Scalar(0), *limits.max_height - 2 * text_padding - control_row))
                                      : None<Scalar>();
         if (sizing == SnackbarWidth::FitContent) {
-            const auto intrinsic = rstd_try(context.measure_child(usize(), {{}, text_height}));
+            const auto intrinsic = rstd_try(context.measure_child(usize(), { {}, text_height }));
             const auto controls_width = action.width + dismiss.width;
             const auto pad = has_dismiss ? content_inset : content_inset + action_end_inset + text_gap;
             const auto required = action_on_new_line
@@ -72,15 +73,16 @@ struct SnackbarLayout {
             width = max(min_width, min(width, required));
             end = action_end(width) - controls_width;
         }
-        const auto message = rstd_try(context.measure_child(usize(), {Some(text_width(width, end)), text_height}));
+        const auto message = rstd_try(context.measure_child(usize(), { Some(text_width(width, end)), text_height }));
         const auto height = max(ContainerHeight, max(controls_height, message.height + 2 * text_padding + control_row));
-        return Ok(Size{width, max(limits.min_height, min(height, limits.max_height.unwrap_or(height)))});
+        return Ok(Size { width, max(limits.min_height, min(height, limits.max_height.unwrap_or(height))) });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
         const auto place = [&](usize index, Scalar x, Scalar y, Size extent) {
             return context.arrange_child(
-                index, {right_to_left ? size.width - x - extent.width : x, y, extent.width, extent.height});
+                index,
+                { right_to_left ? size.width - x - extent.width : x, y, extent.width, extent.height });
         };
         auto end = action_end(size.width);
         const auto start = action_start(size.width);
@@ -93,7 +95,7 @@ struct SnackbarLayout {
         const auto row_height = action_on_new_line ? min(bottom, max(action.height, dismiss.height)) : bottom;
         const auto row_top = bottom - row_height;
         const auto place_control = [&](usize index, Size extent) {
-            extent = {min(extent.width, end - start), min(extent.height, row_height)};
+            extent = { min(extent.width, end - start), min(extent.height, row_height) };
             end -= extent.width;
             return place(index, end, row_top + (row_height - extent.height) / 2, extent);
         };
@@ -104,7 +106,7 @@ struct SnackbarLayout {
 
         auto message = rstd_try(context.desired_child(usize()));
         const auto message_space = action_on_new_line ? row_top : size.height;
-        message = {min(message.width, text_width(size.width, end)), min(message.height, message_space)};
+        message = { min(message.width, text_width(size.width, end)), min(message.height, message_space) };
         const auto y = action_on_new_line ? min(text_padding, message_space - message.height)
                                           : (message_space - message.height) / 2;
         return place(usize(), start, y, message);
@@ -119,25 +121,25 @@ struct SnackbarLayout {
     }
 };
 
-constexpr PathCommand close_path[]{
-    {PathVerb::Move, {19, 6.41}},
-    {PathVerb::Line, {17.59, 5}},
-    {PathVerb::Line, {12, 10.59}},
-    {PathVerb::Line, {6.41, 5}},
-    {PathVerb::Line, {5, 6.41}},
-    {PathVerb::Line, {10.59, 12}},
-    {PathVerb::Line, {5, 17.59}},
-    {PathVerb::Line, {6.41, 19}},
-    {PathVerb::Line, {12, 13.41}},
-    {PathVerb::Line, {17.59, 19}},
-    {PathVerb::Line, {19, 17.59}},
-    {PathVerb::Line, {13.41, 12}},
-    {PathVerb::Close},
+constexpr PathCommand close_path[] {
+    { PathVerb::Move, { 19, 6.41 } },
+    { PathVerb::Line, { 17.59, 5 } },
+    { PathVerb::Line, { 12, 10.59 } },
+    { PathVerb::Line, { 6.41, 5 } },
+    { PathVerb::Line, { 5, 6.41 } },
+    { PathVerb::Line, { 10.59, 12 } },
+    { PathVerb::Line, { 5, 17.59 } },
+    { PathVerb::Line, { 6.41, 19 } },
+    { PathVerb::Line, { 12, 13.41 } },
+    { PathVerb::Line, { 17.59, 19 } },
+    { PathVerb::Line, { 19, 17.59 } },
+    { PathVerb::Line, { 13.41, 12 } },
+    { PathVerb::Close },
 };
-constexpr IconPathSegment close_icon[]{{0, slice<PathCommand>::from_array(close_path), {}}};
+constexpr IconPathSegment close_icon[] { { 0, slice<PathCommand>::from_array(close_path), {} } };
 
 auto slot(Element content, ref<str> key) -> Element {
-    return compose::Stack{rstd::move(content)}.style(NodeStyleBuilder{}.hit_self(false).build()).key(compose::Key{key});
+    return compose::Stack { rstd::move(content) }.style(NodeStyleBuilder {}.hit_self(false).build()).key(compose::Key { key });
 }
 
 auto snackbar_face(SnackbarSlots slots, const SnackbarOptions &options, const Theme &theme, source_location source)
@@ -146,7 +148,7 @@ auto snackbar_face(SnackbarSlots slots, const SnackbarOptions &options, const Th
     const auto shape = options.shape ? *options.shape : theme.shapes.get(ContainerShape);
     if (!color.valid() ||
         !(options.minimum_width >= 0 && options.maximum_width > 0 && options.minimum_width <= options.maximum_width) ||
-        !shape.resolve({0, 0, options.maximum_width, ContainerHeight}, options.right_to_left).valid())
+        !shape.resolve({ 0, 0, options.maximum_width, ContainerHeight }, options.right_to_left).valid())
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     const auto has_action = slots.action.is_some(), has_dismiss = slots.dismiss.is_some();
@@ -157,13 +159,13 @@ auto snackbar_face(SnackbarSlots slots, const SnackbarOptions &options, const Th
     if (has_dismiss)
         children.push(slot(slots.dismiss.unwrap(), "dismiss"_str));
     auto content =
-        element(SnackbarLayout{has_action, has_dismiss, options.action_on_new_line && has_action, options.right_to_left,
-                               options.width, options.minimum_width, options.maximum_width},
-                rstd::move(children), source)
-            .style(NodeStyleBuilder{}.hit_self(false).build());
+        element(SnackbarLayout { has_action, has_dismiss, options.action_on_new_line && has_action, options.right_to_left, options.width, options.minimum_width, options.maximum_width },
+                rstd::move(children),
+                source)
+            .style(NodeStyleBuilder {}.hit_self(false).build());
     return popup_surface(rstd::move(content), shape, color, ContainerElevation, {}, options.right_to_left)
         .style(
-            NodeStyleBuilder{}.max_width(options.maximum_width).horizontal(Alignment::Center).hit_self(false).build());
+            NodeStyleBuilder {}.max_width(options.maximum_width).horizontal(Alignment::Center).hit_self(false).build());
 }
 } // namespace
 
@@ -187,9 +189,9 @@ auto snackbar(const SnackbarData &data, SnackbarOptions options, source_location
     format.alignment = TextAlignment::Start;
     const auto message = data.request.message_content ? Some((*data.request.message_content)()) : None<String>();
     const auto text_value = message ? message->as_str() : data.request.message.as_str();
-    SnackbarSlots slots{with_semantics(
-        compose::text(text_value).format(format).color(color).style(NodeStyleBuilder{}.hit_test_visible(false).build()),
-        {.role = SemanticsRole::Text, .label = String::make(text_value), .live_region = SemanticsLiveRegion::Polite})};
+    SnackbarSlots slots { with_semantics(
+        compose::text(text_value).format(format).color(color).style(NodeStyleBuilder {}.hit_test_visible(false).build()),
+        { .role = SemanticsRole::Text, .label = String::make(text_value), .live_region = SemanticsLiveRegion::Polite }) };
     if (data.request.has_action()) {
         auto style = button_style(theme, ButtonVariant::Text);
         style.content = action_color;
@@ -199,33 +201,32 @@ auto snackbar(const SnackbarData &data, SnackbarOptions options, source_location
         auto label = data.request.action_label_content ? (*data.request.action_label_content)()
                                                        : data.request.action_label->clone();
         auto action =
-            button(rstd::move(label), data.perform_action,
-                   {.variant = ButtonVariant::Text,
-                    .style = Some(style),
-                    .label_format = Some(TextFormatValue(label_format)),
-                    .right_to_left = options.right_to_left});
+            button(rstd::move(label), data.perform_action, { .variant = ButtonVariant::Text, .style = Some(style), .label_format = Some(TextFormatValue(label_format)), .right_to_left = options.right_to_left });
         slots.action =
             Some(data.request.action_content
-                     ? data.request.action_content->compose(compose::Key{"snackbar-action"_str}, rstd::move(action),
-                                                            data.id, data.perform_action, source)
+                     ? data.request.action_content->compose(compose::Key { "snackbar-action"_str }, rstd::move(action), data.id, data.perform_action, source)
                      : rstd::move(action));
     }
     if (data.request.with_dismiss_action) {
         auto style = icon_button_style(theme);
         style.content = dismiss_color;
         auto close = icon_button(
-            l10n::snackbar_dismiss_label(), ButtonSlot{[](const ButtonContentScope &scope) {
+            l10n::snackbar_dismiss_label(),
+            ButtonSlot { [](const ButtonContentScope &scope) {
                 return vui::compose::require(
-                    symbol(VectorIcon{slice<IconPathSegment>::from_array(close_icon)}, IconSize, scope.color),
-                    [](UiError error) { return ComposeError(ComposeStage::Evaluation, Some(error)); });
-            }},
-            data.dismiss, {.style = Some(style), .right_to_left = options.right_to_left});
+                    symbol(VectorIcon { slice<IconPathSegment>::from_array(close_icon) }, IconSize, scope.color),
+                    [](UiError error) {
+                        return ComposeError(ComposeStage::Evaluation, Some(error));
+                    });
+            } },
+            data.dismiss,
+            { .style = Some(style), .right_to_left = options.right_to_left });
         auto described = tooltip_box(
             rstd::move(close),
-            TooltipContent{[rtl = options.right_to_left] [[vui::compose]] (const TooltipScope &) -> Element {
-                return plain_tooltip(l10n::snackbar_dismiss_label(), {.right_to_left = rtl});
-            }},
-            {.right_to_left = options.right_to_left});
+            TooltipContent { [rtl = options.right_to_left] [[vui::compose]] (const TooltipScope &) -> Element {
+                return plain_tooltip(l10n::snackbar_dismiss_label(), { .right_to_left = rtl });
+            } },
+            { .right_to_left = options.right_to_left });
         slots.dismiss = Some(rstd::move(described));
     }
     options.action_on_new_line |= data.request.action_on_new_line;

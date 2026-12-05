@@ -6,9 +6,17 @@ using vui::compose::ContentFor;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-enum class ListItemAlignment { Auto, Top, Center, Bottom };
-enum class ListItemSegment { None, Single, First, Middle, Last };
-enum class ListItemVariant { Expressive, Baseline };
+enum class ListItemAlignment { Auto,
+                               Top,
+                               Center,
+                               Bottom };
+enum class ListItemSegment { None,
+                             Single,
+                             First,
+                             Middle,
+                             Last };
+enum class ListItemVariant { Expressive,
+                             Baseline };
 
 struct ListItemScope {
     Color color;
@@ -39,19 +47,19 @@ struct ListItemShapes {
 };
 
 struct ListItemOptions {
-    bool enabled{true}, right_to_left{};
-    ListItemSegment segment{ListItemSegment::None};
-    ListItemAlignment vertical_alignment{ListItemAlignment::Auto};
+    bool enabled { true }, right_to_left {};
+    ListItemSegment segment { ListItemSegment::None };
+    ListItemAlignment vertical_alignment { ListItemAlignment::Auto };
     Option<Insets> padding;
     Option<ListItemColors> colors;
     Option<ListItemShapes> shapes;
-    ListItemVariant variant{ListItemVariant::Expressive};
-    bool trailing_fill_height{};
+    ListItemVariant variant { ListItemVariant::Expressive };
+    bool trailing_fill_height {};
 };
 
 struct ListItemDividerOptions {
-    bool inset{}, right_to_left{};
-    ListItemVariant variant{ListItemVariant::Expressive};
+    bool inset {}, right_to_left {};
+    ListItemVariant variant { ListItemVariant::Expressive };
     Option<Color> color;
 };
 

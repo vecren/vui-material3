@@ -11,16 +11,18 @@ struct TopAppBarScrollData;
 }
 
 export namespace vui::material3 {
-enum class TopAppBarScrollBehavior { Pinned, EnterAlways, ExitUntilCollapsed };
+enum class TopAppBarScrollBehavior { Pinned,
+                                     EnterAlways,
+                                     ExitUntilCollapsed };
 
 struct TopAppBarScrollOptions {
-    TopAppBarScrollBehavior behavior{TopAppBarScrollBehavior::Pinned};
-    Scalar collapse_distance{};
-    Scalar overlap_distance{64};
+    TopAppBarScrollBehavior behavior { TopAppBarScrollBehavior::Pinned };
+    Scalar collapse_distance {};
+    Scalar overlap_distance { 64 };
 };
 
 struct TopAppBarScrollProgress {
-    Scalar collapsed_fraction{}, overlap_fraction{};
+    Scalar collapsed_fraction {}, overlap_fraction {};
 };
 
 class TopAppBarScrollState {

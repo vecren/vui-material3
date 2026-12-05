@@ -26,12 +26,12 @@ auto destination_items(const SuiteContent &suite, NavigationSuiteType type) -> V
     Vec<Element> items;
     for (const auto &destination : suite.destinations) {
         const auto selected = suite.selected == Some(compose::Key(destination.id));
-        auto activated = ClickAction{[id = destination.id, select = suite.select] { select(id); }};
+        auto activated = ClickAction { [id = destination.id, select = suite.select] {
+            select(id);
+        } };
         auto item = type == NavigationSuiteType::Bar
-                        ? navigation_bar_item(destination.label.clone(), destination.icon, selected, activated,
-                                              {.enabled = destination.enabled})
-                        : navigation_rail_item(destination.label.clone(), destination.icon, selected, activated,
-                                               {.enabled = destination.enabled});
+                        ? navigation_bar_item(destination.label.clone(), destination.icon, selected, activated, { .enabled = destination.enabled })
+                        : navigation_rail_item(destination.label.clone(), destination.icon, selected, activated, { .enabled = destination.enabled });
         items.push(rstd::move(item).key(destination.id));
     }
     return items;
@@ -48,17 +48,17 @@ struct SideNavigationLayout {
         return Ok(node);
     }
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
-        const auto rail = rstd_try(context.measure_child(usize(0), {limits.max_width, limits.max_height}));
+        const auto rail = rstd_try(context.measure_child(usize(0), { limits.max_width, limits.max_height }));
         const auto width = limits.max_width ? Some(max(Scalar(0), *limits.max_width - rail.width)) : None<Scalar>();
-        const auto main = rstd_try(context.measure_child(usize(1), {width, limits.max_height}));
-        return Ok(Size{rail.width + main.width, max(rail.height, main.height)});
+        const auto main = rstd_try(context.measure_child(usize(1), { width, limits.max_height }));
+        return Ok(Size { rail.width + main.width, max(rail.height, main.height) });
     }
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
         const auto rail = rstd_try(context.desired_child(usize(0)));
         const auto extent = min(rail.width, size.width);
         const auto rest = size.width - extent;
-        rstd_try(context.arrange_child(usize(0), {right_to_left ? rest : 0, 0, extent, size.height}));
-        return context.arrange_child(usize(1), {right_to_left ? 0 : extent, 0, rest, size.height});
+        rstd_try(context.arrange_child(usize(0), { right_to_left ? rest : 0, 0, extent, size.height }));
+        return context.arrange_child(usize(1), { right_to_left ? 0 : extent, 0, rest, size.height });
     }
 };
 
@@ -68,12 +68,7 @@ auto pane_split(Element leading, Element trailing, bool show_leading, bool show_
     layout.axis.fill = fill;
     layout.axis.divider = SplitDividerExtent;
     layout.axis.leading.preferred = layout.axis.trailing.preferred = fixed;
-    return split_view(rstd::move(leading), rstd::move(trailing),
-                      {.control = {.layout = layout,
-                                   .leading_expanded = show_leading,
-                                   .trailing_expanded = show_trailing,
-                                   .transition = motion}},
-                      {}, source);
+    return split_view(rstd::move(leading), rstd::move(trailing), { .control = { .layout = layout, .leading_expanded = show_leading, .trailing_expanded = show_trailing, .transition = motion } }, {}, source);
 }
 
 auto panes(compose::Key key, AdaptivePaneSlots slots, AdaptivePane narrow_pane, AdaptivePaneOptions options,
@@ -96,15 +91,11 @@ auto panes(compose::Key key, AdaptivePaneSlots slots, AdaptivePane narrow_pane, 
             const bool show_secondary = two || narrow_pane == AdaptivePane::Secondary;
             const bool show_extra =
                 slots.extra && (width >= options.three_pane_threshold || (!two && narrow_pane == AdaptivePane::Extra));
-            auto primary = slots.primary.compose(compose::Key{"primary"_str}, source);
-            auto secondary = slots.secondary.compose(compose::Key{"secondary"_str}, source);
+            auto primary = slots.primary.compose(compose::Key { "primary"_str }, source);
+            auto secondary = slots.secondary.compose(compose::Key { "secondary"_str }, source);
             if (slots.extra)
-                secondary = pane_split(rstd::move(secondary), slots.extra->compose(compose::Key{"extra"_str}, source),
-                                       show_secondary, show_extra, SplitSide::Leading, options.supporting_width, motion,
-                                       source);
-            return pane_split(rstd::move(primary), rstd::move(secondary), show_primary, show_secondary || show_extra,
-                              fill, fill == SplitSide::Leading ? options.supporting_width : options.list_width, motion,
-                              source);
+                secondary = pane_split(rstd::move(secondary), slots.extra->compose(compose::Key { "extra"_str }, source), show_secondary, show_extra, SplitSide::Leading, options.supporting_width, motion, source);
+            return pane_split(rstd::move(primary), rstd::move(secondary), show_primary, show_secondary || show_extra, fill, fill == SplitSide::Leading ? options.supporting_width : options.list_width, motion, source);
         },
         source);
 }
@@ -117,7 +108,7 @@ auto navigation_suite_scaffold(compose::Key key, Vec<NavigationDestination> dest
         (options.type && unsigned(*options.type) > unsigned(NavigationSuiteType::Hidden)))
         fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)), source);
     auto suite = make_rc<SuiteContent>(
-        SuiteContent{rstd::move(destinations), rstd::move(selected), rstd::move(on_select), rstd::move(body), options});
+        SuiteContent { rstd::move(destinations), rstd::move(selected), rstd::move(on_select), rstd::move(body), options });
     return with_constraints(
         rstd::move(key),
         [suite, source](CompositionContext &, LayoutConstraints limits) {
@@ -127,23 +118,25 @@ auto navigation_suite_scaffold(compose::Key key, Vec<NavigationDestination> dest
                               : width >= options.rail_threshold ? NavigationSuiteType::Rail
                                                                 : NavigationSuiteType::Bar;
             Option<Element> footer;
-            Element rail = compose::Stack{};
+            Element rail = compose::Stack {};
             if (type == NavigationSuiteType::Bar)
                 footer = Some(navigation_bar(
                     destination_items(*suite, type),
-                    {.insets = {.bottom = options.content_insets.bottom}, .right_to_left = options.right_to_left},
+                    { .insets = { .bottom = options.content_insets.bottom }, .right_to_left = options.right_to_left },
                     source));
             if (type == NavigationSuiteType::Rail)
                 rail = navigation_rail(destination_items(*suite, type), {}, source);
-            return scaffold({.body = ContentFor<const ScaffoldBodyScope &>{[suite, rail, type,
-                                                                            source](const ScaffoldBodyScope &scope) {
-                                 auto main = suite->body.compose(compose::Key{"destinations"_str},
-                                                                 NavigationSuiteScope{type, scope}, source);
-                                 return scope.pad(element(SideNavigationLayout{suite->options.right_to_left},
-                                                          elements({rail, rstd::move(main)}), source));
-                             }},
-                             .bottom_bar = rstd::move(footer)},
-                            {.content_insets = options.content_insets, .right_to_left = options.right_to_left}, source);
+            return scaffold({ .body = ContentFor<const ScaffoldBodyScope &> { [suite, rail, type, source](const ScaffoldBodyScope &scope) {
+                                  auto main = suite->body.compose(compose::Key { "destinations"_str },
+                                                                  NavigationSuiteScope { type, scope },
+                                                                  source);
+                                  return scope.pad(element(SideNavigationLayout { suite->options.right_to_left },
+                                                           elements({ rail, rstd::move(main) }),
+                                                           source));
+                              } },
+                              .bottom_bar = rstd::move(footer) },
+                            { .content_insets = options.content_insets, .right_to_left = options.right_to_left },
+                            source);
         },
         source);
 }

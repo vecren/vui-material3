@@ -8,48 +8,50 @@ using vui::compose::Element;
 using vui::compose::NodeRef;
 
 export namespace vui::material3 {
-enum class NavigationDrawerSheetStyle { Modal, Standard };
+enum class NavigationDrawerSheetStyle { Modal,
+                                        Standard };
 
 struct NavigationDrawerSheetOptions {
-    NavigationDrawerSheetStyle style{NavigationDrawerSheetStyle::Modal};
+    NavigationDrawerSheetStyle style { NavigationDrawerSheetStyle::Modal };
     // Left and right specify the logical start and end insets.
     Insets insets;
     Option<Color> container_color;
-    bool right_to_left{};
+    bool right_to_left {};
     // Preferred width in (0, 360], reduced to fit the viewport.
     Option<Scalar> width;
     Option<ShapeSpec> shape;
-    Scalar tonal_elevation{};
+    Scalar tonal_elevation {};
 };
 
 struct [[pmacro::derive("rstd::Clone")]] NavigationDrawerItemOptions {
     Option<ButtonSlot> icon, label_content, badge;
-    bool enabled{true}, right_to_left{};
+    bool enabled { true }, right_to_left {};
 };
 
-enum class ModalNavigationDrawerReveal { Slide, Expand };
+enum class ModalNavigationDrawerReveal { Slide,
+                                         Expand };
 
 struct [[pmacro::derive("rstd::Clone")]] ModalNavigationDrawerSwipe {
     ClickAction open;
-    Scalar edge_width{10};
+    Scalar edge_width { 10 };
 };
 
 struct [[pmacro::derive("rstd::Clone")]] ModalNavigationDrawerOptions {
     // Supply a fresh reference when mounting the sheet after an exit.
     Option<NodeRef> initial_focus;
     Option<Color> scrim;
-    bool right_to_left{};
+    bool right_to_left {};
     // Expand keeps the sheet at the viewport edge and lets its content animate its width.
-    ModalNavigationDrawerReveal reveal{ModalNavigationDrawerReveal::Slide};
+    ModalNavigationDrawerReveal reveal { ModalNavigationDrawerReveal::Slide };
     // Runs once when exit finishes, before removing the sheet, so movable content can return to its host.
     Option<ClickAction> on_closed;
     // Opt-in edge drag to reveal the drawer and drag on the sheet to dismiss it.
     Option<ModalNavigationDrawerSwipe> swipe;
-    bool predictive_back{true};
+    bool predictive_back { true };
 };
 
 struct NavigationDrawerLayoutOptions {
-    bool right_to_left{};
+    bool right_to_left {};
 };
 
 [[vui::compose]]

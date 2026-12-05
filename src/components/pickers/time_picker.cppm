@@ -13,14 +13,15 @@ using CivilTime = rstd::time::Time;
 using TimeSelectionAction = Action<void(CivilTime)>;
 using TimeInputAction = Action<void(Option<CivilTime>)>;
 
-enum class TimePickerLayout { Vertical, Horizontal };
+enum class TimePickerLayout { Vertical,
+                              Horizontal };
 
 struct TimePickerOptions {
-    Scalar width{288};
-    bool use_24_hour{}, enabled{true};
-    TimePickerLayout layout{};
-    bool auto_advance{true};
-    bool focus_input{}, inline_layout{};
+    Scalar width { 288 };
+    bool use_24_hour {}, enabled { true };
+    TimePickerLayout layout {};
+    bool auto_advance { true };
+    bool focus_input {}, inline_layout {};
 };
 
 auto parse_picker_time(ref<str> hour, ref<str> minute, bool use_24_hour, bool afternoon) -> Option<CivilTime>;
@@ -39,12 +40,14 @@ auto time_input(CivilTime initial, TimeInputAction changed, TimePickerOptions op
 auto time_scroll(CivilTime value, TimeSelectionAction changed, TimePickerOptions options = {},
                  source_location source = source_location::current()) -> Element;
 
-enum class TimePickerMode { Dial, Scroll, Input };
+enum class TimePickerMode { Dial,
+                            Scroll,
+                            Input };
 
 struct TimePickerValue {
     CivilTime time;
     TimePickerMode mode, picker_mode;
-    bool input_valid{true};
+    bool input_valid { true };
     auto operator==(const TimePickerValue &) const -> bool = default;
 };
 
@@ -72,7 +75,7 @@ class TimePickerState {
 inline auto remember_time_picker_state(CivilTime initial, TimePickerMode initial_mode = TimePickerMode::Dial,
                                        CallSite site = {}) -> TimePickerState {
     const auto picker = initial_mode == TimePickerMode::Scroll ? TimePickerMode::Scroll : TimePickerMode::Dial;
-    return TimePickerState(compose::state(TimePickerValue{initial, initial_mode, picker}, site));
+    return TimePickerState(compose::state(TimePickerValue { initial, initial_mode, picker }, site));
 }
 
 [[vui::compose]]

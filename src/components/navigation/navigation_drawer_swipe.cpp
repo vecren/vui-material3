@@ -21,7 +21,7 @@ auto DrawerDrag::progress() const -> Scalar {
 struct DrawerSwipeContact {
     PointerKey pointer;
     Point start;
-    bool captured{};
+    bool captured {};
 };
 
 struct DrawerSwipeState {
@@ -30,9 +30,9 @@ struct DrawerSwipeState {
     Scalar edge_width;
     bool opening, right_to_left, enabled;
     UiId target;
-    UiSession *session{};
+    UiSession *session {};
     Option<DrawerSwipeContact> contact;
-    VelocityTracker velocity{};
+    VelocityTracker velocity {};
 
     static constexpr Scalar threshold = 20;
     static constexpr Scalar velocity_threshold = 400;
@@ -86,7 +86,7 @@ struct DrawerSwipeState {
             if (!active() || contact || (input.pointer_kind != PointerKind::Touch && input.button != PointerButton::Primary) ||
                 (opening && !at_edge(context.snapshot(), input.position)))
                 return InputDecision::reject();
-            contact = Some(DrawerSwipeContact{context.pointer(), input.position});
+            contact = Some(DrawerSwipeContact { context.pointer(), input.position });
             velocity.add(input);
             return {};
         }
@@ -121,7 +121,7 @@ struct DrawerSwipeState {
         if (event.target != target || event.current != target)
             return;
         const auto &input = event.input;
-        if (!contact || contact->pointer != PointerKey{input.device, input.pointer})
+        if (!contact || contact->pointer != PointerKey { input.device, input.pointer })
             return;
         if (input.type == EventType::CaptureGained) {
             contact->captured = true;
@@ -141,10 +141,10 @@ struct DrawerSwipeState {
             context.prevent_default();
             context.stop_propagation();
         } else if (input.type == EventType::PointerUp && contact->captured &&
-            (input.pointer_kind == PointerKind::Touch || input.button == PointerButton::Primary)) {
+                   (input.pointer_kind == PointerKind::Touch || input.button == PointerButton::Primary)) {
             velocity.add(input);
             update_progress(input.position);
-            const auto speed = leading(velocity.velocity(contact->pointer).unwrap_or(Point{}).x);
+            const auto speed = leading(velocity.velocity(contact->pointer).unwrap_or(Point {}).x);
             const auto settle_open = __builtin_fabs(speed) >= velocity_threshold ? speed > 0 : drag->progress() >= .5;
             const auto change = enabled && settle_open == opening;
             reset();
@@ -185,7 +185,7 @@ struct DrawerSwipe {
     ClickAction request;
     Rc<DrawerDrag> drag;
 
-    auto create() const -> State { return {request, drag.clone(), edge_width, bool(viewport), right_to_left, enabled}; }
+    auto create() const -> State { return { request, drag.clone(), edge_width, bool(viewport), right_to_left, enabled }; }
 
     void update(State &state, compose::BehaviorContext &) const {
         if (!enabled || edge_width != state.edge_width || right_to_left != state.right_to_left ||
@@ -207,11 +207,11 @@ struct DrawerSwipe {
         Vec<Binding> bindings;
         bindings.push(rstd::move(participant.binding));
         if (viewport)
-            for (auto event : {EventType::CaptureGained, EventType::CaptureLost, EventType::PointerCancel,
-                               EventType::PointerMove, EventType::PointerUp}) {
-                auto binding = rstd_try(input.bind_on(state.target, event, receiver.clone(),
-                    [](State &state, auto &context, const auto &event) { state.handle(context, event); }),
-                    Err(swipe_error(_e)));
+            for (auto event : { EventType::CaptureGained, EventType::CaptureLost, EventType::PointerCancel, EventType::PointerMove, EventType::PointerUp }) {
+                auto binding = rstd_try(input.bind_on(state.target, event, receiver.clone(), [](State &state, auto &context, const auto &event) {
+                    state.handle(context, event);
+                }),
+                                        Err(swipe_error(_e)));
                 bindings.push(rstd::move(binding));
             }
         return Ok(compose::EffectLease([bindings = rstd::move(bindings), receiver = rstd::move(receiver)]() mutable {
@@ -227,7 +227,6 @@ struct DrawerSwipe {
 auto drawer_swipe(compose::Element element, Option<compose::NodeRef> viewport, Scalar edge_width, bool right_to_left,
                   bool enabled, ClickAction request, Rc<DrawerDrag> drag) -> compose::Element {
     const auto key = viewport ? "drawer-swipe-open"_str : "drawer-swipe-close"_str;
-    return rstd::move(element).behavior(compose::Key{key}, DrawerSwipe{rstd::move(viewport), edge_width, right_to_left,
-        enabled, rstd::move(request), rstd::move(drag)});
+    return rstd::move(element).behavior(compose::Key { key }, DrawerSwipe { rstd::move(viewport), edge_width, right_to_left, enabled, rstd::move(request), rstd::move(drag) });
 }
 }

@@ -6,16 +6,16 @@ using namespace rstd::prelude;
 
 export namespace vui::material3 {
 struct ShapeSpec {
-    ShapeKind kind{ShapeKind::RoundedRectangle};
+    ShapeKind kind { ShapeKind::RoundedRectangle };
     CornerRadii radii;
-    bool full_round{true};
-    bool directional{};
-    unsigned corners{15};
+    bool full_round { true };
+    bool directional {};
+    unsigned corners { 15 };
 
     static constexpr auto rounded(CornerRadii radii, bool directional = false) -> ShapeSpec {
-        return {ShapeKind::RoundedRectangle, radii, false, directional};
+        return { ShapeKind::RoundedRectangle, radii, false, directional };
     }
-    static constexpr auto rounded(Scalar radius) -> ShapeSpec { return rounded({radius, radius, radius, radius}); }
+    static constexpr auto rounded(Scalar radius) -> ShapeSpec { return rounded({ radius, radius, radius, radius }); }
     auto resolve(Rect bounds, bool right_to_left = false) const -> Shape;
     auto with_corners(unsigned mask) const -> ShapeSpec;
     friend auto operator==(const ShapeSpec &, const ShapeSpec &) -> bool = default;
@@ -43,8 +43,8 @@ class FontFamilyName {
 };
 
 struct TypographyStyle {
-    Scalar size{14}, line_height{20}, tracking{.1};
-    unsigned weight{500};
+    Scalar size { 14 }, line_height { 20 }, tracking { .1 };
+    unsigned weight { 500 };
     FontFamilyName family;
 
     auto format() const -> TextFormat;

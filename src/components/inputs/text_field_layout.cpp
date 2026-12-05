@@ -65,8 +65,8 @@ struct FieldLayout {
             min(max(default_width, limits.min_width), limits.max_width.unwrap_or(max(default_width, limits.min_width)));
         auto probe = [&](TextFieldPart part, Scalar room, Option<Scalar> height = {}) -> Result<Size, UiError> {
             if (auto index = parts[part])
-                return context.measure_child(*index, {Some(max(Scalar(0), room)), height});
-            return Ok(Size{});
+                return context.measure_child(*index, { Some(max(Scalar(0), room)), height });
+            return Ok(Size {});
         };
         const auto caption_width = max(Scalar(0), width - 2 * text_inset());
         const auto counter = rstd_try(probe(Counter, caption_width));
@@ -90,18 +90,19 @@ struct FieldLayout {
         const auto reserved = 2 * vertical_inset() + label_height + captions;
         const auto editor = rstd_try(probe(Editor, remaining, reduced(limits.max_height, reserved)));
         const auto content_height = max(max(editor.height, prefix.height), suffix.height);
-        const auto height = max(container_height(), max(max(leading.height, trailing.height),
-                                                        content_height + 2 * vertical_inset() + label_height));
+        const auto height = max(container_height(), max(max(leading.height, trailing.height), content_height + 2 * vertical_inset() + label_height));
         const auto total = max(limits.min_height, height + captions);
-        return Ok(Size{width, min(total, limits.max_height.unwrap_or(total))});
+        return Ok(Size { width, min(total, limits.max_height.unwrap_or(total)) });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
         Size measured[unsigned(Count)];
-        for (unsigned part{}; part < unsigned(Count); ++part)
+        for (unsigned part {}; part < unsigned(Count); ++part)
             if (auto index = parts[static_cast<TextFieldPart>(part)])
                 measured[part] = rstd_try(context.desired_child(*index));
-        const auto part_size = [&](TextFieldPart part) { return measured[unsigned(part)]; };
+        const auto part_size = [&](TextFieldPart part) {
+            return measured[unsigned(part)];
+        };
         const auto leading = part_size(Leading);
         const auto trailing = part_size(Trailing);
         const auto label = part_size(Label);
@@ -111,18 +112,22 @@ struct FieldLayout {
         const auto counter = part_size(Counter);
         const bool rtl = presentation.right_to_left;
         const bool outline = outlined();
-        const auto x_for = [&](Scalar start, Scalar width) { return rtl ? size.width - start - width : start; };
+        const auto x_for = [&](Scalar start, Scalar width) {
+            return rtl ? size.width - start - width : start;
+        };
         const auto place = [&](TextFieldPart part, Scalar start, Scalar y, Size extent) -> Result<empty, UiError> {
             if (auto index = parts[part])
-                return context.arrange_child(*index, {x_for(start, extent.width), y, extent.width, extent.height});
-            return Ok(empty{});
+                return context.arrange_child(*index, { x_for(start, extent.width), y, extent.width, extent.height });
+            return Ok(empty {});
         };
         auto next = *geometry;
         const auto footer =
             parts[Supporting] || parts[Counter] ? caption_gap + max(support.height, counter.height) : Scalar(0);
         const auto field_height = max(Scalar(0), size.height - footer);
-        next.container = {0, 0, size.width, field_height};
-        const auto center_y = [&](Scalar height) { return max(Scalar(0), (field_height - height) / 2); };
+        next.container = { 0, 0, size.width, field_height };
+        const auto center_y = [&](Scalar height) {
+            return max(Scalar(0), (field_height - height) / 2);
+        };
         const auto start = outer_inset(Leading, size.width);
         const auto end = outer_inset(Trailing, size.width);
         const auto leading_span = icon_span(leading.width, start);
@@ -140,18 +145,17 @@ struct FieldLayout {
         const auto editor_height =
             min(part_size(Editor).height, max(Scalar(0), field_height - 2 * vertical_inset() - float_height));
         const auto text_y = !outline && parts[Label] ? vertical_inset() + float_height : center_y(editor_height);
-        rstd_try(place(Editor, editor_start, text_y, {editor_width, editor_height}));
+        rstd_try(place(Editor, editor_start, text_y, { editor_width, editor_height }));
         rstd_try(place(Prefix, text_start, text_y, prefix));
         rstd_try(place(Suffix, text_end - suffix.width, text_y, suffix));
         rstd_try(place(Leading, start - (leading.width - leading_span) / 2, center_y(leading.height), leading));
-        rstd_try(place(Trailing, size.width - end - (trailing.width + trailing_span) / 2, center_y(trailing.height),
-                       trailing));
+        rstd_try(place(Trailing, size.width - end - (trailing.width + trailing_span) / 2, center_y(trailing.height), trailing));
 
         next.notch_left = next.notch_right = 0;
         if (const auto index = parts[Label]) {
             const auto target_scale = presentation.floating ? presentation.label_scale : Scalar(1);
             const auto scale = lerp(1, presentation.label_scale, progress) / target_scale;
-            const Size scaled{label.width * scale, label.height * scale};
+            const Size scaled { label.width * scale, label.height * scale };
             const auto end_label = outline ? min(text_inset(), size.width / 3) : text_start;
             const auto label_x = x_for(lerp(text_start, end_label, progress), scaled.width);
             const auto lower_label = presentation.max_lines == 1 ? center_y(scaled.height) : vertical_inset();
@@ -159,7 +163,8 @@ struct FieldLayout {
                 outline ? -scaled.height / 2 : vertical_inset() + (float_height - scaled.height) / 2;
             const auto label_y = lerp(lower_label, upper_label, progress);
             rstd_try(context.place_child(
-                *index, {{label_x, label_y, scaled.width, scaled.height}, label, {scale, 0, 0, scale, 0, 0}}));
+                *index,
+                { { label_x, label_y, scaled.width, scaled.height }, label, { scale, 0, 0, scale, 0, 0 } }));
             if (outline && scaled.width > 0 && progress > 0) {
                 const auto notch_width = (scaled.width + 2 * field_notch_padding) * progress;
                 const auto anchored =
@@ -177,7 +182,7 @@ struct FieldLayout {
             *geometry.get() = next;
             context.request_paint();
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
@@ -199,9 +204,9 @@ struct TextFieldDecorationState {
     SpringTransition transition;
     Binding events;
     MotionRegistration motion;
-    UiSession *session{};
+    UiSession *session {};
     UiId node;
-    Serial time{};
+    Serial time {};
 
     auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
         time = max(time, context.now_ns());
@@ -213,7 +218,7 @@ struct TextFieldDecorationState {
         if (!transition.running(time))
             return Ok(MotionStatus::Idle);
         constexpr Serial interval = 8'333'333;
-        rstd_try(context.request_tick(time + min(interval, ~Serial{} - time)));
+        rstd_try(context.request_tick(time + min(interval, ~Serial {} - time)));
         return Ok(MotionStatus::Running);
     }
 
@@ -227,10 +232,9 @@ struct TextFieldDecorationState {
             canvas.fill(shape, presentation.container);
         if (presentation.variant == TextFieldVariant::Filled) {
             const auto t = min(presentation.thickness, min(b.width, b.height) / 2);
-            canvas.rect({b.x, b.y + b.height - t, b.width, t}, presentation.indicator);
+            canvas.rect({ b.x, b.y + b.height - t, b.width, t }, presentation.indicator);
         } else {
-            rstd_try(draw_field_outline(canvas, shape, presentation.thickness, presentation.indicator,
-                                        geometry->notch_left, geometry->notch_right));
+            rstd_try(draw_field_outline(canvas, shape, presentation.thickness, presentation.indicator, geometry->notch_left, geometry->notch_right));
         }
         return context.draw_content();
     }
@@ -262,7 +266,7 @@ struct FieldDecoration {
     compose::State<bool> hovered;
 
     auto create() const -> State {
-        return {geometry.clone(), presentation, focus, hovered, SpringTransition(presentation.floating ? 1 : 0)};
+        return { geometry.clone(), presentation, focus, hovered, SpringTransition(presentation.floating ? 1 : 0) };
     }
 
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
@@ -276,12 +280,12 @@ struct FieldDecoration {
             rstd_try(context.document().invalidate_paint(context.target()),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
         if (!state.session)
-            return Ok(empty{});
+            return Ok(empty {});
         state.time = max(state.time, context.document().animation_sample_time().unwrap_or(state.time));
         if (state.transition.retarget(presentation.floating ? 1 : 0, state.time, presentation.motion))
             rstd_try(state.session->motion().request(state.motion.id),
                      Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto attach(State &state, BehaviorContext &context, Weak<State> weak) const -> ComposeResult<EffectLease> {
@@ -308,16 +312,15 @@ struct FieldDecoration {
                 return;
             if (auto live = weak.upgrade()) {
                 const auto &state = **live;
-                if (state.presentation.enabled && event.target != state.focus.target().unwrap_or(UiId{}) &&
+                if (state.presentation.enabled && event.target != state.focus.target().unwrap_or(UiId {}) &&
                     state.geometry->container.contains(event.local))
                     (void)state.focus.request_focus();
             }
         };
-        auto listen = [&](EventType type, auto callback,
-                          RoutePhase phase = RoutePhase::Target) -> ComposeResult<empty> {
+        auto listen = [&](EventType type, auto callback, RoutePhase phase = RoutePhase::Target) -> ComposeResult<empty> {
             rstd_try(input.on(state.node, type, state.events.guard(), rstd::move(callback), phase),
                      Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
-            return Ok(empty{});
+            return Ok(empty {});
         };
         rstd_try(listen(EventType::PointerEnter, hover));
         rstd_try(listen(EventType::PointerLeave, hover));
@@ -339,15 +342,15 @@ struct FieldDecoration {
 auto text_field_layout(Vec<Element> children, TextFieldParts parts, const TextFieldPresentation &presentation,
                        Rc<TextFieldGeometry> geometry, FocusRequester focus, compose::State<bool> hovered,
                        source_location source) -> Element {
-    auto body = element(FieldLayout{geometry.clone(), parts, presentation}, rstd::move(children), source)
-                    .style(NodeStyleBuilder{}
+    auto body = element(FieldLayout { geometry.clone(), parts, presentation }, rstd::move(children), source)
+                    .style(NodeStyleBuilder {}
                                .horizontal(Alignment::Stretch)
                                .vertical(Alignment::Stretch)
                                .enabled(presentation.enabled)
                                .build())
-                    .behavior(compose::Key{"material3-text-field-decoration"_str},
-                              FieldDecoration{geometry.clone(), presentation, focus, hovered});
-    body = focus_properties(rstd::move(body), {.retain_on_pointer_press_inside = true});
-    return compose::Stack{{rstd::move(body)}, source}.style(NodeStyleBuilder{}.hit_self(false).build());
+                    .behavior(compose::Key { "material3-text-field-decoration"_str },
+                              FieldDecoration { geometry.clone(), presentation, focus, hovered });
+    body = focus_properties(rstd::move(body), { .retain_on_pointer_press_inside = true });
+    return compose::Stack { { rstd::move(body) }, source }.style(NodeStyleBuilder {}.hit_self(false).build());
 }
 }

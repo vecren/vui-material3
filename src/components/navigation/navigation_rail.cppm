@@ -19,11 +19,13 @@ struct [[pmacro::derive("rstd::Clone")]] NavigationRailOptions {
 };
 
 struct [[pmacro::derive("rstd::Clone")]] NavigationRailItemOptions {
-    bool enabled{true}, always_show_label{true};
+    bool enabled { true }, always_show_label { true };
     Option<ButtonSlot> label_content;
 };
 
-enum class WideNavigationRailArrangement { Top, Center, Bottom };
+enum class WideNavigationRailArrangement { Top,
+                                           Center,
+                                           Bottom };
 
 struct [[pmacro::derive("rstd::Clone")]] WideNavigationRailOptions {
     // Left and right insets are measured from the logical start and end.
@@ -32,9 +34,9 @@ struct [[pmacro::derive("rstd::Clone")]] WideNavigationRailOptions {
     Option<Color> container_color;
     // By default the rail fits its expanded contents within the Material width range.
     Option<Scalar> expanded_width;
-    Scalar top_padding{tokens::NavigationRailCollapsedTokens::TopSpace};
-    bool right_to_left{}, modal{};
-    WideNavigationRailArrangement arrangement{WideNavigationRailArrangement::Top};
+    Scalar top_padding { tokens::NavigationRailCollapsedTokens::TopSpace };
+    bool right_to_left {}, modal {};
+    WideNavigationRailArrangement arrangement { WideNavigationRailArrangement::Top };
     // Bottom-aligned content outside the destination count.
     Option<Element> footer;
     // When unset, arrangement also applies when collapsed.
@@ -43,8 +45,8 @@ struct [[pmacro::derive("rstd::Clone")]] WideNavigationRailOptions {
 };
 
 struct [[pmacro::derive("rstd::Clone")]] WideNavigationRailItemOptions {
-    NavigationItemIconPosition icon_position{NavigationItemIconPosition::Top};
-    bool enabled{true}, right_to_left{};
+    NavigationItemIconPosition icon_position { NavigationItemIconPosition::Top };
+    bool enabled { true }, right_to_left {};
     Option<ButtonSlot> label_content;
 };
 

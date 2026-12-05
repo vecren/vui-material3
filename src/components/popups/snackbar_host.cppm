@@ -15,7 +15,7 @@ enum class SnackbarPresentation {
 };
 
 struct [[pmacro::derive("rstd::Clone")]] SnackbarHostOptions {
-    bool animate{true}, right_to_left{};
+    bool animate { true }, right_to_left {};
     Option<ContentFor<const SnackbarData &>> content;
     // Receives a duration in nanoseconds and whether the message contains controls.
     Option<Action<Serial(Serial, bool)>> recommended_timeout;

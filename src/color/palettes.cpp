@@ -37,7 +37,8 @@ auto closest_key_color(f64 hue, f64 chroma) -> Hct {
     return Hct::from(hue, chroma, lower.into<f64>());
 }
 
-template <unsigned N> auto rotate_hue(f64 hue, const f64 (&bounds)[N], const f64 (&rotations)[N - 1]) -> f64 {
+template <unsigned N>
+auto rotate_hue(f64 hue, const f64 (&bounds)[N], const f64 (&rotations)[N - 1]) -> f64 {
     for (unsigned i = 0; i + 1 < N; ++i)
         if (hue >= bounds[i] && hue < bounds[i + 1])
             return hue + rotations[i];
@@ -76,43 +77,43 @@ auto scheme_palettes(const Hct &seed, ColorSchemeVariant variant) -> SchemePalet
         const TemperatureCache temperature(seed);
         const auto tertiary = variant == ColorSchemeVariant::Fidelity ? temperature.complement()
                                                                       : temperature.analogous(3_u32, 6_u32)[2_usize];
-        return {{hue, chroma},
-                {hue, rstd::cmp::max(chroma - 32_f64, chroma * 0.5_f64)},
-                TonalPalette(fix_disliked(tertiary)),
-                {hue, chroma / 8_f64},
-                {hue, chroma / 8_f64 + 4_f64}};
+        return { { hue, chroma },
+                 { hue, rstd::cmp::max(chroma - 32_f64, chroma * 0.5_f64) },
+                 TonalPalette(fix_disliked(tertiary)),
+                 { hue, chroma / 8_f64 },
+                 { hue, chroma / 8_f64 + 4_f64 } };
     }
     case ColorSchemeVariant::Neutral:
-        return {{hue, 12_f64}, {hue, 8_f64}, {hue, 16_f64}, {hue, 2_f64}, {hue, 2_f64}};
+        return { { hue, 12_f64 }, { hue, 8_f64 }, { hue, 16_f64 }, { hue, 2_f64 }, { hue, 2_f64 } };
     case ColorSchemeVariant::Vibrant: {
-        constexpr f64 borders[]{0_f64, 41_f64, 61_f64, 101_f64, 131_f64, 181_f64, 251_f64, 301_f64, 360_f64};
-        constexpr f64 secondary[]{18_f64, 15_f64, 10_f64, 12_f64, 15_f64, 18_f64, 15_f64, 12_f64};
-        constexpr f64 tertiary[]{35_f64, 30_f64, 20_f64, 25_f64, 30_f64, 35_f64, 30_f64, 25_f64};
-        return {{hue, 200_f64},
-                {rotate_hue(hue, borders, secondary), 24_f64},
-                {rotate_hue(hue, borders, tertiary), 32_f64},
-                {hue, 10_f64},
-                {hue, 12_f64}};
+        constexpr f64 borders[] { 0_f64, 41_f64, 61_f64, 101_f64, 131_f64, 181_f64, 251_f64, 301_f64, 360_f64 };
+        constexpr f64 secondary[] { 18_f64, 15_f64, 10_f64, 12_f64, 15_f64, 18_f64, 15_f64, 12_f64 };
+        constexpr f64 tertiary[] { 35_f64, 30_f64, 20_f64, 25_f64, 30_f64, 35_f64, 30_f64, 25_f64 };
+        return { { hue, 200_f64 },
+                 { rotate_hue(hue, borders, secondary), 24_f64 },
+                 { rotate_hue(hue, borders, tertiary), 32_f64 },
+                 { hue, 10_f64 },
+                 { hue, 12_f64 } };
     }
     case ColorSchemeVariant::Expressive: {
-        constexpr f64 borders[]{0_f64, 21_f64, 51_f64, 121_f64, 151_f64, 191_f64, 271_f64, 321_f64, 360_f64};
-        constexpr f64 secondary[]{45_f64, 95_f64, 45_f64, 20_f64, 45_f64, 90_f64, 45_f64, 45_f64};
-        constexpr f64 tertiary[]{120_f64, 120_f64, 20_f64, 45_f64, 20_f64, 15_f64, 20_f64, 120_f64};
-        return {{hue + 240_f64, 40_f64},
-                {rotate_hue(hue, borders, secondary), 24_f64},
-                {rotate_hue(hue, borders, tertiary), 32_f64},
-                {hue + 15_f64, 8_f64},
-                {hue + 15_f64, 12_f64}};
+        constexpr f64 borders[] { 0_f64, 21_f64, 51_f64, 121_f64, 151_f64, 191_f64, 271_f64, 321_f64, 360_f64 };
+        constexpr f64 secondary[] { 45_f64, 95_f64, 45_f64, 20_f64, 45_f64, 90_f64, 45_f64, 45_f64 };
+        constexpr f64 tertiary[] { 120_f64, 120_f64, 20_f64, 45_f64, 20_f64, 15_f64, 20_f64, 120_f64 };
+        return { { hue + 240_f64, 40_f64 },
+                 { rotate_hue(hue, borders, secondary), 24_f64 },
+                 { rotate_hue(hue, borders, tertiary), 32_f64 },
+                 { hue + 15_f64, 8_f64 },
+                 { hue + 15_f64, 12_f64 } };
     }
     case ColorSchemeVariant::Monochrome:
-        return {{hue, 0_f64}, {hue, 0_f64}, {hue, 0_f64}, {hue, 0_f64}, {hue, 0_f64}};
+        return { { hue, 0_f64 }, { hue, 0_f64 }, { hue, 0_f64 }, { hue, 0_f64 }, { hue, 0_f64 } };
     case ColorSchemeVariant::Rainbow:
-        return {{hue, 48_f64}, {hue, 16_f64}, {hue + 60_f64, 24_f64}, {hue, 0_f64}, {hue, 0_f64}};
+        return { { hue, 48_f64 }, { hue, 16_f64 }, { hue + 60_f64, 24_f64 }, { hue, 0_f64 }, { hue, 0_f64 } };
     case ColorSchemeVariant::FruitSalad:
-        return {{hue - 50_f64, 48_f64}, {hue - 50_f64, 36_f64}, {hue, 36_f64}, {hue, 10_f64}, {hue, 16_f64}};
+        return { { hue - 50_f64, 48_f64 }, { hue - 50_f64, 36_f64 }, { hue, 36_f64 }, { hue, 10_f64 }, { hue, 16_f64 } };
     case ColorSchemeVariant::TonalSpot:
     default:
-        return {{hue, 36_f64}, {hue, 16_f64}, {hue + 60_f64, 24_f64}, {hue, 6_f64}, {hue, 8_f64}};
+        return { { hue, 36_f64 }, { hue, 16_f64 }, { hue + 60_f64, 24_f64 }, { hue, 6_f64 }, { hue, 8_f64 } };
     }
 }
 }

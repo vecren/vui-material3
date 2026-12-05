@@ -16,18 +16,17 @@ auto search_editor(const TextEdit &query, BasicTextFieldOptions options, FocusRe
     options.max_lines = 1;
     options.input_action = TextInputAction::Search;
     auto editor = basic_text_field(query, rstd::move(options), source)
-                      .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch)
-                                 .enabled(enabled).build());
+                      .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).enabled(enabled).build());
     return focus_requester(rstd::move(editor), focus);
 }
 
 auto clear_search_query(const TextEdit &query, FocusRequester focus, Option<ClickAction> cleared) -> ClickAction {
-    return ClickAction{[model = query.clone(), focus, cleared = rstd::move(cleared)]() mutable {
+    return ClickAction { [model = query.clone(), focus, cleared = rstd::move(cleared)]() mutable {
         if (!model.cancel_composition() || !model.set_text(""_str))
             return;
         (void)focus.request_focus();
         if (cleared)
             (*cleared)();
-    }};
+    } };
 }
 }

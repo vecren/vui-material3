@@ -9,32 +9,40 @@ struct CarouselAccess;
 }
 
 export namespace vui::material3 {
-enum class CarouselVariant { MultiBrowse, Uncontained, Hero, CenteredHero, FullScreen };
-enum class CarouselOrientation { Horizontal, Vertical };
-enum class CarouselSnap { Default, None, Nearest, SingleAdvance };
+enum class CarouselVariant { MultiBrowse,
+                             Uncontained,
+                             Hero,
+                             CenteredHero,
+                             FullScreen };
+enum class CarouselOrientation { Horizontal,
+                                 Vertical };
+enum class CarouselSnap { Default,
+                          None,
+                          Nearest,
+                          SingleAdvance };
 
 struct CarouselOptions {
-    CarouselVariant variant{};
-    CarouselOrientation orientation{};
-    Scalar height{184};
-    Scalar preferred_item_size{}, item_spacing{};
-    Scalar min_small_item_size{40}, max_small_item_size{56};
-    Scalar before_padding{}, after_padding{};
-    bool right_to_left{}, user_scroll_enabled{true};
+    CarouselVariant variant {};
+    CarouselOrientation orientation {};
+    Scalar height { 184 };
+    Scalar preferred_item_size {}, item_spacing {};
+    Scalar min_small_item_size { 40 }, max_small_item_size { 56 };
+    Scalar before_padding {}, after_padding {};
+    bool right_to_left {}, user_scroll_enabled { true };
     Option<ShapeSpec> shape;
-    CarouselSnap snap{};
+    CarouselSnap snap {};
     friend auto operator==(const CarouselOptions &, const CarouselOptions &) -> bool = default;
 };
 
 struct CarouselStatus {
-    Index current_item{}, item_count{};
-    bool can_scroll_backward{}, can_scroll_forward{};
+    Index current_item {}, item_count {};
+    bool can_scroll_backward {}, can_scroll_forward {};
     friend auto operator==(const CarouselStatus &, const CarouselStatus &) -> bool = default;
 };
 
 struct CarouselItemInfo {
     Rect mask;
-    Scalar main_axis_size{}, full_main_axis_size{};
+    Scalar main_axis_size {}, full_main_axis_size {};
 };
 
 class CarouselState {

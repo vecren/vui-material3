@@ -16,9 +16,11 @@ using rstd::rc::Weak;
 
 namespace vui::material3 {
 namespace {
-enum class TrackMode { Standard, Centered, Range };
+enum class TrackMode { Standard,
+                       Centered,
+                       Range };
 
-auto apply_opacity(Color color, float alpha) -> Color { return color.modulate({alpha, alpha, alpha, alpha}); }
+auto apply_opacity(Color color, float alpha) -> Color { return color.modulate({ alpha, alpha, alpha, alpha }); }
 
 auto disabled_style(SliderStyle style, const Theme &theme, bool enabled,
                     SliderVariant variant = SliderVariant::Expressive) -> SliderStyle {
@@ -51,20 +53,19 @@ auto drawn_thumb_size(const SliderStyle &style, Scalar available, bool engaged) 
 auto valid_style(const SliderStyle &style) -> bool {
     const auto cross = thumb_cross_axis(style);
     const auto pressed = style.pressed_thumb_size ? *style.pressed_thumb_size : style.thumb_size;
-    for (const auto length : {style.length, style.thickness, style.thumb_size, cross, pressed, style.gap,
-                              style.inner_corner, style.stop_size, style.stop_inset, style.tick_size}) {
+    for (const auto length : { style.length, style.thickness, style.thumb_size, cross, pressed, style.gap, style.inner_corner, style.stop_size, style.stop_inset, style.tick_size }) {
         if (!finite(length) || length < 0)
             return false;
     }
-    const auto bounds = Rect{0, 0, style.length, style.thickness};
+    const auto bounds = Rect { 0, 0, style.length, style.thickness };
     return style.active.valid() && style.inactive.valid() && style.thumb.valid() && style.focus.valid() &&
            style.active_stop.valid() && style.inactive_stop.valid() && style.active_shape.resolve(bounds).valid() &&
            style.inactive_shape.resolve(bounds).valid() &&
-           style.thumb_shape.resolve({0, 0, style.thumb_size, cross}).valid();
+           style.thumb_shape.resolve({ 0, 0, style.thumb_size, cross }).valid();
 }
 
 struct SliderVisualState {
-    SliderRange ratios{0, 0};
+    SliderRange ratios { 0, 0 };
     Option<RangeSliderThumb> dragging, focused;
     UiId start, end;
 
@@ -84,19 +85,19 @@ auto visual_state(const NodeRef &reference, UiSession *session, bool range) -> S
         auto value = RangeSlider::status(document, *id);
         if (value.is_err())
             return {};
-        const auto parts = RangeSlider::parts(document, *id).unwrap_or(RangeSliderParts{});
-        return {value->ratios, value->dragging, value->focused, parts.start, parts.end};
+        const auto parts = RangeSlider::parts(document, *id).unwrap_or(RangeSliderParts {});
+        return { value->ratios, value->dragging, value->focused, parts.start, parts.end };
     }
     auto value = Slider::status(document, *id);
     if (value.is_err())
         return {};
-    const auto parts = Slider::parts(document, *id).unwrap_or(SliderParts{});
+    const auto parts = Slider::parts(document, *id).unwrap_or(SliderParts {});
     const auto focused = session->input().focused() == Some(UiId(*id));
-    return {{0, value->ratio},
-            value->dragging ? Some(RangeSliderThumb::End) : None<RangeSliderThumb>(),
-            focused ? Some(RangeSliderThumb::End) : None<RangeSliderThumb>(),
-            {},
-            parts.handle};
+    return { { 0, value->ratio },
+             value->dragging ? Some(RangeSliderThumb::End) : None<RangeSliderThumb>(),
+             focused ? Some(RangeSliderThumb::End) : None<RangeSliderThumb>(),
+             {},
+             parts.handle };
 }
 
 auto thumb_extent(UiSession *session, UiId id, bool vertical, Scalar fallback) -> Scalar {
@@ -111,7 +112,7 @@ auto thumb_extent(UiSession *session, UiId id, bool vertical, Scalar fallback) -
 }
 
 struct Span {
-    Scalar begin{}, end{};
+    Scalar begin {}, end {};
 
     auto contains(Scalar position, Scalar radius) const -> bool {
         return position - radius >= begin && position + radius <= end;
@@ -127,7 +128,7 @@ struct TrackDrawing {
     auto segment_shape(Span span, bool active, bool rounded_start, bool rounded_end) const -> Shape {
         const auto extent = span.end - span.begin;
         const auto offset = reversed ? length - span.end : span.begin;
-        const auto bounds = vertical ? Rect{0, offset, thickness, extent} : Rect{offset, 0, extent, thickness};
+        const auto bounds = vertical ? Rect { 0, offset, thickness, extent } : Rect { offset, 0, extent, thickness };
         const auto &spec = active ? style.active_shape : style.inactive_shape;
         auto outline = spec.resolve(bounds, !vertical && reversed);
         if (outline.kind == ShapeKind::RoundedRectangle) {
@@ -160,16 +161,16 @@ struct TrackDrawing {
 
     void dot(Scalar position, Scalar radius, Color color) const {
         const auto offset = reversed ? length - position : position;
-        canvas.fill(Shape::circle(vertical ? Point{thickness / 2, offset} : Point{offset, thickness / 2}, radius),
+        canvas.fill(Shape::circle(vertical ? Point { thickness / 2, offset } : Point { offset, thickness / 2 }, radius),
                     color);
     }
 
     auto leading_icon(Span span, const SliderTrackIcon &icon, bool rounded_start) const -> Result<empty, UiError> {
         if (icon.size > thickness || span.end - span.begin < icon.size + 2 * icon.padding)
-            return Ok(empty{});
+            return Ok(empty {});
         const auto main = reversed ? length - span.begin - icon.padding - icon.size : span.begin + icon.padding;
         const auto cross = (thickness - icon.size) / 2;
-        const auto origin = vertical ? Point{cross, main} : Point{main, cross};
+        const auto origin = vertical ? Point { cross, main } : Point { main, cross };
         canvas.save();
         canvas.clip(segment_shape(span, true, rounded_start, false));
         auto result = draw_symbol(canvas, icon.icon, origin, icon.size, icon.color);
@@ -184,9 +185,9 @@ struct TrackPaint {
     SliderStyle style;
     vui::SliderOptions input;
     TrackMode mode;
-    bool custom_start{}, custom_end{};
+    bool custom_start {}, custom_end {};
     Option<SliderTrackIcon> active_start_icon;
-    UiSession *session{};
+    UiSession *session {};
 
     auto create() const -> State { return *this; }
     void update(State &state, BehaviorContext &) const {
@@ -207,7 +208,7 @@ struct TrackPaint {
         const auto length = vertical ? size.height : size.width;
         const auto thickness = vertical ? size.width : size.height;
         if (length <= 0 || thickness <= 0)
-            return Ok(empty{});
+            return Ok(empty {});
 
         const auto values = visual_state(slider, session, mode == TrackMode::Range);
         auto clearance = [&](RangeSliderThumb thumb, UiId id, bool custom) {
@@ -220,14 +221,14 @@ struct TrackPaint {
         const auto from_gap =
             mode == TrackMode::Range ? clearance(RangeSliderThumb::Start, values.start, custom_start) : 0;
         const auto to_gap = clearance(RangeSliderThumb::End, values.end, custom_end);
-        Span left{0, from - from_gap}, right{to + to_gap, length}, active{from + from_gap, to - to_gap};
+        Span left { 0, from - from_gap }, right { to + to_gap, length }, active { from + from_gap, to - to_gap };
         if (mode == TrackMode::Centered) {
             const auto center = length / 2;
             left.end = min(center, to) - (to > center ? style.gap : to_gap);
             right.begin = max(center, to) + (to < center ? style.gap : to_gap);
-            active = {to < center ? to + to_gap : center, to > center ? to - to_gap : center};
+            active = { to < center ? to + to_gap : center, to > center ? to - to_gap : center };
         }
-        const TrackDrawing drawing{canvas, style, length, thickness, vertical, input.reversed};
+        const TrackDrawing drawing { canvas, style, length, thickness, vertical, input.reversed };
         drawing.segment(left, false, true, false);
         drawing.segment(right, false, false, true);
         drawing.segment(active, true, mode == TrackMode::Standard, false);
@@ -274,7 +275,7 @@ struct TrackPaint {
         }
         if (active_start_icon)
             rstd_try(drawing.leading_icon(active, *active_start_icon, mode == TrackMode::Standard));
-        return Ok(empty{});
+        return Ok(empty {});
     }
 };
 
@@ -285,7 +286,7 @@ struct ThumbPaint {
     SliderVariant variant;
     bool vertical, range, enabled;
     RangeSliderThumb thumb;
-    UiSession *session{};
+    UiSession *session {};
 
     auto create() const -> State { return *this; }
     void update(State &state, BehaviorContext &) const {
@@ -306,16 +307,15 @@ struct ThumbPaint {
         const auto along = vertical ? size.height : size.width;
         const auto width = drawn_thumb_size(style, along, enabled && state.engaged(thumb));
         const auto offset = (along - width) / 2;
-        const auto bounds = vertical ? Rect{0, offset, size.width, width} : Rect{offset, 0, width, size.height};
+        const auto bounds = vertical ? Rect { 0, offset, size.width, width } : Rect { offset, 0, width, size.height };
         const auto outline = style.thumb_shape.resolve(bounds);
         if (enabled && variant == SliderVariant::Legacy)
-            canvas.shadow(outline, {.color = {0, 0, 0, .24f}, .offset = {0, 2}, .sigma = 1.5});
+            canvas.shadow(outline, { .color = { 0, 0, 0, .24f }, .offset = { 0, 2 }, .sigma = 1.5 });
         canvas.fill(outline, style.thumb);
         if (variant == SliderVariant::Expressive && enabled && style.focus.a > 0 &&
             state.focused == Some(RangeSliderThumb(thumb)))
-            canvas.border(Shape::capsule({bounds.x - 2, bounds.y - 2, bounds.width + 4, bounds.height + 4}), 1,
-                          style.focus);
-        return Ok(empty{});
+            canvas.border(Shape::capsule({ bounds.x - 2, bounds.y - 2, bounds.width + 4, bounds.height + 4 }), 1, style.focus);
+        return Ok(empty {});
     }
 };
 
@@ -323,39 +323,40 @@ auto track_element(TrackPaint track) -> Element {
     const auto &style = track.style;
     const bool vertical = track.input.axis == SliderAxis::Vertical;
     return native(LayoutKind::Leaf)
-        .style(NodeStyleBuilder{}
+        .style(NodeStyleBuilder {}
                    .width(vertical ? style.thickness : style.length)
                    .height(vertical ? style.length : style.thickness)
                    .build())
-        .behavior(compose::Key{"material3-slider-track"_str}, rstd::move(track));
+        .behavior(compose::Key { "material3-slider-track"_str }, rstd::move(track));
 }
 
 auto thumb_element(ThumbPaint thumb) -> Element {
     const auto &style = thumb.style;
     const auto cross = thumb_cross_axis(style);
     return native(LayoutKind::Leaf)
-        .style(NodeStyleBuilder{}
+        .style(NodeStyleBuilder {}
                    .width(thumb.vertical ? cross : style.thumb_size)
                    .height(thumb.vertical ? style.thumb_size : cross)
                    .build())
-        .behavior(compose::Key{"material3-slider-thumb"_str}, rstd::move(thumb));
+        .behavior(compose::Key { "material3-slider-thumb"_str }, rstd::move(thumb));
 }
 
-template <class Scope> auto slider_part(const ContentFor<const Scope &> &slot, const Scope &scope) -> Element {
-    return compose::Stack{slot.compose(compose::Key{"content"_str}, scope)}.style(
-        NodeStyleBuilder{}.hit_self(false).build());
+template <class Scope>
+auto slider_part(const ContentFor<const Scope &> &slot, const Scope &scope) -> Element {
+    return compose::Stack { slot.compose(compose::Key { "content"_str }, scope) }.style(
+        NodeStyleBuilder {}.hit_self(false).build());
 }
 }
 
 auto slider_style(const Theme &theme, SliderVariant variant) -> SliderStyle {
     const auto &colors = theme.colors;
     using namespace tokens::SliderTokens;
-    SliderStyle style{.active = colors.get(ActiveTrackColor),
-                      .inactive = colors.get(InactiveTrackColor),
-                      .thumb = colors.get(HandleColor),
-                      .active_shape = theme.shapes.get(ActiveTrackShape),
-                      .inactive_shape = theme.shapes.get(InactiveTrackShape),
-                      .thumb_shape = theme.shapes.get(HandleShape)};
+    SliderStyle style { .active = colors.get(ActiveTrackColor),
+                        .inactive = colors.get(InactiveTrackColor),
+                        .thumb = colors.get(HandleColor),
+                        .active_shape = theme.shapes.get(ActiveTrackShape),
+                        .inactive_shape = theme.shapes.get(InactiveTrackShape),
+                        .thumb_shape = theme.shapes.get(HandleShape) };
     if (variant == SliderVariant::Legacy) {
         style.inactive = colors.surface_container_highest;
         style.thickness = 4;
@@ -382,7 +383,7 @@ auto slider_style(const Theme &theme, SliderSize size) -> SliderStyle {
     struct Dimensions {
         Scalar track, thumb, radius;
     };
-    constexpr Dimensions sizes[]{{16, 44, 8}, {24, 44, 8}, {40, 44, 12}, {56, 68, 16}, {96, 108, 28}};
+    constexpr Dimensions sizes[] { { 16, 44, 8 }, { 24, 44, 8 }, { 40, 44, 12 }, { 56, 68, 16 }, { 96, 108, 28 } };
     auto style = slider_style(theme);
     const auto index = unsigned(size);
     if (index >= sizeof(sizes) / sizeof(sizes[0]))
@@ -396,31 +397,28 @@ auto slider_style(const Theme &theme, SliderSize size) -> SliderStyle {
 
 auto slider(String label, Scalar value, ValueAction changed, SliderOptions options, source_location source) -> Element {
     const auto theme = vui::compose::require(current_theme());
-    const auto style = disabled_style(options.style.unwrap_or(slider_style(theme, options.variant)), theme,
-                                      options.enabled, options.variant);
+    const auto style = disabled_style(options.style.unwrap_or(slider_style(theme, options.variant)), theme, options.enabled, options.variant);
     if (!valid_style(style))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     auto &icon = options.slots.active_start_icon;
     if (icon &&
         (!finite(icon->size) || !finite(icon->padding) || icon->size <= 0 || icon->padding < 0 || !icon->color.valid()))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    auto reference = options.reference.unwrap_or(NodeRef{});
+    auto reference = options.reference.unwrap_or(NodeRef {});
     const bool vertical = options.input.axis == SliderAxis::Vertical;
     const auto mode = options.centered ? TrackMode::Centered : TrackMode::Standard;
     auto track =
         options.slots.track
             ? slider_part(
                   *options.slots.track,
-                  {style, options.input, {options.input.minimum, value}, false, options.centered, options.enabled})
+                  { style, options.input, { options.input.minimum, value }, false, options.centered, options.enabled })
             : track_element(
-                  {reference, style, options.input, mode, false, options.slots.thumb.is_some(), rstd::move(icon)});
-    auto thumb = options.slots.thumb ? slider_part(*options.slots.thumb, {style, options.input, value, options.enabled})
-                                     : thumb_element({reference, style, options.variant, vertical, false,
-                                                      options.enabled, RangeSliderThumb::End});
+                  { reference, style, options.input, mode, false, options.slots.thumb.is_some(), rstd::move(icon) });
+    auto thumb = options.slots.thumb ? slider_part(*options.slots.thumb, { style, options.input, value, options.enabled })
+                                     : thumb_element({ reference, style, options.variant, vertical, false, options.enabled, RangeSliderThumb::End });
     auto control =
-        compose::slider(rstd::move(track), rstd::move(thumb), value, rstd::move(changed), options.input, label,
-                        rstd::move(options.interaction), source)
-            .style(NodeStyleBuilder{}
+        compose::slider(rstd::move(track), rstd::move(thumb), value, rstd::move(changed), options.input, label, rstd::move(options.interaction), source)
+            .style(NodeStyleBuilder {}
                        .min_height(vertical ? 0 : 48)
                        .min_width(vertical ? 48 : 0)
                        .enabled(options.enabled)
@@ -439,28 +437,24 @@ auto range_slider(String label, SliderRange values, RangeValueAction changed, Ra
     const auto style = disabled_style(options.style.unwrap_or(slider_style(theme)), theme, options.enabled);
     if (!valid_style(style))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    auto reference = options.reference.unwrap_or(NodeRef{});
+    auto reference = options.reference.unwrap_or(NodeRef {});
     const bool vertical = options.input.axis == SliderAxis::Vertical;
     auto track = options.slots.track
-                     ? slider_part(*options.slots.track, {style, options.input, values, true, false, options.enabled})
-                     : track_element({reference, style, options.input, TrackMode::Range,
-                                      options.slots.start_thumb.is_some(), options.slots.end_thumb.is_some()});
+                     ? slider_part(*options.slots.track, { style, options.input, values, true, false, options.enabled })
+                     : track_element({ reference, style, options.input, TrackMode::Range, options.slots.start_thumb.is_some(), options.slots.end_thumb.is_some() });
     auto start = options.slots.start_thumb
-                     ? slider_part(*options.slots.start_thumb, {style, options.input, values.start, options.enabled})
-                     : thumb_element({reference, style, SliderVariant::Expressive, vertical, true, options.enabled,
-                                      RangeSliderThumb::Start});
+                     ? slider_part(*options.slots.start_thumb, { style, options.input, values.start, options.enabled })
+                     : thumb_element({ reference, style, SliderVariant::Expressive, vertical, true, options.enabled, RangeSliderThumb::Start });
     auto end = options.slots.end_thumb
-                   ? slider_part(*options.slots.end_thumb, {style, options.input, values.end, options.enabled})
-                   : thumb_element({reference, style, SliderVariant::Expressive, vertical, true, options.enabled,
-                                    RangeSliderThumb::End});
-    auto control = compose::range_slider(rstd::move(track), rstd::move(start), rstd::move(end), values,
-                                        rstd::move(changed), options.input, label, rstd::move(options.interaction), source)
-        .style(NodeStyleBuilder{}
-                   .min_height(vertical ? 0 : 48)
-                   .min_width(vertical ? 48 : 0)
-                   .enabled(options.enabled)
-                   .build())
-        .reference(rstd::move(reference));
+                   ? slider_part(*options.slots.end_thumb, { style, options.input, values.end, options.enabled })
+                   : thumb_element({ reference, style, SliderVariant::Expressive, vertical, true, options.enabled, RangeSliderThumb::End });
+    auto control = compose::range_slider(rstd::move(track), rstd::move(start), rstd::move(end), values, rstd::move(changed), options.input, label, rstd::move(options.interaction), source)
+                       .style(NodeStyleBuilder {}
+                                  .min_height(vertical ? 0 : 48)
+                                  .min_width(vertical ? 48 : 0)
+                                  .enabled(options.enabled)
+                                  .build())
+                       .reference(rstd::move(reference));
     if (options.label_visibility == SliderLabelVisibility::Automatic ||
         options.label_visibility == SliderLabelVisibility::Always ||
         options.label_visibility == SliderLabelVisibility::Floating)

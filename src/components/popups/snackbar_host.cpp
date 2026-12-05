@@ -17,7 +17,7 @@ namespace {
 constexpr Serial animation_interval = 8'333'333;
 constexpr Scalar hidden_scale = .8;
 
-auto after(Serial now, Serial delay) -> Serial { return now + min(delay, ~Serial{} - now); }
+auto after(Serial now, Serial delay) -> Serial { return now + min(delay, ~Serial {} - now); }
 
 auto timeout_ns(const SnackbarRequest &request) -> Option<Serial> {
     if (request.timeout_ns)
@@ -40,8 +40,8 @@ auto effect_error(UiError error) -> ComposeError { return ComposeError(ComposeSt
 
 struct SnackbarDisplay {
     Option<SnackbarData> item;
-    bool exiting{};
-    Serial revision{};
+    bool exiting {};
+    Serial revision {};
 };
 } // namespace
 
@@ -54,22 +54,22 @@ struct SnackbarHostState::Data {
         Option<Action<void(SnackbarResult)>> on_finished;
     };
     Vec<Item> queue;
-    SnackbarId next{1};
+    SnackbarId next { 1 };
     Weak<SnackbarHostConnection> owner;
-    SnackbarPresentation presentation{SnackbarPresentation::Queue};
+    SnackbarPresentation presentation { SnackbarPresentation::Queue };
 
     auto front() const -> const Item * { return queue.is_empty() ? nullptr : &queue[usize()]; }
     void notify();
 
     auto finish(SnackbarId id, SnackbarResult result) -> bool {
-        for (usize index{}; index < queue.len(); ++index) {
+        for (usize index {}; index < queue.len(); ++index) {
             if (queue[index].id != id)
                 continue;
-            if (result == SnackbarResult::ActionPerformed && (index != usize{} || !queue[index].request.has_action()))
+            if (result == SnackbarResult::ActionPerformed && (index != usize {} || !queue[index].request.has_action()))
                 return false;
             auto finished = rstd::move(queue[index].on_finished);
             queue.remove(index);
-            if (index == usize{})
+            if (index == usize {})
                 notify();
             if (finished)
                 (*finished)(result);
@@ -89,16 +89,16 @@ struct SnackbarHostConnection {
     Rc<SnackbarDisplay> display;
     State<Serial> revision;
     Weak<SnackbarHostConnection> receiver;
-    UiSession *session{};
+    UiSession *session {};
     UiId host, target;
     Size size;
-    bool animate{true}, ready{}, timer_started{};
+    bool animate { true }, ready {}, timer_started {};
     MotionScheme motion;
     Option<Action<Serial(Serial, bool)>> recommended_timeout;
     MotionRegistration driver;
     Binding geometry;
     PresentationLease presentation;
-    SpringTransition opacity{0}, scale{hidden_scale};
+    SpringTransition opacity { 0 }, scale { hidden_scale };
     Option<Serial> deadline;
 
     auto is_current(SnackbarId id) const -> bool {
@@ -148,9 +148,12 @@ struct SnackbarHostConnection {
                 }
             };
             display.get()->item =
-                Some(SnackbarData{id, rstd::as<rstd::clone::Clone>(current->request).clone(),
-                                  Action<void()>{[action] { action(SnackbarResult::ActionPerformed); }},
-                                  Action<void()>{[action] { action(SnackbarResult::Dismissed); }}});
+                Some(SnackbarData { id, rstd::as<rstd::clone::Clone>(current->request).clone(), Action<void()> { [action] {
+                                        action(SnackbarResult::ActionPerformed);
+                                    } },
+                                    Action<void()> { [action] {
+                                        action(SnackbarResult::Dismissed);
+                                    } } });
         }
         invalidate();
     }
@@ -169,7 +172,7 @@ struct SnackbarHostConnection {
         sync();
         if (had_item && !display->item)
             invalidate();
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     void detach() {
@@ -185,32 +188,31 @@ struct SnackbarHostConnection {
 
     auto use_target(UiId node) -> ComposeResult<empty> {
         if (target == node)
-            return Ok(empty{});
+            return Ok(empty {});
         reset_target();
         target = node;
         if (!target.valid())
-            return Ok(empty{});
+            return Ok(empty {});
         auto &document = session->document();
-        const PropertyKey properties[]{{target, PresentationProperty::Transform},
-                                       {target, PresentationProperty::Opacity}};
+        const PropertyKey properties[] { { target, PresentationProperty::Transform },
+                                         { target, PresentationProperty::Opacity } };
         presentation =
             rstd_try(document.take_over(slice<PropertyKey>::from_array(properties), TakeoverPolicy::RejectOccupied),
                      Err(effect_error(_e)));
-        geometry = rstd_try(document.on_geometry_changed(target, target,
-                                                         [weak = receiver.clone()](const auto &relative) {
-                                                             if (auto live = weak.upgrade(); live && relative) {
-                                                                 auto &state = *live->get();
-                                                                 const auto bounds = Size{relative->bounds.width,
-                                                                                          relative->bounds.height};
-                                                                 if (state.size != bounds) {
-                                                                     state.size = bounds;
-                                                                     state.wake();
-                                                                 }
-                                                             }
-                                                         }),
+        geometry = rstd_try(document.on_geometry_changed(target, target, [weak = receiver.clone()](const auto &relative) {
+            if (auto live = weak.upgrade(); live && relative) {
+                auto &state = *live->get();
+                const auto bounds = Size { relative->bounds.width,
+                                           relative->bounds.height };
+                if (state.size != bounds) {
+                    state.size = bounds;
+                    state.wake();
+                }
+            }
+        }),
                             Err(effect_error(_e)));
         wake();
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
@@ -237,7 +239,7 @@ struct SnackbarHostConnection {
         PresentationBatch appearance;
         appearance.opacity(target, alpha);
         appearance.transform(target,
-                             {factor, 0, 0, factor, (1 - factor) * size.width / 2, (1 - factor) * size.height / 2});
+                             { factor, 0, 0, factor, (1 - factor) * size.width / 2, (1 - factor) * size.height / 2 });
         rstd_try(context.write(presentation, appearance));
         if (opacity.running(now) || scale.running(now)) {
             rstd_try(context.request_tick(after(now, animation_interval)));
@@ -267,10 +269,12 @@ struct SnackbarHostConnection {
         }
 
         rstd_try(session->document().defer(
-                     host, driver.binding.guard(), receiver.clone(),
+                     host,
+                     driver.binding.guard(),
+                     receiver.clone(),
                      [id, exiting](SnackbarHostConnection &state, UiDocument &) -> Result<empty, UiError> {
                          if (!state.display->item || state.display->item->id != id)
-                             return Ok(empty{});
+                             return Ok(empty {});
                          if (exiting && state.display->exiting) {
                              state.reset_target();
                              state.display.get()->item = None();
@@ -282,7 +286,7 @@ struct SnackbarHostConnection {
                              auto queue = state.queue.clone();
                              (void)queue.get()->finish(id, SnackbarResult::Dismissed);
                          }
-                         return Ok(empty{});
+                         return Ok(empty {});
                      }),
                  Err(MotionError::Unavailable));
         return Ok(MotionStatus::Idle);
@@ -311,7 +315,7 @@ auto SnackbarHostState::operator==(const SnackbarHostState &other) const -> bool
 auto SnackbarHostState::show(SnackbarRequest request, Option<Action<void(SnackbarResult)>> on_finished) const
     -> SnackbarId {
     auto data = data_.clone();
-    if (data->next == ~SnackbarId{})
+    if (data->next == ~SnackbarId {})
         return 0;
     const auto id = data.get()->next++;
     if (data->presentation == SnackbarPresentation::ReplaceTransient) {
@@ -320,14 +324,14 @@ auto SnackbarHostState::show(SnackbarRequest request, Option<Action<void(Snackba
             replaced = rstd::move(data.get()->queue[usize()].on_finished);
             data.get()->queue.remove(usize());
         }
-        data.get()->queue.insert(usize(), {id, rstd::move(request), rstd::move(on_finished)});
+        data.get()->queue.insert(usize(), { id, rstd::move(request), rstd::move(on_finished) });
         data.get()->notify();
         if (replaced)
             (*replaced)(SnackbarResult::Dismissed);
         return id;
     }
     const auto was_empty = data->queue.is_empty();
-    data.get()->queue.push({id, rstd::move(request), rstd::move(on_finished)});
+    data.get()->queue.push({ id, rstd::move(request), rstd::move(on_finished) });
     if (was_empty)
         data.get()->notify();
     return id;
@@ -371,7 +375,7 @@ struct PresentSnackbarHost {
     MotionScheme motion;
     Option<Action<Serial(Serial, bool)>> recommended_timeout;
 
-    auto create() const -> State { return {.display = display.clone(), .revision = revision}; }
+    auto create() const -> State { return { .display = display.clone(), .revision = revision }; }
 
     auto configure(State &receiver) const -> ComposeResult<empty> {
         receiver.animate = animate;
@@ -381,11 +385,11 @@ struct PresentSnackbarHost {
         auto queue = SnackbarHostAccess::share(state);
         if (receiver.queue.get() != queue.get())
             return receiver.use_queue(rstd::move(queue));
-        return receiver.use_target(item ? rstd_try(item->id()) : UiId{});
+        return receiver.use_target(item ? rstd_try(item->id()) : UiId {});
     }
 
     auto update(State &receiver, BehaviorContext &) const -> ComposeResult<empty> {
-        return receiver.session ? configure(receiver) : ComposeResult<empty>(Ok(empty{}));
+        return receiver.session ? configure(receiver) : ComposeResult<empty>(Ok(empty {}));
     }
 
     auto attach(State &receiver, BehaviorContext &context, Weak<State> weak) const -> ComposeResult<EffectLease> {
@@ -408,36 +412,38 @@ auto snackbar_host(SnackbarHostState host_state, SnackbarHostOptions options, so
     const auto revision = compose::state<Serial>(0);
     (void)compose::read(revision.value());
     const auto display =
-        require(remember<Rc<SnackbarDisplay>>([] { return rstd::rc::make_rc<SnackbarDisplay>(); }).get())->clone();
+        require(remember<Rc<SnackbarDisplay>>([] {
+                    return rstd::rc::make_rc<SnackbarDisplay>();
+                }).get())
+            ->clone();
     const auto theme = require(current_theme());
     Option<NodeRef> target;
     Vec<Element> children;
     if (display->item) {
         const auto &data = *display->item;
-        auto group = compose::group(compose::Key{data.id});
-        auto content = options.content ? options.content->compose(compose::Key{data.id}, data, source)
-                                       : snackbar(data, {.right_to_left = options.right_to_left}, source);
+        auto group = compose::group(compose::Key { data.id });
+        auto content = options.content ? options.content->compose(compose::Key { data.id }, data, source)
+                                       : snackbar(data, { .right_to_left = options.right_to_left }, source);
         NodeRef reference;
         target = Some(NodeRef(reference));
         const auto show = !display->exiting;
-        auto surface = compose::Stack{{rstd::move(content)}, source}
-                           .style(NodeStyleBuilder{}
+        auto surface = compose::Stack { { rstd::move(content) }, source }
+                           .style(NodeStyleBuilder {}
                                       .horizontal(Alignment::Stretch)
                                       .hit_self(false)
                                       .opacity(options.animate ? 0 : 1)
                                       .enabled(show)
                                       .hit_test_visible(show)
                                       .build())
-                           .key(compose::Key{data.id})
+                           .key(compose::Key { data.id })
                            .reference(reference);
         if (!show)
-            surface = with_semantics(rstd::move(surface), {.exclude_subtree = true});
+            surface = with_semantics(rstd::move(surface), { .exclude_subtree = true });
         children.push(rstd::move(surface));
     }
-    return compose::Stack{rstd::move(children), source}
-        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build())
-        .behavior(compose::Key{"material3.snackbar.host"_str},
-                  PresentSnackbarHost{host_state, display, revision, rstd::move(target), options.animate, theme.motion,
-                                      rstd::move(options.recommended_timeout)});
+    return compose::Stack { rstd::move(children), source }
+        .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build())
+        .behavior(compose::Key { "material3.snackbar.host"_str },
+                  PresentSnackbarHost { host_state, display, revision, rstd::move(target), options.animate, theme.motion, rstd::move(options.recommended_timeout) });
 }
 } // namespace vui::material3

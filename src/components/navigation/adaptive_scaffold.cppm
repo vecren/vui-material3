@@ -10,20 +10,22 @@ using vui::compose::Content;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-enum class NavigationSuiteType { Bar, Rail, Hidden };
+enum class NavigationSuiteType { Bar,
+                                 Rail,
+                                 Hidden };
 
 struct NavigationDestination {
     compose::Key id;
     String label;
     ButtonSlot icon;
-    bool enabled{true};
+    bool enabled { true };
 };
 
 struct NavigationSuiteOptions {
     Insets content_insets;
     Option<NavigationSuiteType> type;
-    Scalar rail_threshold{adaptive::MediumWidthLowerBound};
-    bool right_to_left{};
+    Scalar rail_threshold { adaptive::MediumWidthLowerBound };
+    bool right_to_left {};
 };
 
 struct NavigationSuiteScope {
@@ -39,22 +41,24 @@ auto navigation_suite_scaffold(compose::Key key, Vec<NavigationDestination> dest
                                NavigationSuiteOptions options = {}, source_location source = source_location::current())
     -> Element;
 
-enum class AdaptivePane { Primary, Secondary, Extra };
+enum class AdaptivePane { Primary,
+                          Secondary,
+                          Extra };
 
 struct AdaptivePaneSlots {
     Content primary, secondary;
     Option<Content> extra;
 
     auto clone() const -> AdaptivePaneSlots {
-        return {primary, secondary, extra ? Some(Content(*extra)) : None<Content>()};
+        return { primary, secondary, extra ? Some(Content(*extra)) : None<Content>() };
     }
 };
 
 struct AdaptivePaneOptions {
-    Scalar two_pane_threshold{adaptive::MediumWidthLowerBound};
-    Scalar three_pane_threshold{adaptive::ExpandedWidthLowerBound};
-    Scalar list_width{248}, supporting_width{280};
-    bool animate{true};
+    Scalar two_pane_threshold { adaptive::MediumWidthLowerBound };
+    Scalar three_pane_threshold { adaptive::ExpandedWidthLowerBound };
+    Scalar list_width { 248 }, supporting_width { 280 };
+    bool animate { true };
 };
 
 [[vui::compose]]
@@ -78,6 +82,6 @@ struct rstd::Impl<rstd::clone::Clone, vui::material3::NavigationDestination>
     : rstd::DefaultInImpl<rstd::clone::Clone, vui::material3::NavigationDestination> {
     auto clone() const -> vui::material3::NavigationDestination {
         const auto &value = self();
-        return {value.id, value.label.clone(), value.icon, value.enabled};
+        return { value.id, value.label.clone(), value.icon, value.enabled };
     }
 };

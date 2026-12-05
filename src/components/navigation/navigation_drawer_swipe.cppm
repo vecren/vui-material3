@@ -7,9 +7,9 @@ namespace vui::material3 {
 struct DrawerDrag {
     compose::State<bool> preview;
     MotionId motion;
-    Scalar width, travel{};
-    bool ready{}, dragging{}, from_open{}, moved{}, previewing{};
-    UiSession *session{};
+    Scalar width, travel {};
+    bool ready {}, dragging {}, from_open {}, moved {}, previewing {};
+    UiSession *session {};
     Option<Scalar> back_progress;
 
     auto progress() const -> Scalar;

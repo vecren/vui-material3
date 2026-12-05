@@ -8,13 +8,13 @@ using SearchChipEditAction = compose::Action<void(ref<str>)>;
 
 struct [[pmacro::derive("rstd::Clone")]] SearchChipOptions {
     String placeholder, semantic_label;
-    bool enabled{true}, right_to_left{};
+    bool enabled { true }, right_to_left {};
     // Runs only for an explicit clear action, after updating the caller's TextEdit.
     Option<ClickAction> cleared;
     Option<compose::TextFieldSubmitAction> submitted;
     // Delivers committed user edits. A nonzero delay is cancelled by submit or clear.
     Option<SearchChipEditAction> edited;
-    Serial edit_idle_ns{};
+    Serial edit_idle_ns {};
 };
 
 [[vui::compose]]

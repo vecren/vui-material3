@@ -8,11 +8,12 @@ using vui::compose::Element;
 using vui::compose::NodeRef;
 
 export namespace vui::material3 {
-enum class SearchViewMode { FullScreen, Docked };
+enum class SearchViewMode { FullScreen,
+                            Docked };
 
 struct SearchViewOptions {
-    SearchViewMode mode{SearchViewMode::FullScreen};
-    bool right_to_left{}, show_clear{true};
+    SearchViewMode mode { SearchViewMode::FullScreen };
+    bool right_to_left {}, show_clear { true };
 };
 
 [[vui::compose]]

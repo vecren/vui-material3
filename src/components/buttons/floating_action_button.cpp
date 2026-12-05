@@ -25,7 +25,7 @@ struct FabVisibilityMotionState {
     PresentationLease presentation;
     UiId visual;
     Size size;
-    Serial time{}, started{};
+    Serial time {}, started {};
     Scalar from_spatial, from_effects;
     bool visible, occupies_space;
 
@@ -64,15 +64,14 @@ struct FabVisibilityMotionState {
         const auto opacity = min(Scalar(1), max(Scalar(0), amount(effects, from_effects, time)));
         const auto scale = max(Scalar(0), options.hidden_scale + (1 - options.hidden_scale) * spatial_amount);
         const auto origin = [](Scalar size, Alignment alignment) {
-            return alignment == Alignment::Center ? size / 2 : alignment == Alignment::End ? size : 0;
+            return alignment == Alignment::Center ? size / 2 : alignment == Alignment::End ? size
+                                                                                           : 0;
         };
         const auto x = origin(size.width, options.horizontal_origin);
         const auto y = origin(size.height, options.vertical_origin);
         PresentationBatch frame;
         frame.transform(visual,
-                        {scale, 0, 0, scale,
-                         (1 - scale) * (options.right_to_left ? size.width - x : x) + options.hidden_offset.x * hidden,
-                         (1 - scale) * y + options.hidden_offset.y * hidden});
+                        { scale, 0, 0, scale, (1 - scale) * (options.right_to_left ? size.width - x : x) + options.hidden_offset.x * hidden, (1 - scale) * y + options.hidden_offset.y * hidden });
         frame.opacity(visual, opacity);
         rstd_try(context.write(presentation, frame));
 
@@ -96,7 +95,7 @@ struct FabVisibilityMotionState {
             occupies_space = false;
         }
         if (scale_running || alpha_running) {
-            rstd_try(context.request_tick(time + min(delay, ~Serial{} - time)));
+            rstd_try(context.request_tick(time + min(delay, ~Serial {} - time)));
             return Ok(MotionStatus::Running);
         }
         return Ok(MotionStatus::Idle);
@@ -107,7 +106,7 @@ struct FabMotionState {
     compose::State<Scalar> progress;
     SpringTransition spring;
     MotionRegistration binding;
-    Serial sampled{};
+    Serial sampled {};
     Scalar published;
 
     auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
@@ -121,7 +120,7 @@ struct FabMotionState {
         if (!spring.running(sampled))
             return Ok(MotionStatus::Idle);
         constexpr Serial interval = 8'333'333;
-        rstd_try(context.request_tick(sampled <= ~Serial{} - interval ? sampled + interval : ~Serial{}));
+        rstd_try(context.request_tick(sampled <= ~Serial {} - interval ? sampled + interval : ~Serial {}));
         return Ok(MotionStatus::Running);
     }
 };
@@ -147,7 +146,7 @@ struct FabRevealState {
     auto arrange(ModifierArrangeContext &context, Size size) -> Result<empty, UiError> {
         const auto width = context.desired_content().width;
         return context.place_content(
-            {{aligned_start(size.width - width), 0, width, size.height}, {width, size.height}, {}});
+            { { aligned_start(size.width - width), 0, width, size.height }, { width, size.height }, {} });
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
@@ -157,7 +156,7 @@ struct FabRevealState {
         const auto size = paint.size();
         auto &canvas = paint.canvas();
         canvas.save();
-        canvas.clip(Shape::rectangle({0, 0, size.width, size.height}));
+        canvas.clip(Shape::rectangle({ 0, 0, size.width, size.height }));
         auto result = context.draw_content();
         canvas.restore();
         return result;
@@ -182,7 +181,7 @@ auto copy_menu_key(const Option<compose::Key> &key) -> Option<compose::Key> {
 
 struct FabMenuItemFrame {
     Option<compose::Key> key;
-    Scalar width{}, alpha{};
+    Scalar width {}, alpha {};
 
     auto operator==(const FabMenuItemFrame &) const -> bool = default;
 };
@@ -199,17 +198,17 @@ struct FabMenuMotionState {
     MotionScheme scheme;
     SpringTransition count;
     MotionRegistration binding;
-    Serial time{};
-    bool opened{};
+    Serial time {};
+    bool opened {};
 
     void reconcile(const Vec<Element> &children, Scalar initial) {
         Vec<FabMenuItemMotion> updated;
         for (usize i; i < children.len(); ++i) {
             const auto &key = children[i].data().key;
             if (auto old = menu_item_index(motion, key, i))
-                updated.push({copy_menu_key(key), motion[*old].width, motion[*old].alpha});
+                updated.push({ copy_menu_key(key), motion[*old].width, motion[*old].alpha });
             else
-                updated.push({copy_menu_key(key), SpringTransition(initial), SpringTransition(initial)});
+                updated.push({ copy_menu_key(key), SpringTransition(initial), SpringTransition(initial) });
         }
         motion = rstd::move(updated);
     }
@@ -232,7 +231,7 @@ struct FabMenuMotionState {
             const auto alpha = item.alpha.sample(time);
             running |= item.width.running(time) || item.alpha.running(time);
             next.push(
-                {copy_menu_key(item.key), max(Scalar(0), width.value), min(Scalar(1), max(Scalar(0), alpha.value))});
+                { copy_menu_key(item.key), max(Scalar(0), width.value), min(Scalar(1), max(Scalar(0), alpha.value)) });
         }
         if (frame.set(rstd::move(next)).is_err())
             return Err(MotionError::Unavailable);
@@ -244,7 +243,7 @@ struct FabMenuMotionState {
         if (!rstd_try(publish()))
             return Ok(MotionStatus::Idle);
         constexpr Serial interval = 8'333'333;
-        rstd_try(context.request_tick(min(time, ~Serial{} - interval) + interval));
+        rstd_try(context.request_tick(min(time, ~Serial {} - interval) + interval));
         return Ok(MotionStatus::Running);
     }
 };
@@ -256,22 +255,26 @@ using vui::material3::FabMotionState;
 using vui::material3::FabMenuMotionState;
 using vui::material3::FabRevealState;
 
-template <> struct Impl<vui::MotionDriver, FabVisibilityMotionState> : ImplBase<FabVisibilityMotionState> {
+template <>
+struct Impl<vui::MotionDriver, FabVisibilityMotionState> : ImplBase<FabVisibilityMotionState> {
     auto sample(vui::MotionContext &context, vui::FrameTiming) -> Result<vui::MotionStatus, vui::MotionError> {
         return self().sample(context);
     }
 };
-template <> struct Impl<vui::MotionDriver, FabMotionState> : ImplBase<FabMotionState> {
+template <>
+struct Impl<vui::MotionDriver, FabMotionState> : ImplBase<FabMotionState> {
     auto sample(vui::MotionContext &context, vui::FrameTiming) -> Result<vui::MotionStatus, vui::MotionError> {
         return self().sample(context);
     }
 };
-template <> struct Impl<vui::MotionDriver, FabMenuMotionState> : ImplBase<FabMenuMotionState> {
+template <>
+struct Impl<vui::MotionDriver, FabMenuMotionState> : ImplBase<FabMenuMotionState> {
     auto sample(vui::MotionContext &context, vui::FrameTiming) -> Result<vui::MotionStatus, vui::MotionError> {
         return self().sample(context);
     }
 };
-template <> struct Impl<vui::LayoutModifier, FabRevealState> : ImplBase<FabRevealState> {
+template <>
+struct Impl<vui::LayoutModifier, FabRevealState> : ImplBase<FabRevealState> {
     auto measure(vui::ModifierMeasureContext &context, vui::LayoutConstraints limits)
         -> Result<vui::Size, vui::UiError> {
         return self().measure(context, limits);
@@ -280,7 +283,8 @@ template <> struct Impl<vui::LayoutModifier, FabRevealState> : ImplBase<FabRevea
         return self().arrange(context, size);
     }
 };
-template <> struct Impl<vui::DrawModifier, FabRevealState> : ImplBase<FabRevealState> {
+template <>
+struct Impl<vui::DrawModifier, FabRevealState> : ImplBase<FabRevealState> {
     auto draw(vui::ModifierDrawContext &context) -> Result<empty, vui::UiError> { return self().draw(context); }
 };
 }
@@ -292,14 +296,14 @@ struct FabVisibilityAnchor {
     bool occupies_space;
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
-        const auto size = rstd_try(context.measure_child(usize(), {limits.max_width, limits.max_height}));
-        return Ok(occupies_space ? size : Size{});
+        const auto size = rstd_try(context.measure_child(usize(), { limits.max_width, limits.max_height }));
+        return Ok(occupies_space ? size : Size {});
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
         if (!occupies_space)
             size = rstd_try(context.desired_child(usize()));
-        return context.arrange_child(usize(), {0, 0, size.width, size.height});
+        return context.arrange_child(usize(), { 0, 0, size.width, size.height });
     }
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
@@ -320,15 +324,15 @@ struct FabVisibilityMotion {
 
     auto create() const -> State {
         const Scalar initial = visible ? 1 : 0;
-        return {.layout_active = layout_active,
-                .options = options,
-                .scheme = scheme,
-                .spatial = SpringTransition(initial),
-                .effects = SpringTransition(initial),
-                .from_spatial = initial,
-                .from_effects = initial,
-                .visible = visible,
-                .occupies_space = visible};
+        return { .layout_active = layout_active,
+                 .options = options,
+                 .scheme = scheme,
+                 .spatial = SpringTransition(initial),
+                 .effects = SpringTransition(initial),
+                 .from_spatial = initial,
+                 .from_effects = initial,
+                 .visible = visible,
+                 .occupies_space = visible };
     }
 
     auto retarget(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
@@ -336,15 +340,15 @@ struct FabVisibilityMotion {
         state.retarget(visible, options, scheme, now);
         rstd_try(context.session().motion().request(state.driver.id),
                  Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
         auto &document = context.document();
         auto &motion = context.session().motion();
         state.visual = context.target();
-        const PropertyKey properties[]{{state.visual, PresentationProperty::Transform},
-                                       {state.visual, PresentationProperty::Opacity}};
+        const PropertyKey properties[] { { state.visual, PresentationProperty::Transform },
+                                         { state.visual, PresentationProperty::Opacity } };
         state.presentation =
             rstd_try(document.take_over(slice<PropertyKey>::from_array(properties), TakeoverPolicy::RejectOccupied),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
@@ -358,18 +362,17 @@ struct FabVisibilityMotion {
         }
         state.driver = rstd_try(motion.bind(receiver), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
         auto geometry =
-            rstd_try(document.on_geometry_changed(state.visual, state.visual,
-                                                  [receiver, &motion](const Option<RelativeGeometry> &value) {
-                                                      auto live = receiver.upgrade();
-                                                      if (!live || !value)
-                                                          return;
-                                                      auto &state = *live->get();
-                                                      const Size size{value->bounds.width, value->bounds.height};
-                                                      if (state.size != size) {
-                                                          state.size = size;
-                                                          (void)motion.request(state.driver.id);
-                                                      }
-                                                  }),
+            rstd_try(document.on_geometry_changed(state.visual, state.visual, [receiver, &motion](const Option<RelativeGeometry> &value) {
+                auto live = receiver.upgrade();
+                if (!live || !value)
+                    return;
+                auto &state = *live->get();
+                const Size size { value->bounds.width, value->bounds.height };
+                if (state.size != size) {
+                    state.size = size;
+                    (void)motion.request(state.driver.id);
+                }
+            }),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
         return Ok(EffectLease([receiver, geometry = rstd::move(geometry)]() mutable {
             geometry.disconnect();
@@ -380,9 +383,9 @@ struct FabVisibilityMotion {
 
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
         if (!state.driver.binding.alive())
-            return Ok(empty{});
+            return Ok(empty {});
         if (visible == state.visible && options == state.options && scheme == state.scheme)
-            return Ok(empty{});
+            return Ok(empty {});
         return retarget(state, context);
     }
 };
@@ -394,7 +397,7 @@ struct FabMotion {
     Scalar target;
 
     auto create() const -> State {
-        return {.progress = progress, .spring = SpringTransition(target), .published = target};
+        return { .progress = progress, .spring = SpringTransition(target), .published = target };
     }
 
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
@@ -409,11 +412,11 @@ struct FabMotion {
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
         const auto time = max(state.sampled, context.document().animation_sample_time().unwrap_or(state.sampled));
         if (!state.spring.retarget(target, time, spring) || !state.spring.running(time))
-            return Ok(empty{});
+            return Ok(empty {});
         state.sampled = time;
         rstd_try(context.session().motion().request(state.binding.id),
                  Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
-        return Ok(empty{});
+        return Ok(empty {});
     }
 };
 
@@ -422,7 +425,7 @@ struct FabReveal {
     Scalar progress;
     Alignment origin;
 
-    auto create() const -> State { return {progress, origin}; }
+    auto create() const -> State { return { progress, origin }; }
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
         if (state.progress != progress || state.origin != origin) {
             const bool was_clipped = state.clips();
@@ -433,7 +436,7 @@ struct FabReveal {
             if (was_clipped != state.clips())
                 rstd_try(document.invalidate_paint(target), Err(ComposeError(ComposeStage::Effect, Some(_e))));
         }
-        return Ok(empty{});
+        return Ok(empty {});
     }
 };
 
@@ -446,7 +449,7 @@ struct FabMenuMotion {
 
     auto create() const -> State {
         const Scalar target = expanded ? 1 : 0;
-        State state{frame, items, {}, scheme, SpringTransition(target), {}, 0, expanded};
+        State state { frame, items, {}, scheme, SpringTransition(target), {}, 0, expanded };
         state.reconcile(*items, target);
         return state;
     }
@@ -465,7 +468,7 @@ struct FabMenuMotion {
         const Scalar target = expanded ? 1 : 0;
         const bool changed = state.items.get() != items.get();
         if (!changed && state.count.target() == target && state.scheme == scheme)
-            return Ok(empty{});
+            return Ok(empty {});
         state.scheme = scheme;
         if (changed) {
             state.reconcile(*items, 0);
@@ -480,20 +483,21 @@ struct FabMenuMotion {
         if (state.opened)
             rstd_try(context.session().motion().request(state.binding.id),
                      Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
-        return Ok(empty{});
+        return Ok(empty {});
     }
 };
 
-template <class F> auto animate_fab(bool active, SpringSpec spring, F view, source_location source) -> Element {
+template <class F>
+auto animate_fab(bool active, SpringSpec spring, F view, source_location source) -> Element {
     const auto target = active ? Scalar(1) : Scalar(0);
-    auto content = Content{[target, spring, view = rstd::move(view)](CompositionContext &context) -> Element {
+    auto content = Content { [target, spring, view = rstd::move(view)](CompositionContext &context) -> Element {
         auto progress = compose::state(target);
         auto value = compose::read(progress.value());
         auto result = view(context, value.value());
-        return rstd::move(result).behavior(compose::Key{"fab-progress"_str}, FabMotion{progress, spring, target});
-    }};
-    return compose::Stack{{content.compose(compose::Key{"fab-motion"_str}, source)}, source}.style(
-        NodeStyleBuilder{}.hit_self(false).build());
+        return rstd::move(result).behavior(compose::Key { "fab-progress"_str }, FabMotion { progress, spring, target });
+    } };
+    return compose::Stack { { content.compose(compose::Key { "fab-motion"_str }, source) }, source }.style(
+        NodeStyleBuilder {}.hit_self(false).build());
 }
 
 struct FabMetrics {
@@ -502,30 +506,23 @@ struct FabMetrics {
     TypographyRole typography;
 };
 
-constexpr FabMetrics fab_sizes[]{
-    {FabSmallTokens::ContainerHeight, FabSmallTokens::IconSize, ExtendedFabSmallTokens::LeadingSpace,
-     ExtendedFabSmallTokens::TrailingSpace, ExtendedFabSmallTokens::IconLabelSpace, FabSmallTokens::ContainerShape,
-     TypographyRole::TitleMedium},
-    {FabBaselineTokens::ContainerHeight, FabBaselineTokens::IconSize, 16, 20, 12, FabBaselineTokens::ContainerShape,
-     ExtendedFabSmallTokens::LabelText},
-    {FabMediumTokens::ContainerHeight, FabMediumTokens::IconSize, ExtendedFabMediumTokens::LeadingSpace,
-     ExtendedFabMediumTokens::TrailingSpace, ExtendedFabMediumTokens::IconLabelSpace, FabMediumTokens::ContainerShape,
-     ExtendedFabMediumTokens::LabelText},
-    {FabLargeTokens::ContainerHeight, FabLargeTokens::IconSize, ExtendedFabLargeTokens::LeadingSpace,
-     ExtendedFabLargeTokens::TrailingSpace, ExtendedFabLargeTokens::IconLabelSpace, FabLargeTokens::ContainerShape,
-     ExtendedFabLargeTokens::LabelText},
+constexpr FabMetrics fab_sizes[] {
+    { FabSmallTokens::ContainerHeight, FabSmallTokens::IconSize, ExtendedFabSmallTokens::LeadingSpace, ExtendedFabSmallTokens::TrailingSpace, ExtendedFabSmallTokens::IconLabelSpace, FabSmallTokens::ContainerShape, TypographyRole::TitleMedium },
+    { FabBaselineTokens::ContainerHeight, FabBaselineTokens::IconSize, 16, 20, 12, FabBaselineTokens::ContainerShape, ExtendedFabSmallTokens::LabelText },
+    { FabMediumTokens::ContainerHeight, FabMediumTokens::IconSize, ExtendedFabMediumTokens::LeadingSpace, ExtendedFabMediumTokens::TrailingSpace, ExtendedFabMediumTokens::IconLabelSpace, FabMediumTokens::ContainerShape, ExtendedFabMediumTokens::LabelText },
+    { FabLargeTokens::ContainerHeight, FabLargeTokens::IconSize, ExtendedFabLargeTokens::LeadingSpace, ExtendedFabLargeTokens::TrailingSpace, ExtendedFabLargeTokens::IconLabelSpace, FabLargeTokens::ContainerShape, ExtendedFabLargeTokens::LabelText },
 };
 
 struct FabColorRoles {
     ColorRole container, content;
 };
-constexpr FabColorRoles fab_colors[]{
-    {FabPrimaryContainerTokens::ContainerColor, FabPrimaryContainerTokens::IconColor},
-    {FabPrimaryTokens::ContainerColor, FabPrimaryTokens::IconColor},
-    {FabSecondaryContainerTokens::ContainerColor, FabSecondaryContainerTokens::IconColor},
-    {FabSecondaryTokens::ContainerColor, FabSecondaryTokens::IconColor},
-    {ColorRole::TertiaryContainer, ColorRole::OnTertiaryContainer},
-    {FabTertiaryTokens::ContainerColor, FabTertiaryTokens::IconColor},
+constexpr FabColorRoles fab_colors[] {
+    { FabPrimaryContainerTokens::ContainerColor, FabPrimaryContainerTokens::IconColor },
+    { FabPrimaryTokens::ContainerColor, FabPrimaryTokens::IconColor },
+    { FabSecondaryContainerTokens::ContainerColor, FabSecondaryContainerTokens::IconColor },
+    { FabSecondaryTokens::ContainerColor, FabSecondaryTokens::IconColor },
+    { ColorRole::TertiaryContainer, ColorRole::OnTertiaryContainer },
+    { FabTertiaryTokens::ContainerColor, FabTertiaryTokens::IconColor },
 };
 
 auto valid_options(const FloatingActionButtonOptions &options) -> bool {
@@ -534,7 +531,7 @@ auto valid_options(const FloatingActionButtonOptions &options) -> bool {
 }
 
 auto disabled_color(Color value, float opacity) -> Color {
-    return value.modulate({opacity, opacity, opacity, opacity});
+    return value.modulate({ opacity, opacity, opacity, opacity });
 }
 
 auto fab_style(const Theme &theme, const FloatingActionButtonOptions &options, FabMetrics metrics) -> ButtonStyle {
@@ -549,10 +546,11 @@ auto fab_style(const Theme &theme, const FloatingActionButtonOptions &options, F
     style.disabled_content = disabled_color(theme.colors.on_surface, .38f);
     style.content_padding = {};
     style.elevation = options.elevation ? *options.elevation
-                                        : ButtonElevation{FabPrimaryContainerTokens::ContainerElevation,
-                                                          FabPrimaryContainerTokens::PressedContainerElevation,
-                                                          FabPrimaryContainerTokens::FocusedContainerElevation,
-                                                          FabPrimaryContainerTokens::HoveredContainerElevation, 0};
+                                        : ButtonElevation { FabPrimaryContainerTokens::ContainerElevation,
+                                                            FabPrimaryContainerTokens::PressedContainerElevation,
+                                                            FabPrimaryContainerTokens::FocusedContainerElevation,
+                                                            FabPrimaryContainerTokens::HoveredContainerElevation,
+                                                            0 };
     if (style.container == theme.colors.surface)
         style.container = surface_color_at_elevation(theme.colors, style.elevation.normal);
     style.minimum_width = metrics.size;
@@ -565,7 +563,7 @@ auto scope_for(const Theme &theme, const FloatingActionButtonOptions &options, c
     auto format = theme.typography.get(metrics.typography).format();
     if (options.right_to_left)
         format.direction = TextDirection::RightToLeft;
-    return {options.enabled ? style.content : style.disabled_content, format, metrics.icon, metrics.spacing};
+    return { options.enabled ? style.content : style.disabled_content, format, metrics.icon, metrics.spacing };
 }
 
 auto fab(Element content, ref<str> label, ClickAction clicked, ButtonStyle style, ShapeSpec shape, const Theme &theme,
@@ -573,38 +571,37 @@ auto fab(Element content, ref<str> label, ClickAction clicked, ButtonStyle style
          bool animate_configuration = true, Option<ButtonWidthReveal> width_reveal = {}) -> Element {
     auto interaction_source = options.interaction_source ? Some(ButtonInteractionSource(*options.interaction_source))
                                                          : None<ButtonInteractionSource>();
-    ButtonOptions button{.enabled = options.enabled,
-                         .interaction_source = rstd::move(interaction_source),
-                         .indication = options.indication,
-                         .right_to_left = options.right_to_left};
+    ButtonOptions button { .enabled = options.enabled,
+                           .interaction_source = rstd::move(interaction_source),
+                           .indication = options.indication,
+                           .right_to_left = options.right_to_left };
     auto semantics = Button::default_semantics();
     semantics.label = String::make(label);
     semantics.checked = checked;
-    return with_semantics(button_surface(rstd::move(content), rstd::move(clicked), style, {shape, shape}, theme.motion,
-                                         button, source, animate_configuration, {}, width_reveal),
+    return with_semantics(button_surface(rstd::move(content), rstd::move(clicked), style, { shape, shape }, theme.motion, button, source, animate_configuration, {}, width_reveal),
                           rstd::move(semantics));
 }
 
 auto icon_box(Element icon, Scalar extent) -> Element {
-    return compose::Stack{rstd::move(icon)}.style(NodeStyleBuilder{}
-                                                      .width(extent)
-                                                      .height(extent)
-                                                      .horizontal(Alignment::Center)
-                                                      .vertical(Alignment::Center)
-                                                      .hit_self(false)
-                                                      .build());
+    return compose::Stack { rstd::move(icon) }.style(NodeStyleBuilder {}
+                                                         .width(extent)
+                                                         .height(extent)
+                                                         .horizontal(Alignment::Center)
+                                                         .vertical(Alignment::Center)
+                                                         .hit_self(false)
+                                                         .build());
 }
 
 auto reveal_label(Element content, Scalar amount, Alignment origin) -> Element {
-    return compose::Stack{rstd::move(content)}
-        .style(NodeStyleBuilder{}
+    return compose::Stack { rstd::move(content) }
+        .style(NodeStyleBuilder {}
                    .vertical(Alignment::Center)
                    .hit_self(false)
                    .opacity(amount)
                    .visible(amount > 0)
                    .hit_test_visible(false)
                    .build())
-        .behavior(compose::Key{"fab-reveal"_str}, FabReveal{amount, origin});
+        .behavior(compose::Key { "fab-reveal"_str }, FabReveal { amount, origin });
 }
 
 struct FabMenuLayout {
@@ -613,7 +610,7 @@ struct FabMenuLayout {
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
         const auto trigger_index = context.child_count() - usize(1);
-        LayoutConstraints child{limits.max_width, limits.max_height};
+        LayoutConstraints child { limits.max_width, limits.max_height };
         const auto trigger = rstd_try(context.measure_child(trigger_index, child));
         if (trigger_index == usize())
             return Ok(Size(trigger));
@@ -621,7 +618,7 @@ struct FabMenuLayout {
             child.max_height = Some(max(Scalar(0), *child.max_height - trigger.height - gap));
         const auto items = rstd_try(context.measure_child(usize(), child));
         const auto space = visible && items.height > 0 ? items.height + gap : 0;
-        return Ok(Size{max(items.width, trigger.width), trigger.height + space});
+        return Ok(Size { max(items.width, trigger.width), trigger.height + space });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
@@ -633,9 +630,9 @@ struct FabMenuLayout {
             const auto items = rstd_try(context.desired_child(usize()));
             const auto fits = !visible || trigger_height + (items.height + gap) <= size.height;
             const auto items_height = fits ? items.height : max(Scalar(0), trigger_y - gap);
-            rstd_try(context.arrange_child(usize(), {0, 0, size.width, items_height}));
+            rstd_try(context.arrange_child(usize(), { 0, 0, size.width, items_height }));
         }
-        return context.arrange_child(trigger_index, {0, trigger_y, size.width, trigger_height});
+        return context.arrange_child(trigger_index, { 0, trigger_y, size.width, trigger_height });
     }
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
@@ -647,12 +644,12 @@ struct FabMenuLayout {
     }
 };
 
-const CompositionLocal<StableValue<Option<ButtonWidthReveal>>> fab_menu_width{StableValue{None<ButtonWidthReveal>()}};
+const CompositionLocal<StableValue<Option<ButtonWidthReveal>>> fab_menu_width { StableValue { None<ButtonWidthReveal>() } };
 
 auto menu_items(const Vec<Element> &items, const Vec<FabMenuItemFrame> &frame, bool expanded, bool visible,
                 FloatingActionButtonMenuOptions options) -> Element {
     Vec<Element> children;
-    for (usize index{}; index < items.len(); ++index) {
+    for (usize index {}; index < items.len(); ++index) {
         const auto &item = items[index];
         const auto &key = item.data().key;
         const auto at = menu_item_index(frame, key, index);
@@ -660,24 +657,24 @@ auto menu_items(const Vec<Element> &items, const Vec<FabMenuItemFrame> &frame, b
         const auto width = at ? frame[*at].width : 0;
         const bool enabled = expanded && alpha > 0 && width > 0;
         auto content =
-            provide({fab_menu_width.provides(StableValue{Some(ButtonWidthReveal{width, options.horizontal})})}, item);
-        auto tile = compose::Stack{rstd::move(content)}.style(NodeStyleBuilder{}
-                                                                  .horizontal(options.horizontal)
-                                                                  .hit_self(false)
-                                                                  .visible(alpha > 0)
-                                                                  .opacity(alpha)
-                                                                  .enabled(enabled)
-                                                                  .hit_test_visible(enabled)
-                                                                  .build());
-        auto entry = with_semantics(rstd::move(tile), {.exclude_subtree = !enabled});
+            provide({ fab_menu_width.provides(StableValue { Some(ButtonWidthReveal { width, options.horizontal }) }) }, item);
+        auto tile = compose::Stack { rstd::move(content) }.style(NodeStyleBuilder {}
+                                                                     .horizontal(options.horizontal)
+                                                                     .hit_self(false)
+                                                                     .visible(alpha > 0)
+                                                                     .opacity(alpha)
+                                                                     .enabled(enabled)
+                                                                     .hit_test_visible(enabled)
+                                                                     .build());
+        auto entry = with_semantics(rstd::move(tile), { .exclude_subtree = !enabled });
         children.push(key ? rstd::move(entry).key(*key) : rstd::move(entry));
     }
-    auto content = compose::Column{rstd::move(children)}.gap(FabMenuBaselineTokens::ItemBetweenSpace);
+    auto content = compose::Column { rstd::move(children) }.gap(FabMenuBaselineTokens::ItemBetweenSpace);
     return scroll_view(rstd::move(content),
-                       {.motion = {.enabled = true},
-                        .user_scroll_enabled = expanded,
-                        .viewport_layout = {.fit_width = true, .fit_height = true, .clip_when_fits = false}})
-        .style(NodeStyleBuilder{}
+                       { .motion = { .enabled = true },
+                         .user_scroll_enabled = expanded,
+                         .viewport_layout = { .fit_width = true, .fit_height = true, .clip_when_fits = false } })
+        .style(NodeStyleBuilder {}
                    .max_height(options.max_items_height)
                    .horizontal(options.horizontal)
                    .visible(visible)
@@ -689,12 +686,10 @@ auto menu_items(const Vec<Element> &items, const Vec<FabMenuItemFrame> &frame, b
 auto mix(Scalar a, Scalar b, Scalar fraction) -> Scalar { return a + (b - a) * fraction; }
 auto mix(Color a, Color b, Scalar fraction) -> Color {
     const auto amount = float(fraction);
-    return {a.r + (b.r - a.r) * amount, a.g + (b.g - a.g) * amount, a.b + (b.b - a.b) * amount,
-            a.a + (b.a - a.a) * amount};
+    return { a.r + (b.r - a.r) * amount, a.g + (b.g - a.g) * amount, a.b + (b.b - a.b) * amount, a.a + (b.a - a.a) * amount };
 }
 auto mix(CornerRadii a, CornerRadii b, Scalar fraction) -> CornerRadii {
-    return {mix(a.top_left, b.top_left, fraction), mix(a.top_right, b.top_right, fraction),
-            mix(a.bottom_right, b.bottom_right, fraction), mix(a.bottom_left, b.bottom_left, fraction)};
+    return { mix(a.top_left, b.top_left, fraction), mix(a.top_right, b.top_right, fraction), mix(a.bottom_right, b.bottom_right, fraction), mix(a.bottom_left, b.bottom_left, fraction) };
 }
 
 auto inside(const InputSnapshot &snapshot, UiId target, const NodeRef &root) -> bool {
@@ -725,7 +720,7 @@ struct FabMenuKeys {
     NodeRef trigger, items;
     bool expanded;
     bool visible;
-    EventRouter *input{};
+    EventRouter *input {};
 
     auto create() const -> State { return *this; }
     void update(State &state, BehaviorContext &context) const {
@@ -774,15 +769,21 @@ struct FabMenuKeys {
     auto attach(State &state, BehaviorContext &context, Weak<State> self) const -> ComposeResult<EffectLease> {
         state.input = &context.session().input();
         auto listener = context.session().input().bind_on(
-            context.target(), EventType::KeyDown, self,
-            [](State &state, EventContext &event, const RoutedEvent &input) { state.key(event, input); },
+            context.target(),
+            EventType::KeyDown,
+            self,
+            [](State &state, EventContext &event, const RoutedEvent &input) {
+                state.key(event, input);
+            },
             RoutePhase::Capture);
         if (listener.is_err()) {
             auto error = ComposeError(ComposeStage::Input);
             error.input = Some(listener.unwrap_err());
             return Err(rstd::move(error));
         }
-        return Ok(EffectLease([binding = listener.unwrap()]() mutable { binding.disconnect(); }));
+        return Ok(EffectLease([binding = listener.unwrap()]() mutable {
+            binding.disconnect();
+        }));
     }
 };
 } // namespace
@@ -795,9 +796,8 @@ auto floating_action_button(String label, ButtonSlot content, ClickAction clicke
     const auto metrics = fab_sizes[unsigned(options.size)];
     const auto style = fab_style(theme, options, metrics);
     const auto shape = options.shape ? *options.shape : theme.shapes.get(metrics.shape);
-    auto icon = content.compose(compose::Key{"icon"_str}, scope_for(theme, options, style, metrics));
-    return fab(icon_box(rstd::move(icon), metrics.icon), label, rstd::move(clicked), style, shape, theme, options,
-               source);
+    auto icon = content.compose(compose::Key { "icon"_str }, scope_for(theme, options, style, metrics));
+    return fab(icon_box(rstd::move(icon), metrics.icon), label, rstd::move(clicked), style, shape, theme, options, source);
 }
 
 auto animate_floating_action_button(bool visible, Element button, FloatingActionButtonVisibilityOptions options,
@@ -811,21 +811,24 @@ auto animate_floating_action_button(bool visible, Element button, FloatingAction
     auto layout_active = compose::state(visible);
     const auto active = compose::read(layout_active.value()).value();
     if (visible && !active)
-        compose::on_commit([layout_active](CommittedContext &) { return layout_active.set(true); });
+        compose::on_commit([layout_active](CommittedContext &) {
+            return layout_active.set(true);
+        });
     const bool occupies_space = visible || active;
-    const auto scheme = options.duration_ns ? MotionScheme{} : vui::compose::require(current_theme()).motion;
+    const auto scheme = options.duration_ns ? MotionScheme {} : vui::compose::require(current_theme()).motion;
     auto visual =
-        compose::Stack{{rstd::move(button)}, source}
-            .style(NodeStyleBuilder{}
+        compose::Stack { { rstd::move(button) }, source }
+            .style(NodeStyleBuilder {}
                        .hit_self(false)
                        .visible(occupies_space)
                        .enabled(visible)
                        .hit_test_visible(visible)
                        .opacity(0)
                        .build())
-            .behavior(compose::Key{"fab-visibility"_str}, FabVisibilityMotion{layout_active, options, scheme, visible});
-    return element(FabVisibilityAnchor{occupies_space},
-                   elements({with_semantics(rstd::move(visual), {.exclude_subtree = !visible})}), source);
+            .behavior(compose::Key { "fab-visibility"_str }, FabVisibilityMotion { layout_active, options, scheme, visible });
+    return element(FabVisibilityAnchor { occupies_space },
+                   elements({ with_semantics(rstd::move(visual), { .exclude_subtree = !visible }) }),
+                   source);
 }
 
 auto extended_floating_action_button(ButtonSlots slots, ClickAction clicked, bool expanded,
@@ -842,10 +845,9 @@ auto extended_floating_action_button(ButtonSlots slots, ClickAction clicked, boo
     const auto shape = options.shape ? *options.shape : theme.shapes.get(metrics.shape);
     const bool has_icon = slots.leading.is_some() || slots.trailing.is_some();
     return animate_fab(
-        expanded || !has_icon, theme.motion.fast_spatial,
-        [name = rstd::move(slots.label), leading = rstd::move(slots.leading), trailing = rstd::move(slots.trailing),
-         label_slot = rstd::move(slots.content), clicked, options = rstd::move(options), theme, metrics, base, shape,
-         has_icon, source](CompositionContext &, Scalar progress) -> Element {
+        expanded || !has_icon,
+        theme.motion.fast_spatial,
+        [name = rstd::move(slots.label), leading = rstd::move(slots.leading), trailing = rstd::move(slots.trailing), label_slot = rstd::move(slots.content), clicked, options = rstd::move(options), theme, metrics, base, shape, has_icon, source](CompositionContext &, Scalar progress) -> Element {
             auto style = base;
             const auto regular_minimum = options.size == FloatingActionButtonSize::Regular ? 80 : metrics.size;
             style.minimum_width = mix(metrics.size, regular_minimum, progress);
@@ -853,31 +855,30 @@ auto extended_floating_action_button(ButtonSlots slots, ClickAction clicked, boo
             auto end = metrics.trailing;
             if (options.right_to_left)
                 rstd::swap(start, end);
-            style.content_padding = {start * progress, 0, end * progress, 0};
+            style.content_padding = { start * progress, 0, end * progress, 0 };
             auto scope = scope_for(theme, options, style, metrics);
             const auto &left = options.right_to_left ? trailing : leading;
             const auto &right = options.right_to_left ? leading : trailing;
             Vec<Element> content;
             if (left)
-                content.push(icon_box(left->compose(compose::Key{"icon"_str}, scope), scope.icon_size)
-                                 .key(compose::Key{options.right_to_left ? "trailing"_str : "leading"_str}));
+                content.push(icon_box(left->compose(compose::Key { "icon"_str }, scope), scope.icon_size)
+                                 .key(compose::Key { options.right_to_left ? "trailing"_str : "leading"_str }));
             if (progress > 0) {
                 auto label =
                     label_slot
-                        ? label_slot->compose(compose::Key{"content"_str}, scope)
+                        ? label_slot->compose(compose::Key { "content"_str }, scope)
                         : compose::text(name.as_str())
                               .format(scope.text_style.view())
                               .color(scope.color)
-                              .style(NodeStyleBuilder{}.vertical(Alignment::Center).hit_test_visible(false).build());
+                              .style(NodeStyleBuilder {}.vertical(Alignment::Center).hit_test_visible(false).build());
                 const auto origin = options.right_to_left ? Alignment::End : Alignment::Start;
                 auto width = reveal_label(rstd::move(label), progress, origin);
-                content.push(rstd::move(width).key(compose::Key{"label"_str}));
+                content.push(rstd::move(width).key(compose::Key { "label"_str }));
             }
             if (right)
-                content.push(icon_box(right->compose(compose::Key{"icon"_str}, scope), scope.icon_size)
-                                 .key(compose::Key{options.right_to_left ? "leading"_str : "trailing"_str}));
-            return fab(compose::Row{rstd::move(content)}.gap(metrics.spacing * progress), name.as_str(), clicked, style,
-                       shape, theme, options, source);
+                content.push(icon_box(right->compose(compose::Key { "icon"_str }, scope), scope.icon_size)
+                                 .key(compose::Key { options.right_to_left ? "leading"_str : "trailing"_str }));
+            return fab(compose::Row { rstd::move(content) }.gap(metrics.spacing * progress), name.as_str(), clicked, style, shape, theme, options, source);
         },
         source);
 }
@@ -885,7 +886,9 @@ auto extended_floating_action_button(ButtonSlots slots, ClickAction clicked, boo
 auto toggle_floating_action_button(String label, bool checked, Action<void(bool)> changed,
                                    ToggleFloatingActionButtonSlot content, ToggleFloatingActionButtonOptions options,
                                    source_location source) -> Element {
-    auto valid_extent = [](Option<Scalar> extent) { return !extent || (finite(*extent) && *extent >= 0); };
+    auto valid_extent = [](Option<Scalar> extent) {
+        return !extent || (finite(*extent) && *extent >= 0);
+    };
     if (!valid_options(options.button) || !valid_extent(options.checked_size) ||
         !valid_extent(options.checked_corner_radius) || !valid_extent(options.checked_icon_size) ||
         !valid_alignment(options.horizontal) || !valid_alignment(options.vertical))
@@ -900,70 +903,74 @@ auto toggle_floating_action_button(String label, bool checked, Action<void(bool)
     const auto end_container = options.checked_container_color.unwrap_or(theme.colors.primary);
     const auto end_content = options.checked_content_color.unwrap_or(theme.colors.on_primary);
     return animate_fab(
-        checked, theme.motion.fast_spatial,
-        [name = String::make(label), checked, changed, content, options = rstd::move(options), theme, metrics, base,
-         shape, end_size, end_corner, end_icon, end_container, end_content,
-         source](CompositionContext &, Scalar progress) -> Element {
+        checked,
+        theme.motion.fast_spatial,
+        [name = String::make(label), checked, changed, content, options = rstd::move(options), theme, metrics, base, shape, end_size, end_corner, end_icon, end_container, end_content, source](CompositionContext &, Scalar progress) -> Element {
             auto style = base;
             style.minimum_width = style.container_height = mix(metrics.size, end_size, progress);
             style.container = mix(base.container, end_container, progress);
             style.content = mix(base.content, end_content, progress);
-            auto corners = shape.resolve({0, 0, metrics.size, metrics.size}, options.button.right_to_left).radii;
+            auto corners = shape.resolve({ 0, 0, metrics.size, metrics.size }, options.button.right_to_left).radii;
             const auto outline =
                 progress == 0
                     ? shape
-                    : ShapeSpec::rounded(mix(corners, {end_corner, end_corner, end_corner, end_corner}, progress));
+                    : ShapeSpec::rounded(mix(corners, { end_corner, end_corner, end_corner, end_corner }, progress));
             auto scope = scope_for(theme, options.button, style, metrics);
             scope.icon_size = mix(metrics.icon, end_icon, progress);
-            auto icon = content.compose(compose::Key{"icon"_str}, {scope, progress});
-            auto toggle = fab(icon_box(rstd::move(icon), scope.icon_size), name.as_str(),
-                              ClickAction{[changed, checked] { changed(!checked); }}, style, outline, theme,
-                              options.button, source, Some(bool(checked)), false);
+            auto icon = content.compose(compose::Key { "icon"_str }, { scope, progress });
+            auto toggle = fab(icon_box(rstd::move(icon), scope.icon_size), name.as_str(), ClickAction { [changed, checked] {
+                                  changed(!checked);
+                              } },
+                              style,
+                              outline,
+                              theme,
+                              options.button,
+                              source,
+                              Some(bool(checked)),
+                              false);
             auto horizontal = options.horizontal;
             if (options.button.right_to_left && (horizontal == Alignment::Start || horizontal == Alignment::End))
                 horizontal = horizontal == Alignment::Start ? Alignment::End : Alignment::Start;
             const auto allocated = max(style.minimum_interactive_size, max(metrics.size, end_size));
-            return compose::Stack{
-                compose::Stack{rstd::move(toggle)}.style(
-                    NodeStyleBuilder{}.horizontal(horizontal).vertical(options.vertical).hit_self(false).build())}
-                .style(NodeStyleBuilder{}.width(allocated).height(allocated).hit_self(false).build());
+            return compose::Stack {
+                compose::Stack { rstd::move(toggle) }.style(
+                    NodeStyleBuilder {}.horizontal(horizontal).vertical(options.vertical).hit_self(false).build())
+            }
+                .style(NodeStyleBuilder {}.width(allocated).height(allocated).hit_self(false).build());
         },
         source);
 }
 
 auto floating_action_button_menu_item(ButtonSlots slots, ClickAction clicked,
                                       FloatingActionButtonMenuItemOptions options, source_location source) -> Element {
-    auto button = FloatingActionButtonOptions{.color = options.color,
-                                              .enabled = options.enabled,
-                                              .right_to_left = options.right_to_left,
-                                              .container_color = options.container_color,
-                                              .content_color = options.content_color,
-                                              .interaction_source = rstd::move(options.interaction_source),
-                                              .indication = options.indication};
+    auto button = FloatingActionButtonOptions { .color = options.color,
+                                                .enabled = options.enabled,
+                                                .right_to_left = options.right_to_left,
+                                                .container_color = options.container_color,
+                                                .content_color = options.content_color,
+                                                .interaction_source = rstd::move(options.interaction_source),
+                                                .indication = options.indication };
     if (!valid_options(button))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     const auto theme = vui::compose::require(current_theme());
     using namespace FabMenuBaselineTokens;
-    const FabMetrics metrics{ItemContainerHeight, ItemIconSize,       ItemLeadingSpace, ItemTrailingSpace,
-                             ItemIconLabelSpace,  ItemContainerShape, ItemLabelText};
+    const FabMetrics metrics { ItemContainerHeight, ItemIconSize, ItemLeadingSpace, ItemTrailingSpace, ItemIconLabelSpace, ItemContainerShape, ItemLabelText };
     button.elevation =
-        Some(ButtonElevation{ItemContainerElevation, FabMenuPrimaryContainerTokens::ListItemPressedContainerElevation,
-                             FabMenuPrimaryContainerTokens::ListItemFocusedContainerElevation,
-                             FabMenuPrimaryContainerTokens::ListItemHoveredContainerElevation, 0});
+        Some(ButtonElevation { ItemContainerElevation, FabMenuPrimaryContainerTokens::ListItemPressedContainerElevation, FabMenuPrimaryContainerTokens::ListItemFocusedContainerElevation, FabMenuPrimaryContainerTokens::ListItemHoveredContainerElevation, 0 });
     auto style = fab_style(theme, button, metrics);
-    style.content_padding = {metrics.leading, 0, metrics.trailing, 0};
+    style.content_padding = { metrics.leading, 0, metrics.trailing, 0 };
     if (options.right_to_left)
         rstd::swap(style.content_padding.left, style.content_padding.right);
     const auto shape = options.shape ? *options.shape : theme.shapes.get(metrics.shape);
     auto label = rstd::rc::make_rc<String>(rstd::move(slots.label));
     auto arranged = button_content(rstd::move(slots), scope_for(theme, button, style, metrics), options.right_to_left);
     auto config = rstd::rc::make_rc<FloatingActionButtonOptions>(rstd::move(button));
-    auto item = Content{[label, arranged, clicked, style, shape, theme, config, source]() -> Element {
+    auto item = Content { [label, arranged, clicked, style, shape, theme, config, source]() -> Element {
         const auto width = compose::read(fab_menu_width).value().value;
         return fab(arranged, label->as_str(), clicked, style, shape, theme, *config, source, {}, true, width);
-    }};
-    return compose::Stack{{item.compose(compose::Key{"fab-menu-item"_str}, source)}, source}.style(
-        NodeStyleBuilder{}.hit_self(false).build());
+    } };
+    return compose::Stack { { item.compose(compose::Key { "fab-menu-item"_str }, source) }, source }.style(
+        NodeStyleBuilder {}.hit_self(false).build());
 }
 
 auto floating_action_button_menu(Element trigger, bool expanded, ClickAction dismiss, Vec<Element> items,
@@ -973,10 +980,10 @@ auto floating_action_button_menu(Element trigger, bool expanded, ClickAction dis
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     const auto theme = vui::compose::require(current_theme());
     auto menu = rstd::rc::make_rc<Vec<Element>>(rstd::move(items));
-    auto content = Content{[expanded, dismiss, trigger, menu, options, scheme = theme.motion, source]() -> Element {
-        auto state = compose::state(Vec<FabMenuItemFrame>{});
+    auto content = Content { [expanded, dismiss, trigger, menu, options, scheme = theme.motion, source]() -> Element {
+        auto state = compose::state(Vec<FabMenuItemFrame> {});
         const auto frame = compose::read(state.value());
-        bool visible{};
+        bool visible {};
         for (const auto &item : frame.value())
             visible |= item.alpha > 0;
         auto trigger_ref = compose::node();
@@ -985,21 +992,21 @@ auto floating_action_button_menu(Element trigger, bool expanded, ClickAction dis
         if (!menu->is_empty() && (expanded || !frame.value().is_empty())) {
             items_ref = compose::node();
             auto rows = menu_items(*menu, frame.value(), expanded, visible, options);
-            children.push(with_semantics(rstd::move(rows), {.exclude_subtree = !expanded})
+            children.push(with_semantics(rstd::move(rows), { .exclude_subtree = !expanded })
                               .reference(items_ref)
-                              .key(compose::Key{"items"_str}));
+                              .key(compose::Key { "items"_str }));
         }
-        children.push(compose::Stack{trigger}
-                          .style(NodeStyleBuilder{}.horizontal(options.horizontal).hit_self(false).build())
+        children.push(compose::Stack { trigger }
+                          .style(NodeStyleBuilder {}.horizontal(options.horizontal).hit_self(false).build())
                           .reference(trigger_ref)
-                          .key(compose::Key{"trigger"_str}));
-        return element(FabMenuLayout{visible}, rstd::move(children), source)
-            .style(NodeStyleBuilder{}.hit_self(false).build())
-            .behavior(compose::Key{"fab-menu-motion"_str}, FabMenuMotion{state, menu, scheme, expanded})
-            .behavior(compose::Key{"fab-menu-input"_str},
-                      FabMenuKeys{dismiss, trigger_ref, items_ref, expanded, visible});
-    }};
-    return compose::Stack{{content.compose(compose::Key{"fab-menu"_str}, source)}, source}.style(
-        NodeStyleBuilder{}.hit_self(false).build());
+                          .key(compose::Key { "trigger"_str }));
+        return element(FabMenuLayout { visible }, rstd::move(children), source)
+            .style(NodeStyleBuilder {}.hit_self(false).build())
+            .behavior(compose::Key { "fab-menu-motion"_str }, FabMenuMotion { state, menu, scheme, expanded })
+            .behavior(compose::Key { "fab-menu-input"_str },
+                      FabMenuKeys { dismiss, trigger_ref, items_ref, expanded, visible });
+    } };
+    return compose::Stack { { content.compose(compose::Key { "fab-menu"_str }, source) }, source }.style(
+        NodeStyleBuilder {}.hit_self(false).build());
 }
 } // namespace vui::material3

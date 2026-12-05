@@ -19,11 +19,11 @@ struct PointPopulation {
     Argb argb;
     u32 count;
     Lab point;
-    usize cluster{};
+    usize cluster {};
 };
 
 struct Moments {
-    f64 weight{}, red{}, green{}, blue{}, squares{};
+    f64 weight {}, red {}, green {}, blue {}, squares {};
 
     void add(const Moments &other, f64 scale = 1_f64) {
         weight += other.weight * scale;
@@ -41,7 +41,7 @@ struct Cell {
 };
 struct ColorBox {
     Cell first, last;
-    f64 variance{};
+    f64 variance {};
 };
 
 class Histogram {
@@ -52,9 +52,11 @@ class Histogram {
   public:
     explicit Histogram(const Vec<PointPopulation> &points) {
         for (auto i = 0_usize; i < bins * bins * bins; ++i)
-            moments_.push(Moments{});
+            moments_.push(Moments {});
 
-        const auto bin = [](u8 channel) { return (channel >> 3_u64).into<usize>() + 1_usize; };
+        const auto bin = [](u8 channel) {
+            return (channel >> 3_u64).into<usize>() + 1_usize;
+        };
         for (const auto &point : points) {
             const auto weight = point.count.into<f64>();
             const auto red = red_from_argb(point.argb);
@@ -64,12 +66,12 @@ class Histogram {
             const auto g = green.into<f64>();
             const auto b = blue.into<f64>();
             at(bin(red), bin(green), bin(blue))
-                .add({weight, r * weight, g * weight, b * weight, (r * r + g * g + b * b) * weight});
+                .add({ weight, r * weight, g * weight, b * weight, (r * r + g * g + b * b) * weight });
         }
 
         // Prefix sums make each box's moments independent of its volume.
         for (auto red = 1_usize; red < bins; ++red) {
-            array<Moments, bins.to_primitive()> area{};
+            array<Moments, bins.to_primitive()> area {};
             for (auto green = 1_usize; green < bins; ++green) {
                 Moments line;
                 for (auto blue = 1_usize; blue < bins; ++blue) {
@@ -121,7 +123,7 @@ class Histogram {
             return false;
         right = left;
         left.last.channel[best_axis] = right.first.channel[best_axis] = best_boundary;
-        for (auto *box : {&left, &right}) {
+        for (auto *box : { &left, &right }) {
             const auto moments = sum(*box);
             box->variance = moments.squares - moments.energy();
         }
@@ -130,10 +132,10 @@ class Histogram {
 };
 
 auto wu_centers(const Vec<PointPopulation> &points, usize limit) -> Vec<Lab> {
-    const Histogram histogram{points};
-    array<ColorBox, max_palette_size.to_primitive()> boxes{};
+    const Histogram histogram { points };
+    array<ColorBox, max_palette_size.to_primitive()> boxes {};
     const auto last = bins - 1_usize;
-    boxes[0_usize] = ColorBox{Cell{{0_usize, 0_usize, 0_usize}}, Cell{{last, last, last}}, 1_f64};
+    boxes[0_usize] = ColorBox { Cell { { 0_usize, 0_usize, 0_usize } }, Cell { { last, last, last } }, 1_f64 };
     auto count = 1_usize;
     while (count < limit) {
         auto next = 0_usize;
@@ -179,8 +181,8 @@ auto closest_center(Lab point, slice<Lab> centers) -> usize {
 }
 
 struct ClusterSum {
-    Lab weighted{};
-    u32 count{};
+    Lab weighted {};
+    u32 count {};
 };
 
 auto refine(Vec<PointPopulation> &points, Vec<Lab> centers) -> Vec<ColorPopulation> {
@@ -189,7 +191,7 @@ auto refine(Vec<PointPopulation> &points, Vec<Lab> centers) -> Vec<ColorPopulati
     for (auto &point : points)
         point.cluster = closest_center(point.point, centers.as_slice());
 
-    array<ClusterSum, max_palette_size.to_primitive()> sums{};
+    array<ClusterSum, max_palette_size.to_primitive()> sums {};
     auto distances = Vec<f64>::with_capacity(count * count);
     for (auto i = 0_usize; i < count * count; ++i)
         distances.push(0_f64);
@@ -236,7 +238,7 @@ auto refine(Vec<PointPopulation> &points, Vec<Lab> centers) -> Vec<ColorPopulati
             const auto &sum = sums[i];
             if (sum.count > 0_u32) {
                 const auto weight = sum.count.into<f64>();
-                centers[i] = {sum.weighted.l / weight, sum.weighted.a / weight, sum.weighted.b / weight};
+                centers[i] = { sum.weighted.l / weight, sum.weighted.a / weight, sum.weighted.b / weight };
             }
         }
     }
@@ -255,14 +257,14 @@ auto refine(Vec<PointPopulation> &points, Vec<Lab> centers) -> Vec<ColorPopulati
             }
         }
         if (!found)
-            palette.push(ColorPopulation{argb, sums[i].count});
+            palette.push(ColorPopulation { argb, sums[i].count });
     }
     return palette;
 }
 
 struct ScoredColor {
     Argb argb;
-    f64 hue, chroma, score{};
+    f64 hue, chroma, score {};
 };
 
 auto hue_bin(i32 hue) -> usize { return ((hue + 360_i32) % 360_i32).as_cast<usize>(); }
@@ -285,7 +287,7 @@ auto quantize_colors(slice<Argb> pixels, u32 max_colors) -> Result<Vec<ColorPopu
             ++points[**index].count;
         } else {
             indices.insert(pixel, points.len());
-            points.push(PointPopulation{pixel, 1_u32, lab_from_argb(pixel)});
+            points.push(PointPopulation { pixel, 1_u32, lab_from_argb(pixel) });
         }
     }
 
@@ -295,13 +297,13 @@ auto quantize_colors(slice<Argb> pixels, u32 max_colors) -> Result<Vec<ColorPopu
 
     auto palette = Vec<ColorPopulation>::with_capacity(points.len());
     for (const auto &point : points)
-        palette.push(ColorPopulation{point.argb, point.count});
+        palette.push(ColorPopulation { point.argb, point.count });
     return Ok(rstd::move(palette));
 }
 
 auto score_colors(slice<ColorPopulation> colors, SeedScoreOptions options) -> Vec<Argb> {
     Vec<Argb> result;
-    array<f64, 360> hue_populations{};
+    array<f64, 360> hue_populations {};
     auto total = 0_f64;
     Vec<ScoredColor> candidates;
     for (const auto &color : colors) {
@@ -312,14 +314,14 @@ auto score_colors(slice<ColorPopulation> colors, SeedScoreOptions options) -> Ve
         hue_populations[hue_bin(hct.hue().as_cast<i32>())] += population;
         total += population;
         if (!options.filter || hct.chroma() >= 5_f64)
-            candidates.push(ScoredColor{color.argb, hct.hue(), hct.chroma()});
+            candidates.push(ScoredColor { color.argb, hct.hue(), hct.chroma() });
     }
     if (candidates.is_empty()) {
         result.push(Argb(options.fallback));
         return result;
     }
 
-    array<f64, 360> excited_proportions{};
+    array<f64, 360> excited_proportions {};
     for (auto hue = 0_usize; hue < 360_usize; ++hue) {
         const auto proportion = hue_populations[hue] / total;
         const auto center = hue.as_cast<i32>();

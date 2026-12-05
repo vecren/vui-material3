@@ -10,20 +10,20 @@ export namespace vui::material3 {
 struct [[pmacro::derive("rstd::Clone")]] SegmentedButtonItem {
     compose::Key key;
     String label;
-    bool selected{}, enabled{true};
+    bool selected {}, enabled { true };
     Option<ButtonSlot> selected_icon, unselected_icon, content;
     Option<ButtonShape> shape;
     Option<ButtonInteractionSource> interaction_source;
 };
 
 struct SegmentedButtonOptions {
-    bool right_to_left{}, show_default_icon{true};
+    bool right_to_left {}, show_default_icon { true };
     Option<ButtonStyle> selected_style, unselected_style;
     Option<ButtonShape> shape;
     Option<Scalar> overlap;
     ButtonIndication indication;
     Option<ButtonSize> size;
-    bool equal_widths{true};
+    bool equal_widths { true };
 };
 
 [[vui::compose]]

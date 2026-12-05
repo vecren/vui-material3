@@ -26,8 +26,8 @@ struct SwipeDismissState {
     struct Contact {
         PointerKey key;
         Point start;
-        Scalar origin{}, width{};
-        bool captured{};
+        Scalar origin {}, width {};
+        bool captured {};
     };
 
     detail::GestureOffset pose;
@@ -35,7 +35,7 @@ struct SwipeDismissState {
     SwipeDismissOptions options;
     UiId root;
     Option<Contact> contact;
-    VelocityTracker velocity{};
+    VelocityTracker velocity {};
     Option<SwipeDismissDirection> pending;
 
     auto direction(Scalar physical) const -> SwipeDismissDirection {
@@ -79,7 +79,7 @@ struct SwipeDismissState {
             if (contact || (!options.start_to_end && !options.end_to_start) ||
                 (input.pointer_kind != PointerKind::Touch && input.button != PointerButton::Primary))
                 return InputDecision::reject();
-            contact = Some(Contact{context.pointer(), position});
+            contact = Some(Contact { context.pointer(), position });
             return {};
         }
         if (!contact || contact->key != context.pointer())
@@ -116,7 +116,7 @@ struct SwipeDismissState {
 
     void handle(EventContext &context, const RoutedEvent &event) {
         if (event.target != root || event.current != root || !contact ||
-            contact->key != PointerKey{event.input.device, event.input.pointer})
+            contact->key != PointerKey { event.input.device, event.input.pointer })
             return;
         const auto now = pose.now();
         if (event.input.type == EventType::CaptureGained) {
@@ -146,7 +146,7 @@ struct SwipeDismissState {
         context.stop_propagation();
         if (event.input.type != EventType::PointerUp)
             return;
-        const auto speed = velocity.velocity(contact->key).unwrap_or(Point{}).x;
+        const auto speed = velocity.velocity(contact->key).unwrap_or(Point {}).x;
         const bool fling = __builtin_fabs(speed) >= options.velocity_threshold;
         const bool forward = direction(speed) == direction(position);
         const bool far_enough = __builtin_fabs(position) >= min(options.threshold, width);
@@ -202,7 +202,7 @@ struct SwipeDismiss {
     SwipeDismissOptions options;
     SpringSpec spring;
 
-    auto create() const -> State { return {detail::GestureOffset{.spring = spring}, dismissed, options}; }
+    auto create() const -> State { return { detail::GestureOffset { .spring = spring }, dismissed, options }; }
 
     void update(State &state, BehaviorContext &) const {
         if (!options.enabled || state.options.right_to_left != options.right_to_left ||
@@ -230,11 +230,11 @@ struct SwipeDismiss {
         auto participant = rstd_try(input.arena().bind(state.root, receiver.clone()), Err(swipe_input_error(_e)));
         Vec<Binding> bindings;
         bindings.push(rstd::move(participant.binding));
-        for (auto event : {EventType::CaptureGained, EventType::CaptureLost, EventType::PointerCancel,
-                           EventType::PointerMove, EventType::PointerUp}) {
+        for (auto event : { EventType::CaptureGained, EventType::CaptureLost, EventType::PointerCancel, EventType::PointerMove, EventType::PointerUp }) {
             auto binding = rstd_try(
-                input.bind_on(state.root, event, receiver.clone(),
-                              [](State &state, auto &context, const auto &event) { state.handle(context, event); }),
+                input.bind_on(state.root, event, receiver.clone(), [](State &state, auto &context, const auto &event) {
+                    state.handle(context, event);
+                }),
                 Err(swipe_input_error(_e)));
             bindings.push(rstd::move(binding));
         }
@@ -251,14 +251,15 @@ auto swipe_to_dismiss(Element content, Element background, Action<void(SwipeDism
                       SwipeDismissOptions options, source_location source) -> Element {
     require(finite(options.threshold) && options.threshold > 0 && finite(options.velocity_threshold) &&
                 options.velocity_threshold > 0,
-            "invalid swipe threshold"_str, source);
+            "invalid swipe threshold"_str,
+            source);
     const auto theme = require(current_theme(), source);
     auto surface = compose::node();
-    auto foreground = compose::Stack{{rstd::move(content)}, source}.reference(surface);
-    auto backdrop = compose::Stack{{rstd::move(background)}, source}.hit_test_visible(false);
-    backdrop = with_semantics(rstd::move(backdrop), {.exclude_subtree = true});
-    return element(detail::GestureLayout{false}, elements({rstd::move(backdrop), rstd::move(foreground)}), source)
-        .behavior(compose::Key{"swipe-to-dismiss"_str},
-                  SwipeDismiss{surface, rstd::move(on_dismiss), options, theme.motion.fast_spatial});
+    auto foreground = compose::Stack { { rstd::move(content) }, source }.reference(surface);
+    auto backdrop = compose::Stack { { rstd::move(background) }, source }.hit_test_visible(false);
+    backdrop = with_semantics(rstd::move(backdrop), { .exclude_subtree = true });
+    return element(detail::GestureLayout { false }, elements({ rstd::move(backdrop), rstd::move(foreground) }), source)
+        .behavior(compose::Key { "swipe-to-dismiss"_str },
+                  SwipeDismiss { surface, rstd::move(on_dismiss), options, theme.motion.fast_spatial });
 }
 }

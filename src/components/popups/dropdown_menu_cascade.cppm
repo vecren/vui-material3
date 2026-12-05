@@ -24,7 +24,7 @@ struct DropdownMenuCascadeItem {
 
 struct [[pmacro::derive("rstd::Clone")]] DropdownMenuCascadeOptions {
     DropdownMenuOptions menu;
-    Serial hover_delay_ns{200'000'000};
+    Serial hover_delay_ns { 200'000'000 };
 };
 
 // Keys are local to each menu. The caller controls root dismissal and leaf actions.

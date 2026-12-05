@@ -71,9 +71,9 @@ struct ColorScheme {
 };
 
 struct SeedColorSchemeOptions {
-    ColorSchemeVariant variant{ColorSchemeVariant::TonalSpot};
-    bool dark{};
-    f64 contrast_level{};
+    ColorSchemeVariant variant { ColorSchemeVariant::TonalSpot };
+    bool dark {};
+    f64 contrast_level {};
 };
 
 // The seed must be opaque. Contrast ranges from -1 to 1, with 0 as standard.

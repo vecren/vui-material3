@@ -128,8 +128,8 @@ constexpr auto page_title(Page page) -> ref<str> {
 auto label(ref<str> value, const Theme &theme, TypographyRole role, Color color) -> Element {
     const auto style = theme.typography.get(role);
     return with_semantics(
-        compose::text(value).color(color).format(style.format()).style(NodeStyleBuilder{}.hit_test_visible(false).build()),
-        {.role = SemanticsRole::Text, .label = String::make(value)});
+        compose::text(value).color(color).format(style.format()).style(NodeStyleBuilder {}.hit_test_visible(false).build()),
+        { .role = SemanticsRole::Text, .label = String::make(value) });
 }
 
 auto label(ref<str> value, const Theme &theme, TypographyRole role) -> Element {
@@ -137,17 +137,17 @@ auto label(ref<str> value, const Theme &theme, TypographyRole role) -> Element {
 }
 
 auto center_in_row(Element element, Option<Scalar> width = {}) -> Element {
-    return compose::Stack{rstd::move(element)}.style(
-        NodeStyleBuilder{}.width(width).vertical(Alignment::Center).hit_self(false).build());
+    return compose::Stack { rstd::move(element) }.style(
+        NodeStyleBuilder {}.width(width).vertical(Alignment::Center).hit_self(false).build());
 }
 
 auto panel(Element content, const Theme &theme, Scalar width, Scalar padding) -> Element {
-    return compose::Stack{rstd::move(content)}.style(NodeStyleBuilder{}
-                                                         .width(width)
-                                                         .padding(padding)
-                                                         .radius(24)
-                                                         .background(theme.colors.surface_container_lowest)
-                                                         .hit_self(false)
-                                                         .build());
+    return compose::Stack { rstd::move(content) }.style(NodeStyleBuilder {}
+                                                            .width(width)
+                                                            .padding(padding)
+                                                            .radius(24)
+                                                            .background(theme.colors.surface_container_lowest)
+                                                            .hit_self(false)
+                                                            .build());
 }
 } // namespace showcase

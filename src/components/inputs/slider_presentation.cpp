@@ -48,17 +48,17 @@ struct SliderAppearance {
     }
 
     auto clone() const -> SliderAppearance {
-        return {copy_formatter(formatter),
-                typography,
-                background,
-                text,
-                halo,
-                shadow,
-                visibility,
-                legacy,
-                vertical,
-                enabled,
-                range};
+        return { copy_formatter(formatter),
+                 typography,
+                 background,
+                 text,
+                 halo,
+                 shadow,
+                 visibility,
+                 legacy,
+                 vertical,
+                 enabled,
+                 range };
     }
 
     auto floating() const -> bool { return visibility == SliderLabelVisibility::Floating; }
@@ -66,8 +66,8 @@ struct SliderAppearance {
 
 struct ThumbView {
     UiId node;
-    Scalar value{};
-    bool pressed{}, dragging{}, focused{};
+    Scalar value {};
+    bool pressed {}, dragging {}, focused {};
 };
 
 auto hovered(const EventRouter &input, UiId node) -> bool {
@@ -78,7 +78,7 @@ auto default_label(Scalar value, bool floating) -> String {
     if (floating) {
         const auto floor = __builtin_floor(value);
         const auto rounded = value - floor >= .5 ? floor + 1 : floor;
-        return rstd::format("{:.0}", rounded == 0 ? Scalar{} : rounded);
+        return rstd::format("{:.0}", rounded == 0 ? Scalar {} : rounded);
     }
     return f64(value).trunc().to_primitive() == value ? rstd::format("{:.0}", value) : rstd::format("{:.2}", value);
 }
@@ -87,10 +87,10 @@ struct ThumbLabel {
     String text;
     Option<TextLayout> layout;
     Option<Scalar> value;
-    Scalar layout_width{};
-    Scalar progress{}, from{};
-    Serial started{};
-    bool showing{};
+    Scalar layout_width {};
+    Scalar progress {}, from {};
+    Serial started {};
+    bool showing {};
 
     void prepare(UiDocument &document, const SliderAppearance &appearance, Scalar next, Scalar width) {
         if (value && *value == next && layout_width == width)
@@ -106,17 +106,17 @@ struct ThumbLabel {
         if (text.as_str()->is_empty() || width <= 0)
             return;
         const auto format = appearance.typography.format();
-        auto shaped = document.shape_text({.text = text.as_str(),
-                                           .family = format.family,
-                                           .size = format.size,
-                                           .width = Some(Scalar(width)),
-                                           .wrap = TextWrap::None,
-                                           .bold = format.bold,
-                                           .max_lines = 1,
-                                           .overflow = TextOverflow::Ellipsis,
-                                           .character_spacing = format.character_spacing,
-                                           .line_height = format.line_height,
-                                           .line_height_alignment = format.line_height_alignment});
+        auto shaped = document.shape_text({ .text = text.as_str(),
+                                            .family = format.family,
+                                            .size = format.size,
+                                            .width = Some(Scalar(width)),
+                                            .wrap = TextWrap::None,
+                                            .bold = format.bold,
+                                            .max_lines = 1,
+                                            .overflow = TextOverflow::Ellipsis,
+                                            .character_spacing = format.character_spacing,
+                                            .line_height = format.line_height,
+                                            .line_height_alignment = format.line_height_alignment });
         if (shaped.is_ok())
             layout = Some(shaped.unwrap());
     }
@@ -162,15 +162,13 @@ auto anchor_rect(const UiUpdate &accepted, UiId node, Size surface) -> Option<Re
     if (transform.is_err())
         return None();
     const auto &bounds = thumb->layout_bounds;
-    const Point corners[]{transform->map({bounds.x, bounds.y}), transform->map({bounds.x + bounds.width, bounds.y}),
-                          transform->map({bounds.x, bounds.y + bounds.height}),
-                          transform->map({bounds.x + bounds.width, bounds.y + bounds.height})};
+    const Point corners[] { transform->map({ bounds.x, bounds.y }), transform->map({ bounds.x + bounds.width, bounds.y }), transform->map({ bounds.x, bounds.y + bounds.height }), transform->map({ bounds.x + bounds.width, bounds.y + bounds.height }) };
     auto low = corners[0], high = low;
     for (const auto point : corners) {
-        low = {min(low.x, point.x), min(low.y, point.y)};
-        high = {max(high.x, point.x), max(high.y, point.y)};
+        low = { min(low.x, point.x), min(low.y, point.y) };
+        high = { max(high.x, point.x), max(high.y, point.y) };
     }
-    const Rect rect{low.x, low.y, high.x - low.x, high.y - low.y};
+    const Rect rect { low.x, low.y, high.x - low.x, high.y - low.y };
     return rect.valid() ? Some(Rect(rect)) : None<Rect>();
 }
 
@@ -179,37 +177,38 @@ auto label_decorator(Rect box, Point thumb, bool vertical, bool after) -> Result
     const auto r = min(box.height, box.width) / 2;
     const auto c = r * cubic;
     const auto x = box.x, y = box.y, right = x + box.width, bottom = y + box.height;
-    const auto center = Point{x + box.width / 2, y + box.height / 2};
+    const auto center = Point { x + box.width / 2, y + box.height / 2 };
     const auto arrow = r * .62;
     const auto edge = vertical ? (after ? x : right) : (after ? y : bottom);
     const auto inset = edge + (after ? arrow : -arrow);
     const auto endpoint = edge + (after ? -label_tip : label_tip);
-    const auto corner1 = vertical ? Point{inset, center.y - arrow} : Point{center.x - arrow, inset};
-    const auto corner2 = vertical ? Point{inset, center.y + arrow} : Point{center.x + arrow, inset};
-    const auto tip = vertical ? Point{endpoint, thumb.y} : Point{thumb.x, endpoint};
+    const auto corner1 = vertical ? Point { inset, center.y - arrow } : Point { center.x - arrow, inset };
+    const auto corner2 = vertical ? Point { inset, center.y + arrow } : Point { center.x + arrow, inset };
+    const auto tip = vertical ? Point { endpoint, thumb.y } : Point { thumb.x, endpoint };
     const auto first = vertical != after ? tip : corner2;
     const auto second = vertical != after ? corner2 : tip;
-    const PathCommand commands[]{
-        {PathVerb::Move, {x + r, y}},
-        {PathVerb::Line, {right - r, y}},
-        {PathVerb::Cubic, {right, y + r}, {right - r + c, y}, {right, y + r - c}},
-        {PathVerb::Line, {right, bottom - r}},
-        {PathVerb::Cubic, {right - r, bottom}, {right, bottom - r + c}, {right - r + c, bottom}},
-        {PathVerb::Line, {x + r, bottom}},
-        {PathVerb::Cubic, {x, bottom - r}, {x + r - c, bottom}, {x, bottom - r + c}},
-        {PathVerb::Line, {x, y + r}},
-        {PathVerb::Cubic, {x + r, y}, {x, y + r - c}, {x + r - c, y}},
-        {PathVerb::Close},
-        {PathVerb::Move, corner1},
-        {PathVerb::Line, first},
-        {PathVerb::Line, second},
-        {PathVerb::Close},
+    const PathCommand commands[] {
+        { PathVerb::Move, { x + r, y } },
+        { PathVerb::Line, { right - r, y } },
+        { PathVerb::Cubic, { right, y + r }, { right - r + c, y }, { right, y + r - c } },
+        { PathVerb::Line, { right, bottom - r } },
+        { PathVerb::Cubic, { right - r, bottom }, { right, bottom - r + c }, { right - r + c, bottom } },
+        { PathVerb::Line, { x + r, bottom } },
+        { PathVerb::Cubic, { x, bottom - r }, { x + r - c, bottom }, { x, bottom - r + c } },
+        { PathVerb::Line, { x, y + r } },
+        { PathVerb::Cubic, { x + r, y }, { x, y + r - c }, { x + r - c, y } },
+        { PathVerb::Close },
+        { PathVerb::Move, corner1 },
+        { PathVerb::Line, first },
+        { PathVerb::Line, second },
+        { PathVerb::Close },
     };
     return Path::create(slice<PathCommand>::from_array(commands));
 }
 
 auto label_padding(const SliderAppearance &appearance) -> Scalar {
-    return appearance.floating() ? 0 : appearance.legacy ? 8 : 20;
+    return appearance.floating() ? 0 : appearance.legacy ? 8
+                                                         : 20;
 }
 
 void record_label(Vec<FrameDraw> &draws, const SliderAppearance &appearance, const TextLayout &layout,
@@ -225,7 +224,7 @@ void record_label(Vec<FrameDraw> &draws, const SliderAppearance &appearance, con
     const auto width = min(surface.width - margin * 2, max(height, text.width + label_padding(appearance)));
     if (width <= 0 || height <= 0)
         return;
-    const Point center{thumb.x + thumb.width / 2, thumb.y + thumb.height / 2};
+    const Point center { thumb.x + thumb.width / 2, thumb.y + thumb.height / 2 };
     const auto gap = label_gap + (appearance.legacy && !floating ? label_tip : 0);
     const auto before = appearance.vertical ? thumb.x : thumb.y;
     const auto extent = appearance.vertical ? width : height;
@@ -234,42 +233,44 @@ void record_label(Vec<FrameDraw> &draws, const SliderAppearance &appearance, con
     const bool after = before - gap - extent < margin && available - trailing > before;
     const auto main = after ? trailing + gap : before - gap - extent;
     const Rect box = appearance.vertical
-                         ? Rect{clamp_position(main, width, surface.width, margin),
-                                clamp_position(center.y - height / 2, height, surface.height, margin), width, height}
-                         : Rect{clamp_position(center.x - width / 2, width, surface.width, margin),
-                                clamp_position(main, height, surface.height, margin), width, height};
-    const Point middle{box.x + width / 2, box.y + height / 2};
+                         ? Rect { clamp_position(main, width, surface.width, margin),
+                                  clamp_position(center.y - height / 2, height, surface.height, margin),
+                                  width,
+                                  height }
+                         : Rect { clamp_position(center.x - width / 2, width, surface.width, margin),
+                                  clamp_position(main, height, surface.height, margin),
+                                  width,
+                                  height };
+    const Point middle { box.x + width / 2, box.y + height / 2 };
     Transform transform;
-    auto tint = [alpha = float(progress)](Color color) { return color.modulate({alpha, alpha, alpha, alpha}); };
+    auto tint = [alpha = float(progress)](Color color) {
+        return color.modulate({ alpha, alpha, alpha, alpha });
+    };
     if (floating) {
         const auto scale = motion_easing(MotionEasing::Standard, progress);
-        transform = {scale, 0, 0, scale, middle.x * (1 - scale), middle.y * (1 - scale)};
+        transform = { scale, 0, 0, scale, middle.x * (1 - scale), middle.y * (1 - scale) };
         auto caster = Shape::rounded_rect(box, 16).normalized();
         caster.bounds.y += label_elevation;
-        const Rect shadow_bounds{box.x - label_shadow_spread, caster.bounds.y - label_shadow_spread,
-                                 width + 2 * label_shadow_spread, height + 2 * label_shadow_spread};
-        draws.push(FrameDraw::ShapeShadow(caster, shadow_bounds, label_shadow_sigma, tint(appearance.shadow), transform,
-                                          no_clip, RenderId{}, false));
+        const Rect shadow_bounds { box.x - label_shadow_spread, caster.bounds.y - label_shadow_spread, width + 2 * label_shadow_spread, height + 2 * label_shadow_spread };
+        draws.push(FrameDraw::ShapeShadow(caster, shadow_bounds, label_shadow_sigma, tint(appearance.shadow), transform, no_clip, RenderId {}, false));
     }
     if (appearance.legacy && !floating) {
         auto path = label_decorator(box, center, appearance.vertical, after);
         if (path.is_ok())
-            draws.push(FrameDraw::Path(path.unwrap(), appearance.background, PathFillRule::NonZero, transform, no_clip,
-                                       RenderId{}));
+            draws.push(FrameDraw::Path(path.unwrap(), appearance.background, PathFillRule::NonZero, transform, no_clip, RenderId {}));
     } else {
         const auto shape = floating ? Shape::rounded_rect(box, 16) : Shape::capsule(box);
-        draws.push(FrameDraw::Shape(shape.normalized(), tint(appearance.background), Scalar(0), transform, no_clip,
-                                    RenderId{}));
+        draws.push(FrameDraw::Shape(shape.normalized(), tint(appearance.background), Scalar(0), transform, no_clip, RenderId {}));
     }
-    const Point origin{middle.x - text.x - text.width / 2, middle.y - text.y - text.height / 2};
-    draws.push(FrameDraw::Text(TextLayout(layout), origin, tint(appearance.text), transform, no_clip, RenderId{}));
+    const Point origin { middle.x - text.x - text.width / 2, middle.y - text.y - text.height / 2 };
+    draws.push(FrameDraw::Text(TextLayout(layout), origin, tint(appearance.text), transform, no_clip, RenderId {}));
 }
 }
 
 struct SliderPresentationState {
     SliderAppearance appearance;
-    UiSession *session{};
-    UiId target{};
+    UiSession *session {};
+    UiId target {};
     ThumbLabel labels[2];
     Binding overlay, events, focus, availability;
 
@@ -303,7 +304,7 @@ struct SliderPresentationState {
         if (bounds.is_err() || !*bounds || geometry.is_err() || !inverse)
             return context.draw_content();
         const auto thumb = **bounds;
-        const Point center{thumb.x + thumb.width / 2, thumb.y + thumb.height / 2};
+        const Point center { thumb.x + thumb.width / 2, thumb.y + thumb.height / 2 };
         auto &canvas = paint.canvas();
         canvas.save();
         canvas.transform(*inverse * geometry->local_to_node);
@@ -329,10 +330,7 @@ struct SliderPresentationState {
             if (!status || !parts)
                 return Ok(FrameContentStatus::Idle);
             const auto resolve = [&](RangeSliderThumb thumb, UiId node, Scalar value) {
-                return ThumbView{node, value, status->pressed == Some(RangeSliderThumb(thumb)),
-                                 status->dragging == Some(RangeSliderThumb(thumb)),
-                                 status->focused == Some(RangeSliderThumb(thumb)) &&
-                                     input.focus_state(node).is_focus_visible};
+                return ThumbView { node, value, status->pressed == Some(RangeSliderThumb(thumb)), status->dragging == Some(RangeSliderThumb(thumb)), status->focused == Some(RangeSliderThumb(thumb)) && input.focus_state(node).is_focus_visible };
             };
             thumbs[0] = resolve(RangeSliderThumb::Start, parts->start, status->values.start);
             thumbs[1] = resolve(RangeSliderThumb::End, parts->end, status->values.end);
@@ -341,8 +339,7 @@ struct SliderPresentationState {
             const auto parts = Slider::parts(document, target);
             if (!status || !parts)
                 return Ok(FrameContentStatus::Idle);
-            thumbs[1] = {parts->handle, status->value, status->pressed, status->dragging,
-                         input.focus_state(target).is_focus_visible};
+            thumbs[1] = { parts->handle, status->value, status->pressed, status->dragging, input.focus_state(target).is_focus_visible };
         }
         const bool floating = appearance.floating();
         const bool available = input.pointer_available(target);
@@ -355,13 +352,13 @@ struct SliderPresentationState {
                 return false;
             return thumb.focused || hovered(input, appearance.range ? thumb.node : target);
         };
-        const auto now = accepted.animation_sample_time().unwrap_or(Serial{});
+        const auto now = accepted.animation_sample_time().unwrap_or(Serial {});
         const auto margin = floating            ? label_shadow_spread + label_elevation
                             : appearance.legacy ? label_tip
                                                 : label_gap;
-        bool animating{};
+        bool animating {};
         const auto foreground = thumbs[0].pressed || thumbs[0].dragging || thumbs[0].focused ? 0u : 1u;
-        for (auto index : {1u - foreground, foreground}) {
+        for (auto index : { 1u - foreground, foreground }) {
             auto &label = labels[index];
             const auto &thumb = thumbs[index];
             const bool show =
@@ -378,11 +375,9 @@ struct SliderPresentationState {
                 if (label.progress <= 0)
                     continue;
             }
-            label.prepare(document, appearance, thumb.value,
-                          surface.logical_size.width - 2 * margin - label_padding(appearance));
+            label.prepare(document, appearance, thumb.value, surface.logical_size.width - 2 * margin - label_padding(appearance));
             if (label.layout)
-                record_label(draws, appearance, *label.layout, *anchor, surface.logical_size, margin,
-                             floating ? label.progress : 1);
+                record_label(draws, appearance, *label.layout, *anchor, surface.logical_size, margin, floating ? label.progress : 1);
         }
         return Ok(animating ? FrameContentStatus::Running : FrameContentStatus::Idle);
     }
@@ -406,10 +401,10 @@ struct SliderPresentation {
     using State = SliderPresentationState;
     SliderAppearance appearance;
 
-    auto create() const -> State { return {.appearance = appearance.clone()}; }
+    auto create() const -> State { return { .appearance = appearance.clone() }; }
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
         if (state.appearance == appearance)
-            return Ok(empty{});
+            return Ok(empty {});
         if (state.appearance.typography != appearance.typography ||
             !same_formatter(state.appearance.formatter, appearance.formatter))
             for (auto &label : state.labels)
@@ -419,7 +414,7 @@ struct SliderPresentation {
         if (appearance.legacy)
             rstd_try(context.document().invalidate_paint(context.target()),
                      Err(ComposeError(ComposeStage::Effect, Some<UiError>(_e))));
-        return Ok(empty{});
+        return Ok(empty {});
     }
 
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
@@ -445,16 +440,25 @@ struct SliderPresentation {
             if (auto live = weak.upgrade())
                 live->get()->wake();
         };
-        for (auto phase : {RoutePhase::Capture, RoutePhase::Target})
+        for (auto phase : { RoutePhase::Capture, RoutePhase::Target })
             for (auto type :
-                 {EventType::PointerEnter, EventType::PointerLeave, EventType::PointerDown, EventType::PointerUp,
-                  EventType::PointerCancel, EventType::FocusGained, EventType::FocusLost})
+                 { EventType::PointerEnter, EventType::PointerLeave, EventType::PointerDown, EventType::PointerUp, EventType::PointerCancel, EventType::FocusGained, EventType::FocusLost })
                 rstd_try(input.on(
-                             state.target, type, state.events.guard(), [wake](auto &, const auto &) { wake(); }, phase),
+                             state.target,
+                             type,
+                             state.events.guard(),
+                             [wake](auto &, const auto &) {
+                                 wake();
+                             },
+                             phase),
                          Err(input_error(_e)));
-        state.focus = rstd_try(input.on_focus_changed(state.target, [wake](const FocusState &) { wake(); }),
+        state.focus = rstd_try(input.on_focus_changed(state.target, [wake](const FocusState &) {
+            wake();
+        }),
                                Err(input_error(_e)));
-        state.availability = rstd_try(input.on_pointer_availability_changed(state.target, [wake](bool) { wake(); }),
+        state.availability = rstd_try(input.on_pointer_availability_changed(state.target, [wake](bool) {
+            wake();
+        }),
                                       Err(input_error(_e)));
         return Ok(rstd::move(lease));
     }
@@ -463,22 +467,28 @@ struct SliderPresentation {
 auto present(Element control, const Theme &theme, const SliderStyle &style, const Option<ValueFormatter> &formatter,
              SliderLabelVisibility visibility, bool legacy, bool vertical, bool enabled, bool range) -> Element {
     using namespace tokens::SliderTokens;
-    const auto halo = style.thumb.modulate({halo_opacity, halo_opacity, halo_opacity, halo_opacity});
+    const auto halo = style.thumb.modulate({ halo_opacity, halo_opacity, halo_opacity, halo_opacity });
     const auto floating = visibility == SliderLabelVisibility::Floating;
-    const auto shadow = theme.colors.shadow.modulate({.24f, .24f, .24f, .24f});
+    const auto shadow = theme.colors.shadow.modulate({ .24f, .24f, .24f, .24f });
     return rstd::move(control).behavior(
-        compose::Key{floating ? "material3-slider-floating-presentation"_str : "material3-slider-presentation"_str},
-        SliderPresentation{{copy_formatter(formatter),
-                            theme.typography.get(floating ? TypographyRole::LabelMedium
-                                                 : legacy ? TypographyRole::BodySmall
-                                                          : TypographyRole::LabelLarge),
-                            floating ? theme.colors.inverse_surface
-                            : legacy ? theme.colors.primary
-                                     : theme.colors.get(ValueIndicatorContainerColor),
-                            floating ? theme.colors.inverse_on_surface
-                            : legacy ? theme.colors.on_primary
-                                     : theme.colors.get(ValueIndicatorLabelLabelTextColor),
-                            halo, shadow, visibility, legacy, vertical, enabled, range}});
+        compose::Key { floating ? "material3-slider-floating-presentation"_str : "material3-slider-presentation"_str },
+        SliderPresentation { { copy_formatter(formatter),
+                               theme.typography.get(floating ? TypographyRole::LabelMedium
+                                                    : legacy ? TypographyRole::BodySmall
+                                                             : TypographyRole::LabelLarge),
+                               floating ? theme.colors.inverse_surface
+                               : legacy ? theme.colors.primary
+                                        : theme.colors.get(ValueIndicatorContainerColor),
+                               floating ? theme.colors.inverse_on_surface
+                               : legacy ? theme.colors.on_primary
+                                        : theme.colors.get(ValueIndicatorLabelLabelTextColor),
+                               halo,
+                               shadow,
+                               visibility,
+                               legacy,
+                               vertical,
+                               enabled,
+                               range } });
 }
 }
 
@@ -487,14 +497,11 @@ auto slider_presentation(Element control, const Theme &theme, const SliderOption
     const auto visibility = options.label_visibility == SliderLabelVisibility::Default
                                 ? SliderLabelVisibility::Automatic
                                 : options.label_visibility;
-    return present(rstd::move(control), theme, style, options.format_value, visibility,
-                   options.variant == SliderVariant::Legacy, options.input.axis == SliderAxis::Vertical,
-                   options.enabled, false);
+    return present(rstd::move(control), theme, style, options.format_value, visibility, options.variant == SliderVariant::Legacy, options.input.axis == SliderAxis::Vertical, options.enabled, false);
 }
 
 auto range_slider_presentation(Element control, const Theme &theme, const RangeSliderOptions &options,
                                const SliderStyle &style) -> Element {
-    return present(rstd::move(control), theme, style, options.format_value, options.label_visibility, false,
-                   options.input.axis == SliderAxis::Vertical, options.enabled, true);
+    return present(rstd::move(control), theme, style, options.format_value, options.label_visibility, false, options.input.axis == SliderAxis::Vertical, options.enabled, true);
 }
 }

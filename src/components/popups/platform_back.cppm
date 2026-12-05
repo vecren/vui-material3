@@ -19,20 +19,24 @@ struct AttachPlatformBack {
     auto attach(State &, compose::BehaviorContext &context, rstd::rc::Weak<State> receiver) const
         -> compose::ComposeResult<compose::EffectLease> {
         auto binding = rstd_try(context.session().input().on_platform_back(
-            context.target(), [receiver = rstd::move(receiver)](const PlatformBackGesture &gesture) {
-                auto callback = receiver.upgrade();
-                return callback && (*callback->get())(gesture);
-            }), [&] {
-                auto error = compose::ComposeError(compose::ComposeStage::Input);
-                error.input = Some(_e);
-                return Err(rstd::move(error));
-            }());
-        return Ok(compose::EffectLease([binding = rstd::move(binding)]() mutable { binding.disconnect(); }));
+                                    context.target(),
+                                    [receiver = rstd::move(receiver)](const PlatformBackGesture &gesture) {
+                                        auto callback = receiver.upgrade();
+                                        return callback && (*callback->get())(gesture);
+                                    }),
+                                [&] {
+                                    auto error = compose::ComposeError(compose::ComposeStage::Input);
+                                    error.input = Some(_e);
+                                    return Err(rstd::move(error));
+                                }());
+        return Ok(compose::EffectLease([binding = rstd::move(binding)]() mutable {
+            binding.disconnect();
+        }));
     }
 };
 
 inline auto with_platform_back(compose::Element pane, PlatformBackHandler handler) -> compose::Element {
-    return rstd::move(pane).behavior(compose::Key{"material3.platform-back"_str},
-                                    AttachPlatformBack{rstd::move(handler)});
+    return rstd::move(pane).behavior(compose::Key { "material3.platform-back"_str },
+                                     AttachPlatformBack { rstd::move(handler) });
 }
 }

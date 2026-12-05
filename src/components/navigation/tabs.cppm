@@ -5,16 +5,17 @@ using namespace rstd::prelude;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-enum class TabIconPosition { Top, Leading };
+enum class TabIconPosition { Top,
+                             Leading };
 
 struct [[pmacro::derive("rstd::Clone")]] TabItem {
     compose::Key key;
     String label;
     ClickAction activated;
-    bool enabled{true};
-    TabIconPosition icon_position{TabIconPosition::Top};
+    bool enabled { true };
+    TabIconPosition icon_position { TabIconPosition::Top };
     Option<ButtonSlot> icon, content;
-    bool show_label{true};
+    bool show_label { true };
 };
 
 struct TabIndicatorScope {
@@ -29,8 +30,8 @@ struct [[pmacro::derive("rstd::Clone")]] TabRowOptions {
     Option<compose::Content> divider;
     Option<compose::NodeRef> scroll_reference;
     Option<bool> indicator_full_width;
-    Scalar edge_padding{52}, min_tab_width{90};
-    bool right_to_left{};
+    Scalar edge_padding { 52 }, min_tab_width { 90 };
+    bool right_to_left {};
 };
 
 [[vui::compose]]

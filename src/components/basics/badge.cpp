@@ -16,7 +16,7 @@ struct BadgedBoxLayout {
     bool at_left;
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
-        rstd_try(context.measure_child(usize(1), {limits.max_width, limits.max_height}));
+        rstd_try(context.measure_child(usize(1), { limits.max_width, limits.max_height }));
         return context.measure_child(usize(0), limits);
     }
 
@@ -25,9 +25,9 @@ struct BadgedBoxLayout {
         const bool labeled = mark.width > badge_tokens::Size;
         const Scalar overlap_x = labeled ? 12 : 6;
         const Scalar overlap_y = labeled ? 14 : 6;
-        rstd_try(context.arrange_child(usize(0), {0, 0, size.width, size.height}));
+        rstd_try(context.arrange_child(usize(0), { 0, 0, size.width, size.height }));
         const auto x = at_left ? overlap_x - mark.width : size.width - overlap_x;
-        return context.arrange_child(usize(1), {x, overlap_y - mark.height, mark.width, mark.height});
+        return context.arrange_child(usize(1), { x, overlap_y - mark.height, mark.width, mark.height });
     }
 
     auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
@@ -47,7 +47,7 @@ auto badge_content(String label, BadgeOptions options, source_location source) -
     const auto foreground = options.content_color.unwrap_or(
         content_color_for(theme.colors, background).unwrap_or(theme.colors.get(badge_tokens::LargeLabelTextColor)));
     const auto size = labeled ? badge_tokens::LargeSize : badge_tokens::Size;
-    auto style = NodeStyleBuilder{}
+    auto style = NodeStyleBuilder {}
                      .min_width(size)
                      .min_height(size)
                      .radius(size / 2)
@@ -60,15 +60,15 @@ auto badge_content(String label, BadgeOptions options, source_location source) -
         format.max_lines = 1;
         format.overflow = TextOverflow::Ellipsis;
         auto caption = compose::text(label, source).format(format).color(foreground);
-        auto padding = native(LayoutKind::Leaf, {}, source).style(NodeStyleBuilder{}.width(4).build());
-        mark = compose::Row{{padding, rstd::move(caption), rstd::move(padding)}, source}
+        auto padding = native(LayoutKind::Leaf, {}, source).style(NodeStyleBuilder {}.width(4).build());
+        mark = compose::Row { { padding, rstd::move(caption), rstd::move(padding) }, source }
                    .style(style.build())
                    .linear_layout(
-                       {.arrangement = MainAxisArrangement::Center, .cross_axis_alignment = Some(Alignment::Center)});
+                       { .arrangement = MainAxisArrangement::Center, .cross_axis_alignment = Some(Alignment::Center) });
     }
     if (!options.semantic_label.is_empty())
         return with_semantics(rstd::move(mark),
-                              {.role = SemanticsRole::Text, .label = rstd::move(options.semantic_label)});
+                              { .role = SemanticsRole::Text, .label = rstd::move(options.semantic_label) });
     return mark;
 }
 }
@@ -93,8 +93,8 @@ auto badge(Index count, BadgeOptions options, source_location source) -> Element
 
 auto badged_box(Element anchor, Element mark, BadgedBoxOptions options, source_location source) -> Element {
     const auto at_left = (options.placement == BadgePlacement::TopStart) != options.right_to_left;
-    auto overlay = compose::Stack{{rstd::move(mark)}, source}.style(NodeStyleBuilder{}.hit_test_visible(false).build());
-    return element(BadgedBoxLayout{at_left}, elements({rstd::move(anchor), rstd::move(overlay)}), source)
-        .style(NodeStyleBuilder{}.hit_self(false).build());
+    auto overlay = compose::Stack { { rstd::move(mark) }, source }.style(NodeStyleBuilder {}.hit_test_visible(false).build());
+    return element(BadgedBoxLayout { at_left }, elements({ rstd::move(anchor), rstd::move(overlay) }), source)
+        .style(NodeStyleBuilder {}.hit_self(false).build());
 }
 }

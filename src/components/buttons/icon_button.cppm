@@ -5,9 +5,15 @@ using namespace rstd::prelude;
 using vui::compose::Action;
 
 export namespace vui::material3 {
-enum class IconButtonVariant { Standard, Filled, FilledTonal, Outlined };
-enum class IconButtonWidth { Narrow, Uniform, Wide };
-enum class IconButtonShape { Round, Square };
+enum class IconButtonVariant { Standard,
+                               Filled,
+                               FilledTonal,
+                               Outlined };
+enum class IconButtonWidth { Narrow,
+                             Uniform,
+                             Wide };
+enum class IconButtonShape { Round,
+                             Square };
 
 struct IconButtonShapes {
     ButtonShape normal, pressed, checked;
@@ -21,16 +27,16 @@ struct IconButtonMetrics {
 };
 
 struct [[pmacro::derive("rstd::Clone")]] IconButtonOptions {
-    IconButtonVariant variant{IconButtonVariant::Standard};
-    bool enabled{true};
-    ButtonSize size{ButtonSize::Small};
-    IconButtonWidth width{IconButtonWidth::Uniform};
-    IconButtonShape shape{IconButtonShape::Round};
+    IconButtonVariant variant { IconButtonVariant::Standard };
+    bool enabled { true };
+    ButtonSize size { ButtonSize::Small };
+    IconButtonWidth width { IconButtonWidth::Uniform };
+    IconButtonShape shape { IconButtonShape::Round };
     Option<ButtonStyle> style, checked_style;
     Option<IconButtonShapes> shapes;
     Option<ButtonInteractionSource> interaction_source;
-    ButtonIndication indication{.focus = ButtonFocusIndication::InsetRing};
-    bool right_to_left{};
+    ButtonIndication indication { .focus = ButtonFocusIndication::InsetRing };
+    bool right_to_left {};
 };
 
 auto icon_button_metrics(const Theme &theme, ButtonSize size = ButtonSize::Small,

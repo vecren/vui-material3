@@ -52,7 +52,7 @@ struct TopAppBarScrollData {
 struct TopAppBarScrollConnection {
     Rc<TopAppBarScrollData> data;
     Weak<TopAppBarScrollConnection> receiver;
-    UiSession *session{};
+    UiSession *session {};
     UiId ancestor;
     Option<UiId> scroll;
     TopAppBarScrollOptions options;
@@ -62,13 +62,17 @@ struct TopAppBarScrollConnection {
     MotionRegistration motion;
     Option<Scalar> offset;
     TopAppBarScrollProgress notified;
-    bool notification_pending{};
+    bool notification_pending {};
 
-    enum class Settle { Idle, AwaitRelease, Released, Decay, Snap } settle{Settle::Idle};
-    Scalar release_velocity{};
-    Serial decay_started{};
+    enum class Settle { Idle,
+                        AwaitRelease,
+                        Released,
+                        Decay,
+                        Snap } settle { Settle::Idle };
+    Scalar release_velocity {};
+    Serial decay_started {};
     vui::Decay decay;
-    SpringTransition snap{0, .1, 1};
+    SpringTransition snap { 0, .1, 1 };
 
     auto configure(const NodeRef &reference, const Rc<TopAppBarScrollData> &next_data,
                    TopAppBarScrollOptions next_options, const ClickAction &next_changed) -> ComposeResult<empty>;
@@ -86,7 +90,7 @@ struct TopAppBarScrollConnection {
     auto partial() const -> bool {
         return data->progress.collapsed_fraction > 0 && data->progress.collapsed_fraction < 1;
     }
-    void set_collapsed(Scalar amount) { publish({fraction(amount, distance()), data->progress.overlap_fraction}); }
+    void set_collapsed(Scalar amount) { publish({ fraction(amount, distance()), data->progress.overlap_fraction }); }
     void reset() {
         settle = Settle::Idle;
         publish({});
@@ -121,7 +125,7 @@ void TopAppBarScrollConnection::publish(TopAppBarScrollProgress value) {
                 (*state.changed)();
             }
         }
-        return Ok(empty{});
+        return Ok(empty {});
     });
     notification_pending = queued.is_ok();
 }
@@ -177,14 +181,13 @@ auto TopAppBarScrollConnection::configure(const NodeRef &reference, const Rc<Top
     options = next_options;
     if (!target) {
         publish({});
-        return Ok(empty{});
+        return Ok(empty {});
     }
     if (!metrics.alive()) {
-        metrics = rstd_try(ScrollView::on_metrics_changed(document, *target,
-                                                          [weak = receiver](ViewportMetrics value) {
-                                                              if (auto owner = weak.upgrade(); owner)
-                                                                  owner->get()->observe(value);
-                                                          }),
+        metrics = rstd_try(ScrollView::on_metrics_changed(document, *target, [weak = receiver](ViewportMetrics value) {
+                               if (auto owner = weak.upgrade(); owner)
+                                   owner->get()->observe(value);
+                           }),
                            Err(effect_error(_e)));
         scroll = target;
     }
@@ -194,7 +197,8 @@ auto TopAppBarScrollConnection::configure(const NodeRef &reference, const Rc<Top
     } else if (!nested) {
         auto connection =
             rstd_try(ScrollView::on_nested_scroll(
-                         document, ancestor,
+                         document,
+                         ancestor,
                          [weak = receiver](ScrollNestedPhase phase, const ScrollNestedOffer &offer) -> Point {
                              if (auto owner = weak.upgrade(); owner)
                                  return owner->get()->offer(phase, offer);
@@ -210,9 +214,9 @@ auto TopAppBarScrollConnection::configure(const NodeRef &reference, const Rc<Top
         else
             publish({});
     } else {
-        publish({distance() > 0 ? data->progress.collapsed_fraction : 0, fraction(*offset, options.overlap_distance)});
+        publish({ distance() > 0 ? data->progress.collapsed_fraction : 0, fraction(*offset, options.overlap_distance) });
     }
-    return Ok(empty{});
+    return Ok(empty {});
 }
 
 void TopAppBarScrollConnection::observe(ViewportMetrics value) {
@@ -234,7 +238,7 @@ void TopAppBarScrollConnection::observe(ViewportMetrics value) {
         }
     }
     offset = Some(Scalar(next));
-    publish({fraction(amount, distance()), fraction(next, options.overlap_distance)});
+    publish({ fraction(amount, distance()), fraction(next, options.overlap_distance) });
 }
 
 auto TopAppBarScrollConnection::offer(ScrollNestedPhase phase, const ScrollNestedOffer &offer) -> Point {
@@ -251,7 +255,7 @@ auto TopAppBarScrollConnection::offer(ScrollNestedPhase phase, const ScrollNeste
         if (f64(delta).abs().to_primitive() <= 1)
             return {};
         const auto capacity = (delta > 0 ? limit - before : before) * decay.drag;
-        return {0, delta > 0 ? min(delta, capacity) : max(delta, -capacity)};
+        return { 0, delta > 0 ? min(delta, capacity) : max(delta, -capacity) };
     }
     if (delta == 0)
         return {};
@@ -264,7 +268,7 @@ auto TopAppBarScrollConnection::offer(ScrollNestedPhase phase, const ScrollNeste
         (phase == ScrollNestedPhase::PostScroll && delta < 0 && !enter_always)) {
         const auto after = bounded(before + delta, limit);
         set_collapsed(after);
-        return {0, delta > 0 ? min(delta, after - before) : max(delta, after - before)};
+        return { 0, delta > 0 ? min(delta, after - before) : max(delta, after - before) };
     }
     return {};
 }
@@ -272,7 +276,7 @@ auto TopAppBarScrollConnection::offer(ScrollNestedPhase phase, const ScrollNeste
 auto TopAppBarScrollConnection::sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
     const auto now = context.now_ns();
     const auto tick = [&]() -> Result<MotionStatus, MotionError> {
-        rstd_try(context.request_tick(now + min(Serial(8'333'333), ~Serial{} - now)));
+        rstd_try(context.request_tick(now + min(Serial(8'333'333), ~Serial {} - now)));
         return Ok(MotionStatus::Running);
     };
     if (settle == Settle::AwaitRelease) {
@@ -287,7 +291,7 @@ auto TopAppBarScrollConnection::sample(MotionContext &context) -> Result<MotionS
         if (!partial())
             settle = Settle::Idle;
         else {
-            decay.initial = {collapsed(), release_velocity};
+            decay.initial = { collapsed(), release_velocity };
             decay_started = now;
             settle = Settle::Decay;
         }
@@ -301,7 +305,7 @@ auto TopAppBarScrollConnection::sample(MotionContext &context) -> Result<MotionS
             return tick();
         else {
             snap.snap(collapsed(), now);
-            snap.retarget(data->progress.collapsed_fraction < .5 ? 0 : distance(), now, SpringSpec{});
+            snap.retarget(data->progress.collapsed_fraction < .5 ? 0 : distance(), now, SpringSpec {});
             settle = Settle::Snap;
         }
     }
@@ -328,7 +332,7 @@ struct ConnectTopAppBarScroll {
     auto create() const -> State { return {}; }
 
     auto update(State &state, BehaviorContext &) const -> ComposeResult<empty> {
-        return state.session ? state.configure(scroll, data, options, changed) : ComposeResult<empty>(Ok(empty{}));
+        return state.session ? state.configure(scroll, data, options, changed) : ComposeResult<empty>(Ok(empty {}));
     }
 
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
@@ -355,7 +359,7 @@ auto TopAppBarScrollState::operator=(TopAppBarScrollState &&) noexcept -> TopApp
 TopAppBarScrollState::~TopAppBarScrollState() = default;
 
 auto TopAppBarScrollState::progress() const -> TopAppBarScrollProgress {
-    return data_ ? data_->progress : TopAppBarScrollProgress{};
+    return data_ ? data_->progress : TopAppBarScrollProgress {};
 }
 
 void TopAppBarScrollState::reset() {
@@ -373,10 +377,10 @@ auto with_top_app_bar_scroll(Element content, NodeRef scroll_view, TopAppBarScro
         !finite(options.overlap_distance) || options.overlap_distance < 0 ||
         unsigned(options.behavior) > unsigned(TopAppBarScrollBehavior::ExitUntilCollapsed))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    return compose::Stack{{rstd::move(content)}, source}
-        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build())
+    return compose::Stack { { rstd::move(content) }, source }
+        .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build())
         .behavior(
-            compose::Key{"top-app-bar-scroll"_str},
-            ConnectTopAppBarScroll{rstd::move(scroll_view), rstd::move(state.data_), rstd::move(changed), options});
+            compose::Key { "top-app-bar-scroll"_str },
+            ConnectTopAppBarScroll { rstd::move(scroll_view), rstd::move(state.data_), rstd::move(changed), options });
 }
 }

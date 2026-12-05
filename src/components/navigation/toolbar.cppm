@@ -7,9 +7,12 @@ using vui::compose::ContentFor;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-enum class ToolbarColor { Standard, Vibrant };
-enum class ToolbarOrientation { Horizontal, Vertical };
-enum class ToolbarActionPosition { Start, End };
+enum class ToolbarColor { Standard,
+                          Vibrant };
+enum class ToolbarOrientation { Horizontal,
+                                Vertical };
+enum class ToolbarActionPosition { Start,
+                                   End };
 
 struct ToolbarScope {
     Color container, content, primary_action, on_primary_action;
@@ -25,17 +28,17 @@ struct ToolbarSlots {
         const auto copy = [](const Option<ToolbarContent> &slot) {
             return slot ? Some(ToolbarContent(*slot)) : None<ToolbarContent>();
         };
-        return {content, copy(leading), copy(trailing), copy(floating_action)};
+        return { content, copy(leading), copy(trailing), copy(floating_action) };
     }
 };
 
 struct ToolbarOptions {
-    ToolbarColor color{ToolbarColor::Standard};
-    ToolbarOrientation orientation{ToolbarOrientation::Horizontal};
-    ToolbarActionPosition action_position{ToolbarActionPosition::End};
+    ToolbarColor color { ToolbarColor::Standard };
+    ToolbarOrientation orientation { ToolbarOrientation::Horizontal };
+    ToolbarActionPosition action_position { ToolbarActionPosition::End };
     Insets insets;
     // A collapsed floating toolbar keeps its main content or, when present, only its floating action.
-    bool expanded{true}, right_to_left{};
+    bool expanded { true }, right_to_left {};
 };
 
 // Place around the window or modal body to keep toolbar menus outside clipped rows.

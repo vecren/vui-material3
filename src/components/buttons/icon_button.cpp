@@ -16,68 +16,68 @@ struct SizeTokens {
     ShapeRole normal[2], pressed, checked[2];
 };
 
-constexpr SizeTokens sizes[]{
+constexpr SizeTokens sizes[] {
     [] {
         using namespace IconButtonXSmallTokens;
-        return SizeTokens{ContainerHeight,
-                          IconSize,
-                          OutlinedOutlineWidth,
-                          {NarrowLeadingSpace, DefaultLeadingSpace, WideLeadingSpace},
-                          {NarrowTrailingSpace, DefaultTrailingSpace, WideTrailingSpace},
-                          {ContainerShapeRound, ContainerShapeSquare},
-                          PressedContainerShape,
-                          {SelectedContainerShapeRound, SelectedContainerShapeSquare}};
+        return SizeTokens { ContainerHeight,
+                            IconSize,
+                            OutlinedOutlineWidth,
+                            { NarrowLeadingSpace, DefaultLeadingSpace, WideLeadingSpace },
+                            { NarrowTrailingSpace, DefaultTrailingSpace, WideTrailingSpace },
+                            { ContainerShapeRound, ContainerShapeSquare },
+                            PressedContainerShape,
+                            { SelectedContainerShapeRound, SelectedContainerShapeSquare } };
     }(),
     [] {
         using namespace IconButtonSmallTokens;
-        return SizeTokens{ContainerHeight,
-                          IconSize,
-                          OutlinedOutlineWidth,
-                          {NarrowLeadingSpace, DefaultLeadingSpace, WideLeadingSpace},
-                          {NarrowTrailingSpace, DefaultTrailingSpace, WideTrailingSpace},
-                          {ContainerShapeRound, ContainerShapeSquare},
-                          PressedContainerShape,
-                          {SelectedContainerShapeRound, SelectedContainerShapeSquare}};
+        return SizeTokens { ContainerHeight,
+                            IconSize,
+                            OutlinedOutlineWidth,
+                            { NarrowLeadingSpace, DefaultLeadingSpace, WideLeadingSpace },
+                            { NarrowTrailingSpace, DefaultTrailingSpace, WideTrailingSpace },
+                            { ContainerShapeRound, ContainerShapeSquare },
+                            PressedContainerShape,
+                            { SelectedContainerShapeRound, SelectedContainerShapeSquare } };
     }(),
     [] {
         using namespace IconButtonMediumTokens;
-        return SizeTokens{ContainerHeight,
-                          IconSize,
-                          OutlinedOutlineWidth,
-                          {NarrowLeadingSpace, DefaultLeadingSpace, WideLeadingSpace},
-                          {NarrowTrailingSpace, DefaultTrailingSpace, WideTrailingSpace},
-                          {ContainerShapeRound, ContainerShapeSquare},
-                          PressedContainerShape,
-                          {SelectedContainerShapeRound, SelectedContainerShapeSquare}};
+        return SizeTokens { ContainerHeight,
+                            IconSize,
+                            OutlinedOutlineWidth,
+                            { NarrowLeadingSpace, DefaultLeadingSpace, WideLeadingSpace },
+                            { NarrowTrailingSpace, DefaultTrailingSpace, WideTrailingSpace },
+                            { ContainerShapeRound, ContainerShapeSquare },
+                            PressedContainerShape,
+                            { SelectedContainerShapeRound, SelectedContainerShapeSquare } };
     }(),
     [] {
         using namespace IconButtonLargeTokens;
-        return SizeTokens{ContainerHeight,
-                          IconSize,
-                          OutlinedOutlineWidth,
-                          {NarrowLeadingSpace, DefaultLeadingSpace, WideLeadingSpace},
-                          {NarrowTrailingSpace, DefaultTrailingSpace, WideTrailingSpace},
-                          {ContainerShapeRound, ContainerShapeSquare},
-                          PressedContainerShape,
-                          {SelectedContainerShapeRound, SelectedContainerShapeSquare}};
+        return SizeTokens { ContainerHeight,
+                            IconSize,
+                            OutlinedOutlineWidth,
+                            { NarrowLeadingSpace, DefaultLeadingSpace, WideLeadingSpace },
+                            { NarrowTrailingSpace, DefaultTrailingSpace, WideTrailingSpace },
+                            { ContainerShapeRound, ContainerShapeSquare },
+                            PressedContainerShape,
+                            { SelectedContainerShapeRound, SelectedContainerShapeSquare } };
     }(),
     [] {
         using namespace IconButtonXLargeTokens;
-        return SizeTokens{ContainerHeight,
-                          IconSize,
-                          OutlinedOutlineWidth,
-                          {NarrowLeadingSpace, DefaultLeadingSpace, WideLeadingSpace},
-                          {NarrowTrailingSpace, DefaultTrailingSpace, WideTrailingSpace},
-                          {ContainerShapeRound, ContainerShapeSquare},
-                          PressedContainerShape,
-                          {SelectedContainerShapeRound, SelectedContainerShapeSquare}};
+        return SizeTokens { ContainerHeight,
+                            IconSize,
+                            OutlinedOutlineWidth,
+                            { NarrowLeadingSpace, DefaultLeadingSpace, WideLeadingSpace },
+                            { NarrowTrailingSpace, DefaultTrailingSpace, WideTrailingSpace },
+                            { ContainerShapeRound, ContainerShapeSquare },
+                            PressedContainerShape,
+                            { SelectedContainerShapeRound, SelectedContainerShapeSquare } };
     }(),
 };
 
 auto with_alpha(Color color, float alpha) -> Color {
     if (color.a == 0)
-        return {0, 0, 0, alpha};
-    return {color.r / color.a * alpha, color.g / color.a * alpha, color.b / color.a * alpha, alpha};
+        return { 0, 0, 0, alpha };
+    return { color.r / color.a * alpha, color.g / color.a * alpha, color.b / color.a * alpha, alpha };
 }
 
 auto icon_style(const Theme &theme, IconButtonVariant variant, const IconButtonMetrics &metrics, Option<bool> checked)
@@ -92,7 +92,8 @@ auto icon_style(const Theme &theme, IconButtonVariant variant, const IconButtonM
     switch (variant) {
     case IconButtonVariant::Standard: {
         namespace T = StandardIconButtonTokens;
-        style.content = colors.get(selected ? T::SelectedColor : checked ? T::UnselectedColor : T::Color);
+        style.content = colors.get(selected ? T::SelectedColor : checked ? T::UnselectedColor
+                                                                         : T::Color);
         style.disabled_content = with_alpha(colors.get(T::DisabledColor), T::DisabledOpacity);
         break;
     }
@@ -101,7 +102,8 @@ auto icon_style(const Theme &theme, IconButtonVariant variant, const IconButtonM
         style.container = colors.get(selected  ? T::SelectedContainerColor
                                      : checked ? T::UnselectedContainerColor
                                                : T::ContainerColor);
-        style.content = colors.get(selected ? T::SelectedColor : checked ? T::UnselectedColor : T::Color);
+        style.content = colors.get(selected ? T::SelectedColor : checked ? T::UnselectedColor
+                                                                         : T::Color);
         style.disabled_container = with_alpha(colors.get(T::DisabledContainerColor), T::DisabledContainerOpacity);
         style.disabled_content = with_alpha(colors.get(T::DisabledColor), T::DisabledOpacity);
         break;
@@ -111,21 +113,24 @@ auto icon_style(const Theme &theme, IconButtonVariant variant, const IconButtonM
         style.container = colors.get(selected  ? T::SelectedContainerColor
                                      : checked ? T::UnselectedContainerColor
                                                : T::ContainerColor);
-        style.content = colors.get(selected ? T::SelectedColor : checked ? T::UnselectedColor : T::Color);
+        style.content = colors.get(selected ? T::SelectedColor : checked ? T::UnselectedColor
+                                                                         : T::Color);
         style.disabled_container = with_alpha(colors.get(T::DisabledContainerColor), T::DisabledContainerOpacity);
         style.disabled_content = with_alpha(colors.get(T::DisabledColor), T::DisabledOpacity);
         break;
     }
     case IconButtonVariant::Outlined: {
         namespace T = OutlinedIconButtonTokens;
-        style.content = colors.get(selected ? T::SelectedColor : checked ? T::UnselectedColor : T::Color);
+        style.content = colors.get(selected ? T::SelectedColor : checked ? T::UnselectedColor
+                                                                         : T::Color);
         style.disabled_content = with_alpha(colors.get(T::DisabledColor), T::DisabledOpacity);
         if (selected) {
             style.container = colors.get(T::SelectedContainerColor);
         } else {
             style.outline = colors.get(checked ? T::UnselectedOutlineColor : T::OutlineColor);
             style.disabled_outline = Some(with_alpha(
-                colors.get(checked ? T::UnselectedDisabledOutlineColor : T::DisabledOutlineColor), T::DisabledOpacity));
+                colors.get(checked ? T::UnselectedDisabledOutlineColor : T::DisabledOutlineColor),
+                T::DisabledOpacity));
         }
         break;
     }
@@ -156,29 +161,22 @@ auto make_icon_button(ref<str> label, ButtonSlot content, A clicked, IconButtonO
     const auto metrics = icon_button_metrics(active, options.size, options.width, options.shape);
     auto style = override_style ? *override_style : icon_style(active, options.variant, metrics, checked);
     const auto &normal = metrics.shapes.normal;
-    const auto shapes = options.shapes ? *options.shapes : IconButtonShapes{normal, normal, normal};
+    const auto shapes = options.shapes ? *options.shapes : IconButtonShapes { normal, normal, normal };
     const auto target = selected ? shapes.checked : shapes.normal;
     if (options.right_to_left)
         swap(style.content_padding.left, style.content_padding.right);
 
     const auto color = options.enabled ? style.content : style.disabled_content;
-    const ButtonContentScope scope{color, button_metrics(active, options.size).typography.format(), metrics.icon_size,
-                                   0};
+    const ButtonContentScope scope { color, button_metrics(active, options.size).typography.format(), metrics.icon_size, 0 };
     auto icon =
-        compose::Stack{content.compose(compose::Key{"icon"_str}, scope)}.style(NodeStyleBuilder{}
-                                                                                   .width(metrics.icon_size)
-                                                                                   .height(metrics.icon_size)
-                                                                                   .horizontal(Alignment::Center)
-                                                                                   .vertical(Alignment::Center)
-                                                                                   .hit_self(false)
-                                                                                   .build());
-    auto element = button_surface(rstd::move(icon), rstd::move(clicked),
-                                  {.style = style, .shapes = {target, shapes.pressed}, .motion = active.motion},
-                                  {.enabled = options.enabled,
-                                   .interaction_source = rstd::move(options.interaction_source),
-                                   .indication = options.indication,
-                                   .right_to_left = options.right_to_left},
-                                  source);
+        compose::Stack { content.compose(compose::Key { "icon"_str }, scope) }.style(NodeStyleBuilder {}
+                                                                                         .width(metrics.icon_size)
+                                                                                         .height(metrics.icon_size)
+                                                                                         .horizontal(Alignment::Center)
+                                                                                         .vertical(Alignment::Center)
+                                                                                         .hit_self(false)
+                                                                                         .build());
+    auto element = button_surface(rstd::move(icon), rstd::move(clicked), { .style = style, .shapes = { target, shapes.pressed }, .motion = active.motion }, { .enabled = options.enabled, .interaction_source = rstd::move(options.interaction_source), .indication = options.indication, .right_to_left = options.right_to_left }, source);
     auto semantics = Button::default_semantics();
     if (checked.is_some())
         semantics.role = SemanticsRole::Checkbox;
@@ -199,12 +197,11 @@ auto icon_button_metrics(const Theme &theme, ButtonSize size, IconButtonWidth wi
     const auto leading = token.leading[width_index];
     const auto trailing = token.trailing[width_index];
     const auto vertical = (token.height - token.icon) / 2;
-    return {{leading + token.icon + trailing, token.height},
-            token.icon,
-            token.outline,
-            {leading, vertical, trailing, vertical},
-            {theme.shapes.get(token.normal[shape_index]), theme.shapes.get(token.pressed),
-             theme.shapes.get(token.checked[shape_index])}};
+    return { { leading + token.icon + trailing, token.height },
+             token.icon,
+             token.outline,
+             { leading, vertical, trailing, vertical },
+             { theme.shapes.get(token.normal[shape_index]), theme.shapes.get(token.pressed), theme.shapes.get(token.checked[shape_index]) } };
 }
 
 auto icon_button_style(const Theme &theme, IconButtonVariant variant, ButtonSize size, IconButtonWidth width)
@@ -229,8 +226,11 @@ auto icon_button(String label, ButtonSlot content, ClickResultAction clicked, Ic
 
 auto icon_toggle_button(String label, ButtonSlot content, bool checked, Action<void(bool)> on_change,
                         IconButtonOptions options, source_location source) -> Element {
-    return make_icon_button(label, rstd::move(content),
-                            ClickAction{[checked, on_change = rstd::move(on_change)] { on_change(!checked); }},
-                            rstd::move(options), Some(checked), source);
+    return make_icon_button(label, rstd::move(content), ClickAction { [checked, on_change = rstd::move(on_change)] {
+                                on_change(!checked);
+                            } },
+                            rstd::move(options),
+                            Some(checked),
+                            source);
 }
 } // namespace vui::material3

@@ -15,26 +15,31 @@ constexpr Scalar gap = 16;
 constexpr Scalar two_column_width = 580;
 
 auto initialize_edit(ref<str> initial = ""_str, bool single_line = true) {
-    return [initial, single_line] { return TextEdit::create(initial, {.single_line = single_line}).unwrap(); };
+    return [initial, single_line] {
+        return TextEdit::create(initial, { .single_line = single_line }).unwrap();
+    };
 }
 
 auto field_width(Element field, Scalar width) -> Element {
-    return rstd::move(field).style(NodeStyleBuilder{}.width(width).build());
+    return rstd::move(field).style(NodeStyleBuilder {}.width(width).build());
 }
 
 auto pair_fields(bool wide, Element first, Element second) -> Element {
-    return native(wide ? LayoutKind::Row : LayoutKind::Column, elements({rstd::move(first), rstd::move(second)}))
+    return native(wide ? LayoutKind::Row : LayoutKind::Column, elements({ rstd::move(first), rstd::move(second) }))
         .gap(gap);
 }
 
 auto section(const Theme &theme, ref<str> title, Vec<Element> fields) -> Element {
     auto heading = label(title, theme, TypographyRole::TitleMedium);
-    return compose::Column{rstd::move(heading), compose::Column{rstd::move(fields)}.gap(gap)}.gap(12);
+    return compose::Column { rstd::move(heading), compose::Column { rstd::move(fields) }.gap(gap) }.gap(12);
 }
 
 auto field_icon(VectorIcon icon) -> TextFieldContent {
-    return TextFieldContent{
-        [icon](const TextFieldContentScope &scope) { return symbol(icon, 24, scope.color).unwrap(); }};
+    return TextFieldContent {
+        [icon](const TextFieldContentScope &scope) {
+            return symbol(icon, 24, scope.color).unwrap();
+        }
+    };
 }
 
 auto phone_digits(ref<str> proposed) -> bool {
@@ -49,9 +54,9 @@ auto phone_digits(ref<str> proposed) -> bool {
 auto phone_separators(const TextBoundaries &source) -> Vec<TextOutputInsertion> {
     Vec<TextOutputInsertion> separators;
     if (source.contains(4))
-        separators.push({3, " "_Str});
+        separators.push({ 3, " "_Str });
     if (source.contains(7))
-        separators.push({6, " "_Str});
+        separators.push({ 6, " "_Str });
     return separators;
 }
 
@@ -59,18 +64,18 @@ auto phone_separators(const TextBoundaries &source) -> Vec<TextOutputInsertion> 
 auto search_field(const TextEdit &edit, bool populated) -> Element {
     Option<TextFieldContent> trailing;
     if (populated) {
-        auto clear = ClickAction{[target = edit.clone()]() mutable { target.set_text(""_str).unwrap(); }};
-        trailing = Some(TextFieldContent{[clear] [[vui::compose]] (const TextFieldContentScope &scope) -> Element {
-            return icon_button("Clear search"_Str, ButtonSlot{[color = scope.color](const ButtonContentScope &style) {
+        auto clear = ClickAction { [target = edit.clone()]() mutable {
+            target.set_text(""_str).unwrap();
+        } };
+        trailing = Some(TextFieldContent { [clear] [[vui::compose]] (const TextFieldContentScope &scope) -> Element {
+            return icon_button("Clear search"_Str, ButtonSlot { [color = scope.color](const ButtonContentScope &style) {
                                    return symbol(symbols::close(), style.icon_size, color).unwrap();
-                               }},
-                               clear, {.enabled = scope.enabled});
-        }});
+                               } },
+                               clear,
+                               { .enabled = scope.enabled });
+        } });
     }
-    return text_field(edit, {.label = "Search"_Str,
-                             .placeholder = "Search projects"_Str,
-                             .leading = Some(field_icon(symbols::search())),
-                             .trailing = rstd::move(trailing)});
+    return text_field(edit, { .label = "Search"_Str, .placeholder = "Search projects"_Str, .leading = Some(field_icon(symbols::search())), .trailing = rstd::move(trailing) });
 }
 } // namespace
 } // namespace showcase
@@ -84,28 +89,26 @@ auto text_fields_page(const Theme &theme, Scalar width) -> Element {
     auto project = compose::remember<TextEdit>(initialize_edit());
     auto owner = compose::remember<TextEdit>(initialize_edit("Alex Morgan"_str));
     auto project_field =
-        text_field(*project.get().unwrap(), {.label = "Project name"_Str, .placeholder = "Enter a name"_Str});
+        text_field(*project.get().unwrap(), { .label = "Project name"_Str, .placeholder = "Enter a name"_Str });
     auto owner_field =
-        text_field(*owner.get().unwrap(), {.label = "Owner"_Str}, {.variant = TextFieldVariant::Outlined});
+        text_field(*owner.get().unwrap(), { .label = "Owner"_Str }, { .variant = TextFieldVariant::Outlined });
     auto variants = pair_fields(wide,
-                                compose::Column{label("Filled"_str, theme, TypographyRole::LabelLarge),
-                                                field_width(rstd::move(project_field), cell)}
+                                compose::Column { label("Filled"_str, theme, TypographyRole::LabelLarge),
+                                                  field_width(rstd::move(project_field), cell) }
                                     .gap(8),
-                                compose::Column{label("Outlined"_str, theme, TypographyRole::LabelLarge),
-                                                field_width(rstd::move(owner_field), cell)}
+                                compose::Column { label("Outlined"_str, theme, TypographyRole::LabelLarge),
+                                                  field_width(rstd::move(owner_field), cell) }
                                     .gap(8));
 
     auto folder = compose::remember<TextEdit>(initialize_edit("Sketches"_str));
     auto tag = compose::remember<TextEdit>(initialize_edit());
     auto compact_filled =
-        text_field(*folder.get().unwrap(), {.label = "Folder"_Str, .semantic_label = "Compact filled field"_Str},
-                   {.size = TextFieldSize::Small});
+        text_field(*folder.get().unwrap(), { .label = "Folder"_Str, .semantic_label = "Compact filled field"_Str }, { .size = TextFieldSize::Small });
     auto compact_outlined =
         text_field(*tag.get().unwrap(),
-                   {.label = "Tag"_Str, .placeholder = "Add a tag"_Str, .semantic_label = "Compact outlined field"_Str},
-                   {.variant = TextFieldVariant::Outlined, .size = TextFieldSize::Small});
-    auto compact = pair_fields(wide, field_width(rstd::move(compact_filled), cell),
-                               field_width(rstd::move(compact_outlined), cell));
+                   { .label = "Tag"_Str, .placeholder = "Add a tag"_Str, .semantic_label = "Compact outlined field"_Str },
+                   { .variant = TextFieldVariant::Outlined, .size = TextFieldSize::Small });
+    auto compact = pair_fields(wide, field_width(rstd::move(compact_filled), cell), field_width(rstd::move(compact_outlined), cell));
 
     auto query = compose::remember<TextEdit>(initialize_edit("Design systems"_str));
     const auto &query_edit = *query.get().unwrap();
@@ -116,41 +119,39 @@ auto text_fields_page(const Theme &theme, Scalar width) -> Element {
     auto slug = compose::remember<TextEdit>(initialize_edit("studio-archive-2026"_str));
     auto budget_field = text_field(
         *budget.get().unwrap(),
-        {.label = "Budget"_Str, .prefix = "$"_Str, .suffix = "USD"_Str, .supporting = "Estimated project cost"_Str});
+        { .label = "Budget"_Str, .prefix = "$"_Str, .suffix = "USD"_Str, .supporting = "Estimated project cost"_Str });
     auto slug_field = text_field(*slug.get().unwrap(),
-                                 {.label = "Project slug"_Str,
-                                  .supporting = "Used in the project link"_Str,
-                                  .error = "Use up to 16 characters"_Str},
-                                 {.variant = TextFieldVariant::Outlined, .counter_limit = 16});
+                                 { .label = "Project slug"_Str,
+                                   .supporting = "Used in the project link"_Str,
+                                   .error = "Use up to 16 characters"_Str },
+                                 { .variant = TextFieldVariant::Outlined, .counter_limit = 16 });
     auto details =
         pair_fields(wide, field_width(rstd::move(budget_field), cell), field_width(rstd::move(slug_field), cell));
 
     auto phone = compose::remember<TextEdit>([] {
-        return TextEdit::create("4155550132"_str, {.input_filter = phone_digits, .output_transform = phone_separators})
+        return TextEdit::create("4155550132"_str, { .input_filter = phone_digits, .output_transform = phone_separators })
             .unwrap();
     });
     auto phone_field =
-        text_field(*phone.get().unwrap(), {.label = "Phone"_Str}, {.variant = TextFieldVariant::Outlined});
+        text_field(*phone.get().unwrap(), { .label = "Phone"_Str }, { .variant = TextFieldVariant::Outlined });
 
     auto notes = compose::remember<TextEdit>(
         initialize_edit("Review the latest sketches.\nShare feedback on Friday."_str, false));
-    auto note_field = text_field(*notes.get().unwrap(), {.label = "Project notes"_Str},
-                                 {.variant = TextFieldVariant::Outlined, .min_lines = 3, .max_lines = 5});
+    auto note_field = text_field(*notes.get().unwrap(), { .label = "Project notes"_Str }, { .variant = TextFieldVariant::Outlined, .min_lines = 3, .max_lines = 5 });
 
     auto access = compose::remember<TextEdit>(initialize_edit("Team members"_str));
     auto identifier = compose::remember<TextEdit>(initialize_edit("DS-1041"_str));
-    auto access_field = text_field(*access.get().unwrap(), {.label = "Access"_Str}, {.enabled = false});
-    auto identifier_field = text_field(*identifier.get().unwrap(), {.label = "Project ID"_Str},
-                                       {.variant = TextFieldVariant::Outlined, .read_only = true});
+    auto access_field = text_field(*access.get().unwrap(), { .label = "Access"_Str }, { .enabled = false });
+    auto identifier_field = text_field(*identifier.get().unwrap(), { .label = "Project ID"_Str }, { .variant = TextFieldVariant::Outlined, .read_only = true });
     auto availability =
         pair_fields(wide, field_width(rstd::move(access_field), cell), field_width(rstd::move(identifier_field), cell));
 
-    return compose::Column{
-        rstd::move(variants), section(theme, "Compact"_str, elements({rstd::move(compact)})),
-        section(theme, "Configurations"_str,
-                elements({rstd::move(search), rstd::move(details), field_width(rstd::move(phone_field), width),
-                          field_width(rstd::move(note_field), width)})),
-        section(theme, "Disabled and read-only"_str, elements({rstd::move(availability)}))}
+    return compose::Column {
+        rstd::move(variants),
+        section(theme, "Compact"_str, elements({ rstd::move(compact) })),
+        section(theme, "Configurations"_str, elements({ rstd::move(search), rstd::move(details), field_width(rstd::move(phone_field), width), field_width(rstd::move(note_field), width) })),
+        section(theme, "Disabled and read-only"_str, elements({ rstd::move(availability) }))
+    }
         .gap(24);
 }
 } // namespace showcase

@@ -9,7 +9,7 @@ using vui::compose::Element;
 export namespace vui::material3 {
 struct ListItemExpansionOptions {
     // Start anchors the top, End the bottom, and Center the middle. Stretch is invalid.
-    Alignment alignment{Alignment::End};
+    Alignment alignment { Alignment::End };
     // Linear duration for each transition. Zero snaps; an unset duration uses the theme spring.
     Option<Serial> duration_ns;
 };

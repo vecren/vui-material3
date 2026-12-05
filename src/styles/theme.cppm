@@ -9,10 +9,10 @@ using vui::compose::Element;
 export namespace vui::material3 {
 struct Theme {
     ColorScheme colors;
-    Scalar button_radius{24};
+    Scalar button_radius { 24 };
     Shapes shapes;
     Typography typography;
-    MotionScheme motion{MotionScheme::standard()};
+    MotionScheme motion { MotionScheme::standard() };
 
     friend auto operator==(const Theme &, const Theme &) -> bool = default;
 };

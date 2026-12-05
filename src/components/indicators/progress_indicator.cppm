@@ -9,7 +9,7 @@ using vui::compose::Element;
 
 export namespace vui::material3 {
 struct ProgressBuffer {
-    Scalar begin{}, end{};
+    Scalar begin {}, end {};
     Color color;
 
     friend auto operator==(const ProgressBuffer &, const ProgressBuffer &) -> bool = default;
@@ -17,26 +17,27 @@ struct ProgressBuffer {
 
 struct ProgressValue {
     struct Buffer {
-        Scalar begin{}, end{};
+        Scalar begin {}, end {};
         friend auto operator==(const Buffer &, const Buffer &) -> bool = default;
     };
-    Scalar progress{};
+    Scalar progress {};
     Option<Buffer> buffer;
     friend auto operator==(const ProgressValue &, const ProgressValue &) -> bool = default;
 };
 
-enum class LinearIndeterminateMotion { Default, Disjoint };
+enum class LinearIndeterminateMotion { Default,
+                                       Disjoint };
 
 struct ProgressIndicatorTween {
     Serial duration_ns;
-    MotionEasing easing{MotionEasing::Standard};
+    MotionEasing easing { MotionEasing::Standard };
 
     friend auto operator==(const ProgressIndicatorTween &, const ProgressIndicatorTween &) -> bool = default;
 };
 
 struct LinearProgressMotion {
     Option<ProgressIndicatorTween> determinate;
-    LinearIndeterminateMotion indeterminate{LinearIndeterminateMotion::Default};
+    LinearIndeterminateMotion indeterminate { LinearIndeterminateMotion::Default };
 
     friend auto operator==(const LinearProgressMotion &, const LinearProgressMotion &) -> bool = default;
 };
@@ -45,7 +46,7 @@ struct [[pmacro::derive("rstd::Clone")]] ProgressIndicatorOptions {
     // Empty progress selects the indeterminate indicator. Extent is the length or diameter.
     Option<Scalar> progress, extent, thickness, gap, stop_size, amplitude, wavelength;
     Option<Color> color, track_color;
-    bool animate{true}, right_to_left{};
+    bool animate { true }, right_to_left {};
     // An empty label uses the control's default accessible name.
     String label;
     // Tints the remaining track in normalized coordinates on determinate linear indicators.

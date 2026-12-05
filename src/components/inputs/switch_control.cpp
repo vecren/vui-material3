@@ -19,11 +19,11 @@ namespace {
 using namespace tokens;
 using namespace SwitchTokens;
 
-constexpr Color transparent{0, 0, 0, 0};
+constexpr Color transparent { 0, 0, 0, 0 };
 constexpr Scalar travel = TrackWidth - TrackHeight;
 constexpr Scalar minimum_touch_height = 48;
 constexpr Scalar fling_speed = 125;
-constexpr PanOptions pan_options{.axis = PanAxis::Horizontal};
+constexpr PanOptions pan_options { .axis = PanAxis::Horizontal };
 
 auto switch_appearance(const SwitchColors &colors, bool enabled, bool checked) -> SwitchStateColors {
     if (enabled)
@@ -51,24 +51,24 @@ struct SwitchConfig {
 struct SwitchContact {
     PointerKey key;
     Point origin;
-    Scalar last_x{};
-    bool dragging{}, moved{}, first_delta{};
+    Scalar last_x {};
+    bool dragging {}, moved {}, first_delta {};
 };
 } // namespace
 
 struct SwitchState {
     SwitchConfig config;
     Option<Action<void(bool)>> on_change;
-    UiSession *session{};
+    UiSession *session {};
     UiId node;
     MotionId motion;
     SpringTransition position, diameter, state_layer;
-    Serial time{};
-    PanRecognizer pan{pan_options};
+    Serial time {};
+    PanRecognizer pan { pan_options };
     VelocityTracker velocity;
     Option<SwitchContact> contact;
     Option<bool> settling;
-    bool reconcile{}, hovered{}, focused{}, key_pressed{};
+    bool reconcile {}, hovered {}, focused {}, key_pressed {};
 
     SwitchState(SwitchConfig value, Option<Action<void(bool)>> on_change)
         : config(value), on_change(rstd::move(on_change)), position(value.checked ? travel : 0, .01, .1),
@@ -172,7 +172,7 @@ struct SwitchState {
             return delta.x;
         auto to_surface = snapshot->content_to_surface(node);
         const auto inverse = to_surface.is_ok() ? to_surface->inverse() : None<Transform>();
-        return inverse ? inverse->map(delta).x - inverse->map(Point{}).x : delta.x;
+        return inverse ? inverse->map(delta).x - inverse->map(Point {}).x : delta.x;
     }
 
     void move_thumb(const InputEvent &input, Scalar x) {
@@ -187,7 +187,7 @@ struct SwitchState {
 
     void finish_drag(const InputEvent &input) {
         velocity.add(input);
-        const auto measured = velocity.velocity(contact->key).unwrap_or(Point{});
+        const auto measured = velocity.velocity(contact->key).unwrap_or(Point {});
         const auto speed = local_delta(measured) * (config.rtl ? -1 : 1);
         const auto offset = position.sample(time).value;
         // At an existing anchor the velocity cannot move beyond its end stop.
@@ -203,12 +203,12 @@ struct SwitchState {
         const auto &input = event.input;
         if (!on_change || !config.enabled || event.current != event.target)
             return;
-        const auto key = PointerKey{input.device, input.pointer};
+        const auto key = PointerKey { input.device, input.pointer };
         const bool primary = input.pointer_kind == PointerKind::Touch || input.button == PointerButton::Primary;
         if (input.type == EventType::PointerDown) {
             if (!primary || contact || context.default_prevented())
                 return;
-            contact = Some(SwitchContact{key, input.position});
+            contact = Some(SwitchContact { key, input.position });
             velocity.add(input);
             refresh();
         } else {
@@ -279,7 +279,7 @@ struct SwitchState {
         if (!reconcile && !position.running(time) && !diameter.running(time) && !state_layer.running(time))
             return Ok(MotionStatus::Idle);
         constexpr Serial interval = 8'333'333;
-        rstd_try(context.request_tick(time + min(interval, ~Serial{} - time)));
+        rstd_try(context.request_tick(time + min(interval, ~Serial {} - time)));
         return Ok(MotionStatus::Running);
     }
 
@@ -287,23 +287,23 @@ struct SwitchState {
         const auto size = context.paint().size();
         auto &canvas = context.paint().canvas();
         const auto x = (size.width - TrackWidth) / 2, y = (size.height - TrackHeight) / 2;
-        const auto track = config.track.resolve({x, y, TrackWidth, TrackHeight});
+        const auto track = config.track.resolve({ x, y, TrackWidth, TrackHeight });
         canvas.fill(track, config.colors.track);
         if (config.colors.outline.a > 0)
             canvas.border(track, TrackOutlineWidth, config.colors.outline);
         const auto offset = min(travel, max(Scalar(0), position.sample(time).value));
-        const Point center{x + TrackHeight / 2 + (config.rtl ? travel - offset : offset), size.height / 2};
+        const Point center { x + TrackHeight / 2 + (config.rtl ? travel - offset : offset), size.height / 2 };
         const auto alpha = float(min(Scalar(1), max(Scalar(0), state_layer.sample(time).value)));
         if (alpha > 0)
             canvas.fill(Shape::circle(center, StateLayerSize / 2),
-                        config.state_layer.modulate({alpha, alpha, alpha, alpha}));
+                        config.state_layer.modulate({ alpha, alpha, alpha, alpha }));
         const auto width = min(TrackHeight, max(Scalar(0), diameter.sample(time).value));
-        canvas.fill(config.thumb.resolve({center.x - width / 2, center.y - width / 2, width, width}),
+        canvas.fill(config.thumb.resolve({ center.x - width / 2, center.y - width / 2, width, width }),
                     config.colors.thumb);
         if (config.enabled && focused)
             canvas.border(track, TrackOutlineWidth, config.focus);
         canvas.save();
-        canvas.transform({1, 0, 0, 1, center.x - size.width / 2, 0});
+        canvas.transform({ 1, 0, 0, 1, center.x - size.width / 2, 0 });
         auto result = context.draw_content();
         canvas.restore();
         return result;
@@ -313,19 +313,23 @@ struct SwitchState {
 
 namespace rstd {
 using vui::material3::SwitchState;
-template <> struct Impl<vui::Behavior, SwitchState> : ImplBase<SwitchState> {
+template <>
+struct Impl<vui::Behavior, SwitchState> : ImplBase<SwitchState> {
     void handle(vui::EventContext &context, const vui::RoutedEvent &event) { self().handle(context, event); }
 };
-template <> struct Impl<vui::InputParticipant, SwitchState> : ImplBase<SwitchState> {
+template <>
+struct Impl<vui::InputParticipant, SwitchState> : ImplBase<SwitchState> {
     auto observe(vui::InputContext &context, const vui::InputPacket &packet) -> vui::InputDecision {
         return self().observe(context, packet);
     }
     void cancel(vui::InputContext &context, vui::CancelReason reason) { self().cancel(context, reason); }
 };
-template <> struct Impl<vui::DrawModifier, SwitchState> : ImplBase<SwitchState> {
+template <>
+struct Impl<vui::DrawModifier, SwitchState> : ImplBase<SwitchState> {
     auto draw(vui::ModifierDrawContext &context) -> Result<empty, vui::UiError> { return self().draw(context); }
 };
-template <> struct Impl<vui::MotionDriver, SwitchState> : ImplBase<SwitchState> {
+template <>
+struct Impl<vui::MotionDriver, SwitchState> : ImplBase<SwitchState> {
     auto sample(vui::MotionContext &context, vui::FrameTiming) -> Result<vui::MotionStatus, vui::MotionError> {
         return self().sample(context);
     }
@@ -342,7 +346,7 @@ struct SwitchBehavior {
     auto callback() const -> Option<Action<void(bool)>> {
         return on_change ? Some(Action<void(bool)>(*on_change)) : None<Action<void(bool)>>();
     }
-    auto create() const -> State { return {config, callback()}; }
+    auto create() const -> State { return { config, callback() }; }
     void update(State &state, BehaviorContext &) const { state.configure(config, callback()); }
 
     auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
@@ -358,16 +362,13 @@ struct SwitchBehavior {
                 return Err(rstd::move(error));
             }());
             input = rstd::move(participant.binding);
-            interactions = rstd_try(vui::Button::on_interaction(context.document(), state.node,
-                                                                [receiver = rstd::move(receiver)](
-                                                                    UiDocument &, const ButtonInteraction &event) {
-                                                                    if (auto live = receiver.upgrade())
-                                                                        live->get()->button_interaction(event.kind);
-                                                                }),
+            interactions = rstd_try(vui::Button::on_interaction(context.document(), state.node, [receiver = rstd::move(receiver)](UiDocument &, const ButtonInteraction &event) {
+                                        if (auto live = receiver.upgrade())
+                                            live->get()->button_interaction(event.kind);
+                                    }),
                                     Err(effect_error(UiError::Limit)));
         }
-        return Ok(EffectLease([driver = rstd::move(driver.binding), input = rstd::move(input),
-                               interactions = rstd::move(interactions)]() mutable {
+        return Ok(EffectLease([driver = rstd::move(driver.binding), input = rstd::move(input), interactions = rstd::move(interactions)]() mutable {
             interactions.disconnect();
             input.disconnect();
             driver.disconnect();
@@ -379,49 +380,53 @@ auto make_switch(ref<str> label, bool checked, Option<Action<void(bool)>> on_cha
                  source_location source) -> Element {
     const auto theme = vui::compose::require(current_theme());
     const auto colors = options.colors.unwrap_or(switch_colors(theme));
-    for (const auto &state : {colors.checked, colors.unchecked, colors.disabled_checked, colors.disabled_unchecked})
+    for (const auto &state : { colors.checked, colors.unchecked, colors.disabled_checked, colors.disabled_unchecked })
         if (!valid(state))
             vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     const auto appearance = switch_appearance(colors, options.enabled, checked);
-    const SwitchConfig config{appearance,
-                              theme.colors.get(FocusIndicatorColor),
-                              theme.colors.on_surface,
-                              theme.shapes.get(TrackShape),
-                              theme.shapes.get(HandleShape),
-                              theme.motion,
-                              checked,
-                              options.enabled,
-                              options.right_to_left,
-                              options.thumb_content.is_some()};
+    const SwitchConfig config { appearance,
+                                theme.colors.get(FocusIndicatorColor),
+                                theme.colors.on_surface,
+                                theme.shapes.get(TrackShape),
+                                theme.shapes.get(HandleShape),
+                                theme.motion,
+                                checked,
+                                options.enabled,
+                                options.right_to_left,
+                                options.thumb_content.is_some() };
     Vec<Element> children;
     if (options.thumb_content)
-        children.push(options.thumb_content->compose(compose::Key{"thumb-content"_str},
-                                                     {appearance.icon, SelectedIconSize, checked, options.enabled}));
-    auto content = compose::Stack{rstd::move(children)}.style(NodeStyleBuilder{}
-                                                                  .width(SelectedIconSize)
-                                                                  .height(SelectedIconSize)
-                                                                  .horizontal(Alignment::Center)
-                                                                  .vertical(Alignment::Center)
-                                                                  .hit_test_visible(false)
-                                                                  .build());
-    content = with_semantics(rstd::move(content), {.exclude_subtree = true});
+        children.push(options.thumb_content->compose(compose::Key { "thumb-content"_str },
+                                                     { appearance.icon, SelectedIconSize, checked, options.enabled }));
+    auto content = compose::Stack { rstd::move(children) }.style(NodeStyleBuilder {}
+                                                                     .width(SelectedIconSize)
+                                                                     .height(SelectedIconSize)
+                                                                     .horizontal(Alignment::Center)
+                                                                     .vertical(Alignment::Center)
+                                                                     .hit_test_visible(false)
+                                                                     .build());
+    content = with_semantics(rstd::move(content), { .exclude_subtree = true });
     if (on_change) {
         auto element =
             pressable(
-                rstd::move(content), [checked, changed = *on_change] { changed(!checked); },
-                {.focus_on_press = false, .pointer_enabled = false}, source)
+                rstd::move(content),
+                [checked, changed = *on_change] {
+                    changed(!checked);
+                },
+                { .focus_on_press = false, .pointer_enabled = false },
+                source)
                 .style(
-                    NodeStyleBuilder{}.width(TrackWidth).height(minimum_touch_height).enabled(options.enabled).build());
+                    NodeStyleBuilder {}.width(TrackWidth).height(minimum_touch_height).enabled(options.enabled).build());
         auto semantics = vui::Button::default_semantics();
         semantics.role = SemanticsRole::Switch;
         semantics.label = String::make(label);
         semantics.checked = Some(bool(checked));
         return with_semantics(rstd::move(element), rstd::move(semantics))
-            .behavior(compose::Key{"material3-switch"_str}, SwitchBehavior{config, rstd::move(on_change)});
+            .behavior(compose::Key { "material3-switch"_str }, SwitchBehavior { config, rstd::move(on_change) });
     }
-    return compose::Stack{{rstd::move(content)}, source}
-        .style(NodeStyleBuilder{}.width(TrackWidth).height(TrackHeight).hit_test_visible(false).build())
-        .behavior(compose::Key{"material3-switch"_str}, SwitchBehavior{config, {}});
+    return compose::Stack { { rstd::move(content) }, source }
+        .style(NodeStyleBuilder {}.width(TrackWidth).height(TrackHeight).hit_test_visible(false).build())
+        .behavior(compose::Key { "material3-switch"_str }, SwitchBehavior { config, {} });
 }
 } // namespace
 
@@ -431,16 +436,16 @@ auto switch_colors(const Theme &theme) -> SwitchColors {
         return state_layer_color(colors.surface, colors.get(role), opacity);
     };
     return {
-        {colors.get(SelectedHandleColor), colors.get(SelectedTrackColor), transparent, colors.get(SelectedIconColor)},
-        {colors.get(UnselectedHandleColor), colors.get(UnselectedTrackColor), colors.get(UnselectedTrackOutlineColor),
-         colors.get(UnselectedIconColor)},
-        {disabled(DisabledSelectedHandleColor, DisabledSelectedHandleOpacity),
-         disabled(DisabledSelectedTrackColor, DisabledTrackOpacity), transparent,
-         disabled(DisabledSelectedIconColor, DisabledSelectedIconOpacity)},
-        {disabled(DisabledUnselectedHandleColor, DisabledUnselectedHandleOpacity),
-         disabled(DisabledUnselectedTrackColor, DisabledTrackOpacity),
-         disabled(DisabledUnselectedTrackOutlineColor, DisabledTrackOpacity),
-         disabled(DisabledUnselectedIconColor, DisabledUnselectedIconOpacity)},
+        { colors.get(SelectedHandleColor), colors.get(SelectedTrackColor), transparent, colors.get(SelectedIconColor) },
+        { colors.get(UnselectedHandleColor), colors.get(UnselectedTrackColor), colors.get(UnselectedTrackOutlineColor), colors.get(UnselectedIconColor) },
+        { disabled(DisabledSelectedHandleColor, DisabledSelectedHandleOpacity),
+          disabled(DisabledSelectedTrackColor, DisabledTrackOpacity),
+          transparent,
+          disabled(DisabledSelectedIconColor, DisabledSelectedIconOpacity) },
+        { disabled(DisabledUnselectedHandleColor, DisabledUnselectedHandleOpacity),
+          disabled(DisabledUnselectedTrackColor, DisabledTrackOpacity),
+          disabled(DisabledUnselectedTrackOutlineColor, DisabledTrackOpacity),
+          disabled(DisabledUnselectedIconColor, DisabledUnselectedIconOpacity) },
     };
 }
 

@@ -13,8 +13,8 @@ struct ScrollFieldAccess;
 
 export namespace vui::material3 {
 struct ScrollFieldStatus {
-    Index selected_option{}, target_option{};
-    bool scrolling{};
+    Index selected_option {}, target_option {};
+    bool scrolling {};
     friend auto operator==(const ScrollFieldStatus &, const ScrollFieldStatus &) -> bool = default;
 };
 
@@ -43,8 +43,8 @@ struct ScrollFieldColors {
 };
 
 struct ScrollFieldOptions {
-    Scalar width{100}, height{120}, item_height{52};
-    bool enabled{true};
+    Scalar width { 100 }, height { 120 }, item_height { 52 };
+    bool enabled { true };
     Option<ScrollFieldColors> colors;
     Option<ShapeSpec> shape;
 };
