@@ -12,79 +12,11 @@ using namespace rstd::prelude;
 using namespace vui::compose;
 using rstd::cmp::max;
 using rstd::cmp::min;
-using rstd::rc::Rc;
-using rstd::rc::make_rc;
 
 namespace vui::material3 {
 namespace {
 using namespace tokens;
 using namespace tokens::DockedToolbarTokens;
-
-struct ToolbarMenu {
-    NodeRef anchor;
-    Content entries;
-    ClickAction dismiss;
-    bool right_to_left;
-};
-
-struct ToolbarMenus {
-    compose::State<Serial> revision;
-    Serial version {}, activation {};
-    Rc<ToolbarMenu> active;
-
-    void refresh() { (void)revision.set(++version); }
-
-    void open(Rc<ToolbarMenu> menu) {
-        if (active.get() == menu.get())
-            return;
-        if (active)
-            active->dismiss();
-        active = rstd::move(menu);
-        ++activation;
-        refresh();
-    }
-
-    void close(const ToolbarMenu *menu) {
-        if (active.get() != menu)
-            return;
-        active = {};
-        refresh();
-    }
-};
-
-struct ToolbarEnvironment {
-    Rc<ToolbarMenus> menus;
-    auto operator==(const ToolbarEnvironment &other) const -> bool { return menus.get() == other.menus.get(); }
-};
-
-const CompositionLocal<StableValue<ToolbarEnvironment>> local_toolbar_host { StableValue { ToolbarEnvironment {} } };
-
-[[vui::compose]]
-auto present_overflow(Element row, Rc<ToolbarMenus> menus, NodeRef anchor, Content entries, ClickAction dismiss,
-                      bool open, bool rtl) -> Element {
-    auto item = require(remember<Rc<ToolbarMenu>>([anchor, entries, dismiss, rtl] {
-                            return make_rc<ToolbarMenu>(anchor, entries, dismiss, rtl);
-                        }).get())
-                    ->clone();
-    compose::on_commit([menus = menus.clone(), item = item.clone(), anchor, entries, dismiss, rtl](
-                           CommittedContext &) mutable -> ComposeResult<empty> {
-        const auto changed = !item->entries.same_instance(entries) || item->right_to_left != rtl;
-        *item.get() = ToolbarMenu { anchor, entries, dismiss, rtl };
-        if (changed && menus->active.get() == item.get())
-            menus.get()->refresh();
-        return Ok(empty {});
-    });
-    compose::effect({ compose::Key { Serial(open) } },
-                    [open, menus = rstd::move(menus), item = rstd::move(item)]() mutable -> EffectLease {
-                        if (!open)
-                            return {};
-                        menus.get()->open(item.clone());
-                        return EffectLease([menus = menus.clone(), item = item.clone()]() mutable {
-                            menus.get()->close(item.get());
-                        });
-                    });
-    return row;
-}
 
 struct ToolbarLayout {
     Insets insets;
@@ -213,38 +145,18 @@ auto toolbar(ToolbarSlots slots, ToolbarOptions options, bool floating, source_l
 }
 
 auto toolbar_host(Content body, source_location source) -> Element {
-    auto revision = compose::state<Serial>(0);
-    (void)compose::read(revision.value());
-    auto menus = require(remember<Rc<ToolbarMenus>>([revision] {
-                             return make_rc<ToolbarMenus>(revision);
-                         }).get(),
-                         source)
-                     ->clone();
-    Vec<Element> overlays;
-    if (menus->active) {
-        const auto &item = *menus->active;
-        auto group = compose::group(compose::Key { menus->activation });
-        overlays.push(dropdown_menu(true, item.anchor, item.entries, Action<void(PopupCloseReason)> { [dismiss = item.dismiss](PopupCloseReason) {
-                                        dismiss();
-                                    } },
-                                    { .offset = { 0, 4 }, .right_to_left = item.right_to_left, .max_height = Some(Scalar(320)), .min_width = Some(Scalar(144)), .max_width = Some(Scalar(280)) },
-                                    source)
-                          .key(compose::Key { menus->activation }));
-    }
-    auto content = provide({ local_toolbar_host.provides(StableValue { ToolbarEnvironment { menus.clone() } }) },
-                           rstd::move(body),
-                           source);
-    return window_popup_host(rstd::move(content), rstd::move(overlays), source);
+    return dropdown_menu_host(rstd::move(body), source);
 }
 
 auto toolbar_actions(compose::Key key, Vec<ButtonGroupItem> actions, bool right_to_left, source_location source)
     -> Element {
-    auto host = compose::read(local_toolbar_host).value().value.menus.clone();
     Option<ButtonGroupOverflowPresentation> popup;
-    if (host)
+    if (has_dropdown_menu_host())
         popup = Some(ButtonGroupOverflowPresentation {
-            [host = rstd::move(host), right_to_left] [[vui::compose]] (Element row, NodeRef anchor, Content entries, ClickAction dismiss, bool open) -> Element {
-                return present_overflow(rstd::move(row), host.clone(), rstd::move(anchor), rstd::move(entries), rstd::move(dismiss), open, right_to_left);
+            [right_to_left] [[vui::compose]] (Element row, NodeRef anchor, Content entries, ClickAction dismiss, bool open) -> Element {
+                return hosted_dropdown_menu(rstd::move(row), open, rstd::move(anchor), rstd::move(entries),
+                    rstd::move(dismiss), {.offset = {0, 4}, .right_to_left = right_to_left,
+                        .max_height = Some(Scalar(320)), .min_width = Some(Scalar(144)), .max_width = Some(Scalar(280))});
             } });
     return button_group(rstd::move(key), rstd::move(actions), { .right_to_left = right_to_left, .gap = Some(Scalar(DockedToolbarTokens::ContainerMinSpacing)), .expanded_ratio = 0, .overflow_presentation = rstd::move(popup) }, source);
 }

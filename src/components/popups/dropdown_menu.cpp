@@ -7,6 +7,7 @@ import :components.popups.dropdown_menu_motion;
 import :components.buttons.button_surface;
 import :components.options;
 import :components.popups.popup_surface;
+import rstd;
 import vui.material3.tokens.components;
 import vui.material3.tokens.foundation;
 
@@ -15,9 +16,115 @@ using namespace rstd::literals;
 using namespace vui::compose;
 using rstd::cmp::max;
 using rstd::cmp::min;
+using rstd::rc::Rc;
+using rstd::rc::make_rc;
 using rstd::rc::Weak;
 
 namespace vui::material3 {
+namespace {
+struct HostedMenu {
+    NodeRef anchor;
+    Content groups;
+    ClickAction dismiss;
+    DropdownMenuOptions options;
+
+    auto copy() const -> HostedMenu {
+        return {anchor, groups, dismiss, rstd::as<rstd::clone::Clone>(options).clone()};
+    }
+};
+
+struct HostedMenus {
+    State<Serial> revision;
+    Serial version{}, activation{};
+    Rc<HostedMenu> active;
+
+    void refresh() { (void)revision.set(++version); }
+
+    void open(Rc<HostedMenu> item) {
+        if (active.get() == item.get()) return;
+        if (active) active->dismiss();
+        active = rstd::move(item);
+        ++activation;
+        refresh();
+    }
+
+    void close(const HostedMenu* item) {
+        if (active.get() != item) return;
+        active = {};
+        refresh();
+    }
+};
+
+struct MenuHostEnvironment {
+    Rc<HostedMenus> menus;
+    auto operator==(const MenuHostEnvironment& other) const -> bool { return menus.get() == other.menus.get(); }
+};
+
+const CompositionLocal<StableValue<MenuHostEnvironment>> local_menu_host{StableValue{MenuHostEnvironment{}}};
+
+auto same_options(const DropdownMenuOptions& left, const DropdownMenuOptions& right) -> bool {
+    const auto same_focus = left.initial_focus && right.initial_focus
+        ? left.initial_focus->link().get() == right.initial_focus->link().get()
+        : bool(left.initial_focus) == bool(right.initial_focus);
+    return left.offset == right.offset && left.right_to_left == right.right_to_left &&
+           left.escape == right.escape && left.outside_press == right.outside_press &&
+           left.max_height == right.max_height && left.submenu == right.submenu && same_focus &&
+           left.anchor_position == right.anchor_position && left.min_width == right.min_width &&
+           left.max_width == right.max_width && left.modal == right.modal &&
+           left.outside_press_anchor_inside == right.outside_press_anchor_inside &&
+           left.input == right.input && left.match_anchor_width == right.match_anchor_width;
+}
+} // namespace
+
+auto has_dropdown_menu_host() -> bool {
+    return bool(compose::read(local_menu_host).value().value.menus);
+}
+
+auto dropdown_menu_host(Content body, source_location source) -> Element {
+    auto revision = compose::state<Serial>(0);
+    (void)compose::read(revision.value());
+    auto menus = require(remember<Rc<HostedMenus>>([revision] {
+        return make_rc<HostedMenus>(HostedMenus{revision, 0, 0, {}});
+    }).get(), source)->clone();
+    Vec<Element> overlays;
+    if (const auto& item = menus->active) {
+        const auto scope = compose::group(compose::Key{menus->activation});
+        overlays.push(dropdown_menu(true, item->anchor, item->groups,
+            Action<void(PopupCloseReason)>{[dismiss = item->dismiss](PopupCloseReason) { dismiss(); }},
+            rstd::as<rstd::clone::Clone>(item->options).clone(), source).key(compose::Key{menus->activation}));
+    }
+    return window_popup_host(provide({local_menu_host.provides(StableValue{MenuHostEnvironment{menus.clone()}})},
+                                    rstd::move(body), source), rstd::move(overlays), source);
+}
+
+auto hosted_dropdown_menu(Element body, bool expanded, NodeRef anchor, Content groups, ClickAction dismiss,
+                          DropdownMenuOptions options, source_location source) -> Element {
+    auto menus = compose::read(local_menu_host).value().value.menus.clone();
+    if (!menus) return window_popup_host(rstd::move(body), {
+        dropdown_menu(expanded, anchor, rstd::move(groups), Action<void(PopupCloseReason)>{
+            [dismiss](PopupCloseReason) { dismiss(); }}, rstd::move(options), source)
+    }, source);
+
+    auto args = make_rc<HostedMenu>(HostedMenu{anchor, groups, dismiss, rstd::move(options)});
+    auto item = require(remember<Rc<HostedMenu>>([args] {
+        return make_rc<HostedMenu>(args->copy());
+    }).get(), source)->clone();
+    on_commit([menus, item, args](CommittedContext&) mutable -> ComposeResult<empty> {
+        const auto changed = !item->groups.same_instance(args->groups) ||
+                             item->anchor.link().get() != args->anchor.link().get() ||
+                             !same_options(item->options, args->options);
+        *item.get() = args->copy();
+        if (changed && menus->active.get() == item.get()) menus.get()->refresh();
+        return Ok(empty{});
+    });
+    effect({compose::Key{Serial(expanded)}}, [expanded, menus = rstd::move(menus), item = rstd::move(item)]() mutable {
+        if (!expanded) return EffectLease{};
+        menus.get()->open(item.clone());
+        return EffectLease{[menus, item]() mutable { menus.get()->close(item.get()); }};
+    });
+    return body;
+}
+
 namespace {
 using namespace tokens;
 struct NamedDropdownMenuItem {};

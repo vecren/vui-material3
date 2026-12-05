@@ -147,6 +147,13 @@ auto dropdown_menu(bool expanded, NodeRef anchor, Vec<Element> groups,
 auto dropdown_menu(bool expanded, NodeRef anchor, compose::Content groups,
                    Action<void(PopupCloseReason)> on_dismiss_request, DropdownMenuOptions options = {},
                    source_location source = source_location::current()) -> Element;
+// Resolve hosted menus against an ancestor that spans the presentation area.
+[[vui::compose]]
+auto dropdown_menu_host(compose::Content body, source_location source = source_location::current()) -> Element;
+[[vui::compose]]
+auto hosted_dropdown_menu(Element body, bool expanded, NodeRef anchor, compose::Content groups,
+                          ClickAction dismiss, DropdownMenuOptions options = {},
+                          source_location source = source_location::current()) -> Element;
 [[vui::compose]]
 auto dropdown_menu_with_overlays(bool expanded, NodeRef anchor, compose::Content groups, Vec<Element> overlays,
                                  Action<void(PopupCloseReason)> on_dismiss_request, DropdownMenuOptions options = {},
@@ -174,6 +181,7 @@ auto legacy_dropdown_menu_item(ButtonSlots slots, ClickAction clicked, LegacyDro
 }
 
 namespace vui::material3 {
+auto has_dropdown_menu_host() -> bool;
 auto legacy_dropdown_menu_content(Vec<Element> items, LegacyDropdownMenuOptions options = {},
                                   source_location source = source_location::current()) -> Element;
 }
