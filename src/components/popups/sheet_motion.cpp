@@ -3,6 +3,7 @@ module;
 
 module vui.material3;
 import :components.popups.sheet_motion;
+import :components.popups.platform_back;
 import vui.material3.tokens.components;
 import vui.material3.tokens.foundation;
 
@@ -148,8 +149,10 @@ struct AnimateSheet {
         if (motion.scrim.valid())
             rstd_try(context.document().invalidate_paint(motion.scrim),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        if (state.target != target)
+        if (state.target != target) {
             motion.dragging = false;
+            motion.back_from = None();
+        }
         state.target = target;
         state.scheme = scheme;
         if (motion.session)
@@ -168,6 +171,7 @@ struct AnimateSheet {
         return Ok(EffectLease([frame = frame.clone(), binding = rstd::move(registered.binding)]() mutable {
             binding.disconnect();
             frame.get()->dragging = false;
+            frame.get()->back_from = None();
             frame.get()->session = nullptr;
         }));
     }
@@ -233,7 +237,8 @@ auto with_sheet_motion(Element stage, const SheetTransition &transition, MotionS
 }
 
 auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Action<void(PopupCloseReason)> dismiss,
-                         const SheetModalOptions &options, source_location source, bool independent_scrim) -> Element {
+                         const SheetModalOptions &options, source_location source, bool independent_scrim,
+                         Option<Action<Scalar()>> back_target) -> Element {
     require(!options.scrim || options.scrim->valid(), "sheet scrim is invalid"_str, source);
     const auto fill =
         NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build();
@@ -243,6 +248,31 @@ auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Actio
     const bool open = transition.target > 0;
     auto pane_focus = compose::node();
     auto pane = with_sheet_motion(rstd::move(stage), transition, theme.motion, independent_scrim).reference(pane_focus);
+    if (open && options.predictive_back && options.escape != EscapePolicy::Ignore) {
+        const auto target = back_target ? *back_target : Action<Scalar()>{[] { return Scalar(0); }};
+        pane = with_platform_back(rstd::move(pane), PlatformBackHandler{
+            [frame = transition.frame.clone(), target, dismiss](const PlatformBackGesture &event) mutable {
+                auto &motion = *frame.get();
+                if (!motion.session)
+                    return false;
+                if (event.phase == PlatformBackPhase::Begin) {
+                    if (motion.dragging)
+                        return false;
+                    motion.back_from = Some(Scalar(motion.value));
+                    motion.back_to = min(motion.value, target());
+                    return motion.drag_to(motion.value).is_ok();
+                }
+                if (!motion.back_from)
+                    return false;
+                if (event.phase == PlatformBackPhase::Progress)
+                    return motion.drag_to(*motion.back_from + (motion.back_to - *motion.back_from) * event.progress).is_ok();
+                motion.back_from = None();
+                (void)motion.end_drag();
+                if (event.phase == PlatformBackPhase::Commit)
+                    dismiss(PopupCloseReason::SystemBack);
+                return true;
+            }});
+    }
     if (!open) {
         const auto disabled = NodeStyleBuilder(pane.data().style).enabled(false).hit_test_visible(false).build();
         pane = with_semantics(rstd::move(pane).style(disabled), {.exclude_subtree = true});

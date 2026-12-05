@@ -16,6 +16,27 @@ using rstd::io::eprintln;
 using rstd::io::println;
 
 namespace showcase {
+namespace {
+auto has_page_background(const UiFrame &frame, Option<RenderId> viewport, Color background) -> bool {
+    if (!viewport)
+        return false;
+    const auto plan = frame.plan();
+    const auto size = frame.surface().logical_size;
+    const Rect bounds{0, 0, size.width, size.height};
+    for (Index pass{}; usize(pass) < plan.pass_count(); ++pass) {
+        for (const auto &draw : plan.draws(pass)) {
+            if (!draw.is_Shape())
+                continue;
+            const auto &shape = draw.as_Shape();
+            if (shape.node == *viewport && shape.shape.bounds == bounds && shape.color == background &&
+                shape.border_width == 0)
+                return true;
+        }
+    }
+    return false;
+}
+}
+
 ShowcaseSmoke::IconFrames::IconFrames()
     : outline(symbols::favorite().path().unwrap()), filled(symbols::favorite().path(1).unwrap()),
       home(symbols::home().path().unwrap()), settings(symbols::settings().path().unwrap()) {}
@@ -103,7 +124,8 @@ auto ShowcaseSmoke::check_layout(UiSession &session, Size size, Scalar header_he
 }
 
 auto ShowcaseSmoke::advance(const UiFrame &frame, bool animating, UiSession &session, Size size, Scalar header_height,
-                            const compose::NodeRef &scroll, const compose::NodeRef &bar)
+                            const compose::NodeRef &scroll, const compose::NodeRef &bar, const compose::NodeRef &viewport,
+                            Color background)
     -> Result<SmokeAction, UiError> {
     const auto revision = frame.identity().ui_revision;
     const auto next = [&]() -> SmokeAction {
@@ -143,6 +165,11 @@ auto ShowcaseSmoke::advance(const UiFrame &frame, bool animating, UiSession &ses
                  unsigned(last_action_), size.width, icons_.favorite.is_some(), icons_.full, icons_.intermediate,
                  icons_.fixed_box, icons_.switching.is_some(), icons_.swapped, icons_.recolored);
         return Err(UiError::Limit);
+    }
+    const auto viewport_id = rstd_try(viewport.id(), Err(UiError::InvalidId));
+    if (!has_page_background(frame, session.render_id(viewport_id), background)) {
+        eprintln("Showcase page background missing at width {} after action {}", size.width, unsigned(last_action_));
+        return Err(UiError::InvalidValue);
     }
     if (next == SmokeAction::ShowHome)
         println("Showcase icon animation fill, crossfade and theme passed");
@@ -221,6 +248,10 @@ auto ShowcaseDemosSmoke::advance(UiSession &session, Page page, const compose::N
         {Page::Menu, "Export format"_str, ComboBox, Activate, true},
         {Page::Menu, "Markdown"_str, RadioButton, Activate},
         {Page::Menu, "Export format"_str, ComboBox, Value, false, "Markdown"_str},
+        {Page::Menu, "Project owner"_str, TextField, Present, true},
+        {Page::Menu, "Show project members"_str, Button, Activate, true},
+        {Page::Menu, "Jamie Chen"_str, RadioButton, Activate},
+        {Page::Menu, "Project owner"_str, TextField, Value, false, "Jamie Chen"_str},
         {Page::SplitView, "Release checklist"_str, RadioButton, Activate, true},
         {Page::SplitView, "In review"_str, Text, Present},
         {Page::Dialog, "Edit notifications"_str, Button, Activate, true},
@@ -243,6 +274,7 @@ auto ShowcaseDemosSmoke::advance(UiSession &session, Page page, const compose::N
         {Page::Snackbar, "Sync resumed"_str, Text, Present},
         {Page::TextFields, "Compact filled field"_str, TextField, Present, true},
         {Page::TextFields, "Compact outlined field"_str, TextField, Present, true},
+        {Page::TextFields, "Phone"_str, TextField, Value, true, "4155550132"_str},
         {Page::Indicators, "Conservative loading fit"_str, ProgressBar, Present, true},
         {Page::Indicators, "Radial loading fit"_str, ProgressBar, Present, true},
         {Page::Indicators, "Large active loading shape"_str, ProgressBar, Present, true},
@@ -250,6 +282,13 @@ auto ShowcaseDemosSmoke::advance(UiSession &session, Page page, const compose::N
         {Page::Indicators, "Disjoint indeterminate progress"_str, ProgressBar, Present, true},
         {Page::Search, "Field notes"_str, Text, Present, true},
         {Page::Tooltip, "Install update"_str, Button, Present, true},
+        {Page::Toolbars, "More actions"_str, Button, Activate, true},
+        {Page::Toolbars, "Settings"_str, Button, Activate},
+        {Page::Toolbars, "Collapse"_str, Button, Activate, true},
+        {Page::Toolbars, "Expand"_str, Button, Present},
+        {Page::Gestures, "Refresh files"_str, Button, Activate, true},
+        {Page::Gestures, "Finish refresh"_str, Button, Activate},
+        {Page::Gestures, "Refreshes completed: 1"_str, Text, Present},
         {Page::Sheets, "Open scrollable sheet"_str, Button, Activate, true},
         {Page::Sheets, "Download queue"_str, Text, Present},
         {Page::Sheets, "Done"_str, Button, Activate},

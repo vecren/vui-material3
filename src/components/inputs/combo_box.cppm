@@ -1,5 +1,6 @@
 export module vui.material3:components.inputs.combo_box;
 import :styles.theme;
+import :components.inputs.text_field;
 
 using namespace rstd::prelude;
 
@@ -17,6 +18,13 @@ struct ComboBoxOptions {
     bool show_label{true};
 };
 
+struct [[pmacro::derive("rstd::Clone")]] EditableComboBoxOptions {
+    ComboBoxOptions combo;
+    String placeholder, toggle_label;
+    TextFieldVariant variant{TextFieldVariant::Outlined};
+    Option<compose::TextFieldSubmitAction> submitted;
+};
+
 using ComboBoxHostContent = compose::ContentFor<compose::Element, Vec<compose::Element>>;
 
 // Place the host outside scrolling content and within the modal pane containing the fields.
@@ -32,6 +40,12 @@ auto combo_box_host(compose::Content body, ComboBoxHostContent host,
 auto combo_box(String label, Vec<ComboBoxItem> items, Option<compose::Key> selected,
                compose::Action<void(compose::Key)> on_selected, ComboBoxOptions options = {},
                source_location source = source_location::current()) -> compose::Element;
+
+// The caller owns the query, suggestions and selected key, and replaces the editor value on selection if desired.
+[[vui::compose]]
+auto editable_combo_box(const TextEdit &editor, String label, Vec<ComboBoxItem> items, Option<compose::Key> selected,
+                        compose::Action<void(compose::Key)> on_selected, EditableComboBoxOptions options = {},
+                        source_location source = source_location::current()) -> compose::Element;
 }
 
 export template <>

@@ -62,6 +62,7 @@ struct [[pmacro::derive("rstd::Clone")]] DropdownMenuItemOptions {
     Option<NodeRef> reference;
     Option<compose::FocusRequester> focus_requester;
     Option<Scalar> item_height;
+    bool highlighted{};
 };
 
 struct LegacyDropdownMenuOptions {

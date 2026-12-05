@@ -727,6 +727,8 @@ auto dropdown_menu_item(DropdownMenuItemSlots slots, ClickAction clicked, Dropdo
     auto style = button_style(theme, ButtonVariant::Text);
     style.content = theme.colors.get(roles.label);
     style.container = theme.colors.get(roles.container);
+    if (options.highlighted && !selected)
+        style.container = theme.colors.surface_container_highest;
     style.disabled_container = theme.colors.get(palette.disabled.container);
     style.disabled_content = opacity(theme.colors.get(palette.disabled.label), palette.disabled_opacity);
     style.focus = theme.colors.get(SegmentedMenuTokens::ItemFocusIndicatorColor);

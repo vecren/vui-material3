@@ -22,6 +22,8 @@ struct BottomSheetOptions {
     bool scroll_content{};
     // Let descendant scroll views hand off downward drag remainder. Ignored when scroll_content is true.
     bool nested_drag{};
+    // Defaults to true for modal sheets and false for persistent sheets. The caller may still set Hidden.
+    Option<bool> hide_on_drag;
 };
 
 [[vui::compose]]

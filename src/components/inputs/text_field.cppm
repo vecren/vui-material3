@@ -40,6 +40,7 @@ struct TextFieldInputOptions {
     bool secure{};
     // Let ancestors handle Escape when no IME composition is active.
     bool propagate_escape{};
+    TextObfuscationMode obfuscation{TextObfuscationMode::Hidden};
 };
 
 struct [[pmacro::derive("rstd::Clone")]] TextFieldOptions {
@@ -53,6 +54,7 @@ struct [[pmacro::derive("rstd::Clone")]] TextFieldOptions {
     // When set, attaches this requester to the native editor instead of the local one.
     Option<compose::FocusRequester> focus_requester;
     TextFieldSize size{TextFieldSize::Medium};
+    Option<compose::TextFieldEditedAction> edited;
 };
 
 [[vui::compose]]

@@ -41,7 +41,7 @@ auto normalize(BottomSheetValue value, const BottomSheetOptions &options, bool m
 
 struct BottomAnchors {
     Scalar height{}, partial{};
-    bool allow_partial{}, modal{};
+    bool allow_partial{}, hide_on_drag{};
     Scalar overflow{}, scroll{};
 
     auto has_partial() const -> bool { return allow_partial && partial > 0 && partial < height; }
@@ -61,7 +61,7 @@ struct BottomAnchors {
         return 1 + (visible - partial) / (height - partial);
     }
 
-    auto drag_min() const -> Scalar { return modal ? 0 : has_partial() ? partial : height; }
+    auto drag_min() const -> Scalar { return hide_on_drag ? 0 : has_partial() ? partial : height; }
 
     auto past_dismiss_threshold(Scalar visible, Scalar speed) const -> bool {
         const auto down = height - visible;
@@ -73,12 +73,12 @@ struct BottomAnchors {
             return Expanded;
         if (has_partial())
             return PartiallyExpanded;
-        return modal ? Hidden : Expanded;
+        return hide_on_drag ? Hidden : Expanded;
     }
 
     auto settle(Scalar visible, Scalar initial, Scalar speed) const -> BottomSheetValue {
         if (height <= 0 || visible <= 0)
-            return modal ? Hidden : Expanded;
+            return hide_on_drag ? Hidden : Expanded;
         if (visible >= height)
             return Expanded;
         const bool has_peek = has_partial();
@@ -89,7 +89,7 @@ struct BottomAnchors {
         if (f64(speed).abs().to_primitive() >= velocity_threshold) {
             if (speed > 0)
                 return upper;
-            if (visible == partial && has_peek && modal)
+            if (visible == partial && has_peek && hide_on_drag)
                 return Hidden;
             return lower;
         }
@@ -120,7 +120,7 @@ struct BottomStageLayout {
     Scalar max_width, peek_height;
     Option<Scalar> wide_side_margin;
     Scalar top_margin;
-    bool allow_partial, modal, has_body, scroll_content;
+    bool allow_partial, modal, has_body, scroll_content, hide_on_drag;
 
     auto sheet_width(Scalar available) const -> Scalar {
         if (wide_side_margin && (available - max_width) / 2 < *wide_side_margin)
@@ -164,7 +164,7 @@ struct BottomStageLayout {
         const auto panel_height = scroll_content ? pane.height : height;
         const auto partial = allow_partial && !modal ? min(peek_height, height) : height / 2;
         const auto overflow = panel_height - height;
-        *anchors.get() = {height, partial, allow_partial, modal, overflow, min(anchors->scroll, overflow)};
+        *anchors.get() = {height, partial, allow_partial, hide_on_drag, overflow, min(anchors->scroll, overflow)};
         const auto visible = anchors->visible_at(frame->value);
         const auto scroll = height > 0 ? anchors->scroll * (visible / height) : Scalar(0);
         rstd_try(context.arrange_child(pane_index,
@@ -224,7 +224,7 @@ struct BottomDragState {
     bool focused{};
 
     auto can_drag() const -> bool {
-        return gestures_enabled && value != Hidden &&
+        return gestures_enabled && value != Hidden && !frame->back_from &&
                (anchors->drag_min() < anchors->height || (surface && anchors->overflow > 0));
     }
 
@@ -379,7 +379,7 @@ struct BottomDragState {
                 velocity.add(input);
                 const auto speed = -velocity.velocity(key).unwrap_or(Point{}).y;
                 const auto visible = anchors->visible_at(frame->value);
-                if ((surface || frame->scrim_fade) && anchors->modal && !anchors->has_partial()) {
+                if ((surface || frame->scrim_fade) && anchors->hide_on_drag && !anchors->has_partial()) {
                     if (anchors->past_dismiss_threshold(visible, speed))
                         target = Hidden;
                 } else {
@@ -515,7 +515,7 @@ struct BottomNestedDragState {
     Option<Contact> contact;
 
     auto offer(ScrollNestedPhase phase, const ScrollNestedOffer &offer) -> Point {
-        if (!enabled || value == Hidden || (contact && contact->source != offer.source))
+        if (!enabled || value == Hidden || frame->back_from || (contact && contact->source != offer.source))
             return {};
         const auto visible = anchors->visible_at(frame->value);
         if (phase == ScrollNestedPhase::PreFling || phase == ScrollNestedPhase::PostFling)
@@ -548,7 +548,7 @@ struct BottomNestedDragState {
     }
 
     auto destination(Scalar visible, Scalar speed) const -> BottomSheetValue {
-        if (anchors->modal && !anchors->has_partial())
+        if (anchors->hide_on_drag && !anchors->has_partial())
             return anchors->past_dismiss_threshold(visible, speed) ? Hidden : value;
         return anchors->settle(visible, contact ? contact->initial : visible, speed);
     }
@@ -627,7 +627,7 @@ struct BottomNestedDrag {
 
 auto bottom_handle(BottomSheetValue value, const SheetTransition &transition, const Theme &theme,
                    const Rc<BottomAnchors> &anchors, const Action<void(BottomSheetValue)> &change,
-                   bool gestures_enabled, bool modal, bool allow_partial, source_location source) -> Element {
+                   bool gestures_enabled, bool reachable_lower_anchor, source_location source) -> Element {
     auto grip = native(LayoutKind::Leaf)
                     .style(NodeStyleBuilder{}
                                .width(DockedDragHandleWidth)
@@ -639,7 +639,7 @@ auto bottom_handle(BottomSheetValue value, const SheetTransition &transition, co
                                .hit_test_visible(false)
                                .build());
     auto style = NodeStyleBuilder{}.width(handle_hit_height).height(handle_hit_height).build();
-    if (!gestures_enabled || (!allow_partial && !modal))
+    if (!gestures_enabled || !reachable_lower_anchor)
         return compose::Stack{{rstd::move(grip)}, source}.style(
             NodeStyleBuilder(style).hit_test_visible(false).build());
     auto action = [value, anchors = anchors.clone(), change] {
@@ -664,6 +664,7 @@ auto bottom_stage(Option<Element> body, BottomSheetValue value, const Content &s
                   source_location source) -> Element {
     Vec<Element> children;
     const bool has_body = bool(body);
+    const bool hide_on_drag = options.hide_on_drag ? *options.hide_on_drag : modal;
     if (body)
         children.push(compose::Stack{{body.unwrap()}, source}
                           .style(NodeStyleBuilder{}
@@ -677,8 +678,8 @@ auto bottom_stage(Option<Element> body, BottomSheetValue value, const Content &s
         Vec<Element> parts;
         if (options.show_drag_handle)
             parts.push(bottom_handle(value, transition, theme, anchors, change,
-                                     options.gestures_enabled && !options.scroll_content, modal,
-                                     options.allow_partial, source)
+                                     options.gestures_enabled && !options.scroll_content,
+                                     options.allow_partial || hide_on_drag, source)
                            .key(compose::Key{"handle"_str}));
         parts.push(compose::Stack{{sheet.compose(compose::Key{"bottom-sheet-content"_str}, source)}, source}
                        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_self(false).build())
@@ -712,7 +713,8 @@ auto bottom_stage(Option<Element> body, BottomSheetValue value, const Content &s
     }
     return element(SheetElement{BottomStageLayout{transition.frame.clone(), anchors.clone(), options.max_width,
                                                   options.peek_height, options.wide_side_margin, options.top_margin,
-                                                  options.allow_partial, modal, has_body, options.scroll_content}},
+                                                  options.allow_partial, modal, has_body, options.scroll_content,
+                                                  hide_on_drag}},
                    rstd::move(children), source)
         .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build());
 }
@@ -735,13 +737,16 @@ auto modal_bottom_sheet(BottomSheetValue value, Content sheet, Action<void(Botto
             auto dismiss =
                 Action<void(PopupCloseReason)>{[value, anchors = anchors.clone(), change](PopupCloseReason reason) {
                     if (value != Hidden)
-                        change(reason == PopupCloseReason::Escape && value == Expanded && anchors->has_partial()
+                        change(reason != PopupCloseReason::OutsidePress && value == Expanded && anchors->has_partial()
                                    ? PartiallyExpanded
                                    : Hidden);
                 }};
             const bool independent_scrim = options.nested_drag && !options.scroll_content && !options.allow_partial;
+            auto next = Action<Scalar()>{[value, anchors = anchors.clone()] {
+                return value == Expanded && anchors->has_partial() ? Scalar(1) : Scalar(0);
+            }};
             return modal_sheet_overlay(rstd::move(stage), transition, rstd::move(dismiss), modal, source,
-                                       independent_scrim);
+                                       independent_scrim, Some(rstd::move(next)));
         }},
         source);
 }

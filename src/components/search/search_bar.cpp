@@ -54,7 +54,7 @@ auto search_bar(const TextEdit &query, const NodeRef &anchor, ClickAction open, 
     auto header = search_header(rstd::move(display), Some(rstd::move(leading)), rstd::move(trailing), ContainerHeight,
                                 options.right_to_left, source);
     const auto shape = theme.shapes.get(ContainerShape);
-    const ButtonStyle style{.container = theme.colors.get(ContainerColor),
+    const ButtonStyle style{.container = options.container_color.unwrap_or(theme.colors.get(ContainerColor)),
                             .content = theme.colors.get(InputTextColor),
                             .focus = theme.colors.get(FocusIndicatorColor),
                             .disabled_container = muted(theme.colors.on_surface, .12f),
@@ -78,6 +78,7 @@ auto search_bar(const TextEdit &query, const NodeRef &anchor, ClickAction open, 
     auto semantics = Button::default_semantics();
     semantics.label = slots.semantic_label.is_empty() ? rstd::move(placeholder) : rstd::move(slots.semantic_label);
     semantics.value = String::make(committed);
+    semantics.expanded = options.expanded;
     semantics.merge_descendants = true;
     return compose::Stack{{with_semantics(rstd::move(bar), rstd::move(semantics))}, source}.style(
         NodeStyleBuilder{}.width(search_bar_default_width).hit_self(false).build());
@@ -131,17 +132,34 @@ auto search_bar(const TextEdit &query, compose::Action<void(ref<str>)> submit, S
     auto header = search_header(rstd::move(field), Some(rstd::move(leading)), rstd::move(trailing),
                                 ContainerHeight, options.right_to_left, source);
     auto body = focus_properties(
-        rstd::move(header).style(
-            NodeStyleBuilder{}
-                .horizontal(Alignment::Stretch)
-                .height(ContainerHeight)
-                .background(theme.colors.get(ContainerColor))
-                .radius(ContainerHeight / 2)
-                .enabled(options.enabled)
-                .hit_self(false)
-                .build()),
+        rstd::move(header).style(NodeStyleBuilder{}
+                                     .horizontal(Alignment::Stretch)
+                                     .height(ContainerHeight)
+                                     .background(options.container_color.unwrap_or(theme.colors.get(ContainerColor)))
+                                     .radius(ContainerHeight / 2)
+                                     .enabled(options.enabled)
+                                     .hit_self(false)
+                                     .build()),
         {.retain_on_pointer_press_inside = true});
     return compose::Stack{{rstd::move(body)}, source}.style(
         NodeStyleBuilder{}.width(search_bar_default_width).hit_self(false).build());
+}
+
+auto app_bar_with_search(const TextEdit &query, const NodeRef &anchor, bool expanded, ClickAction open,
+                         SearchAppBarSlots slots, TopAppBarOptions bar, SearchBarOptions options,
+                         source_location source) -> Element {
+    bar.variant = TopAppBarVariant::Search;
+    options.right_to_left = bar.right_to_left;
+    options.expanded = Some(bool(expanded));
+    options.container_color = Some(Color{0, 0, 0, 0});
+    auto input = ButtonSlot{[query = query.clone(), anchor, open, slots = rstd::move(slots.input), options,
+                             source] [[vui::compose]] (const ButtonContentScope &) mutable -> Element {
+        return search_bar(query, anchor, open, slots.clone(), options, source)
+            .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).build());
+    }};
+    return top_app_bar({.navigation = rstd::move(slots.navigation),
+                        .actions = rstd::move(slots.actions),
+                        .search_content = Some(rstd::move(input))},
+                       bar, source);
 }
 }

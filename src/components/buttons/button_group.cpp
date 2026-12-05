@@ -400,6 +400,21 @@ struct GroupContent {
     ButtonGroupOptions options;
 };
 
+struct GroupMenuEntry {
+    compose::Key key;
+    ButtonGroupMenuSlot slot;
+};
+
+[[vui::compose]]
+auto overflow_entries(const Vec<GroupMenuEntry> &entries, ClickAction dismiss) -> Element {
+    Vec<Element> children;
+    for (const auto &entry : entries) {
+        auto group = compose::group(entry.key);
+        children.push(entry.slot.compose(entry.key, dismiss).key(entry.key));
+    }
+    return fragment(rstd::move(children));
+}
+
 auto group_content(const GroupContent &group, CompositionContext &context) -> Element {
     const auto theme = vui::compose::require(current_theme());
     const auto feedback =
@@ -476,6 +491,11 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> El
                        ? options.overflow_indicator->compose(compose::Key{"trigger"_str}, rstd::move(reveal))
                        : icon_button("More actions"_Str, ButtonSlot{overflow_icon}, rstd::move(reveal),
                                      {.variant = IconButtonVariant::Filled});
+    NodeRef anchor;
+    if (options.overflow_presentation) {
+        anchor = vui::compose::require(context.node(compose::Key{"overflow-anchor"_str}));
+        trigger = rstd::move(trigger).reference(anchor);
+    }
     children.push(item_node(rstd::move(trigger), compose::Key{"button-group-overflow"_str}, hidden));
     dimensions.items.push({hidden ? indicator_width : natural_width(items.len()), 0, 0, {}, hidden});
     auto strip = native(LayoutKind::Stack, rstd::move(children))
@@ -485,6 +505,17 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> El
     SemanticsProperties semantics;
     semantics.collection = Some(SemanticsCollection{Some(Index(1)), Some(Index(shown.to_primitive() + hidden)), true});
     auto body = with_semantics(rstd::move(strip), rstd::move(semantics)).key(compose::Key{"items"_str});
+    if (options.overflow_presentation) {
+        Vec<GroupMenuEntry> entries;
+        if (hidden && open)
+            for (usize i = shown; i < items.len(); ++i)
+                entries.push({compose::Key(items[i].key), items[i].overflow});
+        return options.overflow_presentation->compose(
+            compose::Key{"overflow-presentation"_str}, rstd::move(body), anchor,
+            Content{[entries = rstd::rc::make_rc<Vec<GroupMenuEntry>>(rstd::move(entries)),
+                     dismiss] [[vui::compose]] () -> Element { return overflow_entries(*entries, dismiss); }},
+            dismiss, hidden && open);
+    }
     if (!hidden || !open)
         return popup_host(rstd::move(body));
 

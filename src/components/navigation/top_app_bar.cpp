@@ -3,6 +3,7 @@ module;
 
 module vui.material3;
 import :components.navigation.top_app_bar;
+import :components.navigation.toolbar;
 import vui.material3.tokens.components;
 import vui.material3.tokens.foundation;
 
@@ -211,6 +212,7 @@ struct AppBarLayout {
     TopAppBarAlignment alignment;
     Scalar row_height;
     bool right_to_left, search, expanded;
+    Scalar minimum_title_width{};
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
         const auto vertical_insets = insets.top + insets.bottom;
@@ -220,7 +222,11 @@ struct AppBarLayout {
         const auto max_width = reduce(limits.max_width, horizontal_insets);
         const auto sides_max_width = reduce(max_width, 2 * side_padding);
         const auto navigation = rstd_try(context.measure_child(usize(0), {sides_max_width, Some<Scalar>(height)}));
-        const auto actions_max_width = reduce(sides_max_width, navigation.width);
+        const auto available = reduce(sides_max_width, navigation.width);
+        const auto reserved = available
+                                  ? min(minimum_title_width, max(Scalar(0), *available - Space600))
+                                  : minimum_title_width;
+        const auto actions_max_width = reduce(available, reserved);
         const auto actions = rstd_try(context.measure_child(usize(1), {actions_max_width, Some<Scalar>(height)}));
 
         Option<Scalar> center_max_width;
@@ -421,6 +427,18 @@ auto top_app_bar_container_color(const ColorScheme &scheme, Scalar scroll_fracti
                      value_or(scrolled, scheme.get(Bar::OnScrollContainerColor)), color_easing.sample(progress));
 }
 
+auto top_app_bar_actions(compose::Key key, Vec<ButtonGroupItem> actions, bool right_to_left, source_location source)
+    -> ButtonSlot {
+    auto items = rstd::rc::make_rc<Vec<ButtonGroupItem>>(rstd::move(actions));
+    return ButtonSlot{
+        [key = rstd::move(key), items, right_to_left, source] [[vui::compose]] (const ButtonContentScope &) -> Element {
+            Vec<ButtonGroupItem> current;
+            for (const auto &item : *items)
+                current.push(ButtonGroupItem(item));
+            return toolbar_actions(compose::Key(key), rstd::move(current), right_to_left, source);
+        }};
+}
+
 auto top_app_bar(TopAppBarSlots slots, TopAppBarOptions options, source_location source) -> Element {
     const auto has_subtitle = slots.subtitle_content.is_some() || !slots.subtitle.is_empty();
     const auto heights = bar_heights(options, has_subtitle);
@@ -429,7 +447,8 @@ auto top_app_bar(TopAppBarSlots slots, TopAppBarOptions options, source_location
         !finite(options.insets.left + options.insets.right) || !finite(heights.collapsed) ||
         !finite(heights.expanded + options.insets.top + options.insets.bottom) || heights.collapsed < 0 ||
         heights.expanded < heights.collapsed || !finite(options.collapse_fraction) ||
-        !finite(options.overlap_fraction) || !valid_colors(options))
+        !finite(options.overlap_fraction) || !finite(options.minimum_title_width) || options.minimum_title_width < 0 ||
+        !valid_colors(options))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     const auto theme = vui::compose::require(current_theme());
@@ -474,7 +493,7 @@ auto top_app_bar(TopAppBarSlots slots, TopAppBarOptions options, source_location
     }
 
     return element(BarNode{AppBarLayout{options.insets, options.alignment, row_height, options.right_to_left, search,
-                                        two_rows}},
+                                        two_rows, options.minimum_title_width}},
                    rstd::move(children), source)
         .style(NodeStyleBuilder{}.background(container).horizontal(Alignment::Stretch).hit_self(false).build());
 }

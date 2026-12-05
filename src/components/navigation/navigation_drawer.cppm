@@ -45,6 +45,7 @@ struct [[pmacro::derive("rstd::Clone")]] ModalNavigationDrawerOptions {
     Option<ClickAction> on_closed;
     // Opt-in edge drag to reveal the drawer and drag on the sheet to dismiss it.
     Option<ModalNavigationDrawerSwipe> swipe;
+    bool predictive_back{true};
 };
 
 struct NavigationDrawerLayoutOptions {

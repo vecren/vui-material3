@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :components.navigation.navigation_drawer;
 import :components.navigation.navigation_drawer_swipe;
+import :components.popups.platform_back;
 import :components.navigation.navigation_rail;
 import :components.buttons.button_surface;
 import :l10n.messages;
@@ -327,6 +328,10 @@ struct AnimateDrawer {
             state.reveal == reveal)
             return Ok(empty{});
         state.drag.get()->ready = false;
+        if (state.open != open && state.drag->back_progress) {
+            state.drag.get()->back_progress = None();
+            state.drag.get()->dragging = false;
+        }
         state.open = open;
         if (open) {
             state.exit_reported = false;
@@ -354,6 +359,7 @@ struct AnimateDrawer {
         auto driver = rstd_try(runtime.bind(receiver.clone()), Err(motion_error(_e)));
         state.driver = driver.id;
         state.drag.get()->motion = driver.id;
+        state.drag.get()->session = &context.session();
         auto geometry =
             rstd_try(document.on_geometry_changed(
                          state.sheet, state.sheet,
@@ -381,6 +387,11 @@ struct AnimateDrawer {
             if (drag->motion == motion) {
                 drag.get()->motion = {};
                 drag.get()->ready = false;
+                drag.get()->session = nullptr;
+                if (drag->back_progress) {
+                    drag.get()->back_progress = None();
+                    drag.get()->dragging = false;
+                }
             }
             geometry.disconnect();
             driver.disconnect();
@@ -608,6 +619,33 @@ auto modal_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismis
                                 .reference(sheet_ref));
     if (options.swipe)
         pane = drawer_swipe(rstd::move(pane), None<NodeRef>(), 0, rtl, open, dismiss, drag.clone());
+    if (open && options.predictive_back)
+        pane = with_platform_back(rstd::move(pane), PlatformBackHandler{
+            [drag = drag.clone(), dismiss](const PlatformBackGesture &event) mutable {
+                auto &state = *drag.get();
+                if (!state.session)
+                    return false;
+                if (event.phase == PlatformBackPhase::Begin) {
+                    if (state.dragging)
+                        return false;
+                    state.back_progress = Some(Scalar(0));
+                    state.dragging = state.from_open = true;
+                } else if (!state.back_progress) {
+                    return false;
+                } else if (event.phase == PlatformBackPhase::Progress) {
+                    state.back_progress = Some(Scalar(event.progress));
+                    state.moved = true;
+                } else {
+                    state.travel = -*state.back_progress * state.width;
+                    state.back_progress = None();
+                    state.dragging = false;
+                    state.moved = true;
+                }
+                (void)state.session->motion().request(state.motion);
+                if (event.phase == PlatformBackPhase::Commit)
+                    dismiss();
+                return true;
+            }});
     pane = with_semantics(rstd::move(pane), {.role = SemanticsRole::Dialog,
                                            .label = l10n::navigation_menu_label(),
                                            .exclude_subtree = !open && current == DrawerPhase::Hidden});

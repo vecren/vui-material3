@@ -112,17 +112,10 @@ auto scrollable_secondary_preview(const Theme &theme, Scalar width) -> Element {
     auto selected = compose::state(Index(0));
     const auto current = compose::read(selected.value()).value();
     auto items = make_tabs(slice<Choice>::from_array(choices), selected);
-    items[usize(1)].content = Some(ButtonSlot{[](const ButtonContentScope &scope) {
+    items[usize(1)].content = Some(ButtonSlot{[] [[vui::compose]] (const ButtonContentScope &scope) -> Element {
         auto title = text("Unread"_str).color(scope.color).format(scope.text_style.view());
-        auto badge = native(LayoutKind::Leaf)
-                         .style(NodeStyleBuilder{}
-                                    .width(6)
-                                    .height(6)
-                                    .radius(3)
-                                    .vertical(Alignment::Center)
-                                    .background(scope.color)
-                                    .build());
-        return compose::Row{center_in_row(rstd::move(title)), rstd::move(badge)}.gap(6);
+        auto mark = badge(BadgeOptions{.semantic_label = "New notifications"_Str});
+        return badged_box(rstd::move(title), rstd::move(mark));
     }});
     auto indicator = TabIndicatorSlot{[](const TabIndicatorScope &scope) {
         return native(LayoutKind::Leaf)
@@ -134,9 +127,8 @@ auto scrollable_secondary_preview(const Theme &theme, Scalar width) -> Element {
                        .build());
     }};
     const auto divider_color = theme.colors.outline_variant;
-    auto divider = Content{[divider_color] {
-        return native(LayoutKind::Leaf)
-            .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).height(1).background(divider_color).build());
+    auto divider = Content{[divider_color] [[vui::compose]] () -> Element {
+        return horizontal_divider({.color = Some(Color(divider_color))});
     }};
     auto tabs = secondary_scrollable_tab_row(current, rstd::move(items),
                                              {.indicator_color = Some(Color(theme.colors.tertiary)),
@@ -146,6 +138,44 @@ auto scrollable_secondary_preview(const Theme &theme, Scalar width) -> Element {
                                               .edge_padding = 20});
     return tab_preview("Scrollable secondary · Custom slots"_str, rstd::move(tabs),
                        label(choices[current].panel_title, theme, TypographyRole::BodyMedium), theme, width);
+}
+
+[[vui::compose]]
+auto badge_preview(const Theme &theme, Scalar width) -> Element {
+    auto unread = compose::state(Index(9));
+    auto selected = compose::state(false);
+    const auto count = compose::read(unread.value()).value();
+    const auto saved_selected = compose::read(selected.value()).value();
+    auto browse_icon = ButtonSlot{[] [[vui::compose]] (const ButtonContentScope &scope) -> Element {
+        auto icon = symbol(symbols::home(), scope.icon_size, scope.color).unwrap();
+        return badged_box(rstd::move(icon), badge(BadgeOptions{.semantic_label = "New activity"_Str}));
+    }};
+    auto saved_icon = ButtonSlot{[count] [[vui::compose]] (const ButtonContentScope &scope) -> Element {
+        auto icon = symbol(symbols::favorite(), scope.icon_size, scope.color).unwrap();
+        if (!count)
+            return icon;
+        return badged_box(rstd::move(icon), badge(count, {.semantic_label = rstd::format("{} unread updates", count),
+                                                          .max_count = Some(Index(99))}));
+    }};
+    auto browse = short_navigation_bar_item("Activity"_Str, rstd::move(browse_icon), !saved_selected,
+                                            ClickAction{[selected] { selected.set(false).unwrap(); }});
+    auto saved = short_navigation_bar_item("Saved"_Str, rstd::move(saved_icon), saved_selected,
+                                           ClickAction{[selected] { selected.set(true).unwrap(); }});
+    auto bar = short_navigation_bar(elements({rstd::move(browse), rstd::move(saved)}));
+    auto add =
+        button("Add unread"_Str, ClickAction{[unread] { unread.update([](Index n) { return n + 1; }).unwrap(); }},
+               {.variant = ButtonVariant::Text});
+    auto clear = button("Mark read"_Str, ClickAction{[unread] { unread.set(0).unwrap(); }},
+                        {.variant = ButtonVariant::Text, .enabled = count > 0});
+    auto actions =
+        compose::Row{rstd::move(add), vertical_divider({.start_inset = 8, .end_inset = 8}), rstd::move(clear)}.style(
+            NodeStyleBuilder{}.height(44).gap(6).build());
+    auto sample = panel(
+        compose::Column{rstd::move(bar), horizontal_divider({.start_inset = 12, .end_inset = 12}), rstd::move(actions)}
+            .gap(8),
+        theme, width, sample_padding);
+    return compose::Column{label("Badges in navigation"_str, theme, TypographyRole::TitleMedium), rstd::move(sample)}
+        .gap(8);
 }
 }
 }
@@ -158,7 +188,7 @@ auto tabs_page(const Theme &theme, Scalar width) -> Element {
     auto scrollable_primary = scrollable_primary_preview(theme, width);
     auto scrollable_secondary = scrollable_secondary_preview(theme, width);
     return compose::Column{rstd::move(primary), rstd::move(secondary), rstd::move(scrollable_primary),
-                           rstd::move(scrollable_secondary)}
+                           rstd::move(scrollable_secondary), badge_preview(theme, width)}
         .gap(20);
 }
 }

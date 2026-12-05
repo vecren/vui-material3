@@ -25,6 +25,7 @@ struct ButtonGroupItemScope {
 using ButtonGroupItemSlot = ContentFor<const ButtonGroupItemScope &>;
 using ButtonGroupMenuSlot = ContentFor<ClickAction>;
 using ButtonGroupOverflowSlot = ContentFor<ClickAction>;
+using ButtonGroupOverflowPresentation = ContentFor<Element, compose::NodeRef, compose::Content, ClickAction, bool>;
 
 struct ButtonGroupItem {
     compose::Key key;
@@ -39,6 +40,8 @@ struct [[pmacro::derive("rstd::Clone")]] ButtonGroupOptions {
     Option<Scalar> gap;
     Scalar expanded_ratio{.15f};
     Option<ButtonGroupOverflowSlot> overflow_indicator;
+    // Wraps the measured row and receives the trigger, menu content, dismiss action and open state.
+    Option<ButtonGroupOverflowPresentation> overflow_presentation;
 };
 
 auto button_group_item(compose::Key key, ButtonSlots slots, ClickAction clicked, ButtonGroupItemOptions options = {})

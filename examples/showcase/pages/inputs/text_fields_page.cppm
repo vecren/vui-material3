@@ -37,6 +37,24 @@ auto field_icon(VectorIcon icon) -> TextFieldContent {
         [icon](const TextFieldContentScope &scope) { return symbol(icon, 24, scope.color).unwrap(); }};
 }
 
+auto phone_digits(ref<str> proposed) -> bool {
+    if (proposed->len() > usize(10))
+        return false;
+    for (auto scalar : proposed->chars())
+        if (scalar.to_primitive() < '0' || scalar.to_primitive() > '9')
+            return false;
+    return true;
+}
+
+auto phone_separators(const TextBoundaries &source) -> Vec<TextOutputInsertion> {
+    Vec<TextOutputInsertion> separators;
+    if (source.contains(4))
+        separators.push({3, " "_Str});
+    if (source.contains(7))
+        separators.push({6, " "_Str});
+    return separators;
+}
+
 [[vui::compose]]
 auto search_field(const TextEdit &edit, bool populated) -> Element {
     Option<TextFieldContent> trailing;
@@ -107,6 +125,13 @@ auto text_fields_page(const Theme &theme, Scalar width) -> Element {
     auto details =
         pair_fields(wide, field_width(rstd::move(budget_field), cell), field_width(rstd::move(slug_field), cell));
 
+    auto phone = compose::remember<TextEdit>([] {
+        return TextEdit::create("4155550132"_str, {.input_filter = phone_digits, .output_transform = phone_separators})
+            .unwrap();
+    });
+    auto phone_field =
+        text_field(*phone.get().unwrap(), {.label = "Phone"_Str}, {.variant = TextFieldVariant::Outlined});
+
     auto notes = compose::remember<TextEdit>(
         initialize_edit("Review the latest sketches.\nShare feedback on Friday."_str, false));
     auto note_field = text_field(*notes.get().unwrap(), {.label = "Project notes"_Str},
@@ -123,7 +148,8 @@ auto text_fields_page(const Theme &theme, Scalar width) -> Element {
     return compose::Column{
         rstd::move(variants), section(theme, "Compact"_str, elements({rstd::move(compact)})),
         section(theme, "Configurations"_str,
-                elements({rstd::move(search), rstd::move(details), field_width(rstd::move(note_field), width)})),
+                elements({rstd::move(search), rstd::move(details), field_width(rstd::move(phone_field), width),
+                          field_width(rstd::move(note_field), width)})),
         section(theme, "Disabled and read-only"_str, elements({rstd::move(availability)}))}
         .gap(24);
 }

@@ -69,6 +69,18 @@ struct CardArtwork {
             canvas.fill(Shape::capsule({96, 53, 54, 4}), on_accent);
             canvas.fill(Shape::capsule({96, 64, 34, 4}), on_accent);
             break;
+        case Page::Toolbars:
+            canvas.fill(Shape::capsule({16, 39, 102, 34}), accent);
+            canvas.fill(Shape::rounded_rect({127, 37, 40, 38}, 12), accent);
+            canvas.fill(Shape::circle({34, 56}, 7), on_accent);
+            canvas.fill(Shape::circle({57, 56}, 7), on_accent);
+            canvas.fill(Shape::circle({80, 56}, 7), on_accent);
+            return draw_symbol(canvas, symbols::add(), {136, 45}, 22, on_accent);
+        case Page::Gestures:
+            canvas.fill(Shape::rounded_rect({25, 30, 130, 26}, 12), accent);
+            canvas.fill(Shape::rounded_rect({48, 63, 107, 26}, 12), accent);
+            canvas.fill(Shape::capsule({75, 42, 58, 3}), on_accent);
+            return draw_symbol(canvas, symbols::arrow_back(), {24, 64}, 24, accent);
         case Page::SegmentedButtons:
             canvas.border(Shape::capsule({15, 36, 150, 40}), 1.5, accent);
             canvas.fill(Shape::rounded_rect({65, 36, 50, 40}, 0), accent);
@@ -313,8 +325,10 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
         {Page::Checkbox, colors.primary_container, colors.primary, colors.on_primary},
         {Page::RadioButton, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::TopAppBar, colors.secondary_container, colors.secondary, colors.on_secondary},
+        {Page::Toolbars, colors.primary_container, colors.primary, colors.on_primary},
         {Page::Tabs, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::Lists, colors.primary_container, colors.primary, colors.on_primary},
+        {Page::Gestures, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::SplitView, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::Cards, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::TextFields, colors.primary_container, colors.primary, colors.on_primary},

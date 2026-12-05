@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :components.lists.list_item;
 import :components.lists.list_item_layout;
+import :components.basics.divider;
 import :components.buttons.button_surface;
 import vui.material3.tokens.components;
 
@@ -46,50 +47,6 @@ struct ListItemSurface {
         auto drawn = context.draw_content();
         canvas.restore();
         return drawn;
-    }
-};
-
-struct ListItemDividerSurface {
-    using State = ListItemDividerSurface;
-    Color color;
-    Scalar left, right;
-
-    friend auto operator==(const ListItemDividerSurface &, const ListItemDividerSurface &) -> bool = default;
-
-    auto create() const -> State { return *this; }
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
-        if (state != *this) {
-            rstd_try(context.document().invalidate_paint(context.target()),
-                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
-            state = *this;
-        }
-        return Ok(empty{});
-    }
-    auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
-        auto &paint = context.paint();
-        const auto size = paint.size();
-        if (size.width > left + right)
-            paint.canvas().fill(Shape::rectangle({left, 0, size.width - left - right, size.height}), color);
-        return Ok(empty{});
-    }
-};
-
-struct ListItemDividerLayout {
-    auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
-        const auto width =
-            context.measuring_intrinsics() ? limits.min_width : limits.max_width.unwrap_or(limits.min_width);
-        const auto height = rstd::cmp::max(limits.min_height, tokens::DividerTokens::Thickness);
-        return Ok(Size{width, rstd::cmp::min(height, limits.max_height.unwrap_or(height))});
-    }
-
-    auto arrange(LayoutArrangeContext &, Size) -> Result<empty, UiError> { return Ok(empty{}); }
-
-    auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
-        const auto node =
-            previous ? context.edit().existing(*previous) : context.edit().create(LayoutKind::Custom, style);
-        context.style(node, style);
-        context.edit().layout(node, *this);
-        return Ok(node);
     }
 };
 
@@ -263,16 +220,13 @@ auto list_item_shapes(const Theme &theme, ListItemSegment segment, ListItemVaria
 }
 
 auto list_item_divider(ListItemDividerOptions options, source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
-    const auto color = options.color.unwrap_or(theme.colors.get(tokens::DividerTokens::Color));
     const auto leading = options.inset ? DividerLeadingSpace : 0;
     const auto trailing =
         options.inset ? (options.variant == ListItemVariant::Baseline ? 24 : DividerTrailingSpace) : 0;
-    return element(ListItemDividerLayout{}, {}, source)
-        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).hit_test_visible(false).build())
-        .behavior(compose::Key{"list-item-divider"_str},
-                  ListItemDividerSurface{color, options.right_to_left ? trailing : leading,
-                                         options.right_to_left ? leading : trailing});
+    return horizontal_divider({.color = options.color,
+                               .start_inset = leading,
+                               .end_inset = trailing,
+                               .right_to_left = options.right_to_left}, source);
 }
 
 auto list_item(ListItemSlots slots, ListItemOptions options, source_location source) -> Element {

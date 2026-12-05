@@ -15,6 +15,8 @@ struct SheetMotionFrame {
     UiSession *session{};
     UiId stage, scrim;
     MotionId driver;
+    Option<Scalar> back_from;
+    Scalar back_to{};
 
     struct ScrimFade {
         Scalar from, target;
@@ -47,6 +49,7 @@ auto with_sheet_motion(Element stage, const SheetTransition &transition, MotionS
                        bool independent_scrim = false) -> Element;
 [[vui::compose]]
 auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Action<void(PopupCloseReason)> dismiss,
-                         const SheetModalOptions &options, source_location source, bool independent_scrim = false)
+                         const SheetModalOptions &options, source_location source, bool independent_scrim = false,
+                         Option<Action<Scalar()>> back_target = {})
     -> Element;
 }

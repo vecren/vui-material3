@@ -46,32 +46,20 @@ constexpr auto navigation_layout(Scalar width) -> NavigationLayout {
 }
 
 struct NavigationViewport {
-    bool rail, bottom_bar;
+    bool rail;
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
         const auto scroll = usize(rail ? 1 : 0);
-        Size side, bottom;
-        if (bottom_bar) {
-            bottom = rstd_try(context.measure_child(scroll + usize(1), {limits.max_width, limits.max_height}));
-            if (limits.max_height)
-                limits.max_height = Some(max(Scalar(0), *limits.max_height - bottom.height));
-        }
+        Size side;
         if (rail)
             side = rstd_try(context.measure_child(usize(0), {limits.max_width, limits.max_height}));
         const auto remaining = limits.max_width ? Some(max(Scalar(0), *limits.max_width - side.width)) : None<Scalar>();
         const auto body = rstd_try(context.measure_child(scroll, {remaining, limits.max_height}));
-        return Ok(Size{max(side.width + body.width, bottom.width), max(side.height, body.height) + bottom.height});
+        return Ok(Size{side.width + body.width, max(side.height, body.height)});
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
         const auto scroll = usize(rail ? 1 : 0);
-        if (bottom_bar) {
-            const auto footer = scroll + usize(1);
-            const auto desired = rstd_try(context.desired_child(footer));
-            const auto height = min(size.height, desired.height);
-            size.height -= height;
-            rstd_try(context.arrange_child(footer, {0, size.height, size.width, height}));
-        }
         Scalar leading{};
         if (rail) {
             const auto desired = rstd_try(context.desired_child(usize(0)));
@@ -371,6 +359,10 @@ struct Showcase {
             return split_buttons_page(theme, width, state.split_buttons);
         case Page::SplitView:
             return split_view_page(theme, width);
+        case Page::Toolbars:
+            return toolbars_page(theme, width);
+        case Page::Gestures:
+            return gestures_page(theme, width);
         case Page::SegmentedButtons:
             return segmented_buttons_page(theme, width, state.segmented_buttons);
         case Page::FloatingActionButtons:
@@ -463,7 +455,6 @@ struct Showcase {
             });
         const auto top_level = is_top_level(page);
         const bool show_bottom_bar = top_level && !show_rail;
-        const auto viewport_height = max(Scalar(0), size.height - top_height());
         auto scroll = scroll_view(rstd::move(content), {.motion = {.enabled = true}})
                           .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).build())
                           .reference(page_scroll)
@@ -472,16 +463,9 @@ struct Showcase {
                                                  ClickAction{[scroll = app_bar_scroll, overlap = state.title_overlap] {
                                                      overlap.set(scroll.progress().overlap_fraction).unwrap();
                                                  }});
-        if (page == Page::Snackbar) {
-            auto host = compose::Stack{snackbar_host(state.snackbar)}.style(NodeStyleBuilder{}
-                                                                                .horizontal(Alignment::Center)
-                                                                                .vertical(Alignment::End)
-                                                                                .padding(12)
-                                                                                .hit_self(false)
-                                                                                .build());
-            scrolling = compose::Stack{rstd::move(scrolling), rstd::move(host)}.style(
-                NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build());
-        }
+        Option<Element> notice;
+        if (page == Page::Snackbar)
+            notice = Some(compose::Stack{snackbar_host(state.snackbar)}.padding(12).hit_self(false));
         Vec<Element> sections;
         if (shows_window_bar()) {
             sections.push(Content{[owner = compose::borrow(*this), theme,
@@ -508,13 +492,20 @@ struct Showcase {
                                        .key(compose::Key{"navigation-rail"_str}));
         }
         viewport_children.push(rstd::move(scrolling).key(compose::Key{"page-scroll"_str}));
-        if (show_bottom_bar)
-            viewport_children.push(bottom_bar().key(compose::Key{"bottom-bar"_str}));
-        sections.push(element(NavigationViewport{show_rail, show_bottom_bar}, rstd::move(viewport_children))
-                          .style(NodeStyleBuilder{}.width(size.width).height(viewport_height).hit_self(false).build())
-                          .key(compose::Key{"navigation-viewport"_str}));
-        return compose::Column{rstd::move(sections)}
-            .style(NodeStyleBuilder{}.width(size.width).height(size.height).background(theme.colors.surface).build())
+        auto viewport = element(NavigationViewport{show_rail}, rstd::move(viewport_children))
+                            .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch)
+                                       .hit_self(false).build())
+                            .key(compose::Key{"navigation-viewport"_str});
+        Option<Element> top;
+        if (!sections.is_empty())
+            top = Some(compose::Column{rstd::move(sections)}.hit_self(false));
+        return scaffold({.body = ContentFor<const ScaffoldBodyScope &>{
+                             [viewport](const ScaffoldBodyScope &scope) { return scope.pad(viewport); }},
+                         .top_bar = rstd::move(top),
+                         .bottom_bar = show_bottom_bar ? Some(bottom_bar()) : None<Element>(),
+                         .snackbar = rstd::move(notice)},
+                        {.container_color = Some(Color(theme.colors.surface))})
+            .layout(LayoutStyleBuilder{}.width(size.width).height(size.height).build())
             .reference(window_viewport);
     }
 
@@ -593,7 +584,11 @@ auto showcase_content(Borrowed<Showcase> owner) -> Element {
     return with_theme(theme, Content{[owner, state, preview] [[vui::compose]] () -> Element {
                           return tooltip_host(Content{[owner, state, preview] [[vui::compose]] () -> Element {
                               return combo_box_host(
-                                  Content{[owner, state, preview] { return owner->screen_body(state, preview); }},
+                                  Content{[owner, state, preview] [[vui::compose]] () -> Element {
+                                      return toolbar_host(Content{[owner, state, preview] {
+                                          return owner->screen_body(state, preview);
+                                      }});
+                                  }},
                                   ComboBoxHostContent{[owner, state](Element body, Vec<Element> overlays) {
                                       return owner->screen_with_overlays(rstd::move(body), rstd::move(overlays), state);
                                   }});
@@ -738,7 +733,8 @@ auto showcase::run(int argc, char **argv) -> int {
             }
             const auto action =
                 rstd_try(smoke->advance(*frame, animating, session, showcase.size, showcase.top_height(),
-                                        showcase.page_scroll, showcase.page_bar));
+                                        showcase.page_scroll, showcase.page_bar, showcase.window_viewport,
+                                        (showcase.dark ? dark_theme() : light_theme()).colors.surface));
             switch (action) {
             case SmokeAction::FillFavorite:
             case SmokeAction::SwitchIcon:

@@ -18,6 +18,7 @@ namespace {
 constexpr ref<str> view_layouts[]{"Comfortable"_str, "Compact"_str, "Expanded"_str};
 constexpr ref<str> sort_orders[]{"Name"_str, "Last edited"_str, "File size"_str};
 constexpr ref<str> export_formats[]{"PDF"_str, "Markdown"_str, "Plain text"_str, "HTML"_str};
+constexpr ref<str> project_members[]{"Alex Morgan"_str, "Jamie Chen"_str, "Sam Rivera"_str, "Morgan Li"_str};
 
 auto dialog_label(ref<str> value) -> DialogSlot {
     return DialogSlot{[value = String::make(value)](const DialogContentStyle &style) {
@@ -34,6 +35,36 @@ auto action_icon(VectorIcon icon) -> ButtonSlot {
         [icon](const ButtonContentScope &style) { return symbol(icon, style.icon_size, style.color).unwrap(); }};
 }
 
+[[vui::compose]]
+auto member_picker(Scalar width) -> Element {
+    auto model = compose::remember<TextEdit>([] { return TextEdit::create(""_str).unwrap(); });
+    auto editor = model.get().unwrap()->clone();
+    const auto query = compose::read(editor.value());
+    auto filter = String::make(query.value().text.text());
+    filter.as_mut_str().make_ascii_lowercase();
+    Vec<ComboBoxItem> choices;
+    Option<compose::Key> selected;
+    for (Index i{}; i < sizeof(project_members) / sizeof(project_members[0]); ++i) {
+        const auto name = project_members[i];
+        auto candidate = String::make(name);
+        candidate.as_mut_str().make_ascii_lowercase();
+        if (query.value().text.text() == name)
+            selected = Some(compose::Key{Serial(i)});
+        if (candidate.as_str()->contains(filter.as_str()))
+            choices.push({compose::Key{Serial(i)}, String::make(name)});
+    }
+    auto choose = Action<void(compose::Key)>{[editor = editor.clone()](compose::Key key) mutable {
+        for (Index i{}; i < sizeof(project_members) / sizeof(project_members[0]); ++i)
+            if (key == compose::Key{Serial(i)}) {
+                editor.set_text(project_members[i]).unwrap();
+                return;
+            }
+    }};
+    return editable_combo_box(editor, "Project owner"_Str, rstd::move(choices), rstd::move(selected),
+                              rstd::move(choose),
+                              {.placeholder = "Type a name"_Str, .toggle_label = "Show project members"_Str})
+        .layout(LayoutStyle{.width = Some(width)});
+}
 }
 }
 
@@ -190,6 +221,8 @@ auto menu_page(const Theme &theme, Scalar width, State<PopupState> state, Borrow
     };
     sections.push(label("ComboBox"_str, theme, TypographyRole::TitleMedium));
     sections.push(panel(rstd::move(export_picker), theme, width, 16));
+    sections.push(label("Editable dropdown"_str, theme, TypographyRole::TitleMedium));
+    sections.push(panel(member_picker(min(Scalar(304), max(Scalar(0), width - 32))), theme, width, 16));
     sections.push(pair(rstd::move(expressive_parts), rstd::move(legacy_parts)).key(compose::Key{"menu-variants"_str}));
     sections.push(pair(rstd::move(divider_parts), rstd::move(vibrant_parts)).key(compose::Key{"menu-layouts"_str}));
     return compose::Column{rstd::move(sections)}.gap(16);

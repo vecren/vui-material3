@@ -1,5 +1,6 @@
 export module vui.material3.showcase:pages.inputs.split_view_page;
 import :shared.style;
+import :icons;
 
 using namespace vui;
 using namespace vui::compose;
@@ -30,6 +31,67 @@ auto note_pane_style(Color background, Scalar padding) -> NodeStyle {
         .background(background)
         .hit_self(false)
         .build();
+}
+
+[[vui::compose]]
+auto adaptive_workspace(const Theme &theme, Scalar width) -> Element {
+    auto current = compose::state(Index{});
+    auto active = compose::state(AdaptivePane::Primary);
+    auto archive = compose::state(false);
+    const auto selected = compose::read(current.value()).value();
+    const auto showing_archive = compose::read(archive.value()).value();
+    const auto destination = [archive, active](compose::Key key) {
+        archive.set(key == compose::Key{"archive"_str}).unwrap();
+        active.set(AdaptivePane::Primary).unwrap();
+    };
+    auto icon = [](VectorIcon glyph) {
+        return ButtonSlot{[glyph](const ButtonContentScope &context) {
+            return symbol(glyph, context.icon_size, context.color).unwrap();
+        }};
+    };
+    Vec<NavigationDestination> destinations;
+    destinations.push({compose::Key{"notes"_str}, "Notebook"_Str, icon(symbols::home())});
+    destinations.push({compose::Key{"archive"_str}, "Saved"_Str, icon(symbols::favorite())});
+    const auto pane = compose::read(active.value()).value();
+    auto primary = Content{[theme, showing_archive, selected, current, active] -> Element {
+        const auto &colors = theme.colors;
+        Vec<Element> entries;
+        for (Index i{}; i < sizeof(notes) / sizeof(notes[0]); ++i) {
+            if (showing_archive && i != 1)
+                continue;
+            entries.push(selectable_list_item(
+                {.headline = String::make(notes[i].title)}, selected == i, ClickAction{[current, active, i] {
+                    current.set(i).unwrap();
+                    active.set(AdaptivePane::Secondary).unwrap();
+                }}).key(compose::Key{Serial(i)}));
+        }
+        return compose::Column{label(showing_archive ? "Saved note"_str : "Notebook"_str, theme, TypographyRole::TitleMedium),
+                               compose::Column{rstd::move(entries)}.gap(4)}
+            .gap(6).style(note_pane_style(colors.surface_container_low, 12));
+    }};
+    auto secondary = Content{[theme, selected, active] -> Element {
+        const auto &note = notes[selected];
+        auto back = button("Back to notebook"_Str, ClickAction{[active] { active.set(AdaptivePane::Primary).unwrap(); }},
+                           {.variant = ButtonVariant::Text});
+        return compose::Column{label(note.title, theme, TypographyRole::TitleLarge),
+                               label(note.preview, theme, TypographyRole::BodyMedium), rstd::move(back)}
+            .gap(8).style(note_pane_style(theme.colors.surface_container, 12));
+    }};
+    auto extra = Content{[theme, selected] {
+        return compose::Column{label("Status"_str, theme, TypographyRole::TitleMedium),
+                               label(notes[selected].category, theme, TypographyRole::BodyMedium)}
+            .gap(6).style(note_pane_style(theme.colors.surface_container_low, 12));
+    }};
+    auto suite = navigation_suite_scaffold(
+        compose::Key{"workspace-suite"_str}, rstd::move(destinations),
+        Some(compose::Key{showing_archive ? "archive"_str : "notes"_str}), Action<void(compose::Key)>{destination},
+        NavigationSuiteBody{[primary, secondary, extra, pane](const NavigationSuiteScope &) {
+            return list_detail_pane_scaffold(compose::Key{"workspace-panes"_str},
+                   {primary, secondary, Some(Content(extra))}, pane,
+                   {.two_pane_threshold = 400, .three_pane_threshold = 560, .list_width = 172, .supporting_width = 120});
+        }}, {.rail_threshold = 515})
+        .style(NodeStyleBuilder{}.width(width - 24).height(350).hit_self(false).build());
+    return panel(rstd::move(suite), theme, width, 12);
 }
 }
 }
@@ -88,6 +150,8 @@ auto split_view_page(const Theme &theme, Scalar width) -> Element {
     return compose::Column{
         label("List and detail"_str, theme, TypographyRole::TitleLarge),
         panel(rstd::move(workspace), theme, width, padding),
+        label("Adaptive workspace"_str, theme, TypographyRole::TitleLarge),
+        adaptive_workspace(theme, width),
     }
         .gap(10);
 }

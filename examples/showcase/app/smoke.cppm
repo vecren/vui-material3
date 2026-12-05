@@ -36,7 +36,8 @@ class ShowcaseSmoke {
   public:
     static auto verify_icon_pixels() -> bool;
     auto advance(const UiFrame &, bool animating, UiSession &, Size, Scalar header_height,
-                 const compose::NodeRef &scroll, const compose::NodeRef &bar) -> Result<SmokeAction, UiError>;
+                 const compose::NodeRef &scroll, const compose::NodeRef &bar, const compose::NodeRef &viewport,
+                 Color background) -> Result<SmokeAction, UiError>;
 };
 
 class ShowcaseDemosSmoke {

@@ -66,10 +66,33 @@ void submit(State<String> submitted, State<SearchExample> active, ref<str> query
 [[vui::compose]]
 auto example_section(const Theme &theme, Scalar width, State<SearchExample> active, SearchExample example,
                      const SearchExampleState &state) -> Element {
-    const auto title = example == SearchExample::FullScreen ? "Full-screen"_str : "Docked"_str;
-    auto bar = search_bar(*state.query, state.anchor, ClickAction{[active, example] { (void)active.set(example); }},
-                          slots_for(example))
-                   .style(NodeStyleBuilder{}.width(width).build());
+    const bool full = example == SearchExample::FullScreen;
+    const auto title = full ? "Top app bar"_str : "Docked"_str;
+    auto open = ClickAction{[active, example] { (void)active.set(example); }};
+    Element bar;
+    if (full) {
+        auto scroll = *compose::require(remember<TopAppBarScrollState>([] { return TopAppBarScrollState{}; }).get());
+        const auto viewport = compose::node();
+        const auto overlap = compose::state(Scalar{});
+        const auto expanded = compose::read(active.value()).value() == example;
+        auto header = app_bar_with_search(*state.query, state.anchor, expanded, open, {.input = slots_for(example)},
+                                          {.overlap_fraction = compose::read(overlap.value()).value()});
+        Vec<Element> cities;
+        for (const auto &city : destinations)
+            cities.push(list_item({.headline = String::make(city.name), .supporting = String::make(city.detail)},
+                                  {.variant = ListItemVariant::Baseline})
+                            .key(compose::Key{city.name}));
+        auto list = scroll_view(compose::Column{rstd::move(cities)}, {.motion = {.enabled = true}})
+                        .style(NodeStyleBuilder{}.height(148).horizontal(Alignment::Stretch).build())
+                        .reference(viewport);
+        bar = with_top_app_bar_scroll(
+            compose::Column{rstd::move(header), rstd::move(list)}, viewport, scroll,
+            ClickAction{[overlap, scroll] { (void)overlap.set(scroll.progress().overlap_fraction); }});
+        bar = panel(rstd::move(bar), theme, width, 0);
+    } else {
+        bar = search_bar(*state.query, state.anchor, rstd::move(open), slots_for(example))
+                  .style(NodeStyleBuilder{}.width(width).build());
+    }
     auto children = elements({label(title, theme, TypographyRole::TitleMedium), rstd::move(bar)});
     const auto submitted = compose::read(state.submitted.value());
     if (!submitted.value().is_empty()) {

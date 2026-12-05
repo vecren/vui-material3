@@ -41,6 +41,8 @@ enum class Page {
     ScrollFields,
     Carousel,
     SplitView,
+    Toolbars,
+    Gestures,
 };
 
 constexpr auto page_title(Page page) -> ref<str> {
@@ -105,6 +107,10 @@ constexpr auto page_title(Page page) -> ref<str> {
         return "Radio button"_str;
     case Page::TopAppBar:
         return "Top app bar"_str;
+    case Page::Toolbars:
+        return "Toolbars"_str;
+    case Page::Gestures:
+        return "Gestures"_str;
     case Page::Tabs:
         return "Tabs"_str;
     case Page::Lists:

@@ -128,7 +128,9 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
                                     .propagate_escape = options.input.propagate_escape,
                                     .input_action = options.input_action,
                                     .submitted = options.submitted.take(),
-                                    .secure = options.input.secure},
+                                    .edited = options.edited.take(),
+                                    .secure = options.input.secure,
+                                    .obfuscation = options.input.obfuscation},
                                    source);
     editor = rstd::move(editor).style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).build());
     editor = on_focus_changed(focus_requester(rstd::move(editor), focus),

@@ -161,7 +161,7 @@ struct SideSheetDragState {
 
     auto observe(InputContext &context, const InputPacket &packet) -> InputDecision {
         const auto &input = packet.input;
-        if (!enabled)
+        if (!enabled || frame->back_from)
             return InputDecision::reject();
         if (input.type == EventType::PointerDown) {
             if (contact)

@@ -13,6 +13,8 @@ using rstd::rc::Weak;
 
 namespace vui::material3 {
 auto DrawerDrag::progress() const -> Scalar {
+    if (back_progress)
+        return 1 - *back_progress;
     return min(Scalar(1), max(Scalar(0), (from_open ? 1 : 0) + travel / width));
 }
 
@@ -35,7 +37,7 @@ struct DrawerSwipeState {
     static constexpr Scalar threshold = 20;
     static constexpr Scalar velocity_threshold = 400;
 
-    auto active() const -> bool { return enabled && (opening || drag->ready); }
+    auto active() const -> bool { return enabled && !drag->back_progress && (opening || drag->ready); }
 
     auto leading(Scalar dx) const -> Scalar { return right_to_left ? -dx : dx; }
 

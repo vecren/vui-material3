@@ -156,9 +156,10 @@ export namespace showcase {
 struct AppBarsState {
     bool favorite_only{}, search_open{};
     Rc<String> query = make_rc<String>();
+    ref<str> last_action{""_str};
 
     friend auto operator==(const AppBarsState &a, const AppBarsState &b) -> bool {
-        return a.favorite_only == b.favorite_only && a.search_open == b.search_open &&
+        return a.favorite_only == b.favorite_only && a.search_open == b.search_open && a.last_action == b.last_action &&
                a.query->as_str() == b.query->as_str();
     }
 };
@@ -205,6 +206,26 @@ auto centered_bar() -> Element {
     return top_app_bar({.title = "Reading queue"_Str,
                         .actions = Some(ButtonSlot{[](const ButtonContentScope &) { return reading_queue_action(); }})},
                        {.alignment = TopAppBarAlignment::Center});
+}
+
+auto overflow_bar(State<AppBarsState> state) -> Element {
+    constexpr ref<str> commands[]{"Sort by title"_str, "Mark as read"_str, "Move to archive"_str,
+                                  "Share collection"_str};
+    Vec<ButtonGroupItem> actions;
+    for (const auto command : commands)
+        actions.push(
+            button_group_item(compose::Key{command}, {.label = String::make(command)}, ClickAction{[state, command] {
+                                  state
+                                      .update([command](AppBarsState value) {
+                                          value.last_action = command;
+                                          return value;
+                                      })
+                                      .unwrap();
+                              }}));
+    return top_app_bar(
+        {.title = "Collection"_Str,
+         .actions = Some(top_app_bar_actions(compose::Key{"collection-actions"_str}, rstd::move(actions)))},
+        {.minimum_title_width = 118});
 }
 
 auto search_bar(const Theme &theme, const AppBarsState &current, State<AppBarsState> state) -> Element {
@@ -302,6 +323,7 @@ auto app_bars_page(const Theme &theme, Scalar width, State<AppBarsState> state, 
     auto current = compose::read(state.value());
     auto small = small_bar(current.value().favorite_only, state);
     auto centered = centered_bar();
+    auto actions = overflow_bar(state);
     auto search = search_bar(theme, current.value(), state);
     auto scrolling = scrolling_sample(theme, width, owner);
     const TopAppBarOptions search_options{.variant = TopAppBarVariant::Search};
@@ -315,6 +337,10 @@ auto app_bars_page(const Theme &theme, Scalar width, State<AppBarsState> state, 
     return compose::Column{
         pair_samples(preview("Small"_str, rstd::move(small), theme, sample_width, small_height),
                      preview("Center-aligned"_str, rstd::move(centered), theme, sample_width, small_height), paired),
+        preview("Action overflow"_str, rstd::move(actions), theme, width, small_height),
+        current.value().last_action.is_empty()
+            ? fragment()
+            : label(current.value().last_action, theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant),
         preview("Search"_str, rstd::move(search), theme, width, top_app_bar_collapsed_height(search_options)),
         rstd::move(scrolling),
         preview("Large flexible"_str, rstd::move(large), theme, width,
