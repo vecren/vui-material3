@@ -16,7 +16,6 @@ using namespace rstd::literals;
 using namespace vui::compose;
 using rstd::cmp::max;
 using rstd::cmp::min;
-using rstd::rc::Rc;
 using rstd::sync::Arc;
 
 namespace vui::material3 {
@@ -357,14 +356,8 @@ struct WheelPaint {
 [[vui::compose]]
 auto wheel(Hsv hsv, HsvAction changed, Scalar extent, const Theme &theme, source_location source) -> Element {
     const auto degree = Index(hsv.hue * 360 + .5) % 360;
-    auto cache = remember<Rc<ImageLoader>>([] {
-        constexpr Serial capacity = 64;
-        constexpr Serial size = WheelTriangleProvider::size;
-        return rstd::rc::make_rc<ImageLoader>(ImageLoaderLimits { usize(capacity), capacity * size * size * 4 });
-    });
-    const auto &loader = *require(cache.get(), source);
-    auto bitmap = remember<ImageData>(EffectKeys { compose::Key { Serial(degree) } }, [loader = loader.clone(), degree, source] {
-        return require(loader->resolve(WheelTriangleProvider { degree }), [](Arc<ImageReadError>) {
+    auto bitmap = remember<ImageData>(EffectKeys { compose::Key { Serial(degree) } }, [degree, source] {
+        return require(default_image_loader().resolve(WheelTriangleProvider { degree }), [](Arc<ImageReadError>) {
             auto error = ComposeError(ComposeStage::Evaluation);
             error.operation = "generate color wheel triangle"_Str;
             return error;

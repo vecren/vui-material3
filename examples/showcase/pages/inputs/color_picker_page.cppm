@@ -28,7 +28,7 @@ auto picker_sample(ref<str> title, Element picker, const Theme &theme, Scalar wi
 }
 
 export [[vui::compose]]
-auto color_picker_page(const Theme &theme, Scalar width) -> Element {
+auto color_picker_page(const Theme &theme, Scalar width, NodeRef wheel_sample) -> Element {
     constexpr Scalar inset = 16, gap = 12;
     const auto grid_width = min(width, Scalar(472));
     const auto wheel_width = min(width, Scalar(392));
@@ -52,7 +52,9 @@ auto color_picker_page(const Theme &theme, Scalar width) -> Element {
                           min(width, Scalar(276)),
                           inset);
     auto palette = picker_sample("Palette"_str, color_picker(grid_color, grid_changed, { .max_width = grid_width - 2 * inset }), theme, grid_width, inset);
-    auto wheel = picker_sample("Color wheel"_str, color_wheel_picker(wheel_color, wheel_changed), theme, wheel_width, inset);
+    auto wheel =
+        picker_sample("Color wheel"_str, color_wheel_picker(wheel_color, wheel_changed), theme, wheel_width, inset)
+            .reference(wheel_sample);
     auto examples = flow_row(elements({ rstd::move(palette), rstd::move(wheel) }), { .column_spacing = gap, .row_spacing = gap }).width(width);
     return compose::Column { rstd::move(triggers), rstd::move(examples) }.gap(gap);
 }

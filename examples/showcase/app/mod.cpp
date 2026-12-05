@@ -161,6 +161,7 @@ struct Showcase {
     AppBarsDemo app_bars_demo;
     TopAppBarScrollState app_bar_scroll;
     NodeRef page_scroll, page_bar, window_viewport, drawer_sheet, date_anchor;
+    NodeRef color_wheel_sample;
 
     void set_drawer_open(bool open) {
         if (drawer_open == open)
@@ -217,6 +218,8 @@ struct Showcase {
         page_scroll = NodeRef {};
         if (page == Page::DatePickers)
             date_anchor = NodeRef {};
+        if (page == Page::ColorPicker)
+            color_wheel_sample = NodeRef {};
         app_bar_scroll.reset();
         composition.invalidate();
     }
@@ -388,7 +391,7 @@ struct Showcase {
         case Page::TimePickers:
             return time_pickers_page(theme, width, state.pickers, state.inline_time);
         case Page::ColorPicker:
-            return color_picker_page(theme, width);
+            return color_picker_page(theme, width, color_wheel_sample);
         case Page::SegmentedButtons:
             return segmented_buttons_page(theme, width, state.segmented_buttons);
         case Page::FloatingActionButtons:
@@ -652,7 +655,7 @@ auto showcase_content(Borrowed<Showcase> owner) -> Element {
 } // namespace
 
 auto showcase::run(int argc, char **argv) -> int {
-    bool run_smoke {}, run_picker_smoke {}, frameless {};
+    bool run_smoke {}, run_picker_smoke {}, frameless {}, diagnostics {}, open_color_picker {};
     auto shadow = ClientShadow::Default;
     auto transparency = WindowTransparency::Default;
     for (int i = 1; i < argc; ++i) {
@@ -661,6 +664,10 @@ auto showcase::run(int argc, char **argv) -> int {
             run_smoke = true;
         else if (argument && *argument == "--smoke-pickers"_str)
             run_picker_smoke = true;
+        else if (argument && *argument == "--diagnostics"_str)
+            diagnostics = true;
+        else if (argument && *argument == "--color-picker"_str)
+            open_color_picker = true;
         else if (argument && *argument == "--frameless"_str)
             frameless = true;
         else if (argument && *argument == "--transparent"_str)
@@ -674,7 +681,8 @@ auto showcase::run(int argc, char **argv) -> int {
         else if (argument && *argument == "--shadow=none"_str)
             shadow = ClientShadow::None;
         else {
-            eprintln("usage: showcase [--smoke|--smoke-pickers] [--frameless] [--transparent|--opaque] "
+            eprintln("usage: showcase [--smoke|--smoke-pickers] [--diagnostics] [--color-picker] "
+                     "[--frameless] [--transparent|--opaque] "
                      "[--shadow=default|subtle|none]");
             return 2;
         }
@@ -692,7 +700,8 @@ auto showcase::run(int argc, char **argv) -> int {
                              .decoration = frameless ? WindowDecoration::Frameless : WindowDecoration::Client,
                              .client_shadow = shadow,
                              .client_corner_radius = CornerMedium.radii.top_left,
-                             .transparency = transparency });
+                             .transparency = transparency,
+                             .diagnostics = diagnostics });
     if (opened.is_err()) {
         auto error = opened.unwrap_err();
         eprintln("open failed stage={} vk={}", unsigned(error.stage), int(error.result));
@@ -712,7 +721,13 @@ auto showcase::run(int argc, char **argv) -> int {
     auto root = ui.create<vui::Stack>().unwrap();
     ui.mount(root).unwrap();
     auto composition = Composition::create(session, root).unwrap();
-    Showcase showcase { composition, WindowBar { app }, !frameless };
+    Showcase showcase {
+        composition,
+        WindowBar { app },
+        !frameless,
+        open_color_picker ? Page::ColorPicker : Page::Components
+    };
+    bool reveal_color_wheel = open_color_picker && !run_smoke && !run_picker_smoke;
     Option<ShowcaseSmoke> smoke;
     if (run_smoke) {
         smoke = Some(ShowcaseSmoke {});
@@ -777,10 +792,21 @@ auto showcase::run(int argc, char **argv) -> int {
             return Ok(empty {});
         },
         [&](const FrameEvent &event) -> Result<empty, UiError> {
-            if ((!smoke && !demos) || smoke_passed)
+            if ((!reveal_color_wheel && !smoke && !demos) || smoke_passed)
                 return Ok(empty {});
             const auto frame = event.completed_view();
             if (!frame || frame->identity().surface_generation != surface_generation)
+                return Ok(empty {});
+            if (reveal_color_wheel) {
+                auto target = showcase.color_wheel_sample.id();
+                auto snapshot = session.input().snapshot();
+                if (target && snapshot && snapshot->get(*target) && ui.frame_current(snapshot->revision())) {
+                    rstd_try(ui.bring_into_view(*snapshot, *target));
+                    reveal_color_wheel = false;
+                    app.request_redraw();
+                }
+            }
+            if (!smoke && !demos)
                 return Ok(empty {});
             if (demos) {
                 if (picker_smoke_compact && showcase.size.width > 420)
