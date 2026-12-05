@@ -10,10 +10,17 @@ import sys
 import tomllib
 from functools import cache
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import quote
+from urllib.request import urlopen
 
 REVISION = "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7"
-FONT_SHA256 = "f7837ba8573d9a7a74931618ced8307bc81f96d49af296bf6c8052c772ed5282"
 CODEPOINTS_SHA256 = "a7404d9e5a1b63f496cf05ace45d386075886b5a7f123fba9f29527cb6006fde"
+FONT_SHA256 = {
+    "outlined": "f7837ba8573d9a7a74931618ced8307bc81f96d49af296bf6c8052c772ed5282",
+    "rounded": "7e74e36533ccee12c2b81e75bfcf3ccf123d3bb7e7e46d65d94445f23db0c97c",
+    "sharp": "1fd72f99ec1f44ec461c74f99341c1dcfa8c140d7087a2902e747d4ee01e379b",
+}
 FIXED_AXES = {"opsz": 24, "wght": 400, "GRAD": 0}
 VIEWPORT = 24
 F2DOT14_STEP = 1 / 16384
@@ -31,36 +38,54 @@ CPP_KEYWORDS = frozenset("""
 """.split())
 
 
-def pinned_input(path, expected):
+def pinned_input(path, expected, family):
     contents = path.read_bytes()
     if hashlib.sha256(contents).hexdigest() != expected:
-        raise ValueError(f"{path} is not the pinned Material Symbols Outlined input at {REVISION}")
+        raise ValueError(f"{path} is not the pinned Material Symbols {family.title()} input at {REVISION}")
     return contents
+
+
+def download_source(destination, family, extension):
+    stem = f"MaterialSymbols{family.title()}[FILL,GRAD,opsz,wght]"
+    name = f"{stem}.{extension}"
+    url = f"https://raw.githubusercontent.com/google/material-design-icons/{REVISION}/variablefont/{quote(name)}"
+    path = destination / name
+    with urlopen(url, timeout=60) as source, path.open("wb") as output:
+        shutil.copyfileobj(source, output)
+    return path
 
 
 def read_manifest(data):
     manifest = tomllib.loads(data.decode("utf-8"))
-    if set(manifest) - {"module", "namespace", "icons", "animated_fill"}:
-        raise ValueError("expected module, namespace, icons and optional animated_fill")
+    if set(manifest) - {"module", "namespace", "icons", "family", "animated_fill", "filled"}:
+        raise ValueError("expected module, namespace, icons and optional family, animated_fill or filled")
     module = manifest.get("module")
     namespace = manifest.get("namespace")
     icons = manifest.get("icons")
-    animated = manifest.get("animated_fill", [])
+    family = manifest.get("family", "outlined")
     if not isinstance(module, str) or not re.fullmatch(MODULE_NAME, module):
         raise ValueError("invalid C++ module name")
     if not isinstance(namespace, str) or not re.fullmatch(NAMESPACE_NAME, namespace):
         raise ValueError("invalid C++ namespace")
+    if not isinstance(family, str) or family not in FONT_SHA256:
+        raise ValueError("family must be outlined, rounded or sharp")
     if not isinstance(icons, list) or not icons or not all(
         isinstance(name, str) and re.fullmatch(r"[a-z0-9_]+", name) for name in icons
     ):
         raise ValueError("icons must be a nonempty list of Material Symbols names")
     if len(icons) != len(set(icons)):
         raise ValueError("duplicate icon in target manifest")
-    if not isinstance(animated, list) or not all(isinstance(name, str) and name in icons for name in animated):
-        raise ValueError("animated_fill must list names present in icons")
-    if len(animated) != len(set(animated)):
-        raise ValueError("duplicate animated icon in target manifest")
-    return module, namespace, sorted(icons), set(animated)
+    def variants(key):
+        names = manifest.get(key, [])
+        if not isinstance(names, list) or not all(isinstance(name, str) and name in icons for name in names):
+            raise ValueError(f"{key} must list names present in icons")
+        if len(names) != len(set(names)):
+            raise ValueError(f"duplicate {key} icon in target manifest")
+        return set(names)
+    animated, filled = variants("animated_fill"), variants("filled")
+    if animated & filled:
+        raise ValueError("animated_fill and filled must not list the same icon")
+    return module, namespace, family, sorted(icons), animated, filled
 
 
 def cpp_name(name):
@@ -145,14 +170,7 @@ def glyph_names(hb_shape, font_file, codepoints, fill):
     return [line[0]["g"] for line in shaped]
 
 
-def extract_paths(font, hb_shape, font_file, names, animated, codepoints, base_pen):
-    fill_axis = next(axis for axis in font["fvar"].axes if axis.axisTag == "FILL")
-    avar = font["avar"].segments["FILL"] if "avar" in font else {}
-    if (fill_axis.minValue, fill_axis.defaultValue, fill_axis.maxValue) != (0, 0, 1) or any(
-        source != target for source, target in avar.items()
-    ):
-        raise ValueError("expected a linear FILL axis from 0 to 1")
-    scale = VIEWPORT / font["head"].unitsPerEm
+def glyph_outline(glyphs, glyph, scale, base_pen):
     class OutlinePen(base_pen):
         def __init__(self, glyphs):
             super().__init__(glyphs)
@@ -179,6 +197,22 @@ def extract_paths(font, hb_shape, font_file, names, animated, codepoints, base_p
         def _endPath(self):
             raise ValueError("open font contour is unsupported")
 
+    pen = OutlinePen(glyphs)
+    glyphs[glyph].draw(pen)
+    if not pen.commands:
+        raise ValueError(f"empty outline for glyph {glyph}")
+    return tuple(pen.commands)
+
+
+def extract_paths(font, hb_shape, font_file, names, animated, filled, codepoints, base_pen):
+    fill_axis = next(axis for axis in font["fvar"].axes if axis.axisTag == "FILL")
+    avar = font["avar"].segments["FILL"] if "avar" in font else {}
+    if (fill_axis.minValue, fill_axis.defaultValue, fill_axis.maxValue) != (0, 0, 1) or any(
+        source != target for source, target in avar.items()
+    ):
+        raise ValueError("expected a linear FILL axis from 0 to 1")
+    scale = VIEWPORT / font["head"].unitsPerEm
+
     @cache
     def shape(fill):
         return glyph_names(hb_shape, font_file, codepoints, fill)
@@ -188,11 +222,7 @@ def extract_paths(font, hb_shape, font_file, names, animated, codepoints, base_p
     @cache
     def outline(glyph, fill):
         glyphs = font.getGlyphSet(location=dict(FIXED_AXES, FILL=fill))
-        pen = OutlinePen(glyphs)
-        glyphs[glyph].draw(pen)
-        if not pen.commands:
-            raise ValueError(f"empty outline for glyph {glyph}")
-        return tuple(pen.commands)
+        return glyph_outline(glyphs, glyph, scale, base_pen)
 
     def segment(name, glyph, start, end):
         source, target = outline(glyph, start), outline(glyph, end)
@@ -205,7 +235,12 @@ def extract_paths(font, hb_shape, font_file, names, animated, codepoints, base_p
     paths = {}
     for index, name in enumerate(names):
         if name not in animated:
-            paths[name] = [(0, outline(shape(0)[index], 0), ())]
+            source = outline(shape(0)[index], 0)
+            paths[name] = [(0, source, ())]
+            if name in filled:
+                target = outline(shape(1)[index], 1)
+                if target != source:
+                    paths[name].append((1, target, ()))
             continue
         branches = [(0, shape(0)[index])]
         for start, end in zip(stops, stops[1:]):
@@ -252,9 +287,9 @@ def command_literal(command):
     return "    {" + ", ".join(parts) + "},"
 
 
-def render_sources(module, namespace, paths, manifest_data):
+def render_sources(module, namespace, paths, manifest_data, family):
     manifest_hash = hashlib.sha256(manifest_data.replace(b"\r\n", b"\n")).hexdigest()
-    banner = f"""// Generated by tools/generate_symbols.py from Google Material Symbols Outlined.
+    banner = f"""// Generated by tools/generate_symbols.py from Google Material Symbols {family.title()}.
 // Source revision {REVISION}, Apache-2.0.
 // Manifest SHA-256 {manifest_hash}.
 // clang-format off
@@ -324,22 +359,19 @@ def publish(path, data, check):
 def main():
     parser = argparse.ArgumentParser(description="Generate target-owned C++ Material Symbols paths.")
     parser.add_argument("manifest", type=Path, help="target icon manifest; outputs are written beside it")
-    parser.add_argument("font", type=Path, help="pinned Material Symbols Outlined variable font")
-    parser.add_argument("codepoints", type=Path, help="the matching upstream .codepoints file")
+    parser.add_argument("font", nargs="?", type=Path, help="local variable font for the manifest family")
+    parser.add_argument("codepoints", nargs="?", type=Path, help="local matching upstream .codepoints file")
     parser.add_argument("--check", action="store_true", help="verify both generated C++ files")
     args = parser.parse_args()
 
+    if (args.font is None) != (args.codepoints is None):
+        parser.error("provide both font and codepoints or omit both to download the pinned source")
     if args.manifest.suffix != ".toml":
         raise ValueError("expected a .toml target manifest")
     manifest_data = args.manifest.read_bytes()
-    module, namespace, names, animated = read_manifest(manifest_data)
+    module, namespace, family, names, animated, filled = read_manifest(manifest_data)
     if len({cpp_name(name) for name in names}) != len(names):
         raise ValueError("icon names collide as C++ identifiers")
-    source = pinned_input(args.font, FONT_SHA256)
-    table = pinned_input(args.codepoints, CODEPOINTS_SHA256).decode("utf-8")
-    mapping = {name: int(code, 16) for name, code in (line.split() for line in table.splitlines())}
-    if unknown := set(names) - mapping.keys():
-        raise ValueError(f"unknown Material Symbols names: {', '.join(sorted(unknown))}")
     hb_shape = shutil.which("hb-shape")
     if not hb_shape:
         raise ValueError("generation requires the HarfBuzz hb-shape executable")
@@ -349,9 +381,19 @@ def main():
     except ImportError as error:
         raise ValueError("generation requires FontTools 4.61.1") from error
 
-    font = TTFont(io.BytesIO(source))
-    paths = extract_paths(font, hb_shape, args.font, names, animated, [mapping[name] for name in names], BasePen)
-    interface, implementation = render_sources(module, namespace, paths, manifest_data)
+    with TemporaryDirectory(prefix="material-symbols-") as temporary:
+        directory = Path(temporary)
+        font_path = args.font or download_source(directory, family, "ttf")
+        codepoints_path = args.codepoints or download_source(directory, family, "codepoints")
+        source = pinned_input(font_path, FONT_SHA256[family], family)
+        table = pinned_input(codepoints_path, CODEPOINTS_SHA256, family).decode("utf-8")
+        mapping = {name: int(code, 16) for name, code in (line.split() for line in table.splitlines())}
+        if unknown := set(names) - mapping.keys():
+            raise ValueError(f"unknown Material Symbols names: {', '.join(sorted(unknown))}")
+        with TTFont(io.BytesIO(source)) as font:
+            paths = extract_paths(font, hb_shape, font_path, names, animated, filled,
+                                  [mapping[name] for name in names], BasePen)
+    interface, implementation = render_sources(module, namespace, paths, manifest_data, family)
     publish(args.manifest.with_suffix(".cppm"), interface, args.check)
     publish(args.manifest.with_suffix(".cpp"), implementation, args.check)
     print(f"{args.manifest}: {len(paths)} icons, {len(interface) + len(implementation)} C++ source bytes")
