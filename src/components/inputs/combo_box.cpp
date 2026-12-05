@@ -67,6 +67,18 @@ struct ComboControl {
     NodeRef anchor;
     compose::State<bool> open;
     Rc<ComboModel> model;
+    NodeRef menu;
+
+    auto contains_focus(UiDocument &ui, const EventRouter &input) const -> bool {
+        const auto focused = input.focused();
+        if (!focused)
+            return false;
+        const auto anchor_id = anchor.id();
+        if (anchor_id.is_ok() && *anchor_id == *focused)
+            return true;
+        const auto menu_id = menu.id();
+        return menu_id.is_ok() && ui.is_descendant(*menu_id, *focused).unwrap_or(false);
+    }
 };
 
 struct ComboOverlay {
@@ -185,10 +197,27 @@ struct ComboAnchor {
                              if (event.input.pointer_kind != PointerKind::Touch)
                                  (void)hovered.set(event.input.type == EventType::PointerEnter);
                          }), Err(input_error(_e)));
+        rstd_try(input.on(context.target(), EventType::FocusLost, guard,
+                     [owner = owner.clone(), overlay = overlay.clone(), &input, &ui = context.document()](
+                         EventContext &, const RoutedEvent &) mutable {
+                         if (!owner->contains_focus(ui, input))
+                             overlay.get()->close(owner.get());
+                     }), Err(input_error(_e)));
         rstd_try(input.on(context.target(), EventType::KeyDown, guard,
-                     [owner = owner.clone(), overlay = overlay.clone()](EventContext &context, const RoutedEvent &event) {
-                         if (context.default_prevented() || !navigation_key(event.input) || !owner->model ||
-                             !owner->model->options.enabled || overlay->active.get() == owner.get())
+                     [owner = owner.clone(), overlay = overlay.clone()](EventContext &context,
+                                                                       const RoutedEvent &event) mutable {
+                         if (context.default_prevented() || !owner->model || !owner->model->options.enabled)
+                             return;
+                         if (overlay->active.get() == owner.get()) {
+                             if (!event.input.repeat && (event.input.key == vui::Key::Escape ||
+                                                         event.input.key == vui::Key::Cancel)) {
+                                 context.prevent_default();
+                                 context.stop_propagation();
+                                 overlay.get()->close(owner.get());
+                             }
+                             return;
+                         }
+                         if (!navigation_key(event.input))
                              return;
                          const auto model = owner->model.clone();
                          const auto current = model->index();
@@ -304,6 +333,9 @@ namespace {
 struct ComboMenuKeys {
     using State = Rc<Vec<NodeRef>>;
     Rc<Vec<NodeRef>> rows;
+    Weak<ComboControl> control;
+    Weak<ComboOverlay> overlay;
+    Serial generation;
 
     auto create() const -> State { return rows.clone(); }
     void update(State &state, BehaviorContext &) const { state = rows.clone(); }
@@ -334,7 +366,19 @@ struct ComboMenuKeys {
                          if (next)
                              (void)input.request_focus(Some(UiId((*rows)[*next].id().unwrap())));
                      }, RoutePhase::Capture), Err(input_error(_e)));
-        return Ok(EffectLease([lease = rstd::move(lease)]() mutable { lease.disconnect(); }));
+        auto focus = rstd_try(input.on_focus_changed(context.target(),
+            [control = control, overlay = overlay, generation = generation, &input,
+             &ui = context.document()](const FocusState &state) {
+                auto owner = control.upgrade();
+                if (state.has_focus || !owner || owner->get()->contains_focus(ui, input))
+                    return;
+                if (auto host = overlay.upgrade())
+                    host->get()->close_activation(generation);
+            }), Err(input_error(_e)));
+        return Ok(EffectLease([lease = rstd::move(lease), focus = rstd::move(focus)]() mutable {
+            focus.disconnect();
+            lease.disconnect();
+        }));
     }
 };
 
@@ -382,7 +426,13 @@ auto combo_menu(Rc<ComboOverlay> overlay, Rc<ComboControl> control, bool expande
     auto group = dropdown_menu_group(rstd::move(entries),
         {.shape = Some(ShapeSpec::rounded(16)), .inactive_shape = Some(ShapeSpec::rounded(16)),
          .container_color = Some(Color(theme.colors.surface_container)), .vertical_padding = Some(Scalar(8))}, source);
-    group = rstd::move(group).behavior(compose::Key{"combo-menu-keys"_str}, ComboMenuKeys{make_rc<Vec<NodeRef>>(rstd::move(enabled))});
+    auto menu = compose::node();
+    compose::on_commit([control = control.clone(), menu](CommittedContext &) mutable -> ComposeResult<empty> {
+        control.get()->menu = menu;
+        return Ok(empty{});
+    });
+    group = rstd::move(group).reference(menu).behavior(compose::Key{"combo-menu-keys"_str},
+        ComboMenuKeys{make_rc<Vec<NodeRef>>(rstd::move(enabled)), control.downgrade(), overlay.downgrade(), generation});
     return dropdown_menu(expanded, control->anchor, elements({rstd::move(group)}),
         Action<void(PopupCloseReason)>{[overlay = overlay.downgrade(), generation](PopupCloseReason) {
             if (auto live = overlay.upgrade())
@@ -390,8 +440,9 @@ auto combo_menu(Rc<ComboOverlay> overlay, Rc<ComboControl> control, bool expande
         }}, {.offset = {0, menu_gap}, .right_to_left = rtl, .max_height = model.options.max_popup_height,
              .initial_focus = rstd::move(chosen),
              .min_width = Some(min(menu_preferred_width, model.options.max_popup_width)),
-             .max_width = Some(Scalar(model.options.max_popup_width)), .modal = false,
-             .outside_press_anchor_inside = true}, source);
+             .max_width = Some(Scalar(model.options.max_popup_width)), .outside_press_anchor_inside = true,
+             .input = {.focus = Some(FocusBoundary::Unrestricted), .pointer = Some(PointerBoundary::Unrestricted)}},
+        source);
 }
 } // namespace
 

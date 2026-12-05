@@ -1,6 +1,3 @@
-module;
-#include <rstd/macro.hpp>
-
 export module vui.material3.showcase:pages.inputs.chips_page;
 import :shared.style;
 import :icons;
@@ -10,59 +7,12 @@ using namespace vui::compose;
 using namespace vui::material3;
 using namespace rstd::prelude;
 using namespace rstd::literals;
-using rstd::cmp::max;
 
 namespace showcase {
 namespace {
-struct FlowCursor {
-    Scalar x{}, y{}, line_height{}, used_width{};
-
-    auto place(Size child, Scalar width) -> Rect {
-        constexpr Scalar spacing = 8;
-        if (x > 0 && x + child.width > width) {
-            x = 0;
-            y += line_height + spacing;
-            line_height = 0;
-        }
-        Rect result{x, y, child.width, child.height};
-        used_width = max(used_width, x + child.width);
-        x += child.width + spacing;
-        line_height = max(line_height, child.height);
-        return result;
-    }
-};
-
-struct ChipFlow {
-    auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
-        FlowCursor cursor;
-        for (usize i{}; i < context.child_count(); ++i) {
-            const auto size = rstd_try(context.measure_child(i, {limits.max_width, {}}));
-            (void)cursor.place(size, limits.max_width.unwrap_or(cursor.x + size.width));
-        }
-        return Ok(Size{max(limits.min_width, cursor.used_width), cursor.y + cursor.line_height});
-    }
-
-    auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
-        FlowCursor cursor;
-        for (usize i{}; i < context.child_count(); ++i) {
-            const auto child = rstd_try(context.desired_child(i));
-            rstd_try(context.arrange_child(i, cursor.place(child, size.width)));
-        }
-        return Ok(empty{});
-    }
-
-    auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
-        const auto node =
-            previous ? context.edit().existing(*previous) : context.edit().create(LayoutKind::Custom, style);
-        context.style(node, style);
-        context.edit().layout(node, *this);
-        return Ok(node);
-    }
-};
-
 auto chip_panel(Vec<Element> items, const Theme &theme, Scalar width) -> Element {
     constexpr Scalar padding = 12;
-    auto flow = element(ChipFlow{}, rstd::move(items))
+    auto flow = flow_row(rstd::move(items), {.column_spacing = 8, .row_spacing = 8})
                     .style(NodeStyleBuilder{}.width(width - 2 * padding).hit_self(false).build());
     return panel(rstd::move(flow), theme, width, padding);
 }

@@ -594,6 +594,7 @@ auto dropdown_menu_with_overlays(bool expanded, NodeRef anchor, Content groups, 
     auto placement =
         vui::compose::require(menu_popup_options(rstd::move(anchor), position, options.escape, options.outside_press));
     placement.modal = options.modal && !options.submenu;
+    placement.input = options.input;
     placement.placement->outside_press_anchor_inside = options.outside_press_anchor_inside;
     if (expanded)
         placement.initial_focus = rstd::move(options.initial_focus);

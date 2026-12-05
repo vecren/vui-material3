@@ -518,6 +518,8 @@ struct BottomNestedDragState {
         if (!enabled || value == Hidden || (contact && contact->source != offer.source))
             return {};
         const auto visible = anchors->visible_at(frame->value);
+        if (phase == ScrollNestedPhase::PreFling || phase == ScrollNestedPhase::PostFling)
+            return fling(phase, visible, offer.available.y);
         Scalar next;
         if (phase == ScrollNestedPhase::PostScroll && offer.available.y < 0) {
             if (!contact && frame->dragging)
@@ -545,23 +547,41 @@ struct BottomNestedDragState {
         }
     }
 
-    void finish(const ScrollNestedDragFinish &event) {
-        if (!contact || contact->source != event.source)
-            return;
-        auto target = value;
-        if (event.end == ScrollNestedDragEnd::Released) {
-            const auto visible = anchors->visible_at(frame->value);
-            const auto speed = event.velocity.y;
-            if (anchors->modal && !anchors->has_partial()) {
-                if (anchors->past_dismiss_threshold(visible, speed))
-                    target = Hidden;
-            } else {
-                target = anchors->settle(visible, contact->initial, speed);
-            }
-        }
+    auto destination(Scalar visible, Scalar speed) const -> BottomSheetValue {
+        if (anchors->modal && !anchors->has_partial())
+            return anchors->past_dismiss_threshold(visible, speed) ? Hidden : value;
+        return anchors->settle(visible, contact ? contact->initial : visible, speed);
+    }
+
+    void settle(BottomSheetValue target) {
         cancel();
         if (target != value)
             change(target);
+    }
+
+    auto fling(ScrollNestedPhase phase, Scalar visible, Scalar speed) -> Point {
+        if (phase == ScrollNestedPhase::PreFling) {
+            const auto moved = contact && visible != contact->initial;
+            const auto expanding = !contact && speed > 0 && visible < anchors->height;
+            if (!speed || (!moved && !expanding))
+                return {};
+        }
+        if (!contact && (frame->dragging || !speed))
+            return {};
+        const auto target = destination(visible, speed);
+        if (!contact && target == value)
+            return {};
+        settle(target);
+        return {0, speed};
+    }
+
+    void finish(const ScrollNestedDragFinish &event) {
+        if (!contact || contact->source != event.source)
+            return;
+        if (event.end == ScrollNestedDragEnd::Released)
+            settle(destination(anchors->visible_at(frame->value), 0));
+        else
+            cancel();
     }
 };
 
