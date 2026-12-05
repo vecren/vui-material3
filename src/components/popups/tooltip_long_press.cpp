@@ -62,6 +62,7 @@ struct TooltipLongPress {
 
     UiSession &session;
     UiId anchor;
+    NodeStateKey position;
     Action<void(bool)> changed;
     Weak<TooltipLongPress> receiver;
     MotionRegistration timer;
@@ -69,8 +70,8 @@ struct TooltipLongPress {
     Binding release;
     Option<Press> press;
 
-    TooltipLongPress(UiSession &session, UiId anchor, Action<void(bool)> changed)
-        : session(session), anchor(anchor), changed(rstd::move(changed)) {}
+    TooltipLongPress(UiSession &session, UiId anchor, NodeStateKey position, Action<void(bool)> changed)
+        : session(session), anchor(anchor), position(position), changed(rstd::move(changed)) {}
 
     auto matches(PointerKey key, SequenceId sequence) const -> bool {
         return press && press->pointer == key && press->sequence == sequence;
@@ -92,6 +93,8 @@ struct TooltipLongPress {
             if (matches(key, input.sequence))
                 return {};
             if ((!touch && !primary_pen) || press)
+                return InputDecision::reject();
+            if (!HitTest::at_modifier(context.snapshot(), anchor, position, input.position))
                 return InputDecision::reject();
             auto &document = session.document();
             if (target_has_nearer_hold(document, context.snapshot(), packet.target, anchor))
@@ -144,10 +147,12 @@ struct TooltipLongPress {
             return false;
 
         auto &input = session.input();
+        const auto snapshot = input.snapshot();
         bool active {};
         for (const auto &contact : input.contacts())
             if (contact.key == key && contact.sequence == sequence && contact.active) {
-                active = !moved(press->origin, contact.position);
+                active = !moved(press->origin, contact.position) && snapshot &&
+                         HitTest::at_modifier(*snapshot, anchor, position, contact.position);
                 break;
             }
         if (!active || !input.pointer_available(anchor) || !input.arena().can_capture(key)) {
@@ -209,9 +214,9 @@ struct Impl<vui::MotionDriver, vui::material3::TooltipLongPress> : ImplBase<vui:
 } // namespace rstd
 
 namespace vui::material3 {
-auto bind_tooltip_long_press(UiSession &session, UiId anchor, Action<void(bool)> changed)
+auto bind_tooltip_long_press(UiSession &session, UiId anchor, NodeStateKey position, Action<void(bool)> changed)
     -> ComposeResult<EffectLease> {
-    auto state = rstd::rc::make_rc<TooltipLongPress>(session, anchor, rstd::move(changed));
+    auto state = rstd::rc::make_rc<TooltipLongPress>(session, anchor, position, rstd::move(changed));
     state.get()->receiver = state.downgrade();
     state.get()->timer = rstd_try(session.motion().bind(state.downgrade()), Err(motion_error(_e)));
     auto &input = session.input();

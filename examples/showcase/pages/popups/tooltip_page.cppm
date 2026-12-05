@@ -47,7 +47,8 @@ auto tooltip_page(const Theme &theme, Scalar width) -> Element {
     auto plain = tooltip_box(rstd::move(favorite_button),
                              TooltipContent { [favorite_label] [[vui::compose]] (const TooltipScope &) -> Element {
                                  return plain_tooltip(String::make(favorite_label));
-                             } });
+                             } })
+                     .modifier(Modifier {}.background(theme.colors.surface_container_high, 12).padding(8));
     auto plain_row = compose::Row { rstd::move(plain),
                                     center_in_row(label("Hover, focus, or touch and hold"_str, theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant)) }
                          .gap(8);
