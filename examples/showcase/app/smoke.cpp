@@ -295,17 +295,53 @@ auto ShowcaseDemosSmoke::advance(UiSession &session, Page page, const compose::N
         {Page::Sheets, "Download queue"_str, Text, Absent},
         {Page::Components, "Split view"_str, Button, Present, true},
     };
-    const auto &sample = samples[next_.to_primitive()];
+    constexpr Sample pickers[]{
+        {Page::DatePickers, "Edit date"_str, Button, Activate, true},
+        {Page::DatePickers, "2026-05-14"_str, Button, Activate},
+        {Page::DatePickers, "OK"_str, Button, Activate},
+        {Page::DatePickers, "05/14/2026"_str, Text, Present},
+        {Page::DatePickers, "Open calendar"_str, Button, Activate, true},
+        {Page::DatePickers, "Choose month"_str, Button, Activate},
+        {Page::DatePickers, "June"_str, Button, Activate},
+        {Page::DatePickers, "2026-06-01"_str, Button, Activate},
+        {Page::DatePickers, "OK"_str, Button, Activate},
+        {Page::DatePickers, "Date"_str, TextField, Value, false, "06/01/2026"_str},
+        {Page::DatePickers, "Edit date range"_str, Button, Activate, true},
+        {Page::DatePickers, "2026-05-14"_str, Button, Activate},
+        {Page::DatePickers, "2026-05-18"_str, Button, Activate},
+        {Page::DatePickers, "Cancel"_str, Button, Activate},
+        {Page::DatePickers, "Start date – End date"_str, Text, Present},
+        {Page::TimePickers, "Edit time"_str, Button, Activate, true},
+        {Page::TimePickers, "10 hours"_str, Button, Activate},
+        {Page::TimePickers, "5 minutes"_str, Button, Activate},
+        {Page::TimePickers, "OK"_str, Button, Activate},
+        {Page::TimePickers, "10:05 AM"_str, Text, Present},
+        {Page::TimePickers, "Scroll time"_str, Button, Activate, true},
+        {Page::TimePickers, "Hours"_str, Slider, Present},
+        {Page::TimePickers, "Cancel"_str, Button, Activate},
+        {Page::TimePickers, "Enter time"_str, Button, Activate, true},
+        {Page::TimePickers, "Hour"_str, TextField, Present},
+        {Page::TimePickers, "Cancel"_str, Button, Activate},
+        {Page::TimePickers, "Horizontal dial"_str, Button, Activate, true},
+        {Page::TimePickers, "10 hours"_str, Button, Activate},
+        {Page::TimePickers, "Cancel"_str, Button, Activate},
+    };
+    const usize exposed_demos = pickers_only_ ? usize() : usize(sizeof(samples) / sizeof(samples[0]));
+    const auto total = exposed_demos + usize(sizeof(pickers) / sizeof(pickers[0]));
+    const auto &sample = next_ < exposed_demos ? samples[next_.to_primitive()]
+                                              : pickers[(next_ - exposed_demos).to_primitive()];
     if (sample.page != page) {
         navigate(sample.page);
         started_ = rstd::time::Instant::now();
         return Ok(false);
     }
 
-    const auto passed = [this]() -> Result<bool, UiError> {
-        const bool finished = ++next_ == usize(sizeof(samples) / sizeof(samples[0]));
+    const auto passed = [this, total, &sample]() -> Result<bool, UiError> {
+        if (pickers_only_)
+            println("Showcase picker {} on {}", sample.label, page_title(sample.page));
+        const bool finished = ++next_ == total;
         if (finished)
-            println("Showcase component demos passed");
+            println("{}", pickers_only_ ? "Showcase picker demos passed"_str : "Showcase component demos passed"_str);
         started_ = rstd::time::Instant::now();
         return Ok(finished);
     };

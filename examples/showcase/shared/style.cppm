@@ -43,6 +43,8 @@ enum class Page {
     SplitView,
     Toolbars,
     Gestures,
+    DatePickers,
+    TimePickers,
 };
 
 constexpr auto page_title(Page page) -> ref<str> {
@@ -111,6 +113,10 @@ constexpr auto page_title(Page page) -> ref<str> {
         return "Toolbars"_str;
     case Page::Gestures:
         return "Gestures"_str;
+    case Page::DatePickers:
+        return "Date pickers"_str;
+    case Page::TimePickers:
+        return "Time pickers"_str;
     case Page::Tabs:
         return "Tabs"_str;
     case Page::Lists:

@@ -8,5 +8,6 @@ export import :components.inputs;
 export import :components.indicators;
 export import :components.lists;
 export import :components.navigation;
+export import :components.pickers;
 export import :components.popups;
 export import :components.search;

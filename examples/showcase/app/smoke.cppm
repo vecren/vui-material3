@@ -42,9 +42,11 @@ class ShowcaseSmoke {
 
 class ShowcaseDemosSmoke {
     usize next_{};
+    bool pickers_only_{};
     rstd::time::Instant started_{rstd::time::Instant::now()};
 
   public:
+    explicit ShowcaseDemosSmoke(bool pickers_only = false) : pickers_only_(pickers_only) {}
     auto advance(UiSession &, Page, const compose::NodeRef &scroll, const compose::Action<void(Page)> &navigate)
         -> Result<bool, UiError>;
 };

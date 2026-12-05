@@ -140,6 +140,7 @@ struct ShowcaseStates {
     SnackbarHostState snackbar;
     State<SheetShowcaseState> sheets;
     SearchShowcaseState search;
+    State<PickerDemoState> pickers;
 };
 
 struct Showcase {
@@ -156,7 +157,7 @@ struct Showcase {
     MotionDemo motion_demo;
     AppBarsDemo app_bars_demo;
     TopAppBarScrollState app_bar_scroll;
-    NodeRef page_scroll, page_bar, window_viewport, drawer_sheet;
+    NodeRef page_scroll, page_bar, window_viewport, drawer_sheet, date_anchor;
 
     void set_drawer_open(bool open) {
         if (drawer_open == open)
@@ -199,12 +200,19 @@ struct Showcase {
                 states->sheets.set(SheetShowcaseState{}).unwrap();
             if (page == Page::Search)
                 states->search.active.set(SearchExample::Closed).unwrap();
+            if (page == Page::DatePickers || page == Page::TimePickers)
+                states->pickers.update([](PickerDemoState current) {
+                    current.dialog = PickerDialog::None;
+                    return current;
+                }).unwrap();
             popups.leave(states->popups);
             color_demo.leave(states->color);
             states->title_overlap.set(Scalar(0)).unwrap();
         }
         page = next;
         page_scroll = NodeRef{};
+        if (page == Page::DatePickers)
+            date_anchor = NodeRef{};
         app_bar_scroll.reset();
         composition.invalidate();
     }
@@ -363,6 +371,10 @@ struct Showcase {
             return toolbars_page(theme, width);
         case Page::Gestures:
             return gestures_page(theme, width);
+        case Page::DatePickers:
+            return date_pickers_page(theme, width, state.pickers, date_anchor);
+        case Page::TimePickers:
+            return time_pickers_page(theme, width, state.pickers);
         case Page::SegmentedButtons:
             return segmented_buttons_page(theme, width, state.segmented_buttons);
         case Page::FloatingActionButtons:
@@ -516,6 +528,8 @@ struct Showcase {
             overlays.push(sheet_overlays(theme, state.sheets).key(compose::Key{"sheet-examples"_str}));
         if (page == Page::Search)
             overlays.push(search_overlays(theme, state.search).key(compose::Key{"search-examples"_str}));
+        if (page == Page::DatePickers || page == Page::TimePickers)
+            overlays.push(picker_overlays(theme, state.pickers, size, date_anchor).key(compose::Key{"picker-examples"_str}));
         if (page == Page::Color)
             overlays.push(
                 color_overlay(state.color, compose::borrow(color_demo)).key(compose::Key{"color-scheme"_str}));
@@ -562,6 +576,7 @@ auto showcase_content(Borrowed<Showcase> owner) -> Element {
         *vui::compose::require(host.get()),
         compose::state(SheetShowcaseState{}),
         rstd::move(search),
+        compose::state(PickerDemoState{}),
     };
     compose::on_commit([owner, state](CommittedContext &) -> ComposeResult<empty> {
         owner->states = Some(ShowcaseStates(state));
@@ -599,13 +614,15 @@ auto showcase_content(Borrowed<Showcase> owner) -> Element {
 } // namespace
 
 auto showcase::run(int argc, char **argv) -> int {
-    bool run_smoke{}, frameless{};
+    bool run_smoke{}, run_picker_smoke{}, frameless{};
     auto shadow = ClientShadow::Default;
     auto transparency = WindowTransparency::Default;
     for (int i = 1; i < argc; ++i) {
         const auto argument = CStr::from_ptr(argv[i]).to_str().ok();
         if (argument && *argument == "--smoke"_str)
             run_smoke = true;
+        else if (argument && *argument == "--smoke-pickers"_str)
+            run_picker_smoke = true;
         else if (argument && *argument == "--frameless"_str)
             frameless = true;
         else if (argument && *argument == "--transparent"_str)
@@ -619,7 +636,7 @@ auto showcase::run(int argc, char **argv) -> int {
         else if (argument && *argument == "--shadow=none"_str)
             shadow = ClientShadow::None;
         else {
-            eprintln("usage: showcase [--smoke] [--frameless] [--transparent|--opaque] "
+            eprintln("usage: showcase [--smoke|--smoke-pickers] [--frameless] [--transparent|--opaque] "
                      "[--shadow=default|subtle|none]");
             return 2;
         }
@@ -682,8 +699,10 @@ auto showcase::run(int argc, char **argv) -> int {
         }
     });
 
-    bool smoke_passed{}, animating{};
+    bool smoke_passed{}, animating{}, picker_smoke_compact{};
     Option<ShowcaseDemosSmoke> demos;
+    if (run_picker_smoke)
+        demos = Some(ShowcaseDemosSmoke{true});
     Serial surface_generation{};
     auto hooks = callback_hooks(
         [&](const HostEvents &events) -> Result<empty, UiError> {
@@ -714,20 +733,26 @@ auto showcase::run(int argc, char **argv) -> int {
             return Ok(empty{});
         },
         [&](const FrameEvent &event) -> Result<empty, UiError> {
-            if (!smoke || smoke_passed)
+            if ((!smoke && !demos) || smoke_passed)
                 return Ok(empty{});
             const auto frame = event.completed_view();
             if (!frame || frame->identity().surface_generation != surface_generation)
                 return Ok(empty{});
             if (demos) {
+                if (picker_smoke_compact && showcase.size.width > 420)
+                    return Ok(empty{});
                 const auto done =
                     rstd_try(demos->advance(session, showcase.page, showcase.page_scroll,
                                             Action<void(Page)>{[&showcase](Page page) { showcase.navigate(page); }}));
-                if (done) {
+                if (!done) {
+                    app.request_redraw();
+                } else if (run_picker_smoke && !picker_smoke_compact) {
+                    picker_smoke_compact = true;
+                    demos = Some(ShowcaseDemosSmoke{true});
+                    rstd_try(app.resize(420, Index(initial_size.height)), Err(UiError::InvalidValue));
+                } else {
                     smoke_passed = true;
                     app.request_close();
-                } else {
-                    app.request_redraw();
                 }
                 return Ok(empty{});
             }
@@ -793,5 +818,5 @@ auto showcase::run(int argc, char **argv) -> int {
                      unsigned(error.session->stage), unsigned(error.session->ui.unwrap_or(UiError::InvalidValue)));
         return 1;
     }
-    return run_smoke && !smoke_passed ? 1 : 0;
+    return (run_smoke || run_picker_smoke) && !smoke_passed ? 1 : 0;
 }

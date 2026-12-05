@@ -81,6 +81,10 @@ struct CardArtwork {
             canvas.fill(Shape::rounded_rect({48, 63, 107, 26}, 12), accent);
             canvas.fill(Shape::capsule({75, 42, 58, 3}), on_accent);
             return draw_symbol(canvas, symbols::arrow_back(), {24, 64}, 24, accent);
+        case Page::DatePickers:
+            return draw_symbol(canvas, symbols::calendar_today(), {65, 31}, 50, accent);
+        case Page::TimePickers:
+            return draw_symbol(canvas, symbols::schedule(), {65, 31}, 50, accent);
         case Page::SegmentedButtons:
             canvas.border(Shape::capsule({15, 36, 150, 40}), 1.5, accent);
             canvas.fill(Shape::rounded_rect({65, 36, 50, 40}, 0), accent);
@@ -332,6 +336,8 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
         {Page::SplitView, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::Cards, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::TextFields, colors.primary_container, colors.primary, colors.on_primary},
+        {Page::DatePickers, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
+        {Page::TimePickers, colors.primary_container, colors.primary, colors.on_primary},
         {Page::Search, colors.secondary_container, colors.secondary, colors.on_secondary},
         {Page::Sheets, colors.tertiary_container, colors.tertiary, colors.on_tertiary},
         {Page::ScrollFields, colors.secondary_container, colors.secondary, colors.on_secondary},

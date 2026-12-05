@@ -10,6 +10,7 @@ export import :pages.cards.cards_page;
 export import :pages.cards.carousel_page;
 export import :pages.inputs.chips_page;
 export import :pages.inputs.gestures_page;
+export import :pages.inputs.pickers_page;
 export import :pages.inputs.scrollbars_page;
 export import :pages.inputs.search_page;
 export import :pages.inputs.scroll_fields_page;
