@@ -21,6 +21,9 @@ struct [[pmacro::derive("rstd::Clone")]] DropdownMenuOptions {
     bool submenu{};
     Option<NodeRef> initial_focus;
     MenuAnchorPosition anchor_position{MenuAnchorPosition::Below};
+    Option<Scalar> min_width, max_width;
+    bool modal{true};
+    bool outside_press_anchor_inside{};
 };
 
 struct MenuPosition {
@@ -36,6 +39,8 @@ struct DropdownMenuGroupOptions {
     Option<Scalar> shadow_elevation;
     Option<ButtonBorder> border;
     MenuColorStyle colors{MenuColorStyle::Standard};
+    Scalar item_spacing{};
+    Option<Scalar> vertical_padding;
 };
 
 struct [[pmacro::derive("rstd::Clone")]] DropdownMenuItemSlots {
@@ -54,6 +59,7 @@ struct [[pmacro::derive("rstd::Clone")]] DropdownMenuItemOptions {
     // Targets the interactive item rather than its surrounding inset.
     Option<NodeRef> reference;
     Option<compose::FocusRequester> focus_requester;
+    Option<Scalar> item_height;
 };
 
 struct LegacyDropdownMenuOptions {

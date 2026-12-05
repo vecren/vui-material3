@@ -537,19 +537,25 @@ auto menu_popup_options(NodeRef anchor, MenuPlacement placement, EscapePolicy es
     return Ok(rstd::move(popup_options));
 }
 
-auto expressive_dropdown_menu_content(Element groups, Option<Scalar> max_height, source_location source) -> Element {
-    if (max_height && (!finite(*max_height) || *max_height <= 0))
+auto expressive_dropdown_menu_content(Element groups, const DropdownMenuOptions &options, source_location source)
+    -> Element {
+    const auto min_width = options.min_width ? *options.min_width : menu_min_width;
+    const auto max_width = options.max_width ? *options.max_width : menu_max_width;
+    if (!finite(min_width) || !finite(max_width) || min_width < 0 || max_width <= 0 || min_width > max_width ||
+        (options.max_height && (!finite(*options.max_height) || *options.max_height <= 0)))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     auto entries = compose::Column{{rstd::move(groups)}, source}.style(NodeStyleBuilder{}
                                                                            .horizontal(Alignment::Stretch)
                                                                            .hit_self(false)
+                                                                           .min_width(options.min_width ? min_width : 0)
+                                                                           .max_width(options.max_width)
                                                                            .gap(SegmentedMenuTokens::SegmentedGap)
                                                                            .build());
     return scroll_view(rstd::move(entries),
                        {.motion = {.enabled = true},
                         .viewport_layout = {.fit_width = true, .fit_height = true, .clip_when_fits = false}},
                        source)
-        .style(NodeStyleBuilder{}.min_width(menu_min_width).max_width(menu_max_width).max_height(max_height).build());
+        .style(NodeStyleBuilder{}.min_width(min_width).max_width(max_width).max_height(options.max_height).build());
 }
 } // namespace
 
@@ -587,10 +593,11 @@ auto dropdown_menu_with_overlays(bool expanded, NodeRef anchor, Content groups, 
                                  .submenu = options.submenu};
     auto placement =
         vui::compose::require(menu_popup_options(rstd::move(anchor), position, options.escape, options.outside_press));
+    placement.modal = options.modal && !options.submenu;
+    placement.placement->outside_press_anchor_inside = options.outside_press_anchor_inside;
     if (expanded)
         placement.initial_focus = rstd::move(options.initial_focus);
-    auto menu =
-        expressive_dropdown_menu_content(groups.compose(compose::Key{"groups"_str}), options.max_height, source);
+    auto menu = expressive_dropdown_menu_content(groups.compose(compose::Key{"groups"_str}), options, source);
     return animate_dropdown_menu(expanded, rstd::move(menu), rstd::move(overlays), rstd::move(placement),
                                  rstd::move(on_dismiss_request), source);
 }
@@ -600,7 +607,9 @@ auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options, s
     const auto color =
         options.container_color.unwrap_or(theme.colors.get(menu_palette(options.colors).normal.container));
     const auto elevation = options.shadow_elevation.unwrap_or(SegmentedMenuTokens::ContainerElevation);
+    const auto vertical_padding = options.vertical_padding ? *options.vertical_padding : group_vertical_padding;
     if (!valid_position(options.position) || !color.valid() || !finite(elevation) || elevation < 0 ||
+        !finite(options.item_spacing) || options.item_spacing < 0 || !finite(vertical_padding) || vertical_padding < 0 ||
         (options.border &&
          (!options.border->color.valid() || !finite(options.border->width) || options.border->width < 0)))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
@@ -611,11 +620,15 @@ auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options, s
     const auto inactive =
         options.inactive_shape.unwrap_or(theme.shapes.get(SegmentedMenuTokens::InactiveContainerShape));
     auto spacer = native(LayoutKind::Leaf)
-                      .style(NodeStyleBuilder{}.height(group_vertical_padding).hit_test_visible(false).build());
+                      .style(NodeStyleBuilder{}.height(vertical_padding).hit_test_visible(false).build());
     Vec<Element> content;
     content.push(Element(spacer));
-    for (auto &item : items)
+    for (auto &item : items) {
+        if (options.item_spacing > 0 && content.len() > usize(1))
+            content.push(native(LayoutKind::Leaf).style(NodeStyleBuilder{}
+                .height(options.item_spacing).hit_test_visible(false).build()));
         content.push(rstd::move(item));
+    }
     content.push(rstd::move(spacer));
     return compose::Column{rstd::move(content), source}
         .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).build())
@@ -691,7 +704,8 @@ auto legacy_dropdown_menu_item(ButtonSlots slots, ClickAction clicked, LegacyDro
 
 auto dropdown_menu_item(DropdownMenuItemSlots slots, ClickAction clicked, DropdownMenuItemOptions options,
                         source_location source) -> Element {
-    if (!valid_position(options.position) || (options.checked && options.selected))
+    if (!valid_position(options.position) || (options.checked && options.selected) ||
+        (options.item_height && (!finite(*options.item_height) || *options.item_height <= 0)))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     const auto theme = vui::compose::require(current_theme());
     const auto selected = options.checked.unwrap_or(options.selected.unwrap_or(false));
@@ -709,8 +723,8 @@ auto dropdown_menu_item(DropdownMenuItemSlots slots, ClickAction clicked, Dropdo
     style.disabled_content = opacity(theme.colors.get(palette.disabled.label), palette.disabled_opacity);
     style.focus = theme.colors.get(SegmentedMenuTokens::ItemFocusIndicatorColor);
     style.content_padding = {item_padding, 0, item_padding, 0};
-    style.container_height = SegmentedMenuTokens::Item;
-    style.minimum_interactive_size = SegmentedMenuTokens::Item;
+    style.container_height = options.item_height.unwrap_or(SegmentedMenuTokens::Item);
+    style.minimum_interactive_size = style.container_height;
     style.minimum_width = menu_min_width;
     const auto middle = theme.shapes.get(SegmentedMenuTokens::ItemShape);
     const auto shape =
