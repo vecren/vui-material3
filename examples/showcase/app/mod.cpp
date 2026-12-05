@@ -857,9 +857,32 @@ auto showcase::run(int argc, char **argv) -> int {
     auto run = app.run(hooks);
     if (run.is_err()) {
         auto error = run.unwrap_err();
-        eprintln("run failed stage={}", unsigned(error.stage));
+        eprintln("run failed page={} stage={}", page_title(showcase.page), unsigned(error.stage));
         if (error.session)
-            eprintln("session failed page={} stage={} ui={}", page_title(showcase.page), unsigned(error.session->stage), unsigned(error.session->ui.unwrap_or(UiError::InvalidValue)));
+            eprintln("session failed stage={} ui={}", unsigned(error.session->stage), unsigned(error.session->ui.unwrap_or(UiError::InvalidValue)));
+        if (error.frame)
+            eprintln("frame error={}", unsigned(*error.frame));
+        if (error.request)
+            eprintln("frame request error={}", unsigned(*error.request));
+        if (error.gpu) {
+            const auto &gpu = *error.gpu;
+            eprintln("renderer stage={} vk={}", unsigned(gpu.stage), int(gpu.result));
+            if (gpu.text)
+                eprintln("text error={}", unsigned(*gpu.text));
+            if (gpu.draw_limit)
+                eprintln("{}", gpu.draw_limit->as_str());
+            auto report = [](const auto &diagnostic) {
+                eprintln("{}", diagnostic.message.as_str());
+                for (const auto &source : diagnostic.sources)
+                    eprintln("caused by {}", source.as_str());
+            };
+            if (gpu.backend)
+                report(*gpu.backend);
+            if (gpu.content)
+                report(gpu.content->diagnostic);
+            if (gpu.graph_error)
+                report(gpu.graph_error->diagnostic);
+        }
         return 1;
     }
     return (run_smoke || run_picker_smoke) && !smoke_passed ? 1 : 0;
