@@ -711,14 +711,15 @@ auto ButtonInteractionSource::emit(UiDocument &document, const ButtonInteraction
 }
 
 auto button_surface(Element content, ClickAction clicked, ButtonSurfaceSpec spec, const ButtonOptions &options,
-                    source_location source, Alignment content_alignment) -> Element {
+                    source_location source, Alignment content_alignment, bool activation_enabled) -> Element {
     auto interactions = options.interaction_source ? Some(ButtonInteractionSource(*options.interaction_source))
                                                    : None<ButtonInteractionSource>();
     const auto vertical = spec.content_frame ? spec.content_frame->vertical_content_alignment : Alignment::Center;
     auto aligned = compose::Stack{rstd::move(content)}
                        .layout(LayoutStyle{.horizontal = content_alignment, .vertical = vertical})
                        .hit_self(false);
-    return pressable(rstd::move(aligned), rstd::move(clicked), {.focus_on_press = false}, source)
+    return pressable(rstd::move(aligned), rstd::move(clicked),
+                     {.focus_on_press = false, .activation_enabled = activation_enabled}, source)
         .style(NodeStyleBuilder{}.enabled(options.enabled).build())
         .behavior(compose::Key{"material3-button-surface"_str},
                   ButtonSurface{{.spec = rstd::move(spec),

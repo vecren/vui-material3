@@ -205,20 +205,25 @@ struct DrawerReveal {
     MotionScheme motion;
     bool open, right_to_left, visible{};
     ModalNavigationDrawerReveal reveal;
-    Rc<DrawerSwipeReadiness> swipe;
-    Scalar width{ContainerWidth};
+    Rc<DrawerDrag> drag;
+    Scalar width{ContainerWidth}, height{};
     UiId sheet, scrim;
     MotionId driver;
     PresentationLease presentation;
     SpringTransition slide{0};
-    bool exit_reported{};
+    bool exit_reported{}, presented{}, gesture_reveal{};
 
     auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
         const auto now = context.now_ns();
-        if (visible)
-            slide.retarget(open ? 1 : 0, now, open ? motion.default_spatial : motion.fast_effects);
-        else
+        const bool dragging = drag->dragging;
+        if (rstd::exchange(drag.get()->moved, false)) {
+            slide.snap(drag->progress(), now);
+            gesture_reveal = true;
+        }
+        if (!visible)
             slide.snap(0, now);
+        else if (!dragging)
+            slide.retarget(open ? 1 : 0, now, open ? motion.default_spatial : motion.fast_effects);
         const auto progress = min(Scalar(1), max(Scalar(0), slide.sample(now).value));
         const auto offset = reveal == ModalNavigationDrawerReveal::Slide
                                 ? (right_to_left ? width : -width) * (1 - progress)
@@ -226,16 +231,28 @@ struct DrawerReveal {
         PresentationBatch appearance;
         appearance.transform(sheet, {1, 0, 0, 1, offset, 0});
         appearance.opacity(scrim, progress);
-        rstd_try(context.write(presentation, appearance));
         const auto moving = slide.running(now);
-        if (swipe)
-            swipe.get()->ready = visible && open && !moving;
+        const bool clipped = gesture_reveal && reveal == ModalNavigationDrawerReveal::Expand && progress < 1;
+        const auto extent = width * progress;
+        appearance.clip(sheet, clipped ? Clip{true, Shape::rectangle({right_to_left ? width - extent : 0, 0, extent, height})}
+                                       : Clip{});
+        drag.get()->ready = visible && open && !moving;
+        if (open && !dragging && !moving)
+            gesture_reveal = false;
+        rstd_try(context.write(presentation, appearance));
+        if (open && drag->previewing) {
+            if (drag->preview.set(false).is_err())
+                return Err(MotionError::Unavailable);
+            drag.get()->previewing = false;
+        }
+        if (dragging)
+            return Ok(MotionStatus::Idle);
         if (moving) {
             constexpr Serial interval = 8'333'333;
             rstd_try(context.request_tick(now + min(interval, ~Serial{} - now)));
             return Ok(MotionStatus::Running);
         }
-        if (!open && !exit_reported) {
+        if (!open && presented && !exit_reported) {
             if (phase.set(DrawerPhase::Exited).is_err())
                 return Err(MotionError::Unavailable);
             exit_reported = true;
@@ -296,24 +313,28 @@ struct AnimateDrawer {
     MotionScheme motion;
     bool open, right_to_left;
     ModalNavigationDrawerReveal reveal;
-    Rc<DrawerSwipeReadiness> swipe;
+    Rc<DrawerDrag> drag;
     NodeRef sheet, scrim;
 
-    auto create() const -> State { return {phase, motion, open, right_to_left, false, reveal, swipe.clone()}; }
+    auto create() const -> State {
+        State state{phase, motion, open, right_to_left, false, reveal, drag.clone()};
+        state.presented = open;
+        return state;
+    }
 
     auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
         if (state.open == open && state.right_to_left == right_to_left && state.motion == motion &&
-            state.reveal == reveal && state.swipe.get() == swipe.get())
+            state.reveal == reveal)
             return Ok(empty{});
-        if (state.swipe)
-            state.swipe.get()->ready = false;
+        state.drag.get()->ready = false;
         state.open = open;
-        if (open)
+        if (open) {
             state.exit_reported = false;
+            state.presented = true;
+        }
         state.right_to_left = right_to_left;
         state.motion = motion;
         state.reveal = reveal;
-        state.swipe = swipe.clone();
         if (state.driver.value)
             rstd_try(context.session().motion().request(state.driver), Err(motion_error(_e)));
         return Ok(empty{});
@@ -325,12 +346,14 @@ struct AnimateDrawer {
         auto &document = context.document();
         auto &runtime = context.session().motion();
         const PropertyKey properties[]{{state.sheet, PresentationProperty::Transform},
-                                       {state.scrim, PresentationProperty::Opacity}};
+                                       {state.scrim, PresentationProperty::Opacity},
+                                       {state.sheet, PresentationProperty::Clip}};
         state.presentation =
             rstd_try(document.take_over(slice<PropertyKey>::from_array(properties), TakeoverPolicy::RejectOccupied),
                      Err(effect_error(_e)));
         auto driver = rstd_try(runtime.bind(receiver.clone()), Err(motion_error(_e)));
         state.driver = driver.id;
+        state.drag.get()->motion = driver.id;
         auto geometry =
             rstd_try(document.on_geometry_changed(
                          state.sheet, state.sheet,
@@ -342,14 +365,23 @@ struct AnimateDrawer {
                              const auto visible =
                                  value && value->visible && value->bounds.width > 0 && value->bounds.height > 0;
                              const auto width = visible ? value->bounds.width : state.width;
-                             if (visible == state.visible && width == state.width)
+                             const auto height = visible ? value->bounds.height : state.height;
+                             if (visible == state.visible && width == state.width && height == state.height)
                                  return;
                              state.visible = visible;
                              state.width = width;
+                             state.height = height;
+                             state.drag.get()->width = width;
+                             state.drag.get()->moved |= state.drag->dragging;
                              (void)runtime.request(state.driver);
                          }),
                      Err(effect_error(_e)));
-        return Ok(EffectLease([driver = rstd::move(driver.binding), geometry = rstd::move(geometry)]() mutable {
+        return Ok(EffectLease([driver = rstd::move(driver.binding), geometry = rstd::move(geometry),
+                              drag = state.drag.clone(), motion = state.driver]() mutable {
+            if (drag->motion == motion) {
+                drag.get()->motion = {};
+                drag.get()->ready = false;
+            }
             geometry.disconnect();
             driver.disconnect();
         }));
@@ -525,17 +557,30 @@ auto modal_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismis
                   ModalNavigationDrawerOptions options, bool focus_first_item, source_location source) -> Element {
     if ((options.scrim && !options.scrim->valid()) ||
         unsigned(options.reveal) > unsigned(ModalNavigationDrawerReveal::Expand) ||
-        (options.swipe && (options.reveal != ModalNavigationDrawerReveal::Expand ||
-                           !finite(options.swipe->edge_width) || options.swipe->edge_width <= 0)))
+        (options.swipe && (!finite(options.swipe->edge_width) || options.swipe->edge_width <= 0)))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     auto phase = compose::state(DrawerPhase::Hidden);
-    const auto current = compose::read(phase.value()).value();
-    if (!open && (current == DrawerPhase::Hidden || (current == DrawerPhase::Exited && !options.on_closed))) {
-        auto empty_slot = native(LayoutKind::Leaf).style(NodeStyleBuilder{}.visible(false).hit_test_visible(false).build());
-        return options.swipe ? drawer_swipe(rstd::move(empty_slot), Some(rstd::move(viewport)),
-                                  options.swipe->edge_width, options.right_to_left, rstd::move(options.swipe->open))
-                             : rstd::move(empty_slot);
+    const auto committed_phase = compose::read(phase.value()).value();
+    const auto current =
+        committed_phase == DrawerPhase::Exited && !options.on_closed ? DrawerPhase::Hidden : committed_phase;
+    const auto preview = compose::state(false);
+    const auto previewing = compose::read(preview.value()).value();
+    auto remembered = compose::remember<Rc<DrawerDrag>>([preview] {
+        return rstd::rc::make_rc<DrawerDrag>(DrawerDrag{preview, {}, ContainerWidth});
+    });
+    auto drag = vui::compose::require(remembered.get())->clone();
+    const auto fill =
+        NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build();
+    Vec<Element> layers;
+    if (options.swipe) {
+        auto observer = native(LayoutKind::Leaf).style(NodeStyleBuilder{}.visible(false).hit_test_visible(false).build());
+        layers.push(drawer_swipe(rstd::move(observer), Some(NodeRef(viewport)), options.swipe->edge_width,
+                                 options.right_to_left, !open, rstd::move(options.swipe->open), drag.clone())
+                         .key(compose::Key{"drawer-edge"_str}));
     }
+    if (!open && !previewing && current == DrawerPhase::Hidden)
+        return compose::Stack{rstd::move(layers), source}.style(fill);
+
     if (!open && current == DrawerPhase::Exited)
         compose::on_commit([phase, completed = rstd::move(*options.on_closed)](CommittedContext &) {
             auto hidden = phase.set(DrawerPhase::Hidden);
@@ -549,11 +594,6 @@ auto modal_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismis
     const auto theme = vui::compose::require(current_theme());
     auto sheet_ref = compose::node();
     auto scrim_ref = compose::node();
-    Rc<DrawerSwipeReadiness> swipe;
-    if (options.swipe) {
-        auto remembered = compose::remember<Rc<DrawerSwipeReadiness>>([] { return rstd::rc::make_rc<DrawerSwipeReadiness>(); });
-        swipe = vui::compose::require(remembered.get())->clone();
-    }
     const auto rtl = options.right_to_left;
     const auto slide = options.reveal == ModalNavigationDrawerReveal::Slide ? (rtl ? ContainerWidth : -ContainerWidth)
                                                                             : Scalar(0);
@@ -567,10 +607,17 @@ auto modal_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismis
                                            .build())
                                 .reference(sheet_ref));
     if (options.swipe)
-        pane = drawer_swipe(rstd::move(pane), None<NodeRef>(), 0, rtl, dismiss, swipe.clone());
-    pane = with_semantics(rstd::move(pane), {.role = SemanticsRole::Dialog, .label = l10n::navigation_menu_label()});
+        pane = drawer_swipe(rstd::move(pane), None<NodeRef>(), 0, rtl, open, dismiss, drag.clone());
+    pane = with_semantics(rstd::move(pane), {.role = SemanticsRole::Dialog,
+                                           .label = l10n::navigation_menu_label(),
+                                           .exclude_subtree = !open && current == DrawerPhase::Hidden});
     compose::PopupOptions popup_options;
     popup_options.backdrop = transparent;
+    popup_options.modal = open || current != DrawerPhase::Hidden;
+    if (!popup_options.modal) {
+        popup_options.escape = EscapePolicy::Ignore;
+        popup_options.outside_press = OutsidePressPolicy::Ignore;
+    }
     if (open && options.initial_focus)
         popup_options.initial_focus = Some(NodeRef(*options.initial_focus));
     else if (open && focus_first_item)
@@ -589,15 +636,14 @@ auto modal_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismis
     const auto scrim_color = options.scrim ? *options.scrim
                                            : opacity(theme.colors.get(tokens::ScrimTokens::ContainerColor),
                                                      tokens::ScrimTokens::ContainerOpacity);
-    const auto fill =
-        NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build();
     auto scrim = native(LayoutKind::Leaf)
                      .style(NodeStyleBuilder(fill).background(scrim_color).opacity(0).hit_test_visible(false).build())
                      .reference(scrim_ref);
-    return compose::Stack{{rstd::move(scrim), rstd::move(overlay)}, source}.style(fill).behavior(
+    layers.push(compose::Stack{{rstd::move(scrim), rstd::move(overlay)}, source}.style(fill).behavior(
         compose::Key{"drawer-reveal"_str},
-        AnimateDrawer{phase, theme.motion, open, rtl, options.reveal, rstd::move(swipe),
-                      rstd::move(sheet_ref), rstd::move(scrim_ref)});
+        AnimateDrawer{phase, theme.motion, open, rtl, options.reveal, rstd::move(drag),
+                      rstd::move(sheet_ref), rstd::move(scrim_ref)}).key(compose::Key{"drawer-layer"_str}));
+    return compose::Stack{rstd::move(layers), source}.style(fill);
 }
 } // namespace
 

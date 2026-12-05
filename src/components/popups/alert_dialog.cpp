@@ -64,59 +64,6 @@ struct DialogPane {
     }
 };
 
-struct DialogActions {
-    bool right_to_left;
-
-    auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
-        LayoutConstraints child{limits.max_width, limits.max_height};
-        Size row{};
-        for (usize index{}; index < context.child_count(); ++index) {
-            const auto part = rstd_try(context.measure_child(index, child));
-            row.width += part.width + (index != usize{} ? action_spacing : 0);
-            row.height = max(row.height, part.height);
-        }
-        if (row.width <= limits.max_width.unwrap_or(row.width))
-            return Ok(row);
-        Size column{};
-        for (usize index{}; index < context.child_count(); ++index) {
-            auto gap = index != usize{} ? action_spacing : 0;
-            if (limits.max_height) {
-                const auto space = max(Scalar(0), *limits.max_height - column.height);
-                gap = min(gap, space);
-                child.max_height = Some(space - gap);
-            }
-            const auto part = rstd_try(context.measure_child(index, child));
-            column.width = max(column.width, part.width);
-            column.height += gap + part.height;
-        }
-        return Ok(column);
-    }
-
-    auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
-        Scalar required{};
-        const auto count = context.child_count();
-        for (usize index{}; index < count; ++index) {
-            const auto part = rstd_try(context.desired_child(index));
-            required += min(size.width, part.width) + (index != usize{} ? action_spacing : 0);
-        }
-        const bool stacked = required > size.width;
-        Scalar y{}, right = size.width;
-        for (usize index{}; index < count; ++index) {
-            const auto child = rstd_try(context.desired_child(index));
-            const auto width = min(size.width, child.width);
-            const auto x = (stacked ? size.width : right) - width;
-            const auto height = min(size.height - y, child.height);
-            const auto draw_x = right_to_left ? size.width - x - width : x;
-            rstd_try(context.arrange_child(index, {draw_x, y, width, height}));
-            if (stacked)
-                y = min(size.height, y + height + action_spacing);
-            else
-                right = x - action_spacing;
-        }
-        return Ok(empty{});
-    }
-};
-
 struct AlertContentLayout {
     usize header_count;
     bool center_header, right_to_left;
@@ -273,9 +220,12 @@ auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dism
         actions.push(slot_box(rstd::move(*slots.dismiss), "dismiss"_str));
     if (slots.auxiliary_action)
         actions.push(slot_box(rstd::move(*slots.auxiliary_action), "auxiliary-action"_str));
-    children.push(section_inset(element(DialogElement{DialogActions{options.right_to_left}}, rstd::move(actions)),
-                                 layout.actions_padding)
-                      .key(compose::Key{"actions"_str}));
+    auto action_row = flow_row(rstd::move(actions), {.column_spacing = action_spacing,
+                                                   .row_spacing = action_spacing,
+                                                   .right_to_left = options.right_to_left,
+                                                   .row_alignment = Alignment::End,
+                                                   .reverse_items_in_row = true}, source);
+    children.push(section_inset(rstd::move(action_row), layout.actions_padding).key(compose::Key{"actions"_str}));
     auto content = section_inset(element(DialogElement{AlertContentLayout{header_count,
             bool(slots.icon) || layout.center_title, options.right_to_left, layout.header_spacing, layout.body_spacing}},
             rstd::move(children)), layout.padding)

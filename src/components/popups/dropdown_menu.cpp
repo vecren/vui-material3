@@ -539,9 +539,11 @@ auto menu_popup_options(NodeRef anchor, MenuPlacement placement, EscapePolicy es
 
 auto expressive_dropdown_menu_content(Element groups, const DropdownMenuOptions &options, source_location source)
     -> Element {
-    const auto min_width = options.min_width ? *options.min_width : menu_min_width;
-    const auto max_width = options.max_width ? *options.max_width : menu_max_width;
-    if (!finite(min_width) || !finite(max_width) || min_width < 0 || max_width <= 0 || min_width > max_width ||
+    const auto min_width = options.min_width ? *options.min_width : options.match_anchor_width ? 0 : menu_min_width;
+    const auto max_width = options.match_anchor_width ? options.max_width
+                         : Some(Scalar(options.max_width ? *options.max_width : menu_max_width));
+    if (!finite(min_width) || min_width < 0 ||
+        (max_width && (!finite(*max_width) || *max_width <= 0 || min_width > *max_width)) ||
         (options.max_height && (!finite(*options.max_height) || *options.max_height <= 0)))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     auto entries = compose::Column{{rstd::move(groups)}, source}.style(NodeStyleBuilder{}
@@ -553,9 +555,12 @@ auto expressive_dropdown_menu_content(Element groups, const DropdownMenuOptions 
                                                                            .build());
     return scroll_view(rstd::move(entries),
                        {.motion = {.enabled = true},
-                        .viewport_layout = {.fit_width = true, .fit_height = true, .clip_when_fits = false}},
+                        .viewport_layout = {.fit_width = !options.match_anchor_width, .fit_height = true,
+                                            .clip_when_fits = false}},
                        source)
-        .style(NodeStyleBuilder{}.min_width(min_width).max_width(max_width).max_height(options.max_height).build());
+        .style(NodeStyleBuilder{}
+                   .horizontal(options.match_anchor_width ? Alignment::Stretch : Alignment::Start)
+                   .min_width(min_width).max_width(max_width).max_height(options.max_height).build());
 }
 } // namespace
 
@@ -596,6 +601,8 @@ auto dropdown_menu_with_overlays(bool expanded, NodeRef anchor, Content groups, 
     placement.modal = options.modal && !options.submenu;
     placement.input = options.input;
     placement.placement->outside_press_anchor_inside = options.outside_press_anchor_inside;
+    if (options.match_anchor_width)
+        placement.placement->match_width = Some(PopupAnchorWidth{options.max_width});
     if (expanded)
         placement.initial_focus = rstd::move(options.initial_focus);
     auto menu = expressive_dropdown_menu_content(groups.compose(compose::Key{"groups"_str}), options, source);

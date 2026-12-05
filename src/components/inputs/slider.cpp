@@ -453,13 +453,18 @@ auto range_slider(String label, SliderRange values, RangeValueAction changed, Ra
                    ? slider_part(*options.slots.end_thumb, {style, options.input, values.end, options.enabled})
                    : thumb_element({reference, style, SliderVariant::Expressive, vertical, true, options.enabled,
                                     RangeSliderThumb::End});
-    return compose::range_slider(rstd::move(track), rstd::move(start), rstd::move(end), values, rstd::move(changed),
-                                 options.input, label, rstd::move(options.interaction), source)
+    auto control = compose::range_slider(rstd::move(track), rstd::move(start), rstd::move(end), values,
+                                        rstd::move(changed), options.input, label, rstd::move(options.interaction), source)
         .style(NodeStyleBuilder{}
                    .min_height(vertical ? 0 : 48)
                    .min_width(vertical ? 48 : 0)
                    .enabled(options.enabled)
                    .build())
         .reference(rstd::move(reference));
+    if (options.label_visibility == SliderLabelVisibility::Automatic ||
+        options.label_visibility == SliderLabelVisibility::Always ||
+        options.label_visibility == SliderLabelVisibility::Floating)
+        return range_slider_presentation(rstd::move(control), theme, options, style);
+    return control;
 }
 }

@@ -12,9 +12,9 @@ struct [[pmacro::derive("rstd::Clone")]] SearchChipOptions {
     // Runs only for an explicit clear action, after updating the caller's TextEdit.
     Option<ClickAction> cleared;
     Option<compose::TextFieldSubmitAction> submitted;
-    // Delivers committed user edits after idle; the clear button delivers immediately.
+    // Delivers committed user edits. A nonzero delay is cancelled by submit or clear.
     Option<SearchChipEditAction> edited;
-    Serial edit_idle_ns{1'000'000'000};
+    Serial edit_idle_ns{};
 };
 
 [[vui::compose]]

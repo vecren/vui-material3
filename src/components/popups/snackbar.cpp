@@ -199,7 +199,7 @@ auto snackbar(const SnackbarData &data, SnackbarOptions options, source_location
         auto label = data.request.action_label_content ? (*data.request.action_label_content)()
                                                        : data.request.action_label->clone();
         auto action =
-            button(rstd::move(label), data.request.action_content ? Action<void()>{[] {}} : data.perform_action,
+            button(rstd::move(label), data.perform_action,
                    {.variant = ButtonVariant::Text,
                     .style = Some(style),
                     .label_format = Some(TextFormatValue(label_format)),

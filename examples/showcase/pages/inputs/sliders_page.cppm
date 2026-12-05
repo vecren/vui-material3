@@ -85,7 +85,11 @@ auto sliders_page(const Theme &theme, Scalar width, State<SlidersDemo> demo) -> 
                                                       })
                                                       .unwrap();
                                               }},
-                                              {.style = Some(SliderStyle(expressive))});
+                                              {.style = Some(SliderStyle(expressive)),
+                                               .label_visibility = SliderLabelVisibility::Floating,
+                                               .format_value = Some(Action<String(Scalar)>{[](Scalar value) {
+                                                   return rstd::format("{:.0}%", value * 100);
+                                               }})});
     auto variants = native(wide ? LayoutKind::Row : LayoutKind::Column,
                            elements({
                                slider_sample(theme, "Standard"_str, cell, rstd::move(standard_slider)),

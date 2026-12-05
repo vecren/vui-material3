@@ -175,6 +175,7 @@ auto animate_dropdown_menu(bool expanded, Element menu, Vec<Element> overlays, c
         }};
     auto content = compose::Stack{menu}
                        .style(NodeStyleBuilder{}
+                                  .horizontal(placed.placement->match_width ? Alignment::Stretch : Alignment::Start)
                                   .hit_self(false)
                                   .opacity(0)
                                   .transform({closed_scale, 0, 0, closed_scale, 0, 0})

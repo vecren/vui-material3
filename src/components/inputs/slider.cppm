@@ -80,6 +80,8 @@ struct [[pmacro::derive("rstd::Clone")]] RangeSliderOptions {
     Option<NodeRef> reference;
     bool enabled{true};
     compose::SliderInteractionCallbacks interaction;
+    SliderLabelVisibility label_visibility{SliderLabelVisibility::Default};
+    Option<Action<String(Scalar)>> format_value;
 };
 
 using ValueAction = Action<void(Scalar)>;

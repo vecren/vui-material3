@@ -1,6 +1,7 @@
 module vui.material3;
 import :components.search.search_bar;
 import :components.search.search_header;
+import :components.search.search_input;
 import :components.buttons.button_surface;
 import :l10n.messages;
 import vui.material3.tokens.components;
@@ -84,20 +85,16 @@ auto search_bar(const TextEdit &query, const NodeRef &anchor, ClickAction open, 
 
 auto search_bar(const TextEdit &query, compose::Action<void(ref<str>)> submit, SearchSlots slots,
                 SearchBarOptions options, source_location source) -> Element {
-    require(query.options().single_line, "search query must use a single line"_str, source);
     const auto theme = require(current_theme(), source);
     const auto focus = *require(remember<FocusRequester>([] { return FocusRequester{}; }).get());
     const auto value = compose::read(query.value()).value();
     auto placeholder = slots.placeholder.is_empty() ? l10n::search_bar_placeholder() : rstd::move(slots.placeholder);
-    auto format = theme.typography.get(InputTextFont).format();
-    format.wrap = TextWrap::None;
-    if (options.right_to_left)
-        format.alignment = TextAlignment::Right;
+    const auto format = theme.typography.get(InputTextFont).format();
     const auto primary = theme.colors.primary;
     const auto color = [&](ColorRole role) {
         return options.enabled ? theme.colors.get(role) : muted(theme.colors.on_surface, .38f);
     };
-    auto field = basic_text_field(
+    auto field = search_editor(
         query,
         {.appearance = {.format = format,
                         .text = color(InputTextColor),
@@ -109,15 +106,9 @@ auto search_bar(const TextEdit &query, compose::Action<void(ref<str>)> submit, S
                         .caret_blink_rate = 1},
          .placeholder = placeholder.clone(),
          .semantic_label = slots.semantic_label.is_empty() ? rstd::move(placeholder) : rstd::move(slots.semantic_label),
-         .read_only = !options.enabled,
-         .max_lines = 1,
-         .input_action = TextInputAction::Search,
          .submitted = Some(TextFieldSubmitAction{
              [submit](const TextEditState &state) { submit(state.text.text()); }})},
-        source)
-        .style(NodeStyleBuilder{}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch)
-                   .enabled(options.enabled).build());
-    field = focus_requester(rstd::move(field), focus);
+        focus, options.enabled, options.right_to_left, source);
     auto leading = slots.leading
                        ? slots.leading->compose(compose::Key{"search-input-leading"_str},
                                                 {color(LeadingIconColor), IconSize, options.enabled}, source)
@@ -129,11 +120,7 @@ auto search_bar(const TextEdit &query, compose::Action<void(ref<str>)> submit, S
             ButtonSlot{[ink = color(TrailingIconColor)](const ButtonContentScope &scope) {
                 return search_symbol(SearchGlyph::Clear, scope.icon_size, ink);
             }},
-            ClickAction{[model = query.clone(), focus]() mutable {
-                model.cancel_composition().unwrap();
-                model.set_text(""_str).unwrap();
-                (void)focus.request_focus();
-            }}));
+            clear_search_query(query, focus)));
     }
     if (slots.trailing)
         actions.push(slots.trailing->compose(compose::Key{"search-input-trailing"_str},

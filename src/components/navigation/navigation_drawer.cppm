@@ -43,7 +43,7 @@ struct [[pmacro::derive("rstd::Clone")]] ModalNavigationDrawerOptions {
     ModalNavigationDrawerReveal reveal{ModalNavigationDrawerReveal::Slide};
     // Runs once when exit finishes, before removing the sheet, so movable content can return to its host.
     Option<ClickAction> on_closed;
-    // Opt-in for Expand. Horizontal release at the leading edge opens, and a reverse drag on the sheet dismisses.
+    // Opt-in edge drag to reveal the drawer and drag on the sheet to dismiss it.
     Option<ModalNavigationDrawerSwipe> swipe;
 };
 

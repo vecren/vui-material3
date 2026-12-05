@@ -55,7 +55,8 @@ struct ButtonSurfaceSpec {
 };
 
 auto button_surface(Element content, ClickAction clicked, ButtonSurfaceSpec spec, const ButtonOptions &options,
-                    source_location source, Alignment content_alignment = Alignment::Center) -> Element;
+                    source_location source, Alignment content_alignment = Alignment::Center,
+                    bool activation_enabled = true) -> Element;
 
 auto button_surface(Element content, ClickAction clicked, ButtonStyle style, ButtonShapes shapes, MotionScheme motion,
                     const ButtonOptions &options, source_location source, bool animate_configuration = true,

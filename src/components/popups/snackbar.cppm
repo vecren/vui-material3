@@ -22,7 +22,7 @@ struct [[pmacro::derive("rstd::Clone")]] SnackbarRequest {
     Option<Action<String()>> message_content;
     // Overrides the nominal duration before the host applies its accessibility timeout policy.
     Option<Serial> timeout_ns;
-    // Receives the default action button and completes the current item explicitly.
+    // Receives a working default button, the current ID, and its completion action for custom content.
     Option<SnackbarActionContent> action_content;
     Option<Action<String()>> action_label_content;
 

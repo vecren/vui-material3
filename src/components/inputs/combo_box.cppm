@@ -12,7 +12,7 @@ struct ComboBoxItem {
 
 struct ComboBoxOptions {
     bool enabled{true}, right_to_left{};
-    Scalar max_popup_width{280};
+    Option<Scalar> max_popup_width;
     Option<Scalar> max_popup_height;
     bool show_label{true};
 };

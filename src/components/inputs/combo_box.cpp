@@ -20,7 +20,7 @@ using rstd::rc::make_rc;
 namespace vui::material3 {
 namespace {
 constexpr Scalar field_height = 40, field_inset = 10, field_min_width = 64, indicator_size = 20;
-constexpr Scalar menu_preferred_width = 200, menu_gap = 5;
+constexpr Scalar menu_gap = 5;
 
 auto input_error(InputError cause) -> ComposeError {
     auto error = ComposeError(ComposeStage::Input);
@@ -439,9 +439,9 @@ auto combo_menu(Rc<ComboOverlay> overlay, Rc<ComboControl> control, bool expande
                 live->get()->close_activation(generation);
         }}, {.offset = {0, menu_gap}, .right_to_left = rtl, .max_height = model.options.max_popup_height,
              .initial_focus = rstd::move(chosen),
-             .min_width = Some(min(menu_preferred_width, model.options.max_popup_width)),
-             .max_width = Some(Scalar(model.options.max_popup_width)), .outside_press_anchor_inside = true,
-             .input = {.focus = Some(FocusBoundary::Unrestricted), .pointer = Some(PointerBoundary::Unrestricted)}},
+             .max_width = model.options.max_popup_width, .outside_press_anchor_inside = true,
+             .input = {.focus = Some(FocusBoundary::Unrestricted), .pointer = Some(PointerBoundary::Unrestricted)},
+             .match_anchor_width = true},
         source);
 }
 } // namespace
@@ -471,7 +471,7 @@ auto combo_box_host(Content body, ComboBoxHostContent host, source_location sour
 
 auto combo_box(String label, Vec<ComboBoxItem> items, Option<compose::Key> selected, Action<void(compose::Key)> on_selected,
                ComboBoxOptions options, source_location source) -> Element {
-    require(finite(options.max_popup_width) && options.max_popup_width > 0 &&
+    require((!options.max_popup_width || (finite(*options.max_popup_width) && *options.max_popup_width > 0)) &&
                 (!options.max_popup_height || (finite(*options.max_popup_height) && *options.max_popup_height > 0)),
             "invalid combo box popup size"_str, source);
     auto overlay = compose::read(local_combo_host).value().value.overlay.clone();
@@ -486,7 +486,8 @@ auto combo_box(String label, Vec<ComboBoxItem> items, Option<compose::Key> selec
     auto model = make_rc<ComboModel>(rstd::move(items), rstd::move(selected), rstd::move(on_selected), options);
     const auto index = model->index();
     const auto value = index ? model->items[*index].text.as_str() : ""_str;
-    const bool active = options.enabled && (compose::read(open.value()).value() || compose::read(focused.value()).value());
+    const bool expanded = compose::read(open.value()).value();
+    const bool active = options.enabled && (expanded || compose::read(focused.value()).value());
     const bool hot = options.enabled && compose::read(hovered.value()).value();
     const bool floating = options.show_label && (active || !value->is_empty());
     const auto &colors = theme.colors;
@@ -518,6 +519,8 @@ auto combo_box(String label, Vec<ComboBoxItem> items, Option<compose::Key> selec
         (void)focused.set(state.is_focused);
     }});
     auto semantics = Button::default_semantics();
+    semantics.role = SemanticsRole::ComboBox;
+    semantics.expanded = Some(bool(expanded));
     semantics.label = rstd::move(label);
     semantics.value = String::make(value);
     return with_semantics(rstd::move(element).behavior(compose::Key{"combo-anchor"_str},

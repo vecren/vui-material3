@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :components.search.search_view;
 import :components.search.search_header;
+import :components.search.search_input;
 import :components.buttons.icon_button;
 import :components.popups.sheet_motion;
 import vui.material3.tokens.components;
@@ -228,14 +229,10 @@ auto search_view(bool expanded, const NodeRef &anchor, const TextEdit &query, Co
             const auto rtl = options.right_to_left;
             const auto changed = compose::read(query.value()).value();
             const auto placeholder = slots.placeholder.is_empty() ? "Search"_str : slots.placeholder.as_str();
-            auto type = theme.typography.get(View::HeaderInputTextFont);
-            auto format = type.format();
-            format.wrap = TextWrap::None;
-            if (rtl)
-                format.alignment = TextAlignment::Right;
+            const auto format = theme.typography.get(View::HeaderInputTextFont).format();
             const auto primary = theme.colors.primary;
             auto field =
-                basic_text_field(
+                search_editor(
                     query,
                     {.appearance = {.format = format,
                                     .text = theme.colors.get(View::HeaderInputTextColor),
@@ -248,13 +245,10 @@ auto search_view(bool expanded, const NodeRef &anchor, const TextEdit &query, Co
                      .placeholder = String::make(placeholder),
                      .semantic_label = slots.semantic_label.is_empty() ? "Search"_Str : slots.semantic_label.clone(),
                      .propagate_escape = true,
-                     .input_action = TextInputAction::Search,
                      .submitted = Some(Action<void(const TextEditState &)>{
                          [submit](const TextEditState &value) { submit(value.text.text()); }})},
-                    source)
-                    .style(stretch().build())
+                    focus, true, rtl, source)
                     .reference(editor);
-            field = focus_requester(rstd::move(field), focus);
             const auto leading_color = theme.colors.get(View::HeaderLeadingIconColor);
             const auto trailing_color = theme.colors.get(View::HeaderTrailingIconColor);
             auto leading = slots.leading ? slots.leading->compose(compose::Key{"search-leading"_str},
@@ -264,13 +258,8 @@ auto search_view(bool expanded, const NodeRef &anchor, const TextEdit &query, Co
 
             Option<Element> clear;
             if (options.show_clear && !changed.display.text()->is_empty()) {
-                auto clear_query = ClickAction{[model = query.clone(), focus]() mutable {
-                    model.cancel_composition().unwrap();
-                    model.set_text(""_str).unwrap();
-                    (void)focus.request_focus();
-                }};
-                clear = Some(
-                    search_action(SearchGlyph::Clear, "Clear search"_Str, trailing_color, clear_query, rtl, source));
+                clear = Some(search_action(SearchGlyph::Clear, "Clear search"_Str, trailing_color,
+                                           clear_search_query(query, focus), rtl, source));
             }
             Option<Element> trailing;
             if (slots.trailing)
