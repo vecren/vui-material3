@@ -98,7 +98,11 @@ auto adaptive_workspace(const Theme &theme, Scalar width) -> Element {
                          return list_detail_pane_scaffold(compose::Key { "workspace-panes"_str },
                                                           { primary, secondary, Some(Content(extra)) },
                                                           pane,
-                                                          { .two_pane_threshold = 400, .three_pane_threshold = 560, .list_width = 172, .supporting_width = 120 });
+                                                          { .two_pane_threshold = 400,
+                                                            .three_pane_threshold = 560,
+                                                            .list_width = 172,
+                                                            .supporting_width = 120,
+                                                            .minimum_widths = { .primary = 148, .secondary = 208, .extra = 104 } });
                      } },
                      { .rail_threshold = 515 })
                      .style(NodeStyleBuilder {}.width(width - 24).height(350).hit_self(false).build());
@@ -148,17 +152,19 @@ auto split_view_page(const Theme &theme, Scalar width) -> Element {
             .leading = {
                 .minimum = across ? 196.0 : 216.0,
                 .preferred = across ? 232.0 : 226.0,
-                .maximum = Some(across ? 320.0 : 260.0),
             },
             .trailing = { .minimum = across ? 192.0 : 140.0 },
             .divider = SplitDividerExtent,
         },
         .orientation = across ? SplitOrientation::Horizontal : SplitOrientation::Vertical,
     };
-    auto workspace = vui::material3::split_view(rstd::move(list), rstd::move(detail), { .control = { .layout = layout } })
+    auto workspace = vui::material3::split_view(rstd::move(list), rstd::move(detail),
+                                               { .control = { .layout = layout,
+                                                              .transition = Some(SpringSpec { .stiffness = 250, .damping_ratio = .85 }),
+                                                              .collapse_anchors = { .leading = true, .trailing = true } } })
                          .style(NodeStyleBuilder {}.width(width - padding * 2).height(across ? 300 : 460).build());
     return compose::Column {
-        label("List and detail"_str, theme, TypographyRole::TitleLarge),
+        label("Collapsible panes"_str, theme, TypographyRole::TitleLarge),
         panel(rstd::move(workspace), theme, width, padding),
         label("Adaptive workspace"_str, theme, TypographyRole::TitleLarge),
         adaptive_workspace(theme, width),

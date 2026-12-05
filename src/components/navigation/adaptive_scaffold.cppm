@@ -54,11 +54,16 @@ struct AdaptivePaneSlots {
     }
 };
 
+struct AdaptivePaneMinimumWidths {
+    Scalar primary {}, secondary {}, extra {};
+};
+
 struct AdaptivePaneOptions {
     Scalar two_pane_threshold { adaptive::MediumWidthLowerBound };
     Scalar three_pane_threshold { adaptive::ExpandedWidthLowerBound };
     Scalar list_width { 248 }, supporting_width { 280 };
     bool animate { true };
+    AdaptivePaneMinimumWidths minimum_widths;
 };
 
 [[vui::compose]]
