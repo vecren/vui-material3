@@ -5,6 +5,7 @@ module vui.material3;
 import :components.buttons.button;
 import :components.buttons.button_surface;
 import :components.indicators.progress_indicator;
+import :components.options;
 import :styles.theme;
 import :styles.text;
 import vui.material3.tokens.button;
@@ -442,8 +443,7 @@ auto slot_button(ButtonSlots slots, Click clicked, ButtonOptions options, source
                  const BusyButtonState *busy = nullptr) -> Element {
     const bool showing_progress = busy && busy->busy;
     auto resolved = vui::compose::require(resolve_button(options, slots.leading.is_some(), slots.trailing.is_some()));
-    auto semantics = Button::default_semantics(!showing_progress);
-    semantics.label = String::make(slots.label);
+    SemanticsPatch description { .label = Some(String::make(slots.label)) };
     auto content = button_content(rstd::move(slots), resolved.content_scope, options.right_to_left);
     if (busy) {
         content = compose::Stack { rstd::move(content) }.style(
@@ -451,11 +451,11 @@ auto slot_button(ButtonSlots slots, Click clicked, ButtonOptions options, source
         if (showing_progress) {
             if (busy->progress && (!finite(*busy->progress) || *busy->progress < 0 || *busy->progress > 1))
                 vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-            semantics.progress = Some(SemanticsProgress { .value = busy->progress });
+            description.progress = Some(SemanticsProgress { .value = busy->progress });
         }
     }
     auto surface = button_surface(rstd::move(content), rstd::move(clicked), rstd::move(resolved.surface), options, source, Alignment::Center, !showing_progress);
-    auto face = with_semantics(rstd::move(surface), rstd::move(semantics));
+    auto face = rstd::move(surface).modifier(compose::Modifier {}.then(semantics(rstd::move(description))));
     if (!busy)
         return with_button_modifier(rstd::move(face), options.modifier, source);
 
@@ -473,9 +473,7 @@ auto button(ButtonRequired required, rstd::initializer_list<ButtonArg> arguments
     unsigned seen {};
     for (const auto &argument : arguments) {
         const auto tag = argument.tag();
-        const auto bit = 1u << unsigned(tag);
-        vui::compose::require(!(seen & bit), "Duplicate Button option"_str, source);
-        seen |= bit;
+        detail::check_named_option(seen, unsigned(tag), "Duplicate Button option"_str, source);
         switch (tag) {
         case ButtonArg::Tag::Enabled:
             options.enabled = argument.as_Enabled().value;
@@ -501,13 +499,8 @@ auto button(ButtonRequired required, rstd::initializer_list<ButtonArg> arguments
         }
     }
 
-    rstd::hash::DefaultHasher site;
-    const auto file = rstd::ffi::CStr::from_ptr(source.file_name());
-    site.write(file.to_bytes());
-    site.write_value(source.line());
-    site.write_value(source.column());
     return component<NamedButtonTag>(
-        compiler::identity({ site.finish().to_primitive(), source }),
+        detail::named_call_identity(source),
         [slots = rstd::move(slots), clicked = rstd::move(required.on_click), options = rstd::move(options), source](CompositionContext &) {
             return slot_button(rstd::as<rstd::clone::Clone>(slots).clone(), clicked, rstd::as<rstd::clone::Clone>(options).clone(), source);
         },

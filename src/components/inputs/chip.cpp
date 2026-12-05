@@ -171,9 +171,8 @@ auto dismiss_button(Element graphic, ChipDismiss dismiss, const Theme &theme, Co
     const auto shape = theme.shapes.get(ChipsTokens::SelectedShape);
     auto button =
         button_surface(rstd::move(graphic), rstd::move(dismiss.clicked), style, { shape, shape }, theme.motion, { .enabled = enabled, .indication = { .focus = ButtonFocusIndication::InsetRing } }, source);
-    auto semantics = Button::default_semantics();
-    semantics.label = String::make(dismiss.label);
-    return with_semantics(rstd::move(button), rstd::move(semantics));
+    return rstd::move(button).modifier(compose::Modifier {}.then(
+        semantics({ .label = Some(String::make(dismiss.label)) })));
 }
 
 auto valid(const ChipStateColors &value) -> bool {
@@ -279,14 +278,13 @@ auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction 
     if (options.minimum_interactive_size)
         style.minimum_interactive_size = *options.minimum_interactive_size;
     style.container_height = ChipsTokens::Height;
-    auto semantics = Button::default_semantics();
-    semantics.label = String::make(slots.label);
+    SemanticsPatch description { .label = Some(String::make(slots.label)) };
     if (selectable(variant)) {
-        semantics.role = SemanticsRole::Checkbox;
-        semantics.checked = Some(bool(selected));
+        description.role = Some(SemanticsRole::Checkbox);
+        description.checked = Some(bool(selected));
     }
     auto chip = button_surface(rstd::move(content), rstd::move(clicked), style, { selected ? shapes.selected : shapes.normal, shapes.pressed }, theme.motion, { .enabled = options.enabled, .interaction_source = rstd::move(options.interaction_source), .indication = { .focus = ButtonFocusIndication::InsetRing }, .right_to_left = options.right_to_left }, source, true, {}, {}, Alignment::Stretch);
-    return with_semantics(rstd::move(chip), rstd::move(semantics));
+    return rstd::move(chip).modifier(compose::Modifier {}.then(semantics(rstd::move(description))));
 }
 } // namespace
 

@@ -18,7 +18,7 @@ using rstd::cmp::min;
 using rstd::time::Month;
 using rstd::time::OffsetDateTime;
 using rstd::rc::Rc;
-using vui::compose::with_semantics;
+using vui::compose::semantics;
 
 namespace vui::material3 {
 namespace {
@@ -113,11 +113,9 @@ auto navigation_button(ref<str> caption, ref<str> label, ClickAction action, Sca
     appearance.minimum_width = width;
     appearance.container_height = 40;
     auto control = button(menu ? rstd::format("{}  ▾", caption) : String::make(caption), rstd::move(action), { .variant = ButtonVariant::Text, .enabled = enabled, .style = Some(appearance), .label_format = Some(TextFormatValue(theme.typography.get(role).format())) });
-    auto properties = Button::default_semantics();
-    properties.label = String::make(label);
-    properties.expanded = expanded;
-    return with_semantics(rstd::move(control).layout(LayoutStyle { .width = Some(width), .height = Some(Scalar(40)) }),
-                          rstd::move(properties));
+    return rstd::move(control)
+        .layout(LayoutStyle { .width = Some(width), .height = Some(Scalar(40)) })
+        .modifier(compose::Modifier {}.then(semantics({ .label = Some(String::make(label)), .expanded = expanded })));
 }
 
 auto month_action(const DatePickerOptions &options) -> Option<DateMonthAction> {
@@ -176,9 +174,7 @@ auto date_cell(CivilDate day, const DateRangeSelection &selected, const Theme &t
                 .width = Some(Scalar(extent)),
                 .horizontal = Alignment::Center,
                 .vertical = Alignment::Center });
-    auto properties = Button::default_semantics();
-    properties.label = format_picker_date(day);
-    properties.selected = Some(is_start || is_end);
+    auto description = semantics({ .label = Some(format_picker_date(day)), .selected = Some(is_start || is_end) });
     Vec<Element> layers;
     if (fills_before || fills_after) {
         const auto align_right = fills_after != options.right_to_left;
@@ -194,7 +190,7 @@ auto date_cell(CivilDate day, const DateRangeSelection &selected, const Theme &t
                            .hit_test_visible(false)
                            .build()));
     }
-    layers.push(with_semantics(rstd::move(control), rstd::move(properties)));
+    layers.push(rstd::move(control).modifier(compose::Modifier {}.then(rstd::move(description))));
     const auto ordinal = rstd::time::days_from_calendar_date(day.year(), day.month(), day.day()).unwrap();
     return compose::Stack { rstd::move(layers) }
         .style(box(cell, day_row_height))
@@ -262,13 +258,9 @@ auto browse_button(ref<str> label, bool selected, bool enabled, Scalar width, Cl
     }
     auto control =
         button(String::make(label), rstd::move(action), { .variant = variant, .enabled = enabled, .style = Some(appearance), .label_format = Some(TextFormatValue(theme.typography.get(date_tokens::YearLabelTextFont).format())) });
-    auto properties = Button::default_semantics();
-    properties.label = String::make(label);
-    properties.selected = Some(selected);
-    auto item = with_semantics(
-        rstd::move(control).layout(
-            LayoutStyle { .width = Some(Scalar(extent)), .horizontal = Alignment::Center, .vertical = Alignment::Center }),
-        rstd::move(properties));
+    auto item = rstd::move(control)
+        .layout(LayoutStyle { .width = Some(Scalar(extent)), .horizontal = Alignment::Center, .vertical = Alignment::Center })
+        .modifier(compose::Modifier {}.then(semantics({ .label = Some(String::make(label)), .selected = Some(selected) })));
     return compose::Stack { rstd::move(item) }.style(box(width, 48));
 }
 

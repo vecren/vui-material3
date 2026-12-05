@@ -12,6 +12,8 @@ using namespace rstd::literals;
 using namespace vui::compose;
 using rstd::cmp::max;
 using rstd::cmp::min;
+using rstd::rc::make_rc;
+using rstd::rc::Rc;
 using rstd::rc::Weak;
 
 namespace vui::material3 {
@@ -268,27 +270,15 @@ void record_label(Vec<FrameDraw> &draws, const SliderAppearance &appearance, con
 }
 
 struct SliderPresentationState {
-    static constexpr bool auto_invalidate = false;
-
-    auto attach(BehaviorContext &context, Weak<SliderPresentationState> receiver) -> ComposeResult<EffectLease>;
-
     SliderAppearance appearance;
     UiSession *session {};
     UiId target {};
     ThumbLabel labels[2];
-    Binding overlay, events, focus, availability;
+    Binding overlay;
 
     void wake() {
         if (session && overlay.alive())
             (void)session->frame_content().request(overlay.guard());
-    }
-
-    void detach() {
-        focus.disconnect();
-        availability.disconnect();
-        events.disconnect();
-        overlay.disconnect();
-        session = nullptr;
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
@@ -400,74 +390,117 @@ struct Impl<vui::FrameOverlayDriver, vui::material3::SliderPresentationState>
 }
 
 namespace vui::material3 {
-
-auto SliderPresentationState::attach(BehaviorContext &context, Weak<SliderPresentationState> receiver) -> ComposeResult<EffectLease> {
-    session = &context.session();
-    target = context.target();
-    auto lease = EffectLease([weak = receiver.clone()] {
-        if (auto live = weak.upgrade())
-            live->get()->detach();
-    });
-    if (appearance.visibility != SliderLabelVisibility::Never)
-        overlay = rstd_try(session->frame_content().bind_overlay(receiver.clone()),
-                                 Err(ComposeError(ComposeStage::Effect, Some<UiError>(UiError::Limit))));
-    if (!appearance.floating())
-        return Ok(rstd::move(lease));
-    events = context.document().bindings().make();
-    auto &input = session->input();
-    const auto input_error = [](InputError cause) {
-        auto error = ComposeError(ComposeStage::Effect);
-        error.input = Some(cause);
-        return error;
-    };
-    const auto wake = [weak = receiver.clone()] {
-        if (auto live = weak.upgrade())
-            live->get()->wake();
-    };
-    for (auto phase : { RoutePhase::Capture, RoutePhase::Target })
-        for (auto type :
-             { EventType::PointerEnter, EventType::PointerLeave, EventType::PointerDown, EventType::PointerUp, EventType::PointerCancel, EventType::FocusGained, EventType::FocusLost })
-            rstd_try(input.on(
-                         target,
-                         type,
-                         events.guard(),
-                         [wake](auto &, const auto &) {
-                             wake();
-                         },
-                         phase),
-                     Err(input_error(_e)));
-    focus = rstd_try(input.on_focus_changed(target, [wake](const FocusState &) {
-        wake();
-    }),
-                           Err(input_error(_e)));
-    availability = rstd_try(input.on_pointer_availability_changed(target, [wake](bool) {
-        wake();
-    }),
-                                  Err(input_error(_e)));
-    return Ok(rstd::move(lease));
-}
-
 namespace {
-template <SliderLabelVisibility Visibility>
+struct SliderLabelOverlay {
+    using Node = SliderLabelOverlay;
+    Weak<SliderPresentationState> receiver;
+
+    auto create() const -> ComposeResult<Node> { return Ok(Node { receiver.clone() }); }
+    auto update(Node &, BehaviorContext &) const -> ComposeResult<empty> { return Ok(empty {}); }
+
+    auto attach(BehaviorContext &context, Weak<Node>) -> ComposeResult<EffectLease> {
+        auto live = receiver.upgrade();
+        if (!live)
+            return Err(ComposeError(ComposeStage::Effect, Some(UiError::Cancelled)));
+        live->get()->overlay =
+            rstd_try(context.session().frame_content().bind_overlay(receiver.clone()),
+                     Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+        return Ok(EffectLease([weak = receiver.clone()] {
+            if (auto state = weak.upgrade()) {
+                state->get()->overlay.disconnect();
+                for (auto &label : state->get()->labels)
+                    label.hide();
+            }
+        }));
+    }
+};
+
+struct FloatingSliderLabelInput {
+    using Node = FloatingSliderLabelInput;
+    Weak<SliderPresentationState> receiver;
+
+    auto create() const -> ComposeResult<Node> { return Ok(Node { receiver.clone() }); }
+    auto update(Node &, BehaviorContext &) const -> ComposeResult<empty> { return Ok(empty {}); }
+
+    auto attach(BehaviorContext &context, Weak<Node>) -> ComposeResult<EffectLease> {
+        auto events = context.document().bindings().make();
+        auto &input = context.session().input();
+        const auto target = context.target();
+        const auto input_error = [](InputError cause) {
+            auto error = ComposeError(ComposeStage::Effect);
+            error.input = Some(cause);
+            return error;
+        };
+        const auto wake = [weak = receiver.clone()] {
+            if (auto live = weak.upgrade())
+                live->get()->wake();
+        };
+        for (auto phase : { RoutePhase::Capture, RoutePhase::Target })
+            for (auto type : { EventType::PointerEnter, EventType::PointerLeave, EventType::PointerDown,
+                               EventType::PointerUp, EventType::PointerCancel, EventType::FocusGained,
+                               EventType::FocusLost })
+                rstd_try(input.on(target, type, events.guard(), [wake](auto &, const auto &) { wake(); }, phase),
+                         Err(input_error(_e)));
+        auto focus = rstd_try(input.on_focus_changed(target, [wake](const FocusState &) { wake(); }), Err(input_error(_e)));
+        auto availability = rstd_try(input.on_pointer_availability_changed(target, [wake](bool) { wake(); }), Err(input_error(_e)));
+        return Ok(EffectLease([events = rstd::move(events), focus = rstd::move(focus),
+                               availability = rstd::move(availability)]() mutable {
+            availability.disconnect();
+            focus.disconnect();
+            events.disconnect();
+        }));
+    }
+};
+
 struct SliderPresentation {
-    using Node = SliderPresentationState;
+    struct Node {
+        static constexpr bool auto_invalidate = false;
+        Rc<SliderPresentationState> state;
+
+        auto draw(ModifierDrawContext &context) -> Result<empty, UiError> { return state.get()->draw(context); }
+
+        auto attach(BehaviorContext &context, Weak<Node>) -> ComposeResult<EffectLease> {
+            state.get()->session = &context.session();
+            state.get()->target = context.target();
+            return Ok(EffectLease([weak = state.downgrade()] {
+                if (auto live = weak.upgrade())
+                    live->get()->session = nullptr;
+            }));
+        }
+    };
+
     SliderAppearance appearance;
 
-    auto create() const -> ComposeResult<Node> { return Ok(Node { .appearance = appearance.clone() }); }
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
-        if (state.appearance == appearance)
-            return Ok(empty {});
-        if (state.appearance.typography != appearance.typography ||
-            !same_formatter(state.appearance.formatter, appearance.formatter))
-            for (auto &label : state.labels)
-                label.forget_layout();
-        state.appearance = appearance.clone();
-        state.wake();
-        if (appearance.legacy)
-            context.invalidate_draw();
+    auto create() const -> ComposeResult<Node> {
+        return Ok(Node { make_rc<SliderPresentationState>(SliderPresentationState { .appearance = appearance.clone() }) });
+    }
+
+    auto delegates(const Node &node, ModifierDelegates &children) const -> ComposeResult<empty> {
+        if (appearance.visibility != SliderLabelVisibility::Never)
+            children.add(SliderLabelOverlay { node.state.downgrade() });
+        if (appearance.floating())
+            children.add(FloatingSliderLabelInput { node.state.downgrade() });
         return Ok(empty {});
     }
 
+    auto update(Node &node, BehaviorContext &context) const -> ComposeResult<empty> {
+        auto &state = *node.state.get();
+        if (state.appearance == appearance)
+            return Ok(empty {});
+        const bool floating_changed = state.appearance.floating() != appearance.floating();
+        if (floating_changed)
+            for (auto &label : state.labels)
+                label.hide();
+        if (floating_changed || state.appearance.typography != appearance.typography ||
+            !same_formatter(state.appearance.formatter, appearance.formatter))
+            for (auto &label : state.labels)
+                label.forget_layout();
+        if (state.appearance.legacy || appearance.legacy)
+            context.invalidate_draw();
+        state.appearance = appearance.clone();
+        state.wake();
+        return Ok(empty {});
+    }
 };
 
 auto present(Element control, const Theme &theme, const SliderStyle &style, const Option<ValueFormatter> &formatter,
@@ -487,12 +520,7 @@ auto present(Element control, const Theme &theme, const SliderStyle &style, cons
                                   : legacy ? theme.colors.on_primary
                                            : theme.colors.get(ValueIndicatorLabelLabelTextColor),
                                   halo, shadow, visibility, legacy, vertical, enabled, range };
-    // Each mode registers a different set of overlay and input listeners.
-    if (floating)
-        return rstd::move(control).behavior(SliderPresentation<SliderLabelVisibility::Floating> { rstd::move(appearance) });
-    if (visibility == SliderLabelVisibility::Never)
-        return rstd::move(control).behavior(SliderPresentation<SliderLabelVisibility::Never> { rstd::move(appearance) });
-    return rstd::move(control).behavior(SliderPresentation<SliderLabelVisibility::Automatic> { rstd::move(appearance) });
+    return rstd::move(control).behavior(SliderPresentation { rstd::move(appearance) });
 }
 }
 

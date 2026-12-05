@@ -398,21 +398,20 @@ auto document_commands_group(State<PopupState> state) -> Element {
                 .unwrap();
         } };
     };
-    auto find = dropdown_menu_item(
-        { .label = "Find"_Str, .leading = Some(action_icon(symbols::search())), .trailing_text = Some("Ctrl+F"_Str) },
-        perform("Find opened"_str),
-        { .position = { 0, 3 } });
-    auto duplicate = dropdown_menu_item({ .label = "Duplicate"_Str,
-                                          .leading = Some(action_icon(symbols::add())),
-                                          .supporting_text = Some("Keep the original"_Str),
-                                          .trailing_text = Some("Ctrl+D"_Str) },
-                                        perform("Document duplicated"_str),
-                                        { .position = { 1, 3 } });
-    auto divider = dropdown_menu_divider();
-    auto remove =
-        dropdown_menu_item({ .label = "Delete"_Str }, ClickAction { [] {} }, { .enabled = false, .position = { 2, 3 } });
-    return dropdown_menu_group(
-        elements({ rstd::move(find), rstd::move(duplicate), rstd::move(divider), rstd::move(remove) }));
+    return dropdown_menu_group(elements({
+        dropdown_menu_item({ .label = "Find"_Str, .on_click = perform("Find opened"_str) },
+                           { dropdown_menu_item_option::leading = action_icon(symbols::search()),
+                             dropdown_menu_item_option::trailing_text = "Ctrl+F"_Str,
+                             dropdown_menu_item_option::position = MenuPosition { 0, 3 } }),
+        dropdown_menu_item({ .label = "Duplicate"_Str, .on_click = perform("Document duplicated"_str) },
+                           { dropdown_menu_item_option::position = MenuPosition { 1, 3 },
+                             dropdown_menu_item_option::supporting_text = "Keep the original"_Str,
+                             dropdown_menu_item_option::leading = action_icon(symbols::add()),
+                             dropdown_menu_item_option::trailing_text = "Ctrl+D"_Str }),
+        dropdown_menu_divider(),
+        dropdown_menu_item({ .label = "Delete"_Str, .on_click = ClickAction { [] {} } },
+                           { option::enabled = false, dropdown_menu_item_option::position = MenuPosition { 2, 3 } }),
+    }));
 }
 
 [[vui::compose]]
@@ -487,16 +486,16 @@ auto popup_overlays(const Theme &theme, State<PopupState> state, Borrowed<PopupD
                               { .variant = ButtonVariant::Text });
         result.push(
             alert_dialog({ .confirm = rstd::move(confirm),
-                           .dismiss = Some(rstd::move(cancel)),
-                           .icon = Some(DialogSlot { [](const DialogContentStyle &style) {
+                           .on_dismiss_request = dismiss_requested },
+                         { alert_dialog_option::dismiss = rstd::move(cancel),
+                           alert_dialog_option::width = 400,
+                           alert_dialog_option::icon = [](const DialogContentStyle &style) {
                                return symbol(symbols::favorite(), style.icon_size, style.color).unwrap();
-                           } }),
-                           .title = Some(dialog_label("Remove from favorites?"_str)),
-                           .text = Some(dialog_label(
-                               "Remove this document from favorites, or archive it to hide it from your library."_str)),
-                           .auxiliary_action = Some(rstd::move(archive)) },
-                         dismiss_requested,
-                         { .width = Some(Scalar(400)) })
+                           },
+                           alert_dialog_option::title = dialog_label("Remove from favorites?"_str),
+                           alert_dialog_option::text = dialog_label(
+                               "Remove this document from favorites, or archive it to hide it from your library."_str),
+                           alert_dialog_option::auxiliary_action = rstd::move(archive) })
                 .key(compose::Key { "favorites-dialog"_str }));
     }
     if (popup.dialog == DialogExample::Shortcuts) {

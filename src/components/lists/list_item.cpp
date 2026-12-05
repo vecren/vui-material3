@@ -101,19 +101,18 @@ auto make_list_item(ListItemSlots slots, Option<ClickAction> clicked, SemanticsR
     auto content =
         list_item_layout(headline.unwrap_or(Element {}), rstd::move(overline), rstd::move(supporting), rstd::move(leading), rstd::move(trailing), rstd::move(footer), options, supporting_multiline_height, source);
     const auto shape = selected ? shapes.selected : shapes.normal;
-    SemanticsProperties semantics = clicked ? Button::default_semantics() : SemanticsProperties {};
-    semantics.role = role;
-    semantics.label = rstd::move(slots.headline);
-    semantics.value = rstd::move(slots.state_description);
-    semantics.merge_descendants = true;
-    semantics.checked = checked;
+    const auto description = compose::Modifier {}.then(semantics({ .role = Some(role),
+                                                                   .label = Some(rstd::move(slots.headline)),
+                                                                   .value = Some(rstd::move(slots.state_description)),
+                                                                   .merge_descendants = true,
+                                                                   .checked = checked }));
     if (!clicked) {
         auto passive =
             rstd::move(content)
                 .style(
                     NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).enabled(options.enabled).build())
                 .behavior(ListItemSurface { shape, palette.container, rtl });
-        return with_semantics(rstd::move(passive), rstd::move(semantics));
+        return rstd::move(passive).modifier(description);
     }
 
     const auto ring = theme.colors.get(FocusIndicatorColor);
@@ -141,7 +140,7 @@ auto make_list_item(ListItemSlots slots, Option<ClickAction> clicked, SemanticsR
         {},
         {},
         Alignment::Stretch);
-    return with_semantics(rstd::move(interactive), rstd::move(semantics));
+    return rstd::move(interactive).modifier(description);
 }
 }
 

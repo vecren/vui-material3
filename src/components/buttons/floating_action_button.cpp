@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :components.buttons.floating_action_button;
 import :components.buttons.button_surface;
+import :components.options;
 import :styles.theme;
 import vui.material3.tokens.components;
 import vui.material3.tokens.foundation;
@@ -576,11 +577,11 @@ auto fab(Element content, ref<str> label, ClickAction clicked, ButtonStyle style
                            .interaction_source = rstd::move(interaction_source),
                            .indication = options.indication,
                            .right_to_left = options.right_to_left };
-    auto semantics = Button::default_semantics();
-    semantics.label = String::make(label);
-    semantics.checked = checked;
-    return with_semantics(button_surface(rstd::move(content), rstd::move(clicked), style, { shape, shape }, theme.motion, button, source, animate_configuration, {}, width_reveal),
-                          rstd::move(semantics));
+    return button_surface(rstd::move(content), rstd::move(clicked), style, { shape, shape }, theme.motion, button, source, animate_configuration, {}, width_reveal)
+        .modifier(compose::Modifier {}.then(semantics({
+            .label = Some(String::make(label)),
+            .checked = rstd::move(checked),
+        })));
 }
 
 auto icon_box(Element icon, Scalar extent) -> Element {
@@ -789,6 +790,117 @@ struct FabMenuKeys {
     }
 };
 } // namespace
+
+namespace {
+struct NamedFabTag {};
+struct NamedExtendedFabTag {};
+struct NamedToggleFabTag {};
+
+void apply_fab_option(const FloatingActionButtonArg &argument, FloatingActionButtonOptions &options,
+                      compose::Modifier &modifier, unsigned &seen, source_location source) {
+    const auto tag = argument.tag();
+    detail::check_named_option(seen, unsigned(tag), "Duplicate FAB option"_str, source);
+    switch (tag) {
+    case FloatingActionButtonArg::Tag::Enabled: options.enabled = argument.as_Enabled().value; break;
+    case FloatingActionButtonArg::Tag::Size: options.size = argument.as_Size().value; break;
+    case FloatingActionButtonArg::Tag::ColorVariant: options.color = argument.as_ColorVariant().value; break;
+    case FloatingActionButtonArg::Tag::ContainerColor: options.container_color = Some(Color(argument.as_ContainerColor().value)); break;
+    case FloatingActionButtonArg::Tag::ContentColor: options.content_color = Some(Color(argument.as_ContentColor().value)); break;
+    case FloatingActionButtonArg::Tag::Shape: options.shape = Some(ShapeSpec(argument.as_Shape().value)); break;
+    case FloatingActionButtonArg::Tag::Elevation: options.elevation = Some(ButtonElevation(argument.as_Elevation().value)); break;
+    case FloatingActionButtonArg::Tag::InteractionSource: options.interaction_source = Some(ButtonInteractionSource(argument.as_InteractionSource().value)); break;
+    case FloatingActionButtonArg::Tag::Indication: options.indication = argument.as_Indication().value; break;
+    case FloatingActionButtonArg::Tag::RightToLeft: options.right_to_left = argument.as_RightToLeft().value; break;
+    case FloatingActionButtonArg::Tag::Modifier: modifier = argument.as_Modifier().value; break;
+    }
+}
+} // namespace
+
+auto floating_action_button(FloatingActionButtonRequired required, rstd::initializer_list<FloatingActionButtonArg> arguments,
+                            source_location source) -> Element {
+    FloatingActionButtonOptions options;
+    compose::Modifier modifier;
+    unsigned seen {};
+    for (const auto &argument : arguments)
+        apply_fab_option(argument, options, modifier, seen, source);
+    return component<NamedFabTag>(
+        detail::named_call_identity(source),
+        [label = rstd::move(required.label), clicked = rstd::move(required.on_click),
+         content = rstd::move(required.content), options = rstd::move(options), source](CompositionContext &) {
+            return floating_action_button(label.clone(), content, clicked, rstd::as<rstd::clone::Clone>(options).clone(), source);
+        }, source)
+        .modifier(modifier);
+}
+
+auto extended_floating_action_button(ExtendedFloatingActionButtonRequired required,
+                                     rstd::initializer_list<ExtendedFloatingActionButtonArg> arguments,
+                                     source_location source) -> Element {
+    ButtonSlots slots { .label = rstd::move(required.label) };
+    FloatingActionButtonOptions options;
+    compose::Modifier modifier;
+    bool expanded = true;
+    unsigned seen {}, common_seen {};
+    for (const auto &argument : arguments) {
+        const auto tag = argument.tag();
+        if (tag != ExtendedFloatingActionButtonArg::Tag::Common)
+            detail::check_named_option(seen, unsigned(tag), "Duplicate Extended FAB option"_str, source);
+        switch (tag) {
+        case ExtendedFloatingActionButtonArg::Tag::Common:
+            apply_fab_option(argument.as_Common().value, options, modifier, common_seen, source);
+            break;
+        case ExtendedFloatingActionButtonArg::Tag::Expanded: expanded = argument.as_Expanded().value; break;
+        case ExtendedFloatingActionButtonArg::Tag::Leading: slots.leading = Some(ButtonSlot(argument.as_Leading().value)); break;
+        case ExtendedFloatingActionButtonArg::Tag::Trailing: slots.trailing = Some(ButtonSlot(argument.as_Trailing().value)); break;
+        case ExtendedFloatingActionButtonArg::Tag::Content: slots.content = Some(ButtonSlot(argument.as_Content().value)); break;
+        }
+    }
+    return component<NamedExtendedFabTag>(
+        detail::named_call_identity(source),
+        [slots = rstd::move(slots), clicked = rstd::move(required.on_click),
+         expanded, options = rstd::move(options), source](CompositionContext &) {
+            return extended_floating_action_button(rstd::as<rstd::clone::Clone>(slots).clone(), clicked, expanded,
+                                                   rstd::as<rstd::clone::Clone>(options).clone(), source);
+        }, source)
+        .modifier(modifier);
+}
+
+auto toggle_floating_action_button(ToggleFloatingActionButtonRequired required,
+                                   rstd::initializer_list<ToggleFloatingActionButtonArg> arguments,
+                                   source_location source) -> Element {
+    ToggleFloatingActionButtonOptions options;
+    compose::Modifier modifier;
+    unsigned seen {}, common_seen {};
+    for (const auto &argument : arguments) {
+        const auto tag = argument.tag();
+        if (tag != ToggleFloatingActionButtonArg::Tag::Common)
+            detail::check_named_option(seen, unsigned(tag), "Duplicate Toggle FAB option"_str, source);
+        switch (tag) {
+        case ToggleFloatingActionButtonArg::Tag::Common:
+            apply_fab_option(argument.as_Common().value, options.button, modifier, common_seen, source);
+            break;
+        case ToggleFloatingActionButtonArg::Tag::CheckedContainerColor:
+            options.checked_container_color = Some(Color(argument.as_CheckedContainerColor().value)); break;
+        case ToggleFloatingActionButtonArg::Tag::CheckedContentColor:
+            options.checked_content_color = Some(Color(argument.as_CheckedContentColor().value)); break;
+        case ToggleFloatingActionButtonArg::Tag::CheckedSize:
+            options.checked_size = Some(Scalar(argument.as_CheckedSize().value)); break;
+        case ToggleFloatingActionButtonArg::Tag::CheckedCornerRadius:
+            options.checked_corner_radius = Some(Scalar(argument.as_CheckedCornerRadius().value)); break;
+        case ToggleFloatingActionButtonArg::Tag::CheckedIconSize:
+            options.checked_icon_size = Some(Scalar(argument.as_CheckedIconSize().value)); break;
+        case ToggleFloatingActionButtonArg::Tag::Horizontal: options.horizontal = argument.as_Horizontal().value; break;
+        case ToggleFloatingActionButtonArg::Tag::Vertical: options.vertical = argument.as_Vertical().value; break;
+        }
+    }
+    return component<NamedToggleFabTag>(
+        detail::named_call_identity(source),
+        [label = rstd::move(required.label), checked = required.checked, changed = rstd::move(required.on_change),
+         content = rstd::move(required.content), options = rstd::move(options), source](CompositionContext &) {
+            return toggle_floating_action_button(label.clone(), checked, changed, content,
+                                                 rstd::as<rstd::clone::Clone>(options).clone(), source);
+        }, source)
+        .modifier(modifier);
+}
 
 auto floating_action_button(String label, ButtonSlot content, ClickAction clicked, FloatingActionButtonOptions options,
                             source_location source) -> Element {

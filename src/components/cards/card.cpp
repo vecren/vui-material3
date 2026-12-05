@@ -156,15 +156,9 @@ auto card_face(Element content, Option<ClickAction> clicked, Option<bool> checke
             .behavior(
                       CardDecoration { layer, icon, options.right_to_left });
     auto face = container_surface(rstd::move(body), rstd::move(clicked), appearance, style.shape, theme.motion, { .enabled = enabled, .indication = { .focus = ButtonFocusIndication::InsetRing }, .right_to_left = options.right_to_left }, dragged ? Some(Scalar(elevation.dragged)) : None<Scalar>(), source);
-    if (clickable) {
-        auto semantics = Button::default_semantics();
-        semantics.merge_descendants = true;
-        if (checked) {
-            semantics.role = SemanticsRole::Checkbox;
-            semantics.checked = checked;
-        }
-        face = with_semantics(rstd::move(face), rstd::move(semantics));
-    }
+    if (clickable && checked)
+        face = rstd::move(face).modifier(compose::Modifier {}.then(semantics({ .role = Some(SemanticsRole::Checkbox),
+                                                                             .checked = checked })));
     return compose::Stack { { rstd::move(face) }, source }.style(NodeStyleBuilder {}.hit_self(false).build());
 }
 

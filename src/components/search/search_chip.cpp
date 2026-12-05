@@ -209,9 +209,7 @@ auto clear_button(const Theme &theme, ClickAction clear, source_location source)
         theme.motion,
         { .indication = { .focus = ButtonFocusIndication::InsetRing } },
         source);
-    auto semantics = Button::default_semantics();
-    semantics.label = l10n::search_clear_label();
-    return with_semantics(rstd::move(result), rstd::move(semantics));
+    return rstd::move(result).modifier(compose::Modifier {}.then(semantics({ .label = Some(l10n::search_clear_label()) })));
 }
 }
 

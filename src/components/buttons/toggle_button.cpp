@@ -103,10 +103,9 @@ auto toggle_button(ButtonSlots slots, bool checked, Action<void(bool)> on_change
         format.direction = TextDirection::RightToLeft;
     }
     const ButtonContentScope scope { options.enabled ? style.content : style.disabled_content, rstd::move(format), metrics.icon_size, metrics.icon_spacing };
-    auto semantics = Button::default_semantics();
-    semantics.role = SemanticsRole::Checkbox;
-    semantics.label = String::make(slots.label);
-    semantics.checked = Some(checked);
+    SemanticsPatch description { .role = Some(SemanticsRole::Checkbox),
+                                 .label = Some(String::make(slots.label)),
+                                 .checked = Some(checked) };
     auto element = button_surface(button_content(rstd::move(slots), scope, options.right_to_left),
                                   ClickAction { [checked, on_change = rstd::move(on_change)] {
                                       on_change(!checked);
@@ -119,7 +118,7 @@ auto toggle_button(ButtonSlots slots, bool checked, Action<void(bool)> on_change
                                     .indication = options.indication,
                                     .right_to_left = options.right_to_left },
                                   source);
-    return with_semantics(rstd::move(element), rstd::move(semantics));
+    return rstd::move(element).modifier(compose::Modifier {}.then(semantics(rstd::move(description))));
 }
 
 auto toggle_button(String label, bool checked, Action<void(bool)> on_change, ToggleButtonOptions options,

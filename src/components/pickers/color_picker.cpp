@@ -137,11 +137,8 @@ auto color_button(String label, Argb value, ClickAction click, const Theme &them
                 : wheel                           ? wheel_button_face(value, theme)
                                                   : native(LayoutKind::Leaf).width(well_diameter).height(well_diameter).hit_test_visible(false).behavior(WellFace { color_from_argb(value) });
     auto entry = button(rstd::move(face), rstd::move(click), { .variant = ButtonVariant::Text, .style = Some(style), .shapes = Some(ButtonShapes { corners, corners }), .indication = { .focus = ButtonFocusIndication::InsetRing } }, source);
-    auto semantics = Button::default_semantics();
-    semantics.label = rstd::move(label);
-    semantics.value = hex_color(value);
-    semantics.merge_descendants = true;
-    return with_semantics(rstd::move(entry), rstd::move(semantics));
+    return rstd::move(entry).modifier(compose::Modifier {}.then(semantics({ .label = Some(rstd::move(label)),
+                                                                          .value = Some(hex_color(value)) })));
 }
 
 auto caption(ref<str> value, TypographyRole role, Color color) -> Element {

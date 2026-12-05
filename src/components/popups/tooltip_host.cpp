@@ -11,6 +11,7 @@ using namespace rstd::literals;
 using namespace vui::compose;
 using rstd::cmp::max;
 using rstd::cmp::min;
+using rstd::rc::make_rc;
 using rstd::rc::Rc;
 using rstd::rc::Weak;
 
@@ -98,13 +99,15 @@ struct TooltipAnchor {
     UiSession *session {};
     UiId target;
     MotionRegistration driver;
-    Binding events, availability, focus, passive_hover;
-    EffectLease long_press;
+    Binding availability;
     Option<TooltipTrigger> trigger;
     Option<Serial> deadline;
-    bool pending_hover {}, hover_only {};
+    bool pending_hover {};
 
-    void wake() { (void)session->motion().request(driver.id); }
+    void wake() {
+        if (session)
+            (void)session->motion().request(driver.id);
+    }
 
     void hide(bool immediately = false) {
         pending_hover = false;
@@ -128,12 +131,12 @@ struct TooltipAnchor {
         if (!options.enabled)
             return;
         if (inside) {
+            if (pending_hover || trigger == Some(TooltipTrigger::Hover))
+                return;
             if (options.hover_delay_ns == 0) {
                 show(TooltipTrigger::Hover);
                 return;
             }
-            if (trigger == Some(TooltipTrigger::Hover))
-                return;
             pending_hover = true;
             deadline = None();
             wake();
@@ -175,11 +178,7 @@ struct TooltipAnchor {
     }
 
     void detach() {
-        long_press.close();
-        events.disconnect();
         availability.disconnect();
-        focus.disconnect();
-        passive_hover.disconnect();
         driver.binding.disconnect();
         hide(true);
         session = nullptr;
@@ -257,52 +256,6 @@ auto TooltipAnchor::attach(BehaviorContext &context, Weak<TooltipAnchor> weak) -
                                                                live->get()->hide(true);
                                                        }),
                  Err(effect_error(_e)));
-    if (hover_only) {
-        passive_hover = rstd_try(input.on_passive_hover_changed(target, [weak = weak.clone()](bool inside) {
-            if (auto live = weak.upgrade())
-                live->get()->hover(inside);
-        }),
-                                 Err(effect_error(_e)));
-        return Ok(rstd::move(lease));
-    }
-    events = context.document().bindings().make();
-    const auto guard = events.guard();
-    for (auto type : { EventType::PointerEnter, EventType::PointerLeave }) {
-        rstd_try(input.on(target, type, guard, [weak = weak.clone()](auto &, const auto &event) {
-            if (event.input.pointer_kind == PointerKind::Mouse)
-                if (auto live = weak.upgrade())
-                    live->get()->hover(event.input.type == EventType::PointerEnter);
-        }),
-                 Err(effect_error(_e)));
-    }
-    rstd_try(input.on(
-                 target,
-                 EventType::PointerDown,
-                 guard,
-                 [weak = weak.clone()](auto &, const auto &) {
-                     if (auto live = weak.upgrade())
-                         live->get()->hide();
-                 },
-                 RoutePhase::Capture),
-             Err(effect_error(_e)));
-    focus = rstd_try(input.on_focus_changed(target,
-                                            [weak = weak.clone()](const FocusState &value) {
-                                                if (auto live = weak.upgrade())
-                                                    live->get()->focus_changed(value);
-                                            }),
-                     Err(effect_error(_e)));
-    long_press = rstd_try(bind_tooltip_long_press(
-        context.session(),
-        target,
-        Action<void(bool)> { [weak = weak.clone()](bool pressed) {
-            if (auto live = weak.upgrade()) {
-                if (pressed)
-                    live->get()->show(TooltipTrigger::LongPress);
-                else if (live->get()->trigger == Some(TooltipTrigger::LongPress))
-                    live->get()->hide();
-            }
-        } }));
-    focus_changed(input.focus_state(target));
     return Ok(rstd::move(lease));
 }
 
@@ -341,28 +294,129 @@ auto TooltipAnimation::attach(BehaviorContext &context, Weak<TooltipAnimation> w
 }
 
 namespace {
-template <bool PassiveHover>
+struct PassiveTooltipInput {
+    using Node = PassiveTooltipInput;
+    Weak<TooltipAnchor> anchor;
+
+    auto create() const -> ComposeResult<Node> { return Ok(Node { anchor.clone() }); }
+    auto update(Node &, BehaviorContext &) const -> ComposeResult<empty> { return Ok(empty {}); }
+
+    auto attach(BehaviorContext &context, Weak<Node>) -> ComposeResult<EffectLease> {
+        auto binding = rstd_try(context.session().input().on_passive_hover_changed(context.target(),
+                                    [weak = anchor.clone()](bool inside) {
+                                        if (auto live = weak.upgrade())
+                                            live->get()->hover(inside);
+                                    }),
+                                Err(effect_error(_e)));
+        return Ok(EffectLease([binding = rstd::move(binding)]() mutable { binding.disconnect(); }));
+    }
+};
+
+struct ActiveTooltipInput {
+    using Node = ActiveTooltipInput;
+    Weak<TooltipAnchor> anchor;
+
+    auto create() const -> ComposeResult<Node> { return Ok(Node { anchor.clone() }); }
+    auto update(Node &, BehaviorContext &) const -> ComposeResult<empty> { return Ok(empty {}); }
+
+    auto attach(BehaviorContext &context, Weak<Node>) -> ComposeResult<EffectLease> {
+        auto &session = context.session();
+        auto &input = session.input();
+        const auto target = context.target();
+        auto events = context.document().bindings().make();
+        const auto guard = events.guard();
+        for (auto type : { EventType::PointerEnter, EventType::PointerLeave })
+            rstd_try(input.on(target, type, guard, [weak = anchor.clone()](auto &, const auto &event) {
+                if (event.input.pointer_kind == PointerKind::Mouse)
+                    if (auto live = weak.upgrade())
+                        live->get()->hover(event.input.type == EventType::PointerEnter);
+            }),
+                     Err(effect_error(_e)));
+        rstd_try(input.on(target, EventType::PointerDown, guard, [weak = anchor.clone()](auto &, const auto &) {
+            if (auto live = weak.upgrade())
+                live->get()->hide();
+        }, RoutePhase::Capture),
+                 Err(effect_error(_e)));
+        auto focus = rstd_try(input.on_focus_changed(target, [weak = anchor.clone()](const FocusState &state) {
+            if (auto live = weak.upgrade())
+                live->get()->focus_changed(state);
+        }),
+                              Err(effect_error(_e)));
+        auto long_press = rstd_try(bind_tooltip_long_press(
+            session, target, Action<void(bool)> { [weak = anchor.clone()](bool pressed) {
+                if (auto live = weak.upgrade()) {
+                    if (pressed)
+                        live->get()->show(TooltipTrigger::LongPress);
+                    else if (live->get()->trigger == Some(TooltipTrigger::LongPress))
+                        live->get()->hide();
+                }
+            } }));
+        if (auto live = anchor.upgrade()) {
+            if (input.hovered(target))
+                live->get()->hover(true);
+            live->get()->focus_changed(input.focus_state(target));
+        }
+        return Ok(EffectLease([events = rstd::move(events), focus = rstd::move(focus),
+                               long_press = rstd::move(long_press)]() mutable {
+            long_press.close();
+            focus.disconnect();
+            events.disconnect();
+        }));
+    }
+};
+
 struct TooltipTriggerBinding {
-    using Node = TooltipAnchor;
+    struct Node {
+        Rc<TooltipAnchor> state;
+
+        auto attach(BehaviorContext &context, Weak<Node>) -> ComposeResult<EffectLease> {
+            return state.get()->attach(context, state.downgrade());
+        }
+    };
+
     Rc<TooltipOverlay> overlay;
     NodeRef anchor;
     TooltipContent content;
     TooltipOptions options;
 
     auto create() const -> ComposeResult<Node> {
-        return Ok(Node { .overlay = overlay.clone(), .anchor = anchor, .content = content, .options = options, .hover_only = PassiveHover });
+        return Ok(Node { make_rc<TooltipAnchor>(TooltipAnchor { .overlay = overlay.clone(), .anchor = anchor,
+                                                               .content = content, .options = options }) });
     }
 
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
+    auto delegates(const Node &node, ModifierDelegates &children) const -> ComposeResult<empty> {
+        if (options.enabled) {
+            if (options.passive_hover)
+                children.add(PassiveTooltipInput { node.state.downgrade() });
+            else
+                children.add(ActiveTooltipInput { node.state.downgrade() });
+        }
+        return Ok(empty {});
+    }
+
+    auto update(Node &node, BehaviorContext &) const -> ComposeResult<empty> {
+        auto &state = *node.state.get();
         if (state.overlay.get() != overlay.get())
             state.hide(true);
+        const auto previous = state.options;
         state.overlay = overlay.clone();
+        state.anchor = anchor;
         state.options = options;
         state.content = content;
-        if (!options.enabled)
+        const auto lost_active_trigger = options.passive_hover && state.trigger && state.trigger != Some(TooltipTrigger::Hover);
+        const auto left_hover_region = previous.passive_hover && !options.passive_hover && state.session &&
+                                       (state.pending_hover || state.trigger == Some(TooltipTrigger::Hover)) &&
+                                       !state.session->input().hovered(state.target);
+        if (!options.enabled || lost_active_trigger || left_hover_region) {
             state.hide(true);
-        else
-            state.overlay.get()->update(state.owner, content, options);
+            return Ok(empty {});
+        }
+        if ((state.pending_hover && previous.hover_delay_ns != options.hover_delay_ns) ||
+            (state.trigger == Some(TooltipTrigger::Keyboard) && previous.interactive && !options.interactive)) {
+            state.deadline = None();
+            state.wake();
+        }
+        state.overlay.get()->update(state.owner, content, options);
         return Ok(empty {});
     }
 };
@@ -509,14 +563,12 @@ auto tooltip_box(Element anchor, TooltipContent content, TooltipOptions options,
     if (!finite(options.gap) || options.gap < 0 || unsigned(options.placement) > unsigned(TooltipPlacement::End))
         fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)), source);
     auto overlay = compose::read(local_tooltip_host).value().value.overlay.clone();
-    if (!overlay || !options.enabled)
+    if (!overlay)
         return anchor;
     auto reference = compose::node();
     auto style = NodeStyle { .layout = anchor.data().style.layout, .hit_self = false };
     style.layout.padding = style.layout.gap = 0;
     auto trigger = compose::Stack { { rstd::move(anchor) }, source }.style(style).reference(reference);
-    if (options.passive_hover)
-        return rstd::move(trigger).behavior(TooltipTriggerBinding<true> { overlay, reference, rstd::move(content), options });
-    return rstd::move(trigger).behavior(TooltipTriggerBinding<false> { overlay, reference, rstd::move(content), options });
+    return rstd::move(trigger).behavior(TooltipTriggerBinding { overlay, reference, rstd::move(content), options });
 }
 } // namespace vui::material3

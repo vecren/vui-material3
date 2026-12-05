@@ -170,22 +170,25 @@ auto result_rows(const Theme &theme, SearchExample example, const SearchExampleS
 [[vui::compose]]
 auto example_view(const Theme &theme, SearchExample example, const SearchExampleState &state,
                   State<SearchExample> active, bool expanded) -> Element {
+    const auto hint = search_label(example);
     return search_view(
-        expanded,
-        state.anchor,
-        *state.query,
-        Content { [theme, example, state, active] [[vui::compose]] () -> Element {
-            return result_rows(theme, example, state, active);
-        } },
-        ClickAction { [active] {
-            (void)active.set(SearchExample::Closed);
-        } },
-        Action<void(ref<str>)> {
-            [submitted = state.submitted, active](ref<str> query) {
+        {
+            .expanded = expanded,
+            .anchor = state.anchor,
+            .query = *state.query,
+            .content = Content { [theme, example, state, active] [[vui::compose]] () -> Element {
+                return result_rows(theme, example, state, active);
+            } },
+            .on_dismiss = ClickAction { [active] { (void)active.set(SearchExample::Closed); } },
+            .on_submit = Action<void(ref<str>)> { [submitted = state.submitted, active](ref<str> query) {
                 submit(submitted, active, query);
             } },
-        slots_for(example),
-        { .mode = example == SearchExample::FullScreen ? SearchViewMode::FullScreen : SearchViewMode::Docked });
+        },
+        {
+            search_view_option::placeholder = String::make(hint),
+            search_view_option::mode = example == SearchExample::FullScreen ? SearchViewMode::FullScreen : SearchViewMode::Docked,
+            search_view_option::semantic_label = String::make(hint),
+        });
 }
 
 [[vui::compose]]

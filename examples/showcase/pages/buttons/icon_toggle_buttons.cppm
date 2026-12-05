@@ -50,12 +50,17 @@ auto icon_samples(IconToggleButtonsState state, ToggleSample on_toggle, ClickAct
     for (Index index = 0; index < 4; ++index) {
         const auto &sample = samples[index];
         const bool checked = (state.icon_checked & (1u << index)) != 0;
-        commands.push(
-            icon_button(String::make(sample.action), icon_slot(sample.icon()), on_click, { .variant = sample.variant }));
-        toggles.push(icon_toggle_button(String::make(sample.toggle), icon_slot(symbols::favorite(), checked ? 1 : 0), checked, Action<void(bool)> { [index, on_toggle](bool next) {
-                                            on_toggle(index, next);
-                                        } },
-                                        { .variant = sample.variant }));
+        commands.push(icon_button(
+            { .label = String::make(sample.action), .on_click = on_click, .content = icon_slot(sample.icon()) },
+            { icon_button_option::variant = sample.variant }));
+        toggles.push(icon_toggle_button(
+            {
+                .label = String::make(sample.toggle),
+                .checked = checked,
+                .on_change = Action<void(bool)> { [index, on_toggle](bool next) { on_toggle(index, next); } },
+                .content = icon_slot(symbols::favorite(), checked ? 1 : 0),
+            },
+            { icon_button_option::variant = sample.variant }));
     }
     return compose::Column { compose::Row { rstd::move(commands) }.gap(8), compose::Row { rstd::move(toggles) }.gap(8) }.gap(8);
 }
@@ -65,44 +70,55 @@ auto animated_icon_samples(const Theme &theme, IconToggleButtonsState state, Tog
     constexpr Index toggle_index = 4;
     const bool checked = (state.icon_checked & (1u << toggle_index)) != 0;
     const auto shapes = icon_button_metrics(theme).shapes;
-    auto search = icon_button("Animated search"_Str, icon_slot(symbols::search()), rstd::move(on_click), { .variant = IconButtonVariant::Filled, .shapes = Some(IconButtonShapes(shapes)) });
-    auto favorite =
-        icon_toggle_button("Animated favorite"_Str, icon_slot(symbols::favorite(), checked ? 1 : 0), checked, Action<void(bool)> { [on_toggle](bool value) {
-                               on_toggle(toggle_index, value);
-                           } },
-                           { .variant = IconButtonVariant::FilledTonal, .shapes = Some(IconButtonShapes(shapes)) });
-    return compose::Row { rstd::move(search), rstd::move(favorite) }.gap(8);
+    return compose::Row {
+        icon_button(
+            { .label = "Animated search"_Str, .on_click = rstd::move(on_click), .content = icon_slot(symbols::search()) },
+            { icon_button_option::variant = IconButtonVariant::Filled, icon_button_option::shapes = shapes }),
+        icon_toggle_button(
+            {
+                .label = "Animated favorite"_Str,
+                .checked = checked,
+                .on_change = Action<void(bool)> { [on_toggle](bool value) { on_toggle(toggle_index, value); } },
+                .content = icon_slot(symbols::favorite(), checked ? 1 : 0),
+            },
+            { icon_button_option::shapes = shapes, icon_button_option::variant = IconButtonVariant::FilledTonal }),
+    }.gap(8);
 }
 
 auto icon_sizes(Scalar width, ClickAction on_click) -> Element {
-    auto xs = icon_button("Extra small, narrow"_Str, icon_slot(symbols::search()), on_click, { .variant = IconButtonVariant::Filled, .size = ButtonSize::ExtraSmall, .width = IconButtonWidth::Narrow, .shape = IconButtonShape::Square });
-    auto sm =
-        icon_button("Small, uniform"_Str, icon_slot(symbols::home()), on_click, { .variant = IconButtonVariant::Filled });
+    auto xs = icon_button(
+        { .label = "Extra small, narrow"_Str, .on_click = on_click, .content = icon_slot(symbols::search()) },
+        { icon_button_option::variant = IconButtonVariant::Filled, icon_button_option::size = ButtonSize::ExtraSmall,
+          icon_button_option::width = IconButtonWidth::Narrow, icon_button_option::shape = IconButtonShape::Square });
+    auto sm = icon_button(
+        { .label = "Small, uniform"_Str, .on_click = on_click, .content = icon_slot(symbols::home()) },
+        { icon_button_option::variant = IconButtonVariant::Filled });
     auto md = icon_button(
-        "Medium, wide"_Str,
-        icon_slot(symbols::settings()),
-        on_click,
-        { .variant = IconButtonVariant::FilledTonal, .size = ButtonSize::Medium, .width = IconButtonWidth::Wide });
-    auto lg = icon_button("Large, disabled"_Str, icon_slot(symbols::home()), on_click, { .variant = IconButtonVariant::Filled, .enabled = false, .size = ButtonSize::Large, .width = IconButtonWidth::Narrow });
-    auto xl = icon_button("Extra large, custom slot"_Str, ButtonSlot { [](const ButtonContentScope &scope) {
-                              return compose::Row { native(LayoutKind::Leaf)
-                                                        .style(NodeStyleBuilder {}
-                                                                   .width(scope.icon_size / 3)
-                                                                   .height(scope.icon_size / 3)
-                                                                   .radius(scope.icon_size / 6)
-                                                                   .background(scope.color)
-                                                                   .build()),
-                                                    native(LayoutKind::Leaf)
-                                                        .style(NodeStyleBuilder {}
-                                                                   .width(scope.icon_size / 3)
-                                                                   .height(scope.icon_size / 3)
-                                                                   .radius(scope.icon_size / 6)
-                                                                   .background(scope.color)
-                                                                   .build()) }
-                                  .gap(scope.icon_size / 6);
-                          } },
-                          on_click,
-                          { .variant = IconButtonVariant::Outlined, .size = ButtonSize::ExtraLarge });
+        { .label = "Medium, wide"_Str, .on_click = on_click, .content = icon_slot(symbols::settings()) },
+        { icon_button_option::variant = IconButtonVariant::FilledTonal, icon_button_option::size = ButtonSize::Medium,
+          icon_button_option::width = IconButtonWidth::Wide });
+    auto lg = icon_button(
+        { .label = "Large, disabled"_Str, .on_click = on_click, .content = icon_slot(symbols::home()) },
+        { icon_button_option::variant = IconButtonVariant::Filled, option::enabled = false,
+          icon_button_option::size = ButtonSize::Large, icon_button_option::width = IconButtonWidth::Narrow });
+    auto xl = icon_button(
+        {
+            .label = "Extra large, custom slot"_Str,
+            .on_click = rstd::move(on_click),
+            .content = ButtonSlot { [](const ButtonContentScope &scope) {
+                const auto dot = NodeStyleBuilder {}
+                                     .width(scope.icon_size / 3)
+                                     .height(scope.icon_size / 3)
+                                     .radius(scope.icon_size / 6)
+                                     .background(scope.color)
+                                     .build();
+                return compose::Row {
+                    native(LayoutKind::Leaf).style(dot),
+                    native(LayoutKind::Leaf).style(dot),
+                }.gap(scope.icon_size / 6);
+            } },
+        },
+        { icon_button_option::size = ButtonSize::ExtraLarge, icon_button_option::variant = IconButtonVariant::Outlined });
     if (width >= 480)
         return compose::Row { rstd::move(xs), rstd::move(sm), rstd::move(md), rstd::move(lg), rstd::move(xl) }.gap(10);
     auto small = compose::Row { rstd::move(xs), rstd::move(sm), rstd::move(md) }.gap(8);

@@ -5,6 +5,7 @@ module vui.material3;
 import :components.popups.dropdown_menu;
 import :components.popups.dropdown_menu_motion;
 import :components.buttons.button_surface;
+import :components.options;
 import :components.popups.popup_surface;
 import vui.material3.tokens.components;
 import vui.material3.tokens.foundation;
@@ -19,6 +20,7 @@ using rstd::rc::Weak;
 namespace vui::material3 {
 namespace {
 using namespace tokens;
+struct NamedDropdownMenuItem {};
 constexpr Scalar menu_min_width = 112;
 constexpr Scalar menu_max_width = 280;
 constexpr Scalar expressive_menu_horizontal_margin = 8;
@@ -305,16 +307,15 @@ auto menu_item(DropdownMenuItemSlots slots, ClickAction clicked, MenuItemPresent
                 source)
             .style(
                 NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Center).hit_self(false).build());
-    auto semantics = Button::default_semantics();
-    semantics.label = String::make(slots.label);
+    SemanticsPatch description { .label = Some(String::make(slots.label)) };
     if (slots.supporting_text)
-        semantics.value = String::make(*slots.supporting_text);
+        description.value = Some(String::make(*slots.supporting_text));
     if (appearance.checked) {
-        semantics.role = SemanticsRole::Checkbox;
-        semantics.checked = appearance.checked;
+        description.role = Some(SemanticsRole::Checkbox);
+        description.checked = appearance.checked;
     } else if (appearance.selected) {
-        semantics.role = SemanticsRole::RadioButton;
-        semantics.checked = appearance.selected;
+        description.role = Some(SemanticsRole::RadioButton);
+        description.checked = appearance.selected;
     }
     auto item = button_surface(rstd::move(content), rstd::move(clicked), appearance.style, { appearance.shape, appearance.shape }, theme.motion, { .enabled = appearance.enabled, .indication = { .focus = appearance.expressive ? ButtonFocusIndication::InsetRing : ButtonFocusIndication::StateLayer }, .right_to_left = appearance.right_to_left }, source, appearance.expressive, {}, {}, Alignment::Stretch)
                     .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).enabled(appearance.enabled).build());
@@ -322,7 +323,7 @@ auto menu_item(DropdownMenuItemSlots slots, ClickAction clicked, MenuItemPresent
         item = rstd::move(item).reference(*reference);
     if (focus)
         item = focus_requester(rstd::move(item), *focus);
-    auto accessible = with_semantics(rstd::move(item), rstd::move(semantics));
+    auto accessible = rstd::move(item).modifier(compose::Modifier {}.then(semantics(rstd::move(description))));
     if (!appearance.expressive)
         return accessible;
     const Scalar vertical = slots.supporting_text ? 2 : 0;
@@ -695,6 +696,40 @@ auto legacy_dropdown_menu_item(ButtonSlots slots, ClickAction clicked, LegacyDro
           options.checked,
           {} },
         theme,
+        source);
+}
+
+auto dropdown_menu_item(DropdownMenuItemRequired required, rstd::initializer_list<DropdownMenuItemArg> arguments,
+                        source_location source) -> Element {
+    DropdownMenuItemSlots slots { .label = rstd::move(required.label) };
+    DropdownMenuItemOptions options;
+    unsigned seen {};
+    for (const auto &argument : arguments) {
+        const auto tag = argument.tag();
+        detail::check_named_option(seen, unsigned(tag), "Duplicate DropdownMenuItem option"_str, source);
+        switch (tag) {
+        case DropdownMenuItemArg::Tag::Leading: slots.leading = Some(ButtonSlot(argument.as_Leading().value)); break;
+        case DropdownMenuItemArg::Tag::Trailing: slots.trailing = Some(ButtonSlot(argument.as_Trailing().value)); break;
+        case DropdownMenuItemArg::Tag::Content: slots.content = Some(ButtonSlot(argument.as_Content().value)); break;
+        case DropdownMenuItemArg::Tag::SelectedLeading:
+            slots.selected_leading = Some(ButtonSlot(argument.as_SelectedLeading().value));
+            break;
+        case DropdownMenuItemArg::Tag::SupportingText: slots.supporting_text = Some(argument.as_SupportingText().value.clone()); break;
+        case DropdownMenuItemArg::Tag::TrailingText: slots.trailing_text = Some(argument.as_TrailingText().value.clone()); break;
+        case DropdownMenuItemArg::Tag::Checked: options.checked = Some(bool(argument.as_Checked().value)); break;
+        case DropdownMenuItemArg::Tag::Selected: options.selected = Some(bool(argument.as_Selected().value)); break;
+        case DropdownMenuItemArg::Tag::Position: options.position = argument.as_Position().value; break;
+        case DropdownMenuItemArg::Tag::Colors: options.colors = argument.as_Colors().value; break;
+        case DropdownMenuItemArg::Tag::Enabled: options.enabled = argument.as_Enabled().value; break;
+        case DropdownMenuItemArg::Tag::RightToLeft: options.right_to_left = argument.as_RightToLeft().value; break;
+        }
+    }
+    return component<NamedDropdownMenuItem>(
+        detail::named_call_identity(source),
+        [slots = rstd::move(slots), options = rstd::move(options), clicked = rstd::move(required.on_click), source](CompositionContext &) {
+            return dropdown_menu_item(rstd::as<rstd::clone::Clone>(slots).clone(), clicked,
+                                      rstd::as<rstd::clone::Clone>(options).clone(), source);
+        },
         source);
 }
 

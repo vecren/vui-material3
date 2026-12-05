@@ -241,12 +241,8 @@ auto make_navigation_bar(Vec<Element> items, NavigationBarOptions options, bool 
     return with_semantics(rstd::move(bar), rstd::move(semantics));
 }
 
-auto navigation_item_semantics(ref<str> label, bool selected) -> SemanticsProperties {
-    auto semantics = Button::default_semantics();
-    semantics.role = SemanticsRole::Tab;
-    semantics.label = String::make(label);
-    semantics.selected = Some(bool(selected));
-    return semantics;
+auto navigation_item_semantics(ref<str> label, bool selected) -> SemanticsPatch {
+    return { .role = Some(SemanticsRole::Tab), .label = Some(String::make(label)), .selected = Some(bool(selected)) };
 }
 } // namespace
 
@@ -321,7 +317,7 @@ auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickActi
         .selection_motion = Some(ButtonSelectionMotion { theme.motion.fast_spatial, theme.motion.default_effects }),
     });
     auto item = button_surface(rstd::move(face), rstd::move(activated), style, { shape, shape }, theme.motion, { .enabled = options.enabled, .indication = { .focus = ButtonFocusIndication::InsetRing } }, source, true, {}, {}, Alignment::Center, frame, rstd::move(selection_label));
-    return with_semantics(rstd::move(item), navigation_item_semantics(label, selected));
+    return rstd::move(item).modifier(compose::Modifier {}.then(semantics(navigation_item_semantics(label, selected))));
 }
 
 auto short_navigation_bar_height(Insets insets) -> Scalar { return ContainerHeight + insets.top + insets.bottom; }
@@ -386,6 +382,6 @@ auto short_navigation_bar_item(String label, ButtonSlot icon, bool selected, Cli
         .selected = Some(bool(selected)),
     });
     auto item = button_surface(rstd::move(face), rstd::move(activated), style, { shape, shape }, theme.motion, { .enabled = options.enabled, .indication = { .focus = ButtonFocusIndication::InsetRing }, .right_to_left = options.right_to_left }, source, true, {}, {}, Alignment::Center, frame);
-    return with_semantics(rstd::move(item), navigation_item_semantics(label, selected));
+    return rstd::move(item).modifier(compose::Modifier {}.then(semantics(navigation_item_semantics(label, selected))));
 }
 }

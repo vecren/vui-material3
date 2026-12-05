@@ -1,5 +1,9 @@
+module;
+#include <rstd/enum.hpp>
+
 export module vui.material3:components.popups.dropdown_menu;
 import :components.buttons.button;
+import :components.options;
 import :components.popups.dropdown_menu_motion;
 
 using namespace rstd::prelude;
@@ -70,6 +74,51 @@ struct [[pmacro::derive("rstd::Clone")]] DropdownMenuItemOptions {
     Option<Scalar> item_height;
     bool highlighted {};
 };
+
+struct DropdownMenuItemRequired {
+    String label;
+    ClickAction on_click;
+};
+
+class DropdownMenuItemArg {
+    RSTD_ENUM(DropdownMenuItemArg,
+              (Leading, (ButtonSlot value;)), (Trailing, (ButtonSlot value;)), (Content, (ButtonSlot value;)),
+              (SelectedLeading, (ButtonSlot value;)), (SupportingText, (String value;)),
+              (TrailingText, (String value;)), (Checked, (bool value;)), (Selected, (bool value;)),
+              (Position, (MenuPosition value;)), (Colors, (MenuColorStyle value;)),
+              (Enabled, (bool value;)), (RightToLeft, (bool value;)))
+
+    DropdownMenuItemArg(option::EnabledArg option) : DropdownMenuItemArg(Enabled(option.value)) {}
+    DropdownMenuItemArg(option::RightToLeftArg option) : DropdownMenuItemArg(RightToLeft(option.value)) {}
+};
+
+namespace dropdown_menu_item_option {
+inline constexpr detail::SlotKeyword<DropdownMenuItemArg, const ButtonContentScope &> leading {
+    DropdownMenuItemArg::Leading<ButtonSlot>
+};
+inline constexpr detail::SlotKeyword<DropdownMenuItemArg, const ButtonContentScope &> trailing {
+    DropdownMenuItemArg::Trailing<ButtonSlot>
+};
+inline constexpr detail::SlotKeyword<DropdownMenuItemArg, const ButtonContentScope &> content {
+    DropdownMenuItemArg::Content<ButtonSlot>
+};
+inline constexpr detail::SlotKeyword<DropdownMenuItemArg, const ButtonContentScope &> selected_leading {
+    DropdownMenuItemArg::SelectedLeading<ButtonSlot>
+};
+inline constexpr detail::ValueKeyword<DropdownMenuItemArg, String> supporting_text {
+    DropdownMenuItemArg::SupportingText<String>
+};
+inline constexpr detail::ValueKeyword<DropdownMenuItemArg, String> trailing_text {
+    DropdownMenuItemArg::TrailingText<String>
+};
+inline constexpr detail::ValueKeyword<DropdownMenuItemArg, bool> checked { DropdownMenuItemArg::Checked<bool> };
+inline constexpr detail::ValueKeyword<DropdownMenuItemArg, bool> selected { DropdownMenuItemArg::Selected<bool> };
+inline constexpr detail::ValueKeyword<DropdownMenuItemArg, MenuPosition> position { DropdownMenuItemArg::Position<MenuPosition> };
+inline constexpr detail::ValueKeyword<DropdownMenuItemArg, MenuColorStyle> colors { DropdownMenuItemArg::Colors<MenuColorStyle> };
+}
+
+auto dropdown_menu_item(DropdownMenuItemRequired required, rstd::initializer_list<DropdownMenuItemArg> arguments = {},
+                        source_location source = source_location::current()) -> Element;
 
 struct LegacyDropdownMenuOptions {
     Point offset;

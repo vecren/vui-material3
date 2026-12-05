@@ -14,7 +14,7 @@ using namespace rstd::literals;
 using rstd::cmp::max;
 using rstd::cmp::min;
 using rstd::rc::Rc;
-using vui::compose::with_semantics;
+using vui::compose::semantics;
 
 namespace vui::material3 {
 namespace {
@@ -74,10 +74,8 @@ auto face_button(ref<str> caption, String label, ClickAction action, const Theme
     auto control =
         button(String::make(caption), rstd::move(action), { .variant = ButtonVariant::Text, .enabled = enabled, .style = Some(style), .size = Some(ButtonSize::ExtraSmall), .label_format = Some(TextFormatValue(theme.typography.get(period ? TypographyRole::LabelLarge : TypographyRole::DisplayLargeEmphasized).format())) })
             .layout(LayoutStyle { .width = Some(width), .height = Some(height) });
-    auto semantics = Button::default_semantics();
-    semantics.label = rstd::move(label);
-    semantics.selected = Some(selected);
-    return with_semantics(rstd::move(control), rstd::move(semantics));
+    return rstd::move(control).modifier(compose::Modifier {}.then(semantics({ .label = Some(rstd::move(label)),
+                                                                            .selected = Some(selected) })));
 }
 
 auto period_selector(bool afternoon, Action<void(bool)> changed, const Theme &theme, bool enabled, Scalar width,
@@ -276,10 +274,10 @@ auto mark(unsigned value, bool active, Point center, const Dial &dial, const The
                } },
                { .variant = variant, .enabled = enabled, .style = Some(style), .size = Some(ButtonSize::ExtraSmall) })
             .layout(LayoutStyle { .width = Some(Scalar(dimension)), .height = Some(Scalar(dimension)) });
-    auto semantics = Button::default_semantics();
-    semantics.label = dial.minutes ? rstd::format("{} minutes", value) : rstd::format("{} hours", value);
-    semantics.selected = Some(active);
-    return compose::Stack { with_semantics(rstd::move(item), rstd::move(semantics)) }
+    auto description = semantics({ .label = Some(dial.minutes ? rstd::format("{} minutes", value)
+                                                              : rstd::format("{} hours", value)),
+                                   .selected = Some(active) });
+    return compose::Stack { rstd::move(item).modifier(compose::Modifier {}.then(rstd::move(description))) }
         .style(NodeStyleBuilder {}
                    .width(dimension)
                    .height(dimension)

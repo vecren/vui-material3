@@ -88,16 +88,18 @@ auto text_fields_page(const Theme &theme, Scalar width) -> Element {
 
     auto project = compose::remember<TextEdit>(initialize_edit());
     auto owner = compose::remember<TextEdit>(initialize_edit("Alex Morgan"_str));
-    auto project_field =
-        text_field(*project.get().unwrap(), { .label = "Project name"_Str, .placeholder = "Enter a name"_Str });
-    auto owner_field =
-        text_field(*owner.get().unwrap(), { .label = "Owner"_Str }, { .variant = TextFieldVariant::Outlined });
     auto variants = pair_fields(wide,
                                 compose::Column { label("Filled"_str, theme, TypographyRole::LabelLarge),
-                                                  field_width(rstd::move(project_field), cell) }
+                                                  field_width(text_field({ .model = *project.get().unwrap() },
+                                                                         { text_field_option::placeholder = "Enter a name"_Str,
+                                                                           text_field_option::label = "Project name"_Str }),
+                                                              cell) }
                                     .gap(8),
                                 compose::Column { label("Outlined"_str, theme, TypographyRole::LabelLarge),
-                                                  field_width(rstd::move(owner_field), cell) }
+                                                  field_width(text_field({ .model = *owner.get().unwrap() },
+                                                                         { text_field_option::label = "Owner"_Str,
+                                                                           text_field_option::variant = TextFieldVariant::Outlined }),
+                                                              cell) }
                                     .gap(8));
 
     auto folder = compose::remember<TextEdit>(initialize_edit("Sketches"_str));
@@ -141,8 +143,12 @@ auto text_fields_page(const Theme &theme, Scalar width) -> Element {
 
     auto access = compose::remember<TextEdit>(initialize_edit("Team members"_str));
     auto identifier = compose::remember<TextEdit>(initialize_edit("DS-1041"_str));
-    auto access_field = text_field(*access.get().unwrap(), { .label = "Access"_Str }, { .enabled = false });
-    auto identifier_field = text_field(*identifier.get().unwrap(), { .label = "Project ID"_Str }, { .variant = TextFieldVariant::Outlined, .read_only = true });
+    auto access_field = text_field({ .model = *access.get().unwrap() },
+                                   { option::enabled = false, text_field_option::label = "Access"_Str });
+    auto identifier_field = text_field({ .model = *identifier.get().unwrap() },
+                                       { text_field_option::label = "Project ID"_Str,
+                                         text_field_option::read_only = true,
+                                         text_field_option::variant = TextFieldVariant::Outlined });
     auto availability =
         pair_fields(wide, field_width(rstd::move(access_field), cell), field_width(rstd::move(identifier_field), cell));
 

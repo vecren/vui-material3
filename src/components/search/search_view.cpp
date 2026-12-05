@@ -6,6 +6,7 @@ import :components.search.search_view;
 import :components.search.search_header;
 import :components.search.search_input;
 import :components.buttons.icon_button;
+import :components.options;
 import :components.popups.sheet_motion;
 import vui.material3.tokens.components;
 
@@ -20,6 +21,8 @@ namespace vui::material3 {
 namespace {
 namespace Bar = tokens::SearchBarTokens;
 namespace View = tokens::SearchViewTokens;
+
+struct NamedSearchViewTag {};
 
 constexpr Scalar minimum_docked_height = 240;
 constexpr Scalar maximum_docked_height_ratio = Scalar(2) / 3;
@@ -202,6 +205,36 @@ auto search_trailing(Option<Element> clear, Option<Element> custom, bool rtl, so
     return Some(compose::Row { rstd::move(children), source }.style(NodeStyleBuilder {}.hit_self(false).build()));
 }
 } // namespace
+
+auto search_view(SearchViewRequired required, rstd::initializer_list<SearchViewArg> arguments, source_location source)
+    -> Element {
+    SearchSlots slots;
+    SearchViewOptions options;
+    compose::Modifier modifier;
+    unsigned seen {};
+    for (const auto &argument : arguments) {
+        const auto tag = argument.tag();
+        detail::check_named_option(seen, unsigned(tag), "Duplicate SearchView option"_str, source);
+        switch (tag) {
+        case SearchViewArg::Tag::Mode: options.mode = argument.as_Mode().value; break;
+        case SearchViewArg::Tag::ShowClear: options.show_clear = argument.as_ShowClear().value; break;
+        case SearchViewArg::Tag::Placeholder: slots.placeholder = argument.as_Placeholder().value.clone(); break;
+        case SearchViewArg::Tag::SemanticLabel: slots.semantic_label = argument.as_SemanticLabel().value.clone(); break;
+        case SearchViewArg::Tag::Leading: slots.leading = Some(SearchSlot(argument.as_Leading().value)); break;
+        case SearchViewArg::Tag::Trailing: slots.trailing = Some(SearchSlot(argument.as_Trailing().value)); break;
+        case SearchViewArg::Tag::RightToLeft: options.right_to_left = argument.as_RightToLeft().value; break;
+        case SearchViewArg::Tag::Modifier: modifier = argument.as_Modifier().value; break;
+        }
+    }
+    return component<NamedSearchViewTag>(
+        detail::named_call_identity(source),
+        [expanded = required.expanded, anchor = rstd::move(required.anchor), query = required.query.clone(),
+         content = rstd::move(required.content), dismiss = rstd::move(required.on_dismiss),
+         submit = rstd::move(required.on_submit), slots = rstd::move(slots), options, source](CompositionContext &) {
+            return search_view(expanded, anchor, query, content, dismiss, submit, slots.clone(), options, source);
+        }, source)
+        .modifier(modifier);
+}
 
 auto search_view(bool expanded, const NodeRef &anchor, const TextEdit &query, Content content, ClickAction dismiss,
                  Action<void(ref<str>)> submit, SearchSlots slots, SearchViewOptions options, source_location source)

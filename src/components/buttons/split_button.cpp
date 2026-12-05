@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :components.buttons.split_button;
 import :components.buttons.button_surface;
+import :components.options;
 import :icons.vector_icons;
 import vui.material3.tokens.components;
 import vui.material3.tokens.foundation;
@@ -17,6 +18,8 @@ using rstd::cmp::min;
 namespace vui::material3 {
 namespace {
 using namespace tokens;
+
+struct NamedSplitButtonTag {};
 
 struct SplitMetrics {
     Scalar height, spacing, inner_corner, hovered_corner, pressed_corner;
@@ -215,15 +218,55 @@ auto split_button(SplitButtonSlots slots, ClickAction on_click, bool expanded, A
                        theme.motion,
                        { .enabled = options.trailing_enabled, .interaction_source = rstd::move(options.trailing_interaction_source), .indication = options.indication, .right_to_left = options.right_to_left },
                        source);
-    auto semantics = Button::default_semantics();
-    semantics.label = String::make(slots.trailing_label);
-    semantics.checked = Some(expanded);
-    trailing = with_semantics(rstd::move(trailing), rstd::move(semantics));
+    trailing = rstd::move(trailing).modifier(compose::Modifier {}.then(semantics({
+        .label = Some(rstd::move(slots.trailing_label)),
+        .checked = Some(expanded),
+    })));
 
     return split_button_layout(rstd::move(leading).key(compose::Key { "leading"_str }),
                                rstd::move(trailing).key(compose::Key { "trailing"_str }),
                                split.spacing,
                                options.right_to_left,
                                source);
+}
+
+auto split_button(SplitButtonRequired required, rstd::initializer_list<SplitButtonArg> arguments, source_location source)
+    -> Element {
+    SplitButtonSlots slots { { rstd::move(required.label) }, rstd::move(required.trailing_label) };
+    SplitButtonOptions options;
+    compose::Modifier modifier;
+    unsigned seen {};
+    for (const auto &argument : arguments) {
+        const auto tag = argument.tag();
+        detail::check_named_option(seen, unsigned(tag), "Duplicate SplitButton option"_str, source);
+        switch (tag) {
+        case SplitButtonArg::Tag::Variant: options.variant = argument.as_Variant().value; break;
+        case SplitButtonArg::Tag::Size: options.size = argument.as_Size().value; break;
+        case SplitButtonArg::Tag::LeadingEnabled: options.leading_enabled = argument.as_LeadingEnabled().value; break;
+        case SplitButtonArg::Tag::TrailingEnabled: options.trailing_enabled = argument.as_TrailingEnabled().value; break;
+        case SplitButtonArg::Tag::LeadingIcon: slots.leading.leading = Some(ButtonSlot(argument.as_LeadingIcon().value)); break;
+        case SplitButtonArg::Tag::LeadingEndIcon: slots.leading.trailing = Some(ButtonSlot(argument.as_LeadingEndIcon().value)); break;
+        case SplitButtonArg::Tag::LeadingContent: slots.leading.content = Some(ButtonSlot(argument.as_LeadingContent().value)); break;
+        case SplitButtonArg::Tag::TrailingContent: slots.trailing = Some(SplitButtonTrailingSlot(argument.as_TrailingContent().value)); break;
+        case SplitButtonArg::Tag::LeadingStyle: options.leading_style = Some(ButtonStyle(argument.as_LeadingStyle().value)); break;
+        case SplitButtonArg::Tag::TrailingStyle: options.trailing_style = Some(ButtonStyle(argument.as_TrailingStyle().value)); break;
+        case SplitButtonArg::Tag::Shapes: options.shapes = Some(SplitButtonShapes(argument.as_Shapes().value)); break;
+        case SplitButtonArg::Tag::LeadingInteractionSource:
+            options.leading_interaction_source = Some(ButtonInteractionSource(argument.as_LeadingInteractionSource().value)); break;
+        case SplitButtonArg::Tag::TrailingInteractionSource:
+            options.trailing_interaction_source = Some(ButtonInteractionSource(argument.as_TrailingInteractionSource().value)); break;
+        case SplitButtonArg::Tag::Indication: options.indication = argument.as_Indication().value; break;
+        case SplitButtonArg::Tag::RightToLeft: options.right_to_left = argument.as_RightToLeft().value; break;
+        case SplitButtonArg::Tag::Modifier: modifier = argument.as_Modifier().value; break;
+        }
+    }
+    return component<NamedSplitButtonTag>(
+        detail::named_call_identity(source),
+        [slots = rstd::move(slots), options = rstd::move(options), clicked = rstd::move(required.on_click),
+         expanded = required.expanded, changed = rstd::move(required.on_expanded_change), source](CompositionContext &) {
+            return split_button(rstd::as<rstd::clone::Clone>(slots).clone(), clicked, expanded, changed,
+                                rstd::as<rstd::clone::Clone>(options).clone(), source);
+        }, source)
+        .modifier(modifier);
 }
 } // namespace vui::material3

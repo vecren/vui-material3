@@ -474,9 +474,7 @@ auto step_button(ref<str> label, VectorIcon glyph, ClickAction click, const Them
     style.container_height = stepper_height / 2;
     const auto corners = ShapeSpec::rounded(4);
     auto entry = button(rstd::move(icon), rstd::move(click), { .variant = ButtonVariant::Text, .style = Some(style), .shapes = Some(ButtonShapes { corners, corners }), .indication = { .focus = ButtonFocusIndication::InsetRing } });
-    auto info = Button::default_semantics();
-    info.label = String::make(label);
-    return with_semantics(rstd::move(entry), rstd::move(info));
+    return rstd::move(entry).modifier(compose::Modifier {}.then(semantics({ .label = Some(String::make(label)) })));
 }
 
 [[vui::compose]]

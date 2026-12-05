@@ -423,11 +423,9 @@ auto make_switch(ref<str> label, bool checked, Option<Action<void(bool)>> on_cha
                 source)
                 .style(
                     NodeStyleBuilder {}.width(TrackWidth).height(minimum_touch_height).enabled(options.enabled).build());
-        auto semantics = vui::Button::default_semantics();
-        semantics.role = SemanticsRole::Switch;
-        semantics.label = String::make(label);
-        semantics.checked = Some(bool(checked));
-        return with_semantics(rstd::move(element), rstd::move(semantics))
+        return rstd::move(element).modifier(compose::Modifier {}.then(semantics({
+            .role = Some(SemanticsRole::Switch), .label = Some(String::make(label)), .checked = Some(bool(checked)),
+        })))
             .behavior(SwitchBehavior { config, rstd::move(on_change) });
     }
     return compose::Stack { { rstd::move(content) }, source }

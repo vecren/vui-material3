@@ -1,6 +1,7 @@
 module vui.material3;
 import :components.inputs.text_field;
 import :components.inputs.text_field_layout;
+import :components.options;
 import vui.material3.tokens.components;
 
 using namespace rstd::prelude;
@@ -10,6 +11,7 @@ using rstd::rc::Rc;
 
 namespace vui::material3 {
 namespace {
+struct NamedTextField {};
 namespace Filled = tokens::FilledTextFieldTokens;
 namespace Outlined = tokens::OutlinedTextFieldTokens;
 
@@ -74,6 +76,38 @@ auto decoration_text(ref<str> value, Color color, const TypographyStyle &typogra
     format.overflow = multiline ? TextOverflow::Clip : TextOverflow::Ellipsis;
     return compose::text(value).format(format).color(color).style(NodeStyleBuilder {}.hit_test_visible(false).build());
 }
+} // namespace
+
+auto text_field(TextFieldRequired required, rstd::initializer_list<TextFieldArg> arguments, source_location source)
+    -> Element {
+    TextFieldSlots slots;
+    TextFieldOptions options;
+    unsigned seen {};
+    for (const auto &argument : arguments) {
+        const auto tag = argument.tag();
+        detail::check_named_option(seen, unsigned(tag), "Duplicate TextField option"_str, source);
+        switch (tag) {
+        case TextFieldArg::Tag::Label: slots.label = argument.as_Label().value.clone(); break;
+        case TextFieldArg::Tag::Placeholder: slots.placeholder = argument.as_Placeholder().value.clone(); break;
+        case TextFieldArg::Tag::Prefix: slots.prefix = argument.as_Prefix().value.clone(); break;
+        case TextFieldArg::Tag::Suffix: slots.suffix = argument.as_Suffix().value.clone(); break;
+        case TextFieldArg::Tag::Supporting: slots.supporting = argument.as_Supporting().value.clone(); break;
+        case TextFieldArg::Tag::Error: slots.error = argument.as_Error().value.clone(); break;
+        case TextFieldArg::Tag::SemanticLabel: slots.semantic_label = argument.as_SemanticLabel().value.clone(); break;
+        case TextFieldArg::Tag::Leading: slots.leading = Some(TextFieldContent(argument.as_Leading().value)); break;
+        case TextFieldArg::Tag::Trailing: slots.trailing = Some(TextFieldContent(argument.as_Trailing().value)); break;
+        case TextFieldArg::Tag::Variant: options.variant = argument.as_Variant().value; break;
+        case TextFieldArg::Tag::Size: options.size = argument.as_Size().value; break;
+        case TextFieldArg::Tag::Enabled: options.enabled = argument.as_Enabled().value; break;
+        case TextFieldArg::Tag::ReadOnly: options.read_only = argument.as_ReadOnly().value; break;
+        }
+    }
+    return component<NamedTextField>(
+        detail::named_call_identity(source),
+        [model = required.model.clone(), slots = rstd::move(slots), options = rstd::move(options), source](CompositionContext &) {
+            return text_field(model, slots.clone(), rstd::as<rstd::clone::Clone>(options).clone(), source);
+        },
+        source);
 }
 
 auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions options, source_location source)

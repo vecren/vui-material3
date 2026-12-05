@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :components.popups.alert_dialog;
 import :components.popups.popup_surface;
+import :components.options;
 import :l10n.messages;
 import vui.material3.tokens.components;
 
@@ -16,6 +17,7 @@ using rstd::cmp::min;
 namespace vui::material3 {
 namespace {
 using namespace tokens::DialogTokens;
+struct NamedAlertDialog {};
 
 constexpr Scalar min_width = 280, max_width = 560, window_inset = 16;
 constexpr Scalar action_spacing = 8;
@@ -178,6 +180,39 @@ auto basic_alert_dialog(Element content, Action<void(PopupCloseReason)> on_dismi
 auto basic_alert_dialog(Element content, Action<ComposeResult<empty>(PopupCloseReason)> on_dismiss_request,
                         const DialogOptions &options, source_location source) -> Element {
     return alert_dialog_pane(rstd::move(content), {}, rstd::move(on_dismiss_request), options, source);
+}
+
+auto alert_dialog(AlertDialogRequired required, rstd::initializer_list<AlertDialogArg> arguments,
+                  source_location source) -> Element {
+    AlertDialogSlots slots { .confirm = rstd::move(required.confirm) };
+    DialogOptions options;
+    unsigned seen {};
+    for (const auto &argument : arguments) {
+        const auto tag = argument.tag();
+        detail::check_named_option(seen, unsigned(tag), "Duplicate AlertDialog option"_str, source);
+        switch (tag) {
+        case AlertDialogArg::Tag::Dismiss: slots.dismiss = Some(Element(argument.as_Dismiss().value)); break;
+        case AlertDialogArg::Tag::Icon: slots.icon = Some(DialogSlot(argument.as_Icon().value)); break;
+        case AlertDialogArg::Tag::Title: slots.title = Some(DialogSlot(argument.as_Title().value)); break;
+        case AlertDialogArg::Tag::Text: slots.text = Some(DialogSlot(argument.as_Text().value)); break;
+        case AlertDialogArg::Tag::Body: slots.body = Some(DialogSlot(argument.as_Body().value)); break;
+        case AlertDialogArg::Tag::AuxiliaryAction:
+            slots.auxiliary_action = Some(Element(argument.as_AuxiliaryAction().value));
+            break;
+        case AlertDialogArg::Tag::Overlays: slots.overlays = argument.as_Overlays().value.clone(); break;
+        case AlertDialogArg::Tag::Width: options.width = Some(Scalar(argument.as_Width().value)); break;
+        case AlertDialogArg::Tag::InitialFocus: options.initial_focus = Some(NodeRef(argument.as_InitialFocus().value)); break;
+        case AlertDialogArg::Tag::FitWidth: options.fit_width = argument.as_FitWidth().value; break;
+        case AlertDialogArg::Tag::RightToLeft: options.right_to_left = argument.as_RightToLeft().value; break;
+        }
+    }
+    return component<NamedAlertDialog>(
+        detail::named_call_identity(source),
+        [slots = rstd::move(slots), options = rstd::move(options),
+         dismiss = rstd::move(required.on_dismiss_request), source](CompositionContext &) {
+            return alert_dialog(rstd::as<rstd::clone::Clone>(slots).clone(), dismiss, options, source);
+        },
+        source);
 }
 
 auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dismiss_request,

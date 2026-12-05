@@ -72,7 +72,9 @@ constexpr SampleSize sizes[] {
 [[vui::compose]]
 auto sample_fab(Index at, VectorIcon icon, ClickAction clicked) -> Element {
     const auto &example = sizes[at];
-    return floating_action_button(String::make(example.name), graphic(icon), rstd::move(clicked), { .size = example.size, .color = example.color });
+    return floating_action_button(
+        { .label = String::make(example.name), .on_click = rstd::move(clicked), .content = graphic(icon) },
+        { fab_option::size = example.size, fab_option::color = example.color });
 }
 
 auto sample_panel(const Theme &theme, Scalar width, Scalar padding, ClickAction clicked) -> Element {
@@ -92,28 +94,31 @@ auto sample_panel(const Theme &theme, Scalar width, Scalar padding, ClickAction 
 
 auto extended_panel(const Theme &theme, Scalar width, Scalar padding, bool expanded, ClickAction toggle,
                     ClickAction clicked) -> Element {
-    auto action = extended_floating_action_button(
-        { .label = "Search library"_Str, .leading = Some(graphic(symbols::search())) },
-        clicked,
-        expanded);
-    auto large = extended_floating_action_button(
-        { .label = "Settings"_Str, .leading = Some(graphic(symbols::settings())) },
-        clicked,
-        true,
-        { .size = FloatingActionButtonSize::Medium, .color = FloatingActionButtonColor::SecondaryContainer });
-    auto control = vui::material3::button(expanded ? "Collapse extended FAB"_Str : "Expand extended FAB"_Str,
-                                          rstd::move(toggle),
-                                          { .variant = ButtonVariant::Text });
-    return panel(compose::Column { rstd::move(action), rstd::move(control), rstd::move(large) }.gap(12), theme, width, padding);
+    return panel(compose::Column {
+        extended_floating_action_button(
+            { .label = "Search library"_Str, .on_click = clicked },
+            { fab_option::leading = graphic(symbols::search()), fab_option::expanded = expanded }),
+        vui::material3::button(expanded ? "Collapse extended FAB"_Str : "Expand extended FAB"_Str,
+                               rstd::move(toggle),
+                               { .variant = ButtonVariant::Text }),
+        extended_floating_action_button(
+            { .label = "Settings"_Str, .on_click = rstd::move(clicked) },
+            { fab_option::color = FloatingActionButtonColor::SecondaryContainer, fab_option::size = FloatingActionButtonSize::Medium,
+              fab_option::leading = graphic(symbols::settings()) }),
+    }.gap(12), theme, width, padding);
 }
 
 auto menu_panel(const Theme &theme, Scalar width, Scalar padding, bool expanded, Action<void(bool)> changed,
                 ClickAction clicked) -> Element {
-    auto trigger =
-        toggle_floating_action_button("FAB menu"_Str, expanded, changed, ToggleFloatingActionButtonSlot { [](const ToggleFloatingActionButtonScope &scope) {
-                                          auto icon = scope.checked_progress < .5 ? plus : close;
-                                          return symbol(icon, scope.content.icon_size, scope.content.color).unwrap();
-                                      } });
+    auto trigger = toggle_floating_action_button({
+        .label = "FAB menu"_Str,
+        .checked = expanded,
+        .on_change = changed,
+        .content = ToggleFloatingActionButtonSlot { [](const ToggleFloatingActionButtonScope &scope) {
+            const auto icon = scope.checked_progress < .5 ? plus : close;
+            return symbol(icon, scope.content.icon_size, scope.content.color).unwrap();
+        } },
+    });
     const auto choose = ClickAction { [changed, clicked] {
         clicked();
         changed(false);

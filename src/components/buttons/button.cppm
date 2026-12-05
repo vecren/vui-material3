@@ -153,6 +153,7 @@ class ButtonArg {
               (Modifier, (compose::Modifier value;)))
 
     ButtonArg(option::EnabledArg option) : ButtonArg(Enabled(option.value)) {}
+    ButtonArg(option::ModifierArg option) : ButtonArg(Modifier(rstd::move(option.value))) {}
 };
 
 auto button(ButtonRequired required, rstd::initializer_list<ButtonArg> options = {},
@@ -211,16 +212,6 @@ concept ButtonSlotBody = requires(F &content, const ButtonContentScope &scope) {
     { content(context, scope) } -> rstd::mtp::convertible_to<Element>;
 };
 
-struct ButtonSlotKeyword {
-    ButtonArg (*make)(ButtonSlot &&);
-
-    auto operator=(ButtonSlot slot) const -> ButtonArg { return make(rstd::move(slot)); }
-
-    template <ButtonSlotBody F>
-    auto operator=([[clang::annotate("vui.compose.content.v2"), clang::annotate("vui.compose.deferred.v2")]] F content) const -> ButtonArg {
-        return make(ButtonSlot { rstd::move(content) });
-    }
-};
 }
 
 namespace button_option {
@@ -231,16 +222,12 @@ struct VariantKeyword {
 struct SizeKeyword {
     constexpr auto operator=(ButtonSize value) const -> ButtonArg { return ButtonArg::Size(value); }
 };
-struct ModifierKeyword {
-    auto operator=(compose::Modifier value) const -> ButtonArg { return ButtonArg::Modifier(rstd::move(value)); }
-};
-
 inline constexpr VariantKeyword variant {};
 inline constexpr SizeKeyword size {};
-inline constexpr ModifierKeyword modifier {};
-inline constexpr detail::ButtonSlotKeyword leading { ButtonArg::Leading<ButtonSlot> };
-inline constexpr detail::ButtonSlotKeyword trailing { ButtonArg::Trailing<ButtonSlot> };
-inline constexpr detail::ButtonSlotKeyword content { ButtonArg::Content<ButtonSlot> };
+inline constexpr auto modifier = option::modifier;
+inline constexpr detail::SlotKeyword<ButtonArg, const ButtonContentScope &> leading { ButtonArg::Leading<ButtonSlot> };
+inline constexpr detail::SlotKeyword<ButtonArg, const ButtonContentScope &> trailing { ButtonArg::Trailing<ButtonSlot> };
+inline constexpr detail::SlotKeyword<ButtonArg, const ButtonContentScope &> content { ButtonArg::Content<ButtonSlot> };
 }
 
 template <detail::ButtonSlotBody F>

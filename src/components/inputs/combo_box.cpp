@@ -726,14 +726,11 @@ auto combo_box(String label, Vec<ComboBoxItem> items, Option<compose::Key> selec
     element = on_focus_changed(rstd::move(element), FocusChangedAction { [focused](FocusState state) {
                                    (void)focused.set(state.is_focused);
                                } });
-    auto semantics = Button::default_semantics();
-    semantics.role = SemanticsRole::ComboBox;
-    semantics.expanded = Some(bool(expanded));
-    semantics.label = rstd::move(label);
-    semantics.value = String::make(value);
-    return with_semantics(rstd::move(element).behavior(
-                                                       ComboAnchor { rstd::move(overlay), rstd::move(owner), rstd::move(model), hovered }),
-                          rstd::move(semantics));
+    auto description = semantics({ .role = Some(SemanticsRole::ComboBox), .label = Some(rstd::move(label)),
+                                   .value = Some(String::make(value)), .expanded = Some(bool(expanded)) });
+    return rstd::move(element)
+        .behavior(ComboAnchor { rstd::move(overlay), rstd::move(owner), rstd::move(model), hovered })
+        .modifier(compose::Modifier {}.then(rstd::move(description)));
 }
 
 auto editable_combo_box(const TextEdit &editor, String label, Vec<ComboBoxItem> items, Option<compose::Key> selected,
@@ -779,10 +776,7 @@ auto editable_combo_box(const TextEdit &editor, String label, Vec<ComboBoxItem> 
                     .unwrap();
             } };
             auto button = icon_button(label.clone(), rstd::move(icon), toggle, { .enabled = scope.enabled });
-            auto semantics = Button::default_semantics();
-            semantics.label = label.clone();
-            semantics.expanded = Some(bool(expanded));
-            return with_semantics(rstd::move(button), rstd::move(semantics));
+            return rstd::move(button).modifier(compose::Modifier {}.then(semantics({ .expanded = Some(bool(expanded)) })));
         }
     };
     auto field = text_field(editor,

@@ -223,11 +223,10 @@ auto segmented_row(slice<SegmentedButtonItem> items, Action<void(compose::Key, b
         auto interaction = item.interaction_source ? Some(ButtonInteractionSource(*item.interaction_source))
                                                    : None<ButtonInteractionSource>();
         auto button = button_surface(rstd::move(content), rstd::move(action), style, { shape, shape }, theme.motion, { .enabled = item.enabled, .interaction_source = rstd::move(interaction), .indication = options.indication, .right_to_left = options.right_to_left }, source, true, Some(item.selected ? selected_z_index : Scalar(0)));
-        auto semantics = Button::default_semantics();
-        semantics.role = role;
-        semantics.label = String::make(item.label);
-        semantics.checked = Some(bool(item.selected));
-        children.push(with_semantics(rstd::move(button), rstd::move(semantics)).key(item.key));
+        auto description = semantics({ .role = Some(role),
+                                       .label = Some(String::make(item.label)),
+                                       .checked = Some(bool(item.selected)) });
+        children.push(rstd::move(button).modifier(compose::Modifier {}.then(rstd::move(description))).key(item.key));
     }
     auto row = element(SegmentedElement { SegmentedLayout { overlap, options.right_to_left, options.equal_widths } },
                        rstd::move(children),

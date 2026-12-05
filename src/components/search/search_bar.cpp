@@ -72,12 +72,10 @@ auto search_bar(const TextEdit &query, const NodeRef &anchor, ClickAction open, 
                               .enabled(options.enabled)
                               .build())
                    .reference(NodeRef(anchor));
-    auto semantics = Button::default_semantics();
-    semantics.label = slots.semantic_label.is_empty() ? rstd::move(placeholder) : rstd::move(slots.semantic_label);
-    semantics.value = String::make(committed);
-    semantics.expanded = options.expanded;
-    semantics.merge_descendants = true;
-    return compose::Stack { { with_semantics(rstd::move(bar), rstd::move(semantics)) }, source }.style(
+    auto description = semantics({ .label = Some(slots.semantic_label.is_empty() ? rstd::move(placeholder) : rstd::move(slots.semantic_label)),
+                                   .value = Some(String::make(committed)),
+                                   .expanded = options.expanded });
+    return compose::Stack { { rstd::move(bar).modifier(compose::Modifier {}.then(rstd::move(description))) }, source }.style(
         NodeStyleBuilder {}.width(search_bar_default_width).hit_self(false).build());
 }
 

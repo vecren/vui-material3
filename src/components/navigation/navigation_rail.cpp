@@ -431,11 +431,9 @@ auto navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAct
     style.disabled_container = style.container;
     const auto shape = theme.shapes.get(ActiveIndicatorShape);
     auto item = button_surface(rstd::move(face), rstd::move(activated), style, { shape, shape }, theme.motion, { .enabled = options.enabled, .indication = { .focus = ButtonFocusIndication::InsetRing } }, source, true, {}, {}, Alignment::Center, Some(ButtonContentFrame { .width = Some(Scalar(ActiveIndicatorWidth)), .height = Some(Scalar(indicator_height)) }));
-    auto semantics = Button::default_semantics();
-    semantics.role = SemanticsRole::Tab;
-    semantics.label = String::make(label);
-    semantics.selected = Some(bool(selected));
-    return with_semantics(rstd::move(item), rstd::move(semantics));
+    return rstd::move(item).modifier(compose::Modifier {}.then(semantics({
+        .role = Some(SemanticsRole::Tab), .label = Some(String::make(label)), .selected = Some(bool(selected)),
+    })));
 }
 
 auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailOptions options, source_location source)
@@ -548,11 +546,9 @@ auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, Cli
     const auto shape = theme.shapes.get(ActiveIndicatorShape);
     const auto alignment = horizontal ? (options.right_to_left ? Alignment::End : Alignment::Start) : Alignment::Center;
     auto item = button_surface(rstd::move(face), rstd::move(activated), style, { shape, shape }, theme.motion, { .enabled = options.enabled, .indication = { .focus = ButtonFocusIndication::InsetRing }, .right_to_left = options.right_to_left }, source, true, {}, {}, alignment, Some(frame));
-    auto semantics = Button::default_semantics();
-    semantics.role = SemanticsRole::Tab;
-    semantics.label = String::make(label);
-    semantics.selected = Some(bool(selected));
-    return with_semantics(rstd::move(item), rstd::move(semantics));
+    return rstd::move(item).modifier(compose::Modifier {}.then(semantics({
+        .role = Some(SemanticsRole::Tab), .label = Some(String::make(label)), .selected = Some(bool(selected)),
+    })));
 }
 
 }

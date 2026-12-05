@@ -254,14 +254,13 @@ auto selection_control(ref<str> label, IndicatorStyle indicator, const Theme &th
     style.focus = focus;
     style.content_padding = {};
     style.minimum_width = style.container_height = layer_size;
-    auto semantics = Button::default_semantics();
-    semantics.role = radio ? SemanticsRole::RadioButton : SemanticsRole::Checkbox;
-    semantics.label = String::make(label);
-    semantics.indeterminate = indicator.mixed();
+    SemanticsPatch description { .role = Some(radio ? SemanticsRole::RadioButton : SemanticsRole::Checkbox),
+                                 .label = Some(String::make(label)),
+                                 .indeterminate = Some(indicator.mixed()) };
     if (!indicator.mixed())
-        semantics.checked = Some(indicator.marked());
+        description.checked = Some(indicator.marked());
     auto button = button_surface(rstd::move(graphic), rstd::move(clicked).unwrap(), style, { layer_shape, layer_shape }, theme.motion, { .enabled = indicator.enabled, .interaction_source = rstd::move(source), .indication = { .focus = ButtonFocusIndication::InsetRing } }, location);
-    return with_semantics(rstd::move(button), rstd::move(semantics));
+    return rstd::move(button).modifier(compose::Modifier {}.then(semantics(rstd::move(description))));
 }
 
 auto check_appearance(const CheckboxColors &colors, bool enabled, CheckboxState state) -> CheckboxStateColors {
