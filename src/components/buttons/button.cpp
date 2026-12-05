@@ -386,16 +386,27 @@ auto button_style(const Theme &theme, ButtonVariant variant) -> ButtonStyle {
     return style;
 }
 
+namespace {
+auto with_button_modifier(Element button, const compose::Modifier &modifier, source_location source) -> Element {
+    if (modifier.is_empty())
+        return button;
+    // The native pressable keeps the button bounds when a caller adds outer space.
+    return compose::Stack { { rstd::move(button) }, source }.hit_self(false).modifier(modifier);
+}
+}
+
 auto button(Element content, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
     auto resolved = vui::compose::require(resolve_button(options));
-    return button_surface(rstd::move(content), rstd::move(clicked), rstd::move(resolved.surface), options, source);
+    auto surface = button_surface(rstd::move(content), rstd::move(clicked), rstd::move(resolved.surface), options, source);
+    return with_button_modifier(rstd::move(surface), options.modifier, source);
 }
 
 auto button(ButtonContent content, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
     auto resolved = vui::compose::require(resolve_button(options));
     const auto &scope = resolved.content_scope;
     auto face = detail::provide_text_style(content.compose(compose::Key { "content"_str }, scope.color), scope.text_style, scope.color);
-    return button_surface(rstd::move(face), rstd::move(clicked), rstd::move(resolved.surface), options, source);
+    auto surface = button_surface(rstd::move(face), rstd::move(clicked), rstd::move(resolved.surface), options, source);
+    return with_button_modifier(rstd::move(surface), options.modifier, source);
 }
 
 auto button(String label, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
@@ -446,12 +457,13 @@ auto slot_button(ButtonSlots slots, Click clicked, ButtonOptions options, source
     auto surface = button_surface(rstd::move(content), rstd::move(clicked), rstd::move(resolved.surface), options, source, Alignment::Center, !showing_progress);
     auto face = with_semantics(rstd::move(surface), rstd::move(semantics));
     if (!busy)
-        return face;
+        return with_button_modifier(rstd::move(face), options.modifier, source);
 
     auto children = elements({ rstd::move(face).key(compose::Key { "button"_str }) });
     if (showing_progress)
         children.push(busy_indicator(busy->progress, options.size.unwrap_or(ButtonSize::Small), resolved.content_scope.color, source).key(compose::Key { "progress"_str }));
-    return element(BusyButtonLayout {}, rstd::move(children), source).hit_self(false);
+    auto button = element(BusyButtonLayout {}, rstd::move(children), source).hit_self(false);
+    return with_button_modifier(rstd::move(button), options.modifier, source);
 }
 } // namespace
 
@@ -482,6 +494,9 @@ auto button(ButtonRequired required, rstd::initializer_list<ButtonArg> arguments
             break;
         case ButtonArg::Tag::Content:
             slots.content = Some(ButtonSlot(argument.as_Content().value));
+            break;
+        case ButtonArg::Tag::Modifier:
+            options.modifier = argument.as_Modifier().value;
             break;
         }
     }

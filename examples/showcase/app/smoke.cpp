@@ -271,6 +271,10 @@ auto ShowcaseDemosSmoke::advance(UiSession &session, Page page, const compose::N
         { Page::Dialog, "Save settings"_str, Button, Activate },
         { Page::Dialog, "Notification settings saved"_str, Text, Present },
         { Page::Dialog, "Notification settings"_str, Dialog, Absent },
+        { Page::Button, "Search"_str, Button, Activate, true },
+        { Page::Button, "Search (1)"_str, Button, Present },
+        { Page::Button, "Continue"_str, Button, Activate, true },
+        { Page::Button, "Continue (1)"_str, Button, Present },
         { Page::Button, "Accent"_str, Button, Activate, true },
         { Page::Button, "Accent on"_str, Button, Present },
         { Page::Button, "Save changes"_str, Button, Activate, true },
@@ -361,6 +365,8 @@ auto ShowcaseDemosSmoke::advance(UiSession &session, Page page, const compose::N
             println("Showcase picker {} on {}", sample.label, page_title(sample.page));
         if (sample.page == Page::Button && sample.label == "Accent on"_str)
             println("Showcase named Button activation and content passed");
+        if (sample.page == Page::Button && sample.label == "Continue (1)"_str)
+            println("Showcase shared Button modifier activation passed");
         const bool finished = ++next_ == total;
         if (finished)
             println("{}", pickers_only_ ? "Showcase picker demos passed"_str : "Showcase component demos passed"_str);

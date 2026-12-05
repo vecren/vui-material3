@@ -108,21 +108,59 @@ auto sizes_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_s
     return panel(compose::Column { rstd::move(small), rstd::move(large) }.gap(8), theme, width, padding);
 }
 
+struct SlotFrame {
+    using Node = SlotFrame;
+    Color color;
+
+    auto eq(const SlotFrame &other) const noexcept -> bool { return color == other.color; }
+    auto ne(const SlotFrame &other) const noexcept -> bool { return !eq(other); }
+    auto create() const -> ComposeResult<Node> { return Ok(Node { color }); }
+    auto update(Node &node, BehaviorContext &) const -> ComposeResult<empty> {
+        node.color = color;
+        return Ok(empty {});
+    }
+    auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
+        rstd_try(context.draw_content());
+        auto &paint = context.paint();
+        const auto size = paint.size();
+        paint.canvas().border(Shape::capsule({ 0, 0, size.width, size.height }), 1, color);
+        return Ok(empty {});
+    }
+};
+
 [[vui::compose]]
 auto slots_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_sample) -> Element {
     auto active = compose::state(false);
+    auto search = compose::state(0u);
+    auto next = compose::state(0u);
     const auto accent_label = compose::read(active).value() ? "Accent on"_str : "Accent"_str;
+    const auto searches = compose::read(search).value(), advances = compose::read(next).value();
+    const auto frame = compose::Modifier {}.then(SlotFrame { theme.colors.outline_variant }).padding(5);
     auto items = elements({
         button(
-            { .label = "Search"_Str, .on_click = sample_action(on_sample, "Search"_str) },
             {
+                .label = searches ? format("Search ({})", searches) : "Search"_Str,
+                .on_click = [on_sample, search] {
+                    on_sample("Search"_str);
+                    return search.update([](unsigned clicks) { return clicks + 1; });
+                },
+            },
+            {
+                button_option::modifier = frame,
                 button_option::leading = button_icon_slot(symbols::search()),
             }),
         button(
-            { .label = "Continue"_Str, .on_click = sample_action(on_sample, "Continue"_str) },
+            {
+                .label = advances ? format("Continue ({})", advances) : "Continue"_Str,
+                .on_click = [on_sample, next] {
+                    on_sample("Continue"_str);
+                    return next.update([](unsigned clicks) { return clicks + 1; });
+                },
+            },
             {
                 button_option::variant = ButtonVariant::Outlined,
                 button_option::trailing = button_icon_slot(symbols::arrow_forward()),
+                button_option::modifier = frame,
             }),
         button(
             {
@@ -147,7 +185,7 @@ auto slots_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_s
                 button_option::variant = ButtonVariant::FilledTonal,
             }),
     });
-    const auto across = width - padding * 2 >= 370;
+    const auto across = width - padding * 2 >= 450;
     return panel(across ? compose::Row { rstd::move(items) }.gap(12) : compose::Column { rstd::move(items) }.gap(6), theme, width, padding);
 }
 

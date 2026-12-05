@@ -110,6 +110,7 @@ struct [[pmacro::derive("rstd::Clone")]] ButtonOptions {
     Option<ButtonInteractionSource> interaction_source;
     ButtonIndication indication;
     bool precision_pointer {}, right_to_left {};
+    compose::Modifier modifier;
 };
 
 using ClickAction = Action<void()>;
@@ -148,7 +149,8 @@ class ButtonArg {
               (Size, (ButtonSize value;)),
               (Leading, (ButtonSlot value;)),
               (Trailing, (ButtonSlot value;)),
-              (Content, (ButtonSlot value;)))
+              (Content, (ButtonSlot value;)),
+              (Modifier, (compose::Modifier value;)))
 
     ButtonArg(option::EnabledArg option) : ButtonArg(Enabled(option.value)) {}
 };
@@ -229,9 +231,13 @@ struct VariantKeyword {
 struct SizeKeyword {
     constexpr auto operator=(ButtonSize value) const -> ButtonArg { return ButtonArg::Size(value); }
 };
+struct ModifierKeyword {
+    auto operator=(compose::Modifier value) const -> ButtonArg { return ButtonArg::Modifier(rstd::move(value)); }
+};
 
 inline constexpr VariantKeyword variant {};
 inline constexpr SizeKeyword size {};
+inline constexpr ModifierKeyword modifier {};
 inline constexpr detail::ButtonSlotKeyword leading { ButtonArg::Leading<ButtonSlot> };
 inline constexpr detail::ButtonSlotKeyword trailing { ButtonArg::Trailing<ButtonSlot> };
 inline constexpr detail::ButtonSlotKeyword content { ButtonArg::Content<ButtonSlot> };
