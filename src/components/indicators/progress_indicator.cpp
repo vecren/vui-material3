@@ -390,7 +390,7 @@ auto target_amplitude(const ProgressStyle &style, Option<Scalar> progress) -> Sc
 }
 
 struct IndicatorPaint {
-    struct State {
+    struct Node {
         ProgressPose pose;
         Option<Scalar> target_progress;
         Scalar progress_from {};
@@ -406,7 +406,7 @@ struct IndicatorPaint {
         Option<Gradient> buffered_track {};
         state::Value<ProgressValue> live;
         StateBinding<ProgressValue> binding;
-        Weak<State> receiver;
+        Weak<Node> receiver;
         Option<ProgressValue> live_sample;
         Color buffer_color;
         String label;
@@ -536,6 +536,7 @@ struct IndicatorPaint {
         }
 
         auto watch(UiSession &session) -> Result<empty, UiError>;
+        auto attach(BehaviorContext &context, Weak<Node> weak) -> ComposeResult<EffectLease>;
     };
 
     ProgressStyle style;
@@ -546,22 +547,22 @@ struct IndicatorPaint {
     Color buffer_color;
     String label;
 
-    auto create() const -> State {
+    auto create() const -> ComposeResult<Node> {
         const auto amp = target_amplitude(style, progress);
         const bool disjoint = style.linear_motion.indeterminate == LinearIndeterminateMotion::Disjoint;
         const Serial elapsed =
             (!animate && !progress && !style.circular) ? (disjoint ? disjoint_static_phase : 625'000'000) : 0;
-        return { .pose = { style, progress, buffer, amp, elapsed },
-                 .target_progress = progress,
-                 .animate = animate,
-                 .from_amplitude = amp,
-                 .to_amplitude = amp,
-                 .live = live,
-                 .buffer_color = buffer_color,
-                 .label = label.clone() };
+        return Ok(Node { .pose = { style, progress, buffer, amp, elapsed },
+                         .target_progress = progress,
+                         .animate = animate,
+                         .from_amplitude = amp,
+                         .to_amplitude = amp,
+                         .live = live,
+                         .buffer_color = buffer_color,
+                         .label = label.clone() });
     }
 
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         auto &session = context.session();
         state.node = context.target();
         const bool source_changed = state.live.id() != live.id();
@@ -580,42 +581,40 @@ struct IndicatorPaint {
             rstd_try(state.watch(session), Err(ComposeError(ComposeStage::Effect, Some(_e))));
         else if (label_changed)
             rstd_try(state.describe(session), Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        return Ok(empty {});
+        return Ok(ModifierChange::Draw);
     }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease>;
 };
 } // namespace
 } // namespace vui::material3
 
 namespace rstd {
-using IndicatorState = vui::material3::IndicatorPaint::State;
+using IndicatorNode = vui::material3::IndicatorPaint::Node;
 
 template <>
-struct Impl<vui::MotionDriver, IndicatorState> : ImplBase<IndicatorState> {
+struct Impl<vui::MotionDriver, IndicatorNode> : ImplBase<IndicatorNode> {
     auto sample(vui::MotionContext &context, vui::FrameTiming timing) -> Result<vui::MotionStatus, vui::MotionError> {
         return self().sample(context, timing);
     }
 };
 
 template <>
-struct Impl<vui::DrawModifier, IndicatorState> : ImplBase<IndicatorState> {
+struct Impl<vui::DrawModifier, IndicatorNode> : ImplBase<IndicatorNode> {
     auto draw(vui::ModifierDrawContext &context) -> Result<empty, vui::UiError> { return self().draw(context); }
 };
 } // namespace rstd
 
 namespace vui::material3 {
 namespace {
-auto IndicatorPaint::attach(State &state, BehaviorContext &context, Weak<State> receiver) const
+auto IndicatorPaint::Node::attach(BehaviorContext &context, Weak<Node> weak)
     -> ComposeResult<EffectLease> {
     auto &runtime = context.session().motion();
     auto registration =
-        rstd_try(runtime.bind(receiver.clone()), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+        rstd_try(runtime.bind(weak.clone()), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
     const auto target = context.target();
     auto visibility = rstd_try(context.document().on_geometry_changed(
                                    target,
                                    target,
-                                   [receiver = receiver.clone(), &runtime](const Option<RelativeGeometry> &geometry) {
+                                   [receiver = weak.clone(), &runtime](const Option<RelativeGeometry> &geometry) {
                                        const auto visible = geometry && geometry->visible &&
                                                             geometry->bounds.width > 0 && geometry->bounds.height > 0;
                                        if (auto live = receiver.upgrade(); live && live->get()->visible != visible) {
@@ -628,11 +627,11 @@ auto IndicatorPaint::attach(State &state, BehaviorContext &context, Weak<State> 
                                        }
                                    }),
                                Err(ComposeError(ComposeStage::Effect, Some(_e))));
-    state.motion = registration.id;
-    state.node = target;
-    state.receiver = receiver.clone();
-    rstd_try(state.watch(context.session()), Err(ComposeError(ComposeStage::Effect, Some(_e))));
-    return Ok(EffectLease([binding = rstd::move(registration.binding), visibility = rstd::move(visibility), receiver = rstd::move(receiver)]() mutable {
+    motion = registration.id;
+    node = target;
+    receiver = weak.clone();
+    rstd_try(watch(context.session()), Err(ComposeError(ComposeStage::Effect, Some(_e))));
+    return Ok(EffectLease([binding = rstd::move(registration.binding), visibility = rstd::move(visibility), receiver = rstd::move(weak)]() mutable {
         if (auto live = receiver.upgrade()) {
             live->get()->binding.disconnect();
             live->get()->receiver = {};
@@ -643,7 +642,7 @@ auto IndicatorPaint::attach(State &state, BehaviorContext &context, Weak<State> 
     }));
 }
 
-auto IndicatorPaint::State::watch(UiSession &session) -> Result<empty, UiError> {
+auto IndicatorPaint::Node::watch(UiSession &session) -> Result<empty, UiError> {
     binding.disconnect();
     if (live.id() == state::NodeId {})
         return Ok(empty {});

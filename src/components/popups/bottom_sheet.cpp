@@ -210,6 +210,7 @@ struct BottomDragContact {
 }
 
 struct BottomDragState {
+    auto attach(BehaviorContext &context, Weak<BottomDragState> receiver) -> ComposeResult<EffectLease>;
     Rc<SheetMotionFrame> frame;
     Rc<BottomAnchors> anchors;
     Action<void(BottomSheetValue)> change;
@@ -451,9 +452,31 @@ struct Impl<vui::MotionDriver, BottomDragState> : ImplBase<BottomDragState> {
 }
 
 namespace vui::material3 {
+auto BottomDragState::attach(BehaviorContext &context, Weak<BottomDragState> receiver) -> ComposeResult<EffectLease> {
+    auto participant = rstd_try(context.session().input().arena().bind(context.target(), receiver.clone()), [&] {
+        auto error = ComposeError(ComposeStage::Input);
+        error.input = Some(_e);
+        return Err(rstd::move(error));
+    }());
+    Binding scroll;
+    if (surface) {
+        auto registered = rstd_try(context.session().motion().bind(receiver.clone()),
+                                   Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+        scroll_driver = registered.id;
+        scroll = rstd::move(registered.binding);
+    }
+    return Ok(EffectLease([binding = rstd::move(participant.binding), receiver = rstd::move(receiver), scroll = rstd::move(scroll)]() mutable {
+        scroll.disconnect();
+        binding.disconnect();
+        auto live = receiver.upgrade();
+        if (live && live->get()->contact)
+            live->get()->finish();
+    }));
+}
+
 namespace {
 struct BottomDrag {
-    using State = BottomDragState;
+    using Node = BottomDragState;
     Rc<SheetMotionFrame> frame;
     Rc<BottomAnchors> anchors;
     Action<void(BottomSheetValue)> change;
@@ -461,11 +484,11 @@ struct BottomDrag {
     Color focus_color;
     bool surface {}, gestures_enabled { true };
 
-    auto create() const -> State {
-        return { frame.clone(), anchors.clone(), change, value, focus_color, surface, gestures_enabled };
+    auto create() const -> ComposeResult<Node> {
+        return Ok(Node { frame.clone(), anchors.clone(), change, value, focus_color, surface, gestures_enabled });
     }
 
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         state.change = change;
         if (state.value != value || (state.gestures_enabled && !gestures_enabled)) {
             if (state.contact)
@@ -481,29 +504,7 @@ struct BottomDrag {
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
             state.focus_color = focus_color;
         }
-        return Ok(empty {});
-    }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        auto participant = rstd_try(context.session().input().arena().bind(context.target(), receiver.clone()), [&] {
-            auto error = ComposeError(ComposeStage::Input);
-            error.input = Some(_e);
-            return Err(rstd::move(error));
-        }());
-        Binding scroll;
-        if (surface) {
-            auto registered = rstd_try(context.session().motion().bind(receiver.clone()),
-                                       Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-            state.scroll_driver = registered.id;
-            scroll = rstd::move(registered.binding);
-        }
-        return Ok(EffectLease([binding = rstd::move(participant.binding), receiver = rstd::move(receiver), scroll = rstd::move(scroll)]() mutable {
-            scroll.disconnect();
-            binding.disconnect();
-            auto live = receiver.upgrade();
-            if (live && live->get()->contact)
-                live->get()->finish();
-        }));
+        return Ok(ModifierChange::Draw);
     }
 };
 
@@ -588,28 +589,8 @@ struct BottomNestedDragState {
         else
             cancel();
     }
-};
 
-struct BottomNestedDrag {
-    using State = BottomNestedDragState;
-    Rc<SheetMotionFrame> frame;
-    Rc<BottomAnchors> anchors;
-    Action<void(BottomSheetValue)> change;
-    BottomSheetValue value;
-    bool enabled;
-
-    auto create() const -> State { return { frame.clone(), anchors.clone(), change, value, enabled, {} }; }
-
-    auto update(State &state, BehaviorContext &) const -> ComposeResult<empty> {
-        if (state.value != value || !enabled)
-            state.cancel();
-        state.change = change;
-        state.value = value;
-        state.enabled = enabled;
-        return Ok(empty {});
-    }
-
-    auto attach(State &, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
+    auto attach(BehaviorContext &context, Weak<BottomNestedDragState> receiver) -> ComposeResult<EffectLease> {
         auto binding = rstd_try(
             ScrollView::on_nested_scroll(
                 context.document(),
@@ -628,6 +609,26 @@ struct BottomNestedDrag {
             if (auto live = receiver.upgrade())
                 live->get()->cancel();
         }));
+    }
+};
+
+struct BottomNestedDrag {
+    using Node = BottomNestedDragState;
+    Rc<SheetMotionFrame> frame;
+    Rc<BottomAnchors> anchors;
+    Action<void(BottomSheetValue)> change;
+    BottomSheetValue value;
+    bool enabled;
+
+    auto create() const -> ComposeResult<Node> { return Ok(Node { frame.clone(), anchors.clone(), change, value, enabled }); }
+
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        if (state.value != value || !enabled)
+            state.cancel();
+        state.change = change;
+        state.value = value;
+        state.enabled = enabled;
+        return Ok(ModifierChange::None);
     }
 };
 

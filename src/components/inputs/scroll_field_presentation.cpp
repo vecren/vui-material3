@@ -136,6 +136,8 @@ struct ScrollFieldSurfaceState {
 };
 
 struct ScrollFieldTextState {
+    auto attach(BehaviorContext &context, Weak<ScrollFieldTextState> receiver) -> ComposeResult<EffectLease>;
+
     ScrollFieldTextStyle style;
     SpringTransition selection, color_fraction { 1 };
     Color color_from;
@@ -209,41 +211,46 @@ struct Impl<vui::MotionDriver, ScrollFieldTextState> : ImplBase<ScrollFieldTextS
 }
 
 namespace vui::material3 {
+
+auto ScrollFieldTextState::attach(BehaviorContext &context, Weak<ScrollFieldTextState> receiver) -> ComposeResult<EffectLease> {
+    auto registered = rstd_try(context.session().motion().bind(rstd::move(receiver)),
+                               Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+    session = &context.session();
+    node = context.target();
+    driver = registered.id;
+    return Ok(EffectLease([binding = rstd::move(registered.binding)]() mutable {
+        binding.disconnect();
+    }));
+}
+
 namespace {
 struct ScrollFieldSurface {
-    using State = ScrollFieldSurfaceState;
+    using Node = ScrollFieldSurfaceState;
     ScrollFieldSurfaceStyle style;
 
-    auto create() const -> State { return { style }; }
+    auto create() const -> ComposeResult<Node> { return Ok(Node { style }); }
 
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         if (state.style != style) {
             rstd_try(context.document().invalidate_paint(context.target()),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
             state.style = style;
         }
-        return Ok(empty {});
+        return Ok(ModifierChange::Draw);
     }
 };
 
 struct AnimateScrollFieldText {
-    using State = ScrollFieldTextState;
+    using Node = ScrollFieldTextState;
     ScrollFieldTextStyle style;
 
-    auto create() const -> State { return State(style); }
+    auto create() const -> ComposeResult<Node> { return Ok(Node(style)); }
 
-    auto update(State &state, BehaviorContext &) const -> ComposeResult<empty> { return state.update(style); }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        auto registered = rstd_try(context.session().motion().bind(rstd::move(receiver)),
-                                   Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        state.session = &context.session();
-        state.node = context.target();
-        state.driver = registered.id;
-        return Ok(EffectLease([binding = rstd::move(registered.binding)]() mutable {
-            binding.disconnect();
-        }));
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        rstd_try(state.update(style));
+        return Ok(ModifierChange::None);
     }
+
 };
 }
 

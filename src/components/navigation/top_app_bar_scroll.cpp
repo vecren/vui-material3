@@ -49,7 +49,15 @@ struct TopAppBarScrollData {
     Weak<TopAppBarScrollConnection> owner;
 };
 
+struct TopAppBarScrollConfiguration {
+    NodeRef scroll;
+    Rc<TopAppBarScrollData> data;
+    ClickAction changed;
+    TopAppBarScrollOptions options;
+};
+
 struct TopAppBarScrollConnection {
+    Option<TopAppBarScrollConfiguration> pending;
     Rc<TopAppBarScrollData> data;
     Weak<TopAppBarScrollConnection> receiver;
     UiSession *session {};
@@ -74,6 +82,7 @@ struct TopAppBarScrollConnection {
     vui::Decay decay;
     SpringTransition snap { 0, .1, 1 };
 
+    auto attach(BehaviorContext &context, Weak<TopAppBarScrollConnection> weak) -> ComposeResult<EffectLease>;
     auto configure(const NodeRef &reference, const Rc<TopAppBarScrollData> &next_data,
                    TopAppBarScrollOptions next_options, const ClickAction &next_changed) -> ComposeResult<empty>;
     void disconnect_scroll();
@@ -111,6 +120,23 @@ struct Impl<vui::MotionDriver, vui::material3::detail::TopAppBarScrollConnection
 
 namespace vui::material3 {
 namespace detail {
+auto TopAppBarScrollConnection::attach(BehaviorContext &context, Weak<TopAppBarScrollConnection> weak)
+    -> ComposeResult<EffectLease> {
+    receiver = weak;
+    session = &context.session();
+    ancestor = context.target();
+    auto ready = configure(pending->scroll, pending->data, pending->options, pending->changed);
+    if (ready.is_err()) {
+        detach();
+        return Err(ready.unwrap_err());
+    }
+    pending = None();
+    return Ok(EffectLease([weak] {
+        if (auto owner = weak.upgrade(); owner)
+            owner->get()->detach();
+    }));
+}
+
 void TopAppBarScrollConnection::publish(TopAppBarScrollProgress value) {
     data.get()->progress = value;
     if (notification_pending || same_progress(value, notified))
@@ -323,30 +349,17 @@ auto TopAppBarScrollConnection::sample(MotionContext &context) -> Result<MotionS
 
 namespace {
 struct ConnectTopAppBarScroll {
-    using State = detail::TopAppBarScrollConnection;
-    NodeRef scroll;
-    Rc<detail::TopAppBarScrollData> data;
-    ClickAction changed;
-    TopAppBarScrollOptions options;
+    using Node = detail::TopAppBarScrollConnection;
+    detail::TopAppBarScrollConfiguration configuration;
 
-    auto create() const -> State { return {}; }
+    auto create() const -> ComposeResult<Node> { return Ok(Node {}); }
 
-    auto update(State &state, BehaviorContext &) const -> ComposeResult<empty> {
-        return state.session ? state.configure(scroll, data, options, changed) : ComposeResult<empty>(Ok(empty {}));
-    }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        state.receiver = receiver;
-        state.session = &context.session();
-        state.ancestor = context.target();
-        if (auto ready = update(state, context); ready.is_err()) {
-            state.detach();
-            return Err(ready.unwrap_err());
-        }
-        return Ok(EffectLease([receiver] {
-            if (auto owner = receiver.upgrade(); owner)
-                owner->get()->detach();
-        }));
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        if (state.session)
+            rstd_try(state.configure(configuration.scroll, configuration.data, configuration.options, configuration.changed));
+        else
+            state.pending = Some(detail::TopAppBarScrollConfiguration(configuration));
+        return Ok(ModifierChange::None);
     }
 };
 }
@@ -381,6 +394,6 @@ auto with_top_app_bar_scroll(Element content, NodeRef scroll_view, TopAppBarScro
         .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build())
         .behavior(
             compose::Key { "top-app-bar-scroll"_str },
-            ConnectTopAppBarScroll { rstd::move(scroll_view), rstd::move(state.data_), rstd::move(changed), options });
+            ConnectTopAppBarScroll { { rstd::move(scroll_view), rstd::move(state.data_), rstd::move(changed), options } });
 }
 }

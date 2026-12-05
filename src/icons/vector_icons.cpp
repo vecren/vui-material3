@@ -30,18 +30,17 @@ void paint_icon(Canvas &canvas, const Path &path, Point origin, Scalar extent, C
 }
 
 struct IconPaint {
-    using State = IconPaint;
+    using Node = IconPaint;
     Path path;
     Color color;
 
-    auto create() const -> State { return *this; }
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         if (state.color != color || state.path.commands() != path.commands()) {
-            rstd_try(context.document().invalidate_paint(context.target()),
-                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
             state = *this;
+            return Ok(ModifierChange::Draw);
         }
-        return Ok(empty {});
+        return Ok(ModifierChange::None);
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         rstd_try(context.draw_content());

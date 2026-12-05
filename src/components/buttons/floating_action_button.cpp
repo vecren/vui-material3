@@ -17,6 +17,8 @@ using rstd::rc::Weak;
 
 namespace vui::material3 {
 struct FabVisibilityMotionState {
+    auto attach(BehaviorContext &context, Weak<FabVisibilityMotionState> receiver) -> ComposeResult<EffectLease>;
+
     compose::State<bool> layout_active;
     FloatingActionButtonVisibilityOptions options;
     MotionScheme scheme;
@@ -103,6 +105,8 @@ struct FabVisibilityMotionState {
 };
 
 struct FabMotionState {
+    auto attach(BehaviorContext &context, Weak<FabMotionState> receiver) -> ComposeResult<EffectLease>;
+
     compose::State<Scalar> progress;
     SpringTransition spring;
     MotionRegistration binding;
@@ -192,6 +196,8 @@ struct FabMenuItemMotion {
 };
 
 struct FabMenuMotionState {
+    auto attach(BehaviorContext &context, Weak<FabMenuMotionState> receiver) -> ComposeResult<EffectLease>;
+
     compose::State<Vec<FabMenuItemFrame>> frame;
     rstd::rc::Rc<Vec<Element>> items;
     Vec<FabMenuItemMotion> motion;
@@ -291,6 +297,64 @@ struct Impl<vui::DrawModifier, FabRevealState> : ImplBase<FabRevealState> {
 
 namespace vui::material3 {
 using namespace tokens;
+
+auto FabMenuMotionState::attach(BehaviorContext &context, Weak<FabMenuMotionState> receiver) -> ComposeResult<EffectLease> {
+    binding = rstd_try(context.session().motion().bind(receiver),
+                       Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+    rstd_try(publish(), Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
+    return Ok(EffectLease([receiver] {
+        if (auto current = receiver.upgrade())
+            current->get()->binding.binding.disconnect();
+    }));
+}
+
+auto FabMotionState::attach(BehaviorContext &context, Weak<FabMotionState> receiver) -> ComposeResult<EffectLease> {
+    binding = rstd_try(context.session().motion().bind(receiver),
+                       Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+    return Ok(EffectLease([receiver] {
+        if (auto current = receiver.upgrade())
+            current->get()->binding.binding.disconnect();
+    }));
+}
+
+auto FabVisibilityMotionState::attach(BehaviorContext &context, Weak<FabVisibilityMotionState> receiver) -> ComposeResult<EffectLease> {
+    auto &document = context.document();
+    auto &motion = context.session().motion();
+    visual = context.target();
+    const PropertyKey properties[] { { visual, PresentationProperty::Transform },
+                                     { visual, PresentationProperty::Opacity } };
+    presentation =
+        rstd_try(document.take_over(slice<PropertyKey>::from_array(properties), TakeoverPolicy::RejectOccupied),
+                 Err(ComposeError(ComposeStage::Effect, Some(_e))));
+    if (visible) {
+        PresentationBatch initial;
+        initial.opacity(visual, 1);
+        rstd_try(document.write_presentation(presentation, initial),
+                 Err(ComposeError(ComposeStage::Effect, Some(_e))));
+    } else {
+        rstd_try(layout_active.set(false));
+    }
+    driver = rstd_try(motion.bind(receiver), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+    auto geometry =
+        rstd_try(document.on_geometry_changed(visual, visual, [receiver, &motion](const Option<RelativeGeometry> &value) {
+            auto live = receiver.upgrade();
+            if (!live || !value)
+                return;
+            auto &state = *live->get();
+            const Size size { value->bounds.width, value->bounds.height };
+            if (state.size != size) {
+                state.size = size;
+                (void)motion.request(state.driver.id);
+            }
+        }),
+                 Err(ComposeError(ComposeStage::Effect, Some(_e))));
+    return Ok(EffectLease([receiver, geometry = rstd::move(geometry)]() mutable {
+        geometry.disconnect();
+        if (auto live = receiver.upgrade())
+            live->get()->driver.binding.disconnect();
+    }));
+}
+
 namespace {
 struct FabVisibilityAnchor {
     bool occupies_space;
@@ -316,159 +380,96 @@ struct FabVisibilityAnchor {
 };
 
 struct FabVisibilityMotion {
-    using State = FabVisibilityMotionState;
+    using Node = FabVisibilityMotionState;
     compose::State<bool> layout_active;
     FloatingActionButtonVisibilityOptions options;
     MotionScheme scheme;
     bool visible;
 
-    auto create() const -> State {
+    auto create() const -> ComposeResult<Node> {
         const Scalar initial = visible ? 1 : 0;
-        return { .layout_active = layout_active,
-                 .options = options,
-                 .scheme = scheme,
-                 .spatial = SpringTransition(initial),
-                 .effects = SpringTransition(initial),
-                 .from_spatial = initial,
-                 .from_effects = initial,
-                 .visible = visible,
-                 .occupies_space = visible };
+        return Ok(Node { .layout_active = layout_active,
+                         .options = options,
+                         .scheme = scheme,
+                         .spatial = SpringTransition(initial),
+                         .effects = SpringTransition(initial),
+                         .from_spatial = initial,
+                         .from_effects = initial,
+                         .visible = visible,
+                         .occupies_space = visible });
     }
 
-    auto retarget(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto retarget(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         const auto now = max(state.time, context.document().animation_sample_time().unwrap_or(state.time));
         state.retarget(visible, options, scheme, now);
         rstd_try(context.session().motion().request(state.driver.id),
                  Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
-        return Ok(empty {});
+        return Ok(ModifierChange::None);
     }
 
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        auto &document = context.document();
-        auto &motion = context.session().motion();
-        state.visual = context.target();
-        const PropertyKey properties[] { { state.visual, PresentationProperty::Transform },
-                                         { state.visual, PresentationProperty::Opacity } };
-        state.presentation =
-            rstd_try(document.take_over(slice<PropertyKey>::from_array(properties), TakeoverPolicy::RejectOccupied),
-                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        if (visible) {
-            PresentationBatch initial;
-            initial.opacity(state.visual, 1);
-            rstd_try(document.write_presentation(state.presentation, initial),
-                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        } else {
-            rstd_try(state.layout_active.set(false));
-        }
-        state.driver = rstd_try(motion.bind(receiver), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        auto geometry =
-            rstd_try(document.on_geometry_changed(state.visual, state.visual, [receiver, &motion](const Option<RelativeGeometry> &value) {
-                auto live = receiver.upgrade();
-                if (!live || !value)
-                    return;
-                auto &state = *live->get();
-                const Size size { value->bounds.width, value->bounds.height };
-                if (state.size != size) {
-                    state.size = size;
-                    (void)motion.request(state.driver.id);
-                }
-            }),
-                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        return Ok(EffectLease([receiver, geometry = rstd::move(geometry)]() mutable {
-            geometry.disconnect();
-            if (auto live = receiver.upgrade())
-                live->get()->driver.binding.disconnect();
-        }));
-    }
-
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         if (!state.driver.binding.alive())
-            return Ok(empty {});
+            return Ok(ModifierChange::None);
         if (visible == state.visible && options == state.options && scheme == state.scheme)
-            return Ok(empty {});
+            return Ok(ModifierChange::None);
         return retarget(state, context);
     }
 };
 
 struct FabMotion {
-    using State = FabMotionState;
+    using Node = FabMotionState;
     compose::State<Scalar> progress;
     SpringSpec spring;
     Scalar target;
 
-    auto create() const -> State {
-        return { .progress = progress, .spring = SpringTransition(target), .published = target };
+    auto create() const -> ComposeResult<Node> {
+        return Ok(Node { .progress = progress, .spring = SpringTransition(target), .published = target });
     }
 
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        state.binding = rstd_try(context.session().motion().bind(receiver),
-                                 Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        return Ok(EffectLease([receiver] {
-            if (auto current = receiver.upgrade())
-                current->get()->binding.binding.disconnect();
-        }));
-    }
-
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         const auto time = max(state.sampled, context.document().animation_sample_time().unwrap_or(state.sampled));
         if (!state.spring.retarget(target, time, spring) || !state.spring.running(time))
-            return Ok(empty {});
+            return Ok(ModifierChange::None);
         state.sampled = time;
         rstd_try(context.session().motion().request(state.binding.id),
                  Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
-        return Ok(empty {});
+        return Ok(ModifierChange::None);
     }
 };
 
 struct FabReveal {
-    using State = FabRevealState;
+    using Node = FabRevealState;
     Scalar progress;
     Alignment origin;
 
-    auto create() const -> State { return { progress, origin }; }
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
-        if (state.progress != progress || state.origin != origin) {
-            const bool was_clipped = state.clips();
-            state = create();
-            auto &document = context.document();
-            const auto target = context.target();
-            rstd_try(document.invalidate_layout(target), Err(ComposeError(ComposeStage::Effect, Some(_e))));
-            if (was_clipped != state.clips())
-                rstd_try(document.invalidate_paint(target), Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        }
-        return Ok(empty {});
+    auto create() const -> ComposeResult<Node> { return Ok(Node { progress, origin }); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        if (state.progress == progress && state.origin == origin)
+            return Ok(ModifierChange::None);
+        state = { progress, origin };
+        return Ok(ModifierChange::Layout);
     }
 };
 
 struct FabMenuMotion {
-    using State = FabMenuMotionState;
+    using Node = FabMenuMotionState;
     compose::State<Vec<FabMenuItemFrame>> frame;
     rstd::rc::Rc<Vec<Element>> items;
     MotionScheme scheme;
     bool expanded;
 
-    auto create() const -> State {
+    auto create() const -> ComposeResult<Node> {
         const Scalar target = expanded ? 1 : 0;
-        State state { frame, items, {}, scheme, SpringTransition(target), {}, 0, expanded };
+        Node state { frame, items, {}, scheme, SpringTransition(target), {}, 0, expanded };
         state.reconcile(*items, target);
-        return state;
+        return Ok(rstd::move(state));
     }
 
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        state.binding = rstd_try(context.session().motion().bind(receiver),
-                                 Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        rstd_try(state.publish(), Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
-        return Ok(EffectLease([receiver] {
-            if (auto current = receiver.upgrade())
-                current->get()->binding.binding.disconnect();
-        }));
-    }
-
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         const Scalar target = expanded ? 1 : 0;
         const bool changed = state.items.get() != items.get();
         if (!changed && state.count.target() == target && state.scheme == scheme)
-            return Ok(empty {});
+            return Ok(ModifierChange::None);
         state.scheme = scheme;
         if (changed) {
             state.reconcile(*items, 0);
@@ -483,7 +484,7 @@ struct FabMenuMotion {
         if (state.opened)
             rstd_try(context.session().motion().request(state.binding.id),
                      Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
-        return Ok(empty {});
+        return Ok(ModifierChange::None);
     }
 };
 
@@ -715,16 +716,16 @@ auto first_focusable(const EventRouter &input, const InputSnapshot &snapshot, co
 }
 
 struct FabMenuKeys {
-    using State = FabMenuKeys;
+    using Node = FabMenuKeys;
     ClickAction dismiss;
     NodeRef trigger, items;
     bool expanded;
     bool visible;
     EventRouter *input {};
 
-    auto create() const -> State { return *this; }
-    void update(State &state, BehaviorContext &context) const {
-        if (state.expanded && !expanded) {
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+        if (state.input && state.expanded && !expanded) {
             const auto snapshot = state.input->snapshot();
             const auto focused = state.input->focused();
             if (snapshot && focused && inside(*snapshot, *focused, state.items)) {
@@ -742,6 +743,7 @@ struct FabMenuKeys {
         state.items = items;
         state.expanded = expanded;
         state.visible = visible;
+        return Ok(ModifierChange::None);
     }
 
     void key(EventContext &event, const RoutedEvent &input_event) {
@@ -766,13 +768,13 @@ struct FabMenuKeys {
         }
     }
 
-    auto attach(State &state, BehaviorContext &context, Weak<State> self) const -> ComposeResult<EffectLease> {
-        state.input = &context.session().input();
+    auto attach(BehaviorContext &context, Weak<Node> self) -> ComposeResult<EffectLease> {
+        input = &context.session().input();
         auto listener = context.session().input().bind_on(
             context.target(),
             EventType::KeyDown,
             self,
-            [](State &state, EventContext &event, const RoutedEvent &input) {
+            [](Node &state, EventContext &event, const RoutedEvent &input) {
                 state.key(event, input);
             },
             RoutePhase::Capture);

@@ -283,6 +283,8 @@ struct TabStripMotionState {
         rstd_try(context.request_tick(frame.time + min(sample_interval, ~Serial {} - frame.time)));
         return Ok(MotionStatus::Running);
     }
+
+    auto attach(BehaviorContext &context, Weak<TabStripMotionState> receiver) -> ComposeResult<EffectLease>;
 };
 }
 
@@ -296,36 +298,37 @@ struct Impl<vui::MotionDriver, vui::material3::TabStripMotionState> : ImplBase<v
 }
 
 namespace vui::material3 {
+auto TabStripMotionState::attach(BehaviorContext &context, Weak<TabStripMotionState> receiver) -> ComposeResult<EffectLease> {
+    auto &runtime = context.session().motion();
+    auto driver =
+        rstd_try(runtime.bind(rstd::move(receiver)), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+    if (animation->moving() || animation->center_pending) {
+        if (runtime.request(driver.id).is_err()) {
+            driver.binding.disconnect();
+            return Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing)));
+        }
+    }
+    document = &context.document();
+    strip = context.target();
+    guard = driver.binding.guard();
+    animation.get()->runtime = &runtime;
+    animation.get()->motion = driver.id;
+    return Ok(EffectLease([animation = animation.clone(), binding = rstd::move(driver.binding)]() mutable {
+        animation.get()->runtime = nullptr;
+        binding.disconnect();
+    }));
+}
+
 namespace {
 struct TabStripMotion {
-    using State = TabStripMotionState;
+    using Node = TabStripMotionState;
     Rc<TabStripState> animation;
     NodeRef scroll;
 
-    auto create() const -> State { return { animation.clone(), scroll }; }
-    auto update(State &state, BehaviorContext &) const -> ComposeResult<empty> {
+    auto create() const -> ComposeResult<Node> { return Ok(Node { animation.clone(), scroll }); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         state.scroll = scroll;
-        return Ok(empty {});
-    }
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        auto &runtime = context.session().motion();
-        auto driver =
-            rstd_try(runtime.bind(rstd::move(receiver)), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        if (animation->moving() || animation->center_pending) {
-            if (runtime.request(driver.id).is_err()) {
-                driver.binding.disconnect();
-                return Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing)));
-            }
-        }
-        state.document = &context.document();
-        state.strip = context.target();
-        state.guard = driver.binding.guard();
-        state.animation.get()->runtime = &runtime;
-        state.animation.get()->motion = driver.id;
-        return Ok(EffectLease([animation = animation.clone(), binding = rstd::move(driver.binding)]() mutable {
-            animation.get()->runtime = nullptr;
-            binding.disconnect();
-        }));
+        return Ok(ModifierChange::None);
     }
 };
 

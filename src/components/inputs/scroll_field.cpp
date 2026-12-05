@@ -202,6 +202,8 @@ struct ScrollFieldContact {
 }
 
 struct ScrollFieldInteraction {
+    auto attach(BehaviorContext &context, Weak<ScrollFieldInteraction> receiver) -> ComposeResult<EffectLease>;
+
     Rc<ScrollFieldData> data;
     Scalar pitch;
     bool enabled;
@@ -390,49 +392,49 @@ struct Impl<vui::MotionDriver, ScrollFieldInteraction> : ImplBase<ScrollFieldInt
 }
 
 namespace vui::material3 {
+
+auto ScrollFieldInteraction::attach(BehaviorContext &context, Weak<ScrollFieldInteraction> receiver) -> ComposeResult<EffectLease> {
+    if (data->session)
+        return Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue)));
+    auto participant = rstd_try(context.session().input().arena().bind(context.target(), receiver.clone()), [&] {
+        auto error = ComposeError(ComposeStage::Input);
+        error.input = Some(_e);
+        return Err(rstd::move(error));
+    }());
+    auto driver = rstd_try(context.session().motion().bind(rstd::move(receiver)),
+                           Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+    auto &field = *data.get();
+    field.session = &context.session();
+    field.node = context.target();
+    field.driver = driver.id;
+    // A hoisted value can move to another session with a different clock.
+    field.time = 0;
+    field.spring = SpringTransition(*field.position, .001, .02);
+    return Ok(EffectLease([data = data.clone(), participant = rstd::move(participant.binding), motion = rstd::move(driver.binding)]() mutable {
+        participant.disconnect();
+        motion.disconnect();
+        data.get()->session = nullptr;
+        (void)data.get()->select(data->target, false);
+    }));
+}
+
 namespace {
 struct RunScrollField {
-    using State = ScrollFieldInteraction;
+    using Node = ScrollFieldInteraction;
     Rc<ScrollFieldData> data;
     Scalar pitch;
     SpringSpec motion;
     bool enabled;
 
-    auto create() const -> State { return { data.clone(), pitch, enabled }; }
+    auto create() const -> ComposeResult<Node> { return Ok(Node { data.clone(), pitch, enabled }); }
 
-    auto update(State &state, BehaviorContext &) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         if (!enabled || pitch != state.pitch)
             state.reset();
         state.pitch = pitch;
         state.enabled = enabled;
         state.data.get()->motion = motion;
-        return Ok(empty {});
-    }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        if (data->session)
-            return Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue)));
-        auto participant = rstd_try(context.session().input().arena().bind(context.target(), receiver.clone()), [&] {
-            auto error = ComposeError(ComposeStage::Input);
-            error.input = Some(_e);
-            return Err(rstd::move(error));
-        }());
-        auto driver = rstd_try(context.session().motion().bind(rstd::move(receiver)),
-                               Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        auto &field = *state.data.get();
-        field.session = &context.session();
-        field.node = context.target();
-        field.driver = driver.id;
-        field.motion = motion;
-        // A hoisted value can move to another session with a different clock.
-        field.time = 0;
-        field.spring = SpringTransition(*field.position, .001, .02);
-        return Ok(EffectLease([data = state.data.clone(), participant = rstd::move(participant.binding), motion = rstd::move(driver.binding)]() mutable {
-            participant.disconnect();
-            motion.disconnect();
-            data.get()->session = nullptr;
-            (void)data.get()->select(data->target, false);
-        }));
+        return Ok(ModifierChange::None);
     }
 };
 }

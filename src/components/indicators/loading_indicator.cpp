@@ -168,7 +168,7 @@ auto indeterminate_frame(Serial elapsed, usize count) -> LoadingFrame {
 }
 
 struct LoadingPaint {
-    struct State {
+    struct Node {
         LoadingAppearance appearance;
         Sequence sequence;
         UiDocument *document {};
@@ -220,6 +220,36 @@ struct LoadingPaint {
             canvas.restore();
             return Ok(empty {});
         }
+
+        auto attach(BehaviorContext &context, Weak<Node> receiver) -> ComposeResult<EffectLease> {
+            auto &runtime = context.session().motion();
+            auto registered =
+                rstd_try(runtime.bind(receiver.clone()), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+            const auto target_id = context.target();
+            auto visibility =
+                rstd_try(context.document().on_geometry_changed(
+                             target_id,
+                             target_id,
+                             [receiver = rstd::move(receiver), &runtime](const Option<RelativeGeometry> &geometry) {
+                                 const auto next = geometry && geometry->visible && geometry->bounds.width > 0 &&
+                                                   geometry->bounds.height > 0;
+                                 if (auto live = receiver.upgrade(); live && live->get()->visible != next) {
+                                     auto &state = *live->get();
+                                     state.visible = next;
+                                     state.sampled = None();
+                                     if (next && state.appearance.running())
+                                         (void)runtime.request(state.motion);
+                                 }
+                             }),
+                         Err(ComposeError(ComposeStage::Effect, Some(_e))));
+            document = &context.document();
+            target = target_id;
+            motion = registered.id;
+            return Ok(EffectLease([motion = rstd::move(registered.binding), visibility = rstd::move(visibility)]() mutable {
+                visibility.disconnect();
+                motion.disconnect();
+            }));
+        }
     };
 
     LoadingAppearance appearance;
@@ -227,12 +257,12 @@ struct LoadingPaint {
     Vec<RoundedPolygon> polygons;
     mutable Option<Sequence> prepared;
 
-    auto create() const -> ComposeResult<State> {
+    auto create() const -> ComposeResult<Node> {
         auto sequence = rstd_try(prepare_sequence(polygons.as_slice(), !appearance.progress, fit));
-        return Ok(State { appearance, rstd::move(sequence) });
+        return Ok(Node { appearance, rstd::move(sequence) });
     }
 
-    auto validate(const State &state) const -> ComposeResult<empty> {
+    auto validate(const Node &state) const -> ComposeResult<empty> {
         if (!state.sequence->matches(polygons.as_slice(), !appearance.progress, fit) && !prepared) {
             auto sequence = rstd_try(prepare_sequence(polygons.as_slice(), !appearance.progress, fit));
             prepared = Some(rstd::move(sequence));
@@ -240,7 +270,7 @@ struct LoadingPaint {
         return Ok(empty {});
     }
 
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         const bool replaced = !state.sequence->matches(polygons.as_slice(), !appearance.progress, fit);
         const bool running = appearance.running();
         if (state.motion.value && state.visible && running && (replaced || !state.appearance.running()))
@@ -253,37 +283,7 @@ struct LoadingPaint {
         if (replaced || !running)
             state.sampled = None();
         state.appearance = appearance;
-        return Ok(empty {});
-    }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        auto &runtime = context.session().motion();
-        auto registered =
-            rstd_try(runtime.bind(receiver.clone()), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        const auto target = context.target();
-        auto visibility =
-            rstd_try(context.document().on_geometry_changed(
-                         target,
-                         target,
-                         [receiver = rstd::move(receiver), &runtime](const Option<RelativeGeometry> &geometry) {
-                             const auto next = geometry && geometry->visible && geometry->bounds.width > 0 &&
-                                               geometry->bounds.height > 0;
-                             if (auto live = receiver.upgrade(); live && live->get()->visible != next) {
-                                 auto &state = *live->get();
-                                 state.visible = next;
-                                 state.sampled = None();
-                                 if (next && state.appearance.running())
-                                     (void)runtime.request(state.motion);
-                             }
-                         }),
-                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        state.document = &context.document();
-        state.target = target;
-        state.motion = registered.id;
-        return Ok(EffectLease([motion = rstd::move(registered.binding), visibility = rstd::move(visibility)]() mutable {
-            visibility.disconnect();
-            motion.disconnect();
-        }));
+        return Ok(ModifierChange::Draw);
     }
 };
 

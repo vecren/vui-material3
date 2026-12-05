@@ -99,9 +99,14 @@ auto effect_error(InputError error) -> ComposeError {
 }
 } // namespace
 
-struct ScrollbarPresentation {
+struct ScrollbarConfiguration {
     ScrollbarStyle style;
-    bool interactive {}, vertical {}, right_to_left {}, fade {};
+    bool interactive, vertical, right_to_left, fade;
+    NodeRef rail, scroll;
+};
+
+struct ScrollbarPresentation {
+    ScrollbarConfiguration configuration;
     UiSession *session {};
     UiId overlay, rail, thumb, scroll;
     Binding lifetime, geometry_observer, metrics_observer, status_observer, availability, wheel;
@@ -117,31 +122,41 @@ struct ScrollbarPresentation {
     Scalar opacity {};
     bool pending {};
 
-    auto axis(Point value) const -> Scalar { return vertical ? value.y : value.x; }
-    auto axis(Size value) const -> Scalar { return vertical ? value.height : value.width; }
+    auto configure(UiDocument &document, const ScrollbarConfiguration &next) -> ComposeResult<empty>;
+    auto attach(BehaviorContext &context, Weak<ScrollbarPresentation> self) -> ComposeResult<EffectLease>;
+
+    auto axis(Point value) const -> Scalar { return configuration.vertical ? value.y : value.x; }
+    auto axis(Size value) const -> Scalar { return configuration.vertical ? value.height : value.width; }
     auto available() const -> bool {
         return geometry && geometry->visible && geometry->bounds.width > 0 && geometry->bounds.height > 0 &&
-               axis(Size { geometry->bounds.width, geometry->bounds.height }) >= style.minimum_thumb_length && metrics &&
+               axis(Size { geometry->bounds.width, geometry->bounds.height }) >= configuration.style.minimum_thumb_length && metrics &&
                axis(metrics->viewport) > 0 && axis(metrics->maximum) > 0;
     }
     auto hovered() const -> bool {
-        if (!interactive || !cursor || !geometry)
+        if (!configuration.interactive || !cursor || !geometry)
             return false;
         const auto local = geometry->local_to_reference.inverse();
         return local && Rect { 0, 0, geometry->bounds.width, geometry->bounds.height }.contains(local->map(*cursor));
     }
-    auto held() const -> bool { return interactive && (hovered() || status.pressed); }
+    auto held() const -> bool { return configuration.interactive && (hovered() || status.pressed); }
     auto appearance() const -> ScrollbarAppearance {
+        const auto &style = configuration.style;
         const auto visible = available();
-        const auto amount = visible ? (fade ? float(opacity) : 1.f) : 0.f;
-        const auto color = !interactive           ? style.thumb
+        const auto amount = visible ? (configuration.fade ? float(opacity) : 1.f) : 0.f;
+        const auto color = !configuration.interactive           ? style.thumb
                            : status.drag_moved    ? style.dragged_thumb
                            : status.thumb_pressed ? style.pressed_thumb
                            : status.thumb_hovered ? style.hovered_thumb
                                                   : style.thumb;
         const auto maximum = style.thickness - 2 * (style.thumb_cross_padding ? *style.thumb_cross_padding : 0);
-        const auto thickness = interactive && !held() ? min(style.idle_thickness, maximum) : maximum;
-        return { alpha(style.track, amount), alpha(color, amount), thickness, interactive && amount > 0, vertical, vertical && right_to_left, style.thumb_cross_padding.is_some() };
+        const auto thickness = configuration.interactive && !held() ? min(style.idle_thickness, maximum) : maximum;
+        return { alpha(style.track, amount),
+                 alpha(color, amount),
+                 thickness,
+                 configuration.interactive && amount > 0,
+                 configuration.vertical,
+                 configuration.vertical && configuration.right_to_left,
+                 style.thumb_cross_padding.is_some() };
     }
 
     auto paint(PaintContext &context) -> Result<empty, UiError> {
@@ -197,7 +212,7 @@ struct ScrollbarPresentation {
     void show() {
         opacity = 1;
         fade_start = None();
-        if (fade && !held())
+        if (configuration.fade && !held())
             (void)session->motion().request(motion.id);
     }
     void refresh(bool was_available, bool was_held, bool scrolled = false) {
@@ -206,7 +221,7 @@ struct ScrollbarPresentation {
             fade_start = None();
         } else if (scrolled || (held() && (!was_held || !was_available))) {
             show();
-        } else if (was_held && !held() && fade && opacity > 0) {
+        } else if (was_held && !held() && configuration.fade && opacity > 0) {
             fade_start = None();
             (void)session->motion().request(motion.id);
         }
@@ -221,25 +236,25 @@ struct ScrollbarPresentation {
     }
 
     auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
-        if (!fade || !available() || held() || opacity == 0)
+        if (!configuration.fade || !available() || held() || opacity == 0)
             return Ok(MotionStatus::Idle);
         const auto now = context.now_ns();
         if (!fade_start)
-            fade_start = Some(Serial(now + min(style.fade_delay_ns, ~Serial {} - now)));
+            fade_start = Some(Serial(now + min(configuration.style.fade_delay_ns, ~Serial {} - now)));
         if (now < *fade_start) {
             rstd_try(context.request_tick(*fade_start));
             return Ok(MotionStatus::Running);
         }
         const auto elapsed = now - *fade_start;
-        if (elapsed >= style.fade_duration_ns) {
+        if (elapsed >= configuration.style.fade_duration_ns) {
             opacity = 0;
             rstd_try(queue_publish(), Err(MotionError::Unavailable));
             return Ok(MotionStatus::Idle);
         }
-        opacity = 1 - fade_easing.sample(Scalar(elapsed) / Scalar(style.fade_duration_ns));
+        opacity = 1 - fade_easing.sample(Scalar(elapsed) / Scalar(configuration.style.fade_duration_ns));
         rstd_try(queue_publish(), Err(MotionError::Unavailable));
         constexpr Serial interval = 8'333'333;
-        rstd_try(context.request_tick(now + min(min(interval, style.fade_duration_ns - elapsed), ~Serial {} - now)));
+        rstd_try(context.request_tick(now + min(min(interval, configuration.style.fade_duration_ns - elapsed), ~Serial {} - now)));
         return Ok(MotionStatus::Running);
     }
 
@@ -273,138 +288,136 @@ struct Impl<vui::MotionDriver, vui::material3::ScrollbarPresentation>
 } // namespace rstd
 
 namespace vui::material3 {
+
+auto ScrollbarPresentation::configure(UiDocument &document, const ScrollbarConfiguration &next) -> ComposeResult<empty> {
+    const auto track = rstd_try(next.rail.id());
+    const auto target = rstd_try(next.scroll.id());
+    const auto was_available = available();
+    const auto was_held = held();
+    const auto style_changed = configuration.style != next.style || configuration.interactive != next.interactive ||
+                               configuration.vertical != next.vertical || configuration.right_to_left != next.right_to_left ||
+                               configuration.fade != next.fade;
+    configuration = next;
+
+    const auto track_changed = rail != track;
+    if (track_changed) {
+        rail = track;
+        thumb = rstd_try(Scrollbar::handle(document, track), Err(effect_error(_e)));
+        rail_paint = rstd_try(document.bind_paint(track, receiver.clone()), Err(effect_error(_e)));
+        thumb_paint =
+            rstd_try(document.bind_paint(thumb, receiver.clone()), Err(effect_error(_e)));
+        wheel = rstd_try(session->input().pass_wheel_through(track), Err(effect_error(_e)));
+        geometry = None();
+        status = rstd_try(Scrollbar::status(document, track), Err(effect_error(_e)));
+        published = None();
+        geometry_observer =
+            rstd_try(document.on_geometry_changed(track, overlay, [weak = receiver](const auto &geometry) {
+                if (auto live = weak.upgrade()) {
+                    auto &state = *live->get();
+                    const auto was_available = state.available();
+                    const auto was_held = state.held();
+                    state.geometry = geometry;
+                    state.refresh(was_available, was_held);
+                }
+            }),
+                     Err(effect_error(_e)));
+        status_observer =
+            rstd_try(Scrollbar::on_status_changed(document, track, [weak = receiver](ScrollbarStatus status) {
+                         if (auto live = weak.upgrade()) {
+                             auto &state = *live->get();
+                             const auto was_held = state.held();
+                             state.status = status;
+                             state.refresh(state.available(), was_held);
+                         }
+                     }),
+                     Err(_e.ui ? effect_error(*_e.ui) : effect_error(_e.input.unwrap_or(InputError::Unavailable))));
+    }
+
+    if (track_changed || scroll != target || !metrics_observer.alive()) {
+        if (!rstd_try(document.is_descendant(overlay, target), Err(effect_error(_e))))
+            return Err(effect_error(UiError::InvalidId));
+        rstd_try(Scrollbar::bind_scroll_view(document, track, target), Err(effect_error(_e)));
+        scroll = target;
+        const auto current = ScrollView::metrics(document, target);
+        metrics = current.is_ok() ? Some(ViewportMetrics(*current)) : None<ViewportMetrics>();
+        opacity = 0;
+        fade_start = None();
+        metrics_observer = rstd_try(
+            ScrollView::on_metrics_changed(document, target, [weak = receiver](ViewportMetrics metrics) {
+                if (auto live = weak.upgrade()) {
+                    auto &state = *live->get();
+                    const auto was_available = state.available();
+                    const auto was_held = state.held();
+                    const auto scrolled =
+                        state.metrics && state.axis(state.metrics->offset) !=
+                                             state.axis(metrics.offset);
+                    state.metrics = Some(metrics);
+                    state.refresh(was_available, was_held, scrolled);
+                }
+            }),
+            Err(effect_error(_e)));
+    }
+
+    if (style_changed && configuration.fade && opacity > 0 && !held())
+        show();
+    refresh(was_available, was_held);
+    return Ok(empty {});
+}
+
+auto ScrollbarPresentation::attach(BehaviorContext &context, Weak<ScrollbarPresentation> self) -> ComposeResult<EffectLease> {
+    auto &document = context.document();
+    auto &input = context.session().input();
+    session = &context.session();
+    overlay = context.target();
+    receiver = self.clone();
+    lifetime = document.bindings().make();
+    auto lease = EffectLease([weak = self.clone()] {
+        if (auto live = weak.upgrade())
+            live->get()->detach();
+    });
+    motion = rstd_try(session->motion().bind(self.clone()), Err(effect_error(UiError::Limit)));
+    const auto move = [weak = self.clone(), &input](EventContext &, const RoutedEvent &event) {
+        if (event.input.pointer_kind == PointerKind::Touch)
+            return;
+        if (auto live = weak.upgrade();
+            live && live->get()->configuration.interactive &&
+            (!input.captured(event.input.pointer, event.input.device) || live->get()->status.pressed))
+            live->get()->observe_cursor(Some(Point(event.local)));
+    };
+    const auto guard = lifetime.guard();
+    rstd_try(input.on(overlay, EventType::PointerMove, guard, move, RoutePhase::Capture),
+             Err(effect_error(_e)));
+    rstd_try(input.on(overlay, EventType::PointerEnter, guard, move), Err(effect_error(_e)));
+    rstd_try(input.on(overlay, EventType::PointerLeave, guard, [weak = self.clone()](auto &, const auto &event) {
+        if (event.input.pointer_kind != PointerKind::Touch)
+            if (auto live = weak.upgrade())
+                live->get()->observe_cursor(None());
+    }),
+             Err(effect_error(_e)));
+    availability =
+        rstd_try(input.on_pointer_availability_changed(overlay,
+                                                       [weak = self.clone()](bool available) {
+                                                           if (auto live = weak.upgrade(); live && !available)
+                                                               live->get()->observe_cursor(None());
+                                                       }),
+                 Err(effect_error(_e)));
+    rstd_try(configure(document, configuration));
+    return Ok(rstd::move(lease));
+}
+
 namespace {
 struct PresentScrollbar {
-    using State = ScrollbarPresentation;
-    ScrollbarStyle style;
-    bool interactive, vertical, right_to_left, fade;
-    NodeRef rail, scroll;
+    using Node = ScrollbarPresentation;
+    ScrollbarConfiguration configuration;
 
-    auto create() const -> State { return {}; }
+    auto create() const -> ComposeResult<Node> { return Ok(Node { configuration }); }
 
-    auto configure(State &state, UiDocument &document) const -> ComposeResult<empty> {
-        const auto track = rstd_try(rail.id());
-        const auto target = rstd_try(scroll.id());
-        const auto was_available = state.available();
-        const auto was_held = state.held();
-        const auto style_changed = state.style != style || state.interactive != interactive ||
-                                   state.vertical != vertical || state.right_to_left != right_to_left ||
-                                   state.fade != fade;
-        state.style = style;
-        state.interactive = interactive;
-        state.vertical = vertical;
-        state.right_to_left = right_to_left;
-        state.fade = fade;
-
-        const auto track_changed = state.rail != track;
-        if (track_changed) {
-            state.rail = track;
-            state.thumb = rstd_try(Scrollbar::handle(document, track), Err(effect_error(_e)));
-            state.rail_paint = rstd_try(document.bind_paint(track, state.receiver.clone()), Err(effect_error(_e)));
-            state.thumb_paint =
-                rstd_try(document.bind_paint(state.thumb, state.receiver.clone()), Err(effect_error(_e)));
-            state.wheel = rstd_try(state.session->input().pass_wheel_through(track), Err(effect_error(_e)));
-            state.geometry = None();
-            state.status = rstd_try(Scrollbar::status(document, track), Err(effect_error(_e)));
-            state.published = None();
-            state.geometry_observer =
-                rstd_try(document.on_geometry_changed(track, state.overlay, [weak = state.receiver](const auto &geometry) {
-                    if (auto live = weak.upgrade()) {
-                        auto &state = *live->get();
-                        const auto was_available = state.available();
-                        const auto was_held = state.held();
-                        state.geometry = geometry;
-                        state.refresh(was_available, was_held);
-                    }
-                }),
-                         Err(effect_error(_e)));
-            state.status_observer =
-                rstd_try(Scrollbar::on_status_changed(document, track, [weak = state.receiver](ScrollbarStatus status) {
-                             if (auto live = weak.upgrade()) {
-                                 auto &state = *live->get();
-                                 const auto was_held = state.held();
-                                 state.status = status;
-                                 state.refresh(state.available(), was_held);
-                             }
-                         }),
-                         Err(_e.ui ? effect_error(*_e.ui) : effect_error(_e.input.unwrap_or(InputError::Unavailable))));
-        }
-
-        if (track_changed || state.scroll != target || !state.metrics_observer.alive()) {
-            if (!rstd_try(document.is_descendant(state.overlay, target), Err(effect_error(_e))))
-                return Err(effect_error(UiError::InvalidId));
-            rstd_try(Scrollbar::bind_scroll_view(document, track, target), Err(effect_error(_e)));
-            state.scroll = target;
-            const auto current = ScrollView::metrics(document, target);
-            state.metrics = current.is_ok() ? Some(ViewportMetrics(*current)) : None<ViewportMetrics>();
-            state.opacity = 0;
-            state.fade_start = None();
-            state.metrics_observer = rstd_try(
-                ScrollView::on_metrics_changed(document, target, [weak = state.receiver](ViewportMetrics metrics) {
-                    if (auto live = weak.upgrade()) {
-                        auto &state = *live->get();
-                        const auto was_available = state.available();
-                        const auto was_held = state.held();
-                        const auto scrolled =
-                            state.metrics && state.axis(state.metrics->offset) !=
-                                                 state.axis(metrics.offset);
-                        state.metrics = Some(metrics);
-                        state.refresh(was_available, was_held, scrolled);
-                    }
-                }),
-                Err(effect_error(_e)));
-        }
-
-        if (style_changed && state.fade && state.opacity > 0 && !state.held())
-            state.show();
-        state.refresh(was_available, was_held);
-        return Ok(empty {});
-    }
-
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
-        return state.session ? configure(state, context.document()) : ComposeResult<empty>(Ok(empty {}));
-    }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        auto &session = context.session();
-        auto &document = context.document();
-        auto &input = session.input();
-        state.session = &session;
-        state.overlay = context.target();
-        state.receiver = receiver.clone();
-        state.lifetime = document.bindings().make();
-        auto lease = EffectLease([weak = receiver.clone()] {
-            if (auto live = weak.upgrade())
-                live->get()->detach();
-        });
-        state.motion = rstd_try(session.motion().bind(receiver.clone()), Err(effect_error(UiError::Limit)));
-        const auto move = [weak = receiver.clone(), &input](EventContext &, const RoutedEvent &event) {
-            if (event.input.pointer_kind == PointerKind::Touch)
-                return;
-            if (auto live = weak.upgrade();
-                live && live->get()->interactive &&
-                (!input.captured(event.input.pointer, event.input.device) || live->get()->status.pressed))
-                live->get()->observe_cursor(Some(Point(event.local)));
-        };
-        const auto guard = state.lifetime.guard();
-        rstd_try(input.on(state.overlay, EventType::PointerMove, guard, move, RoutePhase::Capture),
-                 Err(effect_error(_e)));
-        rstd_try(input.on(state.overlay, EventType::PointerEnter, guard, move), Err(effect_error(_e)));
-        rstd_try(input.on(state.overlay, EventType::PointerLeave, guard, [weak = receiver.clone()](auto &, const auto &event) {
-            if (event.input.pointer_kind != PointerKind::Touch)
-                if (auto live = weak.upgrade())
-                    live->get()->observe_cursor(None());
-        }),
-                 Err(effect_error(_e)));
-        state.availability =
-            rstd_try(input.on_pointer_availability_changed(state.overlay,
-                                                           [weak = receiver.clone()](bool available) {
-                                                               if (auto live = weak.upgrade(); live && !available)
-                                                                   live->get()->observe_cursor(None());
-                                                           }),
-                     Err(effect_error(_e)));
-        rstd_try(configure(state, document));
-        return Ok(rstd::move(lease));
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+        if (state.session)
+            rstd_try(state.configure(context.document(), configuration));
+        else
+            state.configuration = configuration;
+        return Ok(ModifierChange::None);
     }
 };
 
@@ -434,7 +447,7 @@ auto scrollbar_overlay(Element viewport, NodeRef scroll, const ScrollbarOptions 
                    source)
         .style(overlay_style)
         .behavior(compose::Key { "material3.scrollbar"_str },
-                  PresentScrollbar { style, interactive, vertical, options.right_to_left, options.fade, rail, scroll });
+                  PresentScrollbar { { style, interactive, vertical, options.right_to_left, options.fade, rail, scroll } });
 }
 } // namespace
 

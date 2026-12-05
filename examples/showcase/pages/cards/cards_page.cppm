@@ -18,16 +18,16 @@ constexpr Scalar wide_breakpoint = 480;
 constexpr Scalar listening_minutes[] { 33, 48, 24, 52, 37, 68, 56 };
 
 struct ListeningChart {
-    using State = ListeningChart;
+    using Node = ListeningChart;
     Color grid, bar, peak;
 
-    auto create() const -> State { return *this; }
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
 
-    void update(State &state, BehaviorContext &context) const {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         if (state.grid == grid && state.bar == bar && state.peak == peak)
-            return;
+            return Ok(ModifierChange::None);
         state = *this;
-        context.document().invalidate_paint(context.target()).unwrap();
+        return Ok(ModifierChange::Draw);
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {

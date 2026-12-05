@@ -166,7 +166,7 @@ struct Dial {
 using DialAction = Action<void(unsigned, bool)>;
 
 struct DialPointer {
-    struct State {
+    struct Node {
         Dial dial;
         DialAction picked;
         bool enabled;
@@ -206,49 +206,50 @@ struct DialPointer {
             context.prevent_default();
             context.stop_propagation();
         }
+
+        auto attach(compose::BehaviorContext &context, rstd::rc::Weak<Node> receiver)
+            -> compose::ComposeResult<compose::EffectLease> {
+            auto &input = context.session().input();
+            Vec<Binding> bindings;
+            auto connect = [&](EventType type, RoutePhase phase) -> compose::ComposeResult<empty> {
+                auto binding = rstd_try(
+                    input.bind_on(
+                        context.target(),
+                        type,
+                        receiver.clone(),
+                        [](Node &state, EventContext &context, const RoutedEvent &event) {
+                            state.route(context, event);
+                        },
+                        phase),
+                    [&](InputError error) {
+                        auto result = compose::ComposeError(compose::ComposeStage::Input);
+                        result.input = Some(error);
+                        return Err(rstd::move(result));
+                    });
+                bindings.push(rstd::move(binding));
+                return Ok(empty {});
+            };
+            rstd_try(connect(EventType::PointerDown, RoutePhase::Capture));
+            for (auto type : { EventType::PointerDown, EventType::PointerMove, EventType::PointerUp, EventType::PointerCancel, EventType::CaptureLost })
+                rstd_try(connect(type, RoutePhase::Target));
+            return Ok(compose::EffectLease([bindings = rstd::move(bindings)]() mutable {
+                for (auto &binding : bindings)
+                    binding.disconnect();
+            }));
+        }
     };
 
     Dial dial;
     DialAction picked;
     bool enabled;
 
-    auto create() const -> State { return { dial, picked, enabled }; }
+    auto create() const -> compose::ComposeResult<Node> { return Ok(Node { dial, picked, enabled }); }
 
-    void update(State &state, compose::BehaviorContext &) const {
+    auto update(Node &state, compose::BehaviorContext &) const -> compose::ComposeResult<compose::ModifierChange> {
         state.dial = dial;
         state.picked = picked;
         state.enabled = enabled;
-    }
-
-    auto attach(State &, compose::BehaviorContext &context, rstd::rc::Weak<State> receiver) const
-        -> compose::ComposeResult<compose::EffectLease> {
-        auto &input = context.session().input();
-        Vec<Binding> bindings;
-        auto connect = [&](EventType type, RoutePhase phase) -> compose::ComposeResult<empty> {
-            auto binding = rstd_try(
-                input.bind_on(
-                    context.target(),
-                    type,
-                    receiver.clone(),
-                    [](State &state, EventContext &context, const RoutedEvent &event) {
-                        state.route(context, event);
-                    },
-                    phase),
-                [&](InputError error) {
-                    auto result = compose::ComposeError(compose::ComposeStage::Input);
-                    result.input = Some(error);
-                    return Err(rstd::move(result));
-                });
-            bindings.push(rstd::move(binding));
-            return Ok(empty {});
-        };
-        rstd_try(connect(EventType::PointerDown, RoutePhase::Capture));
-        for (auto type : { EventType::PointerDown, EventType::PointerMove, EventType::PointerUp, EventType::PointerCancel, EventType::CaptureLost })
-            rstd_try(connect(type, RoutePhase::Target));
-        return Ok(compose::EffectLease([bindings = rstd::move(bindings)]() mutable {
-            for (auto &binding : bindings)
-                binding.disconnect();
-        }));
+        return Ok(compose::ModifierChange::None);
     }
 };
 

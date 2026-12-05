@@ -199,159 +199,174 @@ void publish_model(const Rc<ComboControl> &owner, const Rc<ComboOverlay> &overla
 }
 
 struct ComboAnchor {
-    using State = empty;
+    struct Node {
+        Rc<ComboOverlay> overlay;
+        Rc<ComboControl> owner;
+        compose::State<bool> hovered;
+
+        auto attach(BehaviorContext &context, Weak<Node>) -> ComposeResult<EffectLease> {
+            auto lease = context.document().bindings().make();
+            const auto guard = lease.guard();
+            auto &input = context.session().input();
+            for (const auto type : { EventType::PointerEnter, EventType::PointerLeave })
+                rstd_try(input.on(context.target(), type, guard, [hovered = hovered](EventContext &, const RoutedEvent &event) {
+                    if (event.input.pointer_kind != PointerKind::Touch)
+                        (void)hovered.set(event.input.type == EventType::PointerEnter);
+                }),
+                         Err(input_error(_e)));
+            rstd_try(input.on(context.target(), EventType::FocusLost, guard, [owner = owner.clone(), overlay = overlay.clone(), &input, &ui = context.document()](EventContext &, const RoutedEvent &) mutable {
+                if (!owner->contains_focus(ui, input))
+                    overlay.get()->close(owner.get());
+            }),
+                     Err(input_error(_e)));
+            rstd_try(input.on(context.target(), EventType::KeyDown, guard, [owner = owner.clone(), overlay = overlay.clone()](EventContext &context, const RoutedEvent &event) mutable {
+                if (context.default_prevented() || !owner->model || !owner->model->options.enabled)
+                    return;
+                if (overlay->active.get() == owner.get()) {
+                    if (!event.input.repeat && (event.input.key == vui::Key::Escape ||
+                                                event.input.key == vui::Key::Cancel)) {
+                        context.prevent_default();
+                        context.stop_propagation();
+                        overlay.get()->close(owner.get());
+                    }
+                    return;
+                }
+                if (!navigation_key(event.input))
+                    return;
+                const auto model = owner->model.clone();
+                const auto current = model->index();
+                const auto next = next_index(event.input.key, current, model->items.len(), [&](usize index) {
+                    return model->items[index].enabled;
+                });
+                context.prevent_default();
+                context.stop_propagation();
+                if (next && next != current)
+                    model->choose(compose::Key(model->items[*next].key));
+            }),
+                     Err(input_error(_e)));
+            return Ok(EffectLease([lease = rstd::move(lease), owner = owner.clone(), overlay = overlay.clone()]() mutable {
+                overlay.get()->close(owner.get());
+                lease.disconnect();
+            }));
+        }
+    };
     Rc<ComboOverlay> overlay;
     Rc<ComboControl> owner;
     Rc<ComboModel> model;
     compose::State<bool> hovered;
 
-    auto create() const -> State { return {}; }
+    auto create() const -> ComposeResult<Node> {
+        return Ok(Node { overlay.clone(), owner.clone(), hovered });
+    }
 
-    void publish() const { publish_model(owner, overlay, model); }
-
-    void update(State &, BehaviorContext &) const { publish(); }
-
-    auto attach(State &, BehaviorContext &context, Weak<State>) const -> ComposeResult<EffectLease> {
-        publish();
-        auto lease = context.document().bindings().make();
-        const auto guard = lease.guard();
-        auto &input = context.session().input();
-        for (const auto type : { EventType::PointerEnter, EventType::PointerLeave })
-            rstd_try(input.on(context.target(), type, guard, [hovered = hovered](EventContext &, const RoutedEvent &event) {
-                if (event.input.pointer_kind != PointerKind::Touch)
-                    (void)hovered.set(event.input.type == EventType::PointerEnter);
-            }),
-                     Err(input_error(_e)));
-        rstd_try(input.on(context.target(), EventType::FocusLost, guard, [owner = owner.clone(), overlay = overlay.clone(), &input, &ui = context.document()](EventContext &, const RoutedEvent &) mutable {
-            if (!owner->contains_focus(ui, input))
-                overlay.get()->close(owner.get());
-        }),
-                 Err(input_error(_e)));
-        rstd_try(input.on(context.target(), EventType::KeyDown, guard, [owner = owner.clone(), overlay = overlay.clone()](EventContext &context, const RoutedEvent &event) mutable {
-            if (context.default_prevented() || !owner->model || !owner->model->options.enabled)
-                return;
-            if (overlay->active.get() == owner.get()) {
-                if (!event.input.repeat && (event.input.key == vui::Key::Escape ||
-                                            event.input.key == vui::Key::Cancel)) {
-                    context.prevent_default();
-                    context.stop_propagation();
-                    overlay.get()->close(owner.get());
-                }
-                return;
-            }
-            if (!navigation_key(event.input))
-                return;
-            const auto model = owner->model.clone();
-            const auto current = model->index();
-            const auto next = next_index(event.input.key, current, model->items.len(), [&](usize index) {
-                return model->items[index].enabled;
-            });
-            context.prevent_default();
-            context.stop_propagation();
-            if (next && next != current)
-                model->choose(compose::Key(model->items[*next].key));
-        }),
-                 Err(input_error(_e)));
-        return Ok(EffectLease([lease = rstd::move(lease), owner = owner.clone(), overlay = overlay.clone()]() mutable {
-            overlay.get()->close(owner.get());
-            lease.disconnect();
-        }));
+    auto update(Node &, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        publish_model(owner, overlay, model);
+        return Ok(ModifierChange::None);
     }
 };
 
 struct EditableComboAnchor {
-    using State = empty;
+    struct Node {
+        Rc<ComboOverlay> overlay;
+        Rc<ComboControl> owner;
+        TextEdit editor;
+        FocusRequester focus;
+
+        static void highlight(ComboControl &control, ComboOverlay &host, vui::Key key, EventRouter &input, UiDocument &ui) {
+            const auto &items = control.model->items;
+            Option<usize> current;
+            if (control.highlighted)
+                for (usize i {}; i < items.len(); ++i)
+                    if (items[i].key == *control.highlighted) {
+                        current = Some(usize(i));
+                        break;
+                    }
+            const auto next = next_index(key, current, items.len(), [&](usize i) {
+                return items[i].enabled;
+            });
+            if (!next)
+                return;
+            control.highlighted = Some(compose::Key(items[*next].key));
+            if (control.rows)
+                for (const auto &row : *control.rows)
+                    if (row.key == *control.highlighted) {
+                        const auto id = row.node.id();
+                        const auto snapshot = input.snapshot();
+                        if (id && snapshot)
+                            (void)ui.bring_into_view(*snapshot, *id);
+                        break;
+                    }
+            host.invalidate();
+        }
+
+        auto attach(BehaviorContext &context, Weak<Node>) -> ComposeResult<EffectLease> {
+            auto &input = context.session().input();
+            auto &ui = context.document();
+            auto lease = ui.bindings().make();
+            rstd_try(input.on(
+                         context.target(),
+                         EventType::KeyDown,
+                         lease.guard(),
+                         [owner = owner.clone(), overlay = overlay.clone(), editor = editor.clone(), focus = focus, &input, &ui](EventContext &context, const RoutedEvent &event) mutable {
+                             if (context.default_prevented() || !owner->model || !owner->model->options.enabled ||
+                                 focus.target() != Some(UiId(event.target)))
+                                 return;
+                             auto state = editor.state();
+                             if (state.is_err() || state->composing)
+                                 return;
+                             const auto &key = event.input;
+                             if (key.modifiers.control || key.modifiers.alt || key.modifiers.meta || key.modifiers.shift)
+                                 return;
+                             const bool expanded = overlay->active.get() == owner.get();
+                             if (key.key == vui::Key::Up || key.key == vui::Key::Down) {
+                                 overlay.get()->open(owner);
+                                 if (overlay->active.get() == owner.get())
+                                     highlight(*owner.get(), *overlay.get(), key.key, input, ui);
+                             } else if (expanded && (key.key == vui::Key::Escape || key.key == vui::Key::Cancel)) {
+                                 if (!key.repeat)
+                                     overlay.get()->close(owner.get());
+                             } else if (expanded && key.key == vui::Key::Enter && owner->highlighted) {
+                                 if (!key.repeat)
+                                     overlay.get()->choose(overlay->activation, compose::Key(*owner->highlighted));
+                             } else {
+                                 return;
+                             }
+                             context.prevent_default();
+                             context.stop_propagation();
+                         },
+                         RoutePhase::Capture),
+                     Err(input_error(_e)));
+            auto focus_changed =
+                rstd_try(input.on_focus_changed(context.target(),
+                                                [owner = owner.downgrade(), overlay = overlay.downgrade(), &input, &ui](const FocusState &state) {
+                                                    if (state.has_focus)
+                                                        return;
+                                                    auto control = owner.upgrade();
+                                                    auto host = overlay.upgrade();
+                                                    if (control && host && !(*control)->contains_focus(ui, input))
+                                                        host->get()->close(control->get());
+                                                }),
+                         Err(input_error(_e)));
+            return Ok(EffectLease([lease = rstd::move(lease), focus_changed = rstd::move(focus_changed), owner = owner.clone(), overlay = overlay.clone()]() mutable {
+                overlay.get()->close(owner.get());
+                focus_changed.disconnect();
+                lease.disconnect();
+            }));
+        }
+    };
     Rc<ComboOverlay> overlay;
     Rc<ComboControl> owner;
     Rc<ComboModel> model;
     TextEdit editor;
     FocusRequester focus;
 
-    auto create() const -> State { return {}; }
-
-    void update(State &, BehaviorContext &) const { publish_model(owner, overlay, model); }
-
-    static void highlight(ComboControl &control, ComboOverlay &host, vui::Key key, EventRouter &input, UiDocument &ui) {
-        const auto &items = control.model->items;
-        Option<usize> current;
-        if (control.highlighted)
-            for (usize i {}; i < items.len(); ++i)
-                if (items[i].key == *control.highlighted) {
-                    current = Some(usize(i));
-                    break;
-                }
-        const auto next = next_index(key, current, items.len(), [&](usize i) {
-            return items[i].enabled;
-        });
-        if (!next)
-            return;
-        control.highlighted = Some(compose::Key(items[*next].key));
-        if (control.rows)
-            for (const auto &row : *control.rows)
-                if (row.key == *control.highlighted) {
-                    const auto id = row.node.id();
-                    const auto snapshot = input.snapshot();
-                    if (id && snapshot)
-                        (void)ui.bring_into_view(*snapshot, *id);
-                    break;
-                }
-        host.invalidate();
+    auto create() const -> ComposeResult<Node> {
+        return Ok(Node { overlay.clone(), owner.clone(), editor.clone(), focus });
     }
 
-    auto attach(State &, BehaviorContext &context, Weak<State>) const -> ComposeResult<EffectLease> {
+    auto update(Node &, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         publish_model(owner, overlay, model);
-        auto &input = context.session().input();
-        auto &ui = context.document();
-        auto lease = ui.bindings().make();
-        rstd_try(input.on(
-                     context.target(),
-                     EventType::KeyDown,
-                     lease.guard(),
-                     [owner = owner.clone(), overlay = overlay.clone(), editor = editor.clone(), focus = focus, &input, &ui](EventContext &context, const RoutedEvent &event) mutable {
-                         if (context.default_prevented() || !owner->model || !owner->model->options.enabled ||
-                             focus.target() != Some(UiId(event.target)))
-                             return;
-                         auto state = editor.state();
-                         if (state.is_err() || state->composing)
-                             return;
-                         const auto &key = event.input;
-                         if (key.modifiers.control || key.modifiers.alt || key.modifiers.meta || key.modifiers.shift)
-                             return;
-                         const bool expanded = overlay->active.get() == owner.get();
-                         if (key.key == vui::Key::Up || key.key == vui::Key::Down) {
-                             overlay.get()->open(owner);
-                             if (overlay->active.get() == owner.get())
-                                 highlight(*owner.get(), *overlay.get(), key.key, input, ui);
-                         } else if (expanded && (key.key == vui::Key::Escape || key.key == vui::Key::Cancel)) {
-                             if (!key.repeat)
-                                 overlay.get()->close(owner.get());
-                         } else if (expanded && key.key == vui::Key::Enter && owner->highlighted) {
-                             if (!key.repeat)
-                                 overlay.get()->choose(overlay->activation, compose::Key(*owner->highlighted));
-                         } else {
-                             return;
-                         }
-                         context.prevent_default();
-                         context.stop_propagation();
-                     },
-                     RoutePhase::Capture),
-                 Err(input_error(_e)));
-        auto focus_changed =
-            rstd_try(input.on_focus_changed(context.target(),
-                                            [owner = owner.downgrade(), overlay = overlay.downgrade(), &input, &ui](const FocusState &state) {
-                                                if (state.has_focus)
-                                                    return;
-                                                auto control = owner.upgrade();
-                                                auto host = overlay.upgrade();
-                                                if (control && host && !(*control)->contains_focus(ui, input))
-                                                    host->get()->close(control->get());
-                                            }),
-                     Err(input_error(_e)));
-        return Ok(EffectLease([lease = rstd::move(lease), focus_changed = rstd::move(focus_changed), owner = owner.clone(), overlay = overlay.clone()]() mutable {
-            overlay.get()->close(owner.get());
-            focus_changed.disconnect();
-            lease.disconnect();
-        }));
+        return Ok(ModifierChange::None);
     }
 };
 
@@ -412,15 +427,21 @@ auto combo_text(ref<str> value, TextFormat format, Color color) -> Element {
 } // namespace
 
 struct ComboDecoration {
-    using State = ComboDecoration;
+    using Node = ComboDecoration;
     Rc<ComboGeometry> geometry;
     ShapeSpec shape;
     Color outline, arrow;
     Scalar stroke;
     bool rtl;
 
-    auto create() const -> State { return { geometry.clone(), shape, outline, arrow, stroke, rtl }; }
-    void update(State &state, BehaviorContext &) const { state = create(); }
+    auto create() const -> ComposeResult<Node> {
+        return Ok(Node { geometry.clone(), shape, outline, arrow, stroke, rtl });
+    }
+
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        state = { geometry.clone(), shape, outline, arrow, stroke, rtl };
+        return Ok(ModifierChange::Draw);
+    }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         auto &paint = context.paint();
@@ -452,16 +473,22 @@ struct Impl<vui::DrawModifier, vui::material3::ComboDecoration>
 namespace vui::material3 {
 namespace {
 struct ComboMenuKeys {
-    using State = Rc<Vec<NodeRef>>;
+    using Node = ComboMenuKeys;
     Rc<Vec<NodeRef>> rows;
     Weak<ComboControl> control;
     Weak<ComboOverlay> overlay;
     Serial generation;
 
-    auto create() const -> State { return rows.clone(); }
-    void update(State &state, BehaviorContext &) const { state = rows.clone(); }
+    auto create() const -> ComposeResult<Node> {
+        return Ok(Node { rows.clone(), control, overlay, generation });
+    }
 
-    auto attach(State &, BehaviorContext &context, Weak<State> weak) const -> ComposeResult<EffectLease> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        state.rows = rows.clone();
+        return Ok(ModifierChange::None);
+    }
+
+    auto attach(BehaviorContext &context, Weak<Node> weak) -> ComposeResult<EffectLease> {
         auto lease = context.document().bindings().make();
         auto &input = context.session().input();
         rstd_try(input.on(
@@ -481,7 +508,7 @@ struct ComboMenuKeys {
             auto live = weak.upgrade();
             if (!live)
                 return;
-            const auto &rows = *live->get();
+            const auto &rows = live->get()->rows;
             Option<usize> focused;
             for (usize i {}; i < rows->len(); ++i) {
                 const auto id = (*rows)[i].id();

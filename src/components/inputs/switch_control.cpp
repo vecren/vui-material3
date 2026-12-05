@@ -57,6 +57,8 @@ struct SwitchContact {
 } // namespace
 
 struct SwitchState {
+    auto attach(BehaviorContext &context, Weak<SwitchState> receiver) -> ComposeResult<EffectLease>;
+
     SwitchConfig config;
     Option<Action<void(bool)>> on_change;
     UiSession *session {};
@@ -337,42 +339,46 @@ struct Impl<vui::MotionDriver, SwitchState> : ImplBase<SwitchState> {
 } // namespace rstd
 
 namespace vui::material3 {
+
+auto SwitchState::attach(BehaviorContext &context, Weak<SwitchState> receiver) -> ComposeResult<EffectLease> {
+    session = &context.session();
+    node = context.target();
+    auto driver = rstd_try(session->motion().bind(receiver.clone()), Err(effect_error(UiError::Limit)));
+    motion = driver.id;
+    Binding input, interactions;
+    if (on_change) {
+        auto participant = rstd_try(session->input().arena().bind(node, receiver.clone()), [&] {
+            auto error = ComposeError(ComposeStage::Input);
+            error.input = Some(_e);
+            return Err(rstd::move(error));
+        }());
+        input = rstd::move(participant.binding);
+        interactions = rstd_try(vui::Button::on_interaction(context.document(), node, [receiver = rstd::move(receiver)](UiDocument &, const ButtonInteraction &event) {
+                                    if (auto live = receiver.upgrade())
+                                        live->get()->button_interaction(event.kind);
+                                }),
+                                Err(effect_error(UiError::Limit)));
+    }
+    return Ok(EffectLease([driver = rstd::move(driver.binding), input = rstd::move(input), interactions = rstd::move(interactions)]() mutable {
+        interactions.disconnect();
+        input.disconnect();
+        driver.disconnect();
+    }));
+}
+
 namespace {
 struct SwitchBehavior {
-    using State = SwitchState;
+    using Node = SwitchState;
     SwitchConfig config;
     Option<Action<void(bool)>> on_change;
 
     auto callback() const -> Option<Action<void(bool)>> {
         return on_change ? Some(Action<void(bool)>(*on_change)) : None<Action<void(bool)>>();
     }
-    auto create() const -> State { return { config, callback() }; }
-    void update(State &state, BehaviorContext &) const { state.configure(config, callback()); }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        state.session = &context.session();
-        state.node = context.target();
-        auto driver = rstd_try(state.session->motion().bind(receiver.clone()), Err(effect_error(UiError::Limit)));
-        state.motion = driver.id;
-        Binding input, interactions;
-        if (on_change) {
-            auto participant = rstd_try(state.session->input().arena().bind(state.node, receiver.clone()), [&] {
-                auto error = ComposeError(ComposeStage::Input);
-                error.input = Some(_e);
-                return Err(rstd::move(error));
-            }());
-            input = rstd::move(participant.binding);
-            interactions = rstd_try(vui::Button::on_interaction(context.document(), state.node, [receiver = rstd::move(receiver)](UiDocument &, const ButtonInteraction &event) {
-                                        if (auto live = receiver.upgrade())
-                                            live->get()->button_interaction(event.kind);
-                                    }),
-                                    Err(effect_error(UiError::Limit)));
-        }
-        return Ok(EffectLease([driver = rstd::move(driver.binding), input = rstd::move(input), interactions = rstd::move(interactions)]() mutable {
-            interactions.disconnect();
-            input.disconnect();
-            driver.disconnect();
-        }));
+    auto create() const -> ComposeResult<Node> { return Ok(Node(config, callback())); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        state.configure(config, callback());
+        return Ok(ModifierChange::Draw);
     }
 };
 

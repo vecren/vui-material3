@@ -32,15 +32,15 @@ auto ink(unsigned rgb) -> Color { return Color::from_srgba8(rgb >> 16, (rgb >> 8
 }
 
 struct SkyArtwork {
-    using State = SkyArtwork;
+    using Node = SkyArtwork;
     Index index;
 
-    auto create() const -> State { return *this; }
-    void update(State &state, BehaviorContext &context) const {
-        if (state.index != index) {
-            state = *this;
-            context.document().invalidate_paint(context.target()).unwrap();
-        }
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        if (state.index == index)
+            return Ok(ModifierChange::None);
+        state = *this;
+        return Ok(ModifierChange::Draw);
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {

@@ -85,7 +85,10 @@ struct SnackbarHostAccess {
 };
 
 struct SnackbarHostConnection {
+    auto attach(BehaviorContext &context, Weak<SnackbarHostConnection> weak) -> ComposeResult<EffectLease>;
+
     Rc<SnackbarHostAccess::Queue> queue;
+    Rc<SnackbarHostAccess::Queue> requested_queue;
     Rc<SnackbarDisplay> display;
     State<Serial> revision;
     Weak<SnackbarHostConnection> receiver;
@@ -100,6 +103,13 @@ struct SnackbarHostConnection {
     PresentationLease presentation;
     SpringTransition opacity { 0 }, scale { hidden_scale };
     Option<Serial> deadline;
+    Option<NodeRef> item;
+
+    auto configure() -> ComposeResult<empty> {
+        if (queue.get() != requested_queue.get())
+            return use_queue(requested_queue.clone());
+        return use_target(item ? rstd_try(item->id()) : UiId {});
+    }
 
     auto is_current(SnackbarId id) const -> bool {
         const auto current = queue ? queue->front() : nullptr;
@@ -364,9 +374,23 @@ struct Impl<vui::MotionDriver, vui::material3::SnackbarHostConnection>
 } // namespace rstd
 
 namespace vui::material3 {
+auto SnackbarHostConnection::attach(BehaviorContext &context, Weak<SnackbarHostConnection> weak)
+    -> ComposeResult<EffectLease> {
+    session = &context.session();
+    host = context.target();
+    receiver = weak.clone();
+    auto lease = EffectLease([weak = weak.clone()] {
+        if (auto live = weak.upgrade())
+            live->get()->detach();
+    });
+    driver = rstd_try(context.session().motion().bind(rstd::move(weak)), Err(effect_error(UiError::Limit)));
+    rstd_try(configure());
+    return Ok(rstd::move(lease));
+}
+
 namespace {
 struct PresentSnackbarHost {
-    using State = SnackbarHostConnection;
+    using Node = SnackbarHostConnection;
     SnackbarHostState state;
     Rc<SnackbarDisplay> display;
     compose::State<Serial> revision;
@@ -375,35 +399,18 @@ struct PresentSnackbarHost {
     MotionScheme motion;
     Option<Action<Serial(Serial, bool)>> recommended_timeout;
 
-    auto create() const -> State { return { .display = display.clone(), .revision = revision }; }
+    auto create() const -> ComposeResult<Node> { return Ok(Node { .display = display.clone(), .revision = revision }); }
 
-    auto configure(State &receiver) const -> ComposeResult<empty> {
-        receiver.animate = animate;
-        receiver.motion = motion;
-        receiver.recommended_timeout = recommended_timeout ? Some(Action<Serial(Serial, bool)>(*recommended_timeout))
-                                                           : None<Action<Serial(Serial, bool)>>();
-        auto queue = SnackbarHostAccess::share(state);
-        if (receiver.queue.get() != queue.get())
-            return receiver.use_queue(rstd::move(queue));
-        return receiver.use_target(item ? rstd_try(item->id()) : UiId {});
-    }
-
-    auto update(State &receiver, BehaviorContext &) const -> ComposeResult<empty> {
-        return receiver.session ? configure(receiver) : ComposeResult<empty>(Ok(empty {}));
-    }
-
-    auto attach(State &receiver, BehaviorContext &context, Weak<State> weak) const -> ComposeResult<EffectLease> {
-        receiver.session = &context.session();
-        receiver.host = context.target();
-        receiver.receiver = weak.clone();
-        auto lease = EffectLease([weak = weak.clone()] {
-            if (auto live = weak.upgrade())
-                live->get()->detach();
-        });
-        receiver.driver =
-            rstd_try(context.session().motion().bind(rstd::move(weak)), Err(effect_error(UiError::Limit)));
-        rstd_try(configure(receiver));
-        return Ok(rstd::move(lease));
+    auto update(Node &node, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        node.animate = animate;
+        node.motion = motion;
+        node.recommended_timeout = recommended_timeout ? Some(Action<Serial(Serial, bool)>(*recommended_timeout))
+                                                       : None<Action<Serial(Serial, bool)>>();
+        node.requested_queue = SnackbarHostAccess::share(state);
+        node.item = item ? Some(NodeRef(*item)) : None<NodeRef>();
+        if (node.session)
+            rstd_try(node.configure());
+        return Ok(ModifierChange::None);
     }
 };
 } // namespace

@@ -324,6 +324,8 @@ struct WideRailMotionState {
         rstd_try(context.request_tick(frame->time + min(interval, ~Serial {} - frame->time)));
         return Ok(MotionStatus::Running);
     }
+
+    auto attach(BehaviorContext &context, Weak<WideRailMotionState> receiver) -> ComposeResult<EffectLease>;
 };
 }
 
@@ -337,26 +339,27 @@ struct Impl<vui::MotionDriver, vui::material3::WideRailMotionState> : ImplBase<v
 }
 
 namespace vui::material3 {
+auto WideRailMotionState::attach(BehaviorContext &context, Weak<WideRailMotionState> receiver) -> ComposeResult<EffectLease> {
+    auto &runtime = context.session().motion();
+    auto driver =
+        rstd_try(runtime.bind(rstd::move(receiver)), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+    document = &context.document();
+    node = context.target();
+    frame.get()->runtime = &runtime;
+    frame.get()->driver = driver.id;
+    return Ok(EffectLease([frame = frame.clone(), binding = rstd::move(driver.binding)]() mutable {
+        frame.get()->runtime = nullptr;
+        binding.disconnect();
+    }));
+}
+
 namespace {
 struct WideRailMotion {
-    using State = WideRailMotionState;
+    using Node = WideRailMotionState;
     Rc<WideRailSize> frame;
 
-    auto create() const -> State { return { frame.clone() }; }
-    auto update(State &, BehaviorContext &) const -> ComposeResult<empty> { return Ok(empty {}); }
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        auto &runtime = context.session().motion();
-        auto driver =
-            rstd_try(runtime.bind(rstd::move(receiver)), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        state.document = &context.document();
-        state.node = context.target();
-        state.frame.get()->runtime = &runtime;
-        state.frame.get()->driver = driver.id;
-        return Ok(EffectLease([frame = state.frame.clone(), binding = rstd::move(driver.binding)]() mutable {
-            frame.get()->runtime = nullptr;
-            binding.disconnect();
-        }));
-    }
+    auto create() const -> ComposeResult<Node> { return Ok(Node { frame.clone() }); }
+    auto update(Node &, BehaviorContext &) const -> ComposeResult<ModifierChange> { return Ok(ModifierChange::None); }
 };
 }
 

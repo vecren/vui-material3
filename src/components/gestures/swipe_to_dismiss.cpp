@@ -33,6 +33,7 @@ struct SwipeDismissState {
     detail::GestureOffset pose;
     Action<void(SwipeDismissDirection)> dismissed;
     SwipeDismissOptions options;
+    NodeRef surface;
     UiId root;
     Option<Contact> contact;
     VelocityTracker velocity {};
@@ -173,6 +174,8 @@ struct SwipeDismissState {
         rstd_try(context.request_frame());
         return Ok(MotionStatus::Running);
     }
+
+    auto attach(BehaviorContext &context, Weak<SwipeDismissState> receiver) -> ComposeResult<EffectLease>;
 };
 }
 }
@@ -195,54 +198,59 @@ struct Impl<vui::InputParticipant, vui::material3::SwipeDismissState> : ImplBase
 
 namespace vui::material3 {
 namespace {
+auto SwipeDismissState::attach(BehaviorContext &context, Weak<SwipeDismissState> receiver) -> ComposeResult<EffectLease> {
+    root = context.target();
+    const auto visual = rstd_try(surface.id());
+    auto motion = rstd_try(context.session().motion().bind(receiver.clone()),
+                           Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+    rstd_try(pose.attach(context.session(), visual, rstd::move(motion)),
+             Err(ComposeError(ComposeStage::Effect, Some(_e))));
+    auto lease = EffectLease([receiver = receiver.clone()] {
+        if (auto live = receiver.upgrade()) {
+            live->get()->clear_contact();
+            live->get()->pose.detach();
+        }
+    });
+    auto &input = context.session().input();
+    auto participant = rstd_try(input.arena().bind(root, receiver.clone()), Err(swipe_input_error(_e)));
+    Vec<Binding> bindings;
+    bindings.push(rstd::move(participant.binding));
+    for (auto event : { EventType::CaptureGained, EventType::CaptureLost, EventType::PointerCancel, EventType::PointerMove,
+                        EventType::PointerUp }) {
+        auto binding = rstd_try(
+            input.bind_on(root, event, receiver.clone(), [](SwipeDismissState &state, auto &context, const auto &event) {
+                state.handle(context, event);
+            }),
+            Err(swipe_input_error(_e)));
+        bindings.push(rstd::move(binding));
+    }
+    return Ok(EffectLease([bindings = rstd::move(bindings), lease = rstd::move(lease)]() mutable {
+        for (auto &binding : bindings)
+            binding.disconnect();
+        lease.close();
+    }));
+}
+
 struct SwipeDismiss {
-    using State = SwipeDismissState;
+    using Node = SwipeDismissState;
     NodeRef surface;
     Action<void(SwipeDismissDirection)> dismissed;
     SwipeDismissOptions options;
     SpringSpec spring;
 
-    auto create() const -> State { return { detail::GestureOffset { .spring = spring }, dismissed, options }; }
+    auto create() const -> ComposeResult<Node> {
+        return Ok(Node { detail::GestureOffset { .spring = spring }, dismissed, options, surface });
+    }
 
-    void update(State &state, BehaviorContext &) const {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         if (!options.enabled || state.options.right_to_left != options.right_to_left ||
             state.options.start_to_end != options.start_to_end || state.options.end_to_start != options.end_to_start)
             state.cancel();
         state.options = options;
         state.dismissed = dismissed;
         state.pose.spring = spring;
-    }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        state.root = context.target();
-        const auto visual = rstd_try(surface.id());
-        auto motion = rstd_try(context.session().motion().bind(receiver.clone()),
-                               Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        rstd_try(state.pose.attach(context.session(), visual, rstd::move(motion)),
-                 Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        auto lease = EffectLease([receiver = receiver.clone()] {
-            if (auto live = receiver.upgrade()) {
-                live->get()->clear_contact();
-                live->get()->pose.detach();
-            }
-        });
-        auto &input = context.session().input();
-        auto participant = rstd_try(input.arena().bind(state.root, receiver.clone()), Err(swipe_input_error(_e)));
-        Vec<Binding> bindings;
-        bindings.push(rstd::move(participant.binding));
-        for (auto event : { EventType::CaptureGained, EventType::CaptureLost, EventType::PointerCancel, EventType::PointerMove, EventType::PointerUp }) {
-            auto binding = rstd_try(
-                input.bind_on(state.root, event, receiver.clone(), [](State &state, auto &context, const auto &event) {
-                    state.handle(context, event);
-                }),
-                Err(swipe_input_error(_e)));
-            bindings.push(rstd::move(binding));
-        }
-        return Ok(EffectLease([bindings = rstd::move(bindings), lease = rstd::move(lease)]() mutable {
-            for (auto &binding : bindings)
-                binding.disconnect();
-            lease.close();
-        }));
+        state.surface = surface;
+        return Ok(ModifierChange::None);
     }
 };
 }

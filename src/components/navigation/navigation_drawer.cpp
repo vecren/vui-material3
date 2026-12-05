@@ -211,6 +211,7 @@ struct DrawerReveal {
     bool open, right_to_left, visible {};
     ModalNavigationDrawerReveal reveal;
     Rc<DrawerDrag> drag;
+    NodeRef sheet_reference, scrim_reference;
     Scalar width { ContainerWidth }, height {};
     UiId sheet, scrim;
     MotionId driver;
@@ -263,6 +264,8 @@ struct DrawerReveal {
         }
         return Ok(MotionStatus::Idle);
     }
+
+    auto attach(BehaviorContext &context, Weak<DrawerReveal> receiver) -> ComposeResult<EffectLease>;
 };
 
 struct InlineDrawerReveal {
@@ -292,6 +295,8 @@ struct InlineDrawerReveal {
             return Err(MotionError::Unavailable);
         return Ok(MotionStatus::Idle);
     }
+
+    auto attach(BehaviorContext &context, Weak<InlineDrawerReveal> receiver) -> ComposeResult<EffectLease>;
 };
 } // namespace vui::material3
 
@@ -311,9 +316,73 @@ struct Impl<vui::MotionDriver, vui::material3::InlineDrawerReveal> : ImplBase<vu
 }
 
 namespace vui::material3 {
+auto DrawerReveal::attach(BehaviorContext &context, Weak<DrawerReveal> receiver) -> ComposeResult<EffectLease> {
+    sheet = rstd_try(sheet_reference.id());
+    scrim = rstd_try(scrim_reference.id());
+    auto &document = context.document();
+    auto &runtime = context.session().motion();
+    const PropertyKey properties[] { { sheet, PresentationProperty::Transform },
+                                     { scrim, PresentationProperty::Opacity },
+                                     { sheet, PresentationProperty::Clip } };
+    auto takeover =
+        rstd_try(document.take_over(slice<PropertyKey>::from_array(properties), TakeoverPolicy::RejectOccupied),
+                 Err(effect_error(_e)));
+    auto registration = rstd_try(runtime.bind(receiver.clone()), Err(motion_error(_e)));
+    auto geometry =
+        rstd_try(document.on_geometry_changed(
+                     sheet,
+                     sheet,
+                     [receiver = rstd::move(receiver), &runtime](const Option<RelativeGeometry> &value) {
+                         auto live = receiver.upgrade();
+                         if (!live)
+                             return;
+                         auto &state = *live->get();
+                         const auto visible =
+                             value && value->visible && value->bounds.width > 0 && value->bounds.height > 0;
+                         const auto width = visible ? value->bounds.width : state.width;
+                         const auto height = visible ? value->bounds.height : state.height;
+                         if (visible == state.visible && width == state.width && height == state.height)
+                             return;
+                         state.visible = visible;
+                         state.width = width;
+                         state.height = height;
+                         state.drag.get()->width = width;
+                         state.drag.get()->moved |= state.drag->dragging;
+                         (void)runtime.request(state.driver);
+                     }),
+                 Err(effect_error(_e)));
+    presentation = rstd::move(takeover);
+    driver = registration.id;
+    drag.get()->motion = driver;
+    drag.get()->session = &context.session();
+    return Ok(EffectLease([driver = rstd::move(registration.binding), geometry = rstd::move(geometry), drag = drag.clone(), motion = driver]() mutable {
+        if (drag->motion == motion) {
+            drag.get()->motion = {};
+            drag.get()->ready = false;
+            drag.get()->session = nullptr;
+            if (drag->back_progress) {
+                drag.get()->back_progress = None();
+                drag.get()->dragging = false;
+            }
+        }
+        geometry.disconnect();
+        driver.disconnect();
+    }));
+}
+
+auto InlineDrawerReveal::attach(BehaviorContext &context, Weak<InlineDrawerReveal> receiver) -> ComposeResult<EffectLease> {
+    document = &context.document();
+    node = context.target();
+    auto registration = rstd_try(context.session().motion().bind(rstd::move(receiver)), Err(motion_error(_e)));
+    driver = registration.id;
+    return Ok(EffectLease([binding = rstd::move(registration.binding)]() mutable {
+        binding.disconnect();
+    }));
+}
+
 namespace {
 struct AnimateDrawer {
-    using State = DrawerReveal;
+    using Node = DrawerReveal;
     compose::State<DrawerPhase> phase;
     MotionScheme motion;
     bool open, right_to_left;
@@ -321,16 +390,18 @@ struct AnimateDrawer {
     Rc<DrawerDrag> drag;
     NodeRef sheet, scrim;
 
-    auto create() const -> State {
-        State state { phase, motion, open, right_to_left, false, reveal, drag.clone() };
+    auto create() const -> ComposeResult<Node> {
+        Node state { phase, motion, open, right_to_left, false, reveal, drag.clone(), sheet, scrim };
         state.presented = open;
-        return state;
+        return Ok(rstd::move(state));
     }
 
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+        state.sheet_reference = sheet;
+        state.scrim_reference = scrim;
         if (state.open == open && state.right_to_left == right_to_left && state.motion == motion &&
             state.reveal == reveal)
-            return Ok(empty {});
+            return Ok(ModifierChange::None);
         state.drag.get()->ready = false;
         if (state.open != open && state.drag->back_progress) {
             state.drag.get()->back_progress = None();
@@ -346,90 +417,27 @@ struct AnimateDrawer {
         state.reveal = reveal;
         if (state.driver.value)
             rstd_try(context.session().motion().request(state.driver), Err(motion_error(_e)));
-        return Ok(empty {});
-    }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        state.sheet = rstd_try(sheet.id());
-        state.scrim = rstd_try(scrim.id());
-        auto &document = context.document();
-        auto &runtime = context.session().motion();
-        const PropertyKey properties[] { { state.sheet, PresentationProperty::Transform },
-                                         { state.scrim, PresentationProperty::Opacity },
-                                         { state.sheet, PresentationProperty::Clip } };
-        state.presentation =
-            rstd_try(document.take_over(slice<PropertyKey>::from_array(properties), TakeoverPolicy::RejectOccupied),
-                     Err(effect_error(_e)));
-        auto driver = rstd_try(runtime.bind(receiver.clone()), Err(motion_error(_e)));
-        state.driver = driver.id;
-        state.drag.get()->motion = driver.id;
-        state.drag.get()->session = &context.session();
-        auto geometry =
-            rstd_try(document.on_geometry_changed(
-                         state.sheet,
-                         state.sheet,
-                         [receiver = rstd::move(receiver), &runtime](const Option<RelativeGeometry> &value) {
-                             auto live = receiver.upgrade();
-                             if (!live)
-                                 return;
-                             auto &state = *live->get();
-                             const auto visible =
-                                 value && value->visible && value->bounds.width > 0 && value->bounds.height > 0;
-                             const auto width = visible ? value->bounds.width : state.width;
-                             const auto height = visible ? value->bounds.height : state.height;
-                             if (visible == state.visible && width == state.width && height == state.height)
-                                 return;
-                             state.visible = visible;
-                             state.width = width;
-                             state.height = height;
-                             state.drag.get()->width = width;
-                             state.drag.get()->moved |= state.drag->dragging;
-                             (void)runtime.request(state.driver);
-                         }),
-                     Err(effect_error(_e)));
-        return Ok(EffectLease([driver = rstd::move(driver.binding), geometry = rstd::move(geometry), drag = state.drag.clone(), motion = state.driver]() mutable {
-            if (drag->motion == motion) {
-                drag.get()->motion = {};
-                drag.get()->ready = false;
-                drag.get()->session = nullptr;
-                if (drag->back_progress) {
-                    drag.get()->back_progress = None();
-                    drag.get()->dragging = false;
-                }
-            }
-            geometry.disconnect();
-            driver.disconnect();
-        }));
+        return Ok(ModifierChange::None);
     }
 };
 
 struct AnimateInlineDrawer {
-    using State = InlineDrawerReveal;
+    using Node = InlineDrawerReveal;
     Rc<Scalar> progress;
     compose::State<bool> retained;
     MotionScheme motion;
     bool open;
 
-    auto create() const -> State { return { progress.clone(), retained, motion, open, SpringTransition(*progress) }; }
+    auto create() const -> ComposeResult<Node> { return Ok(Node { progress.clone(), retained, motion, open, SpringTransition(*progress) }); }
 
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         if (state.open == open && state.motion == motion)
-            return Ok(empty {});
+            return Ok(ModifierChange::None);
         state.open = open;
         state.motion = motion;
         if (state.driver.value)
             rstd_try(context.session().motion().request(state.driver), Err(motion_error(_e)));
-        return Ok(empty {});
-    }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        state.document = &context.document();
-        state.node = context.target();
-        auto driver = rstd_try(context.session().motion().bind(rstd::move(receiver)), Err(motion_error(_e)));
-        state.driver = driver.id;
-        return Ok(EffectLease([binding = rstd::move(driver.binding)]() mutable {
-            binding.disconnect();
-        }));
+        return Ok(ModifierChange::None);
     }
 };
 

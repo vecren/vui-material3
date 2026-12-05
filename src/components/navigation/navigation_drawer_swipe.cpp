@@ -29,6 +29,7 @@ struct DrawerSwipeState {
     Rc<DrawerDrag> drag;
     Scalar edge_width;
     bool opening, right_to_left, enabled;
+    Option<compose::NodeRef> viewport;
     UiId target;
     UiSession *session {};
     Option<DrawerSwipeContact> contact;
@@ -156,6 +157,8 @@ struct DrawerSwipeState {
             reset();
         }
     }
+
+    auto attach(compose::BehaviorContext &context, Weak<DrawerSwipeState> receiver) -> compose::ComposeResult<compose::EffectLease>;
 };
 }
 
@@ -176,18 +179,47 @@ auto swipe_error(InputError cause) -> compose::ComposeError {
     error.input = Some(cause);
     return error;
 }
+}
 
+auto DrawerSwipeState::attach(compose::BehaviorContext &context, Weak<DrawerSwipeState> receiver)
+    -> compose::ComposeResult<compose::EffectLease> {
+    target = viewport ? rstd_try(viewport->id()) : context.target();
+    session = &context.session();
+    auto &input = context.session().input();
+    auto participant = rstd_try(input.arena().bind(target, receiver.clone()), Err(swipe_error(_e)));
+    Vec<Binding> bindings;
+    bindings.push(rstd::move(participant.binding));
+    if (viewport)
+        for (auto event : { EventType::CaptureGained, EventType::CaptureLost, EventType::PointerCancel, EventType::PointerMove, EventType::PointerUp }) {
+            auto binding = rstd_try(input.bind_on(target, event, receiver.clone(), [](DrawerSwipeState &state, auto &context, const auto &event) {
+                state.handle(context, event);
+            }),
+                                    Err(swipe_error(_e)));
+            bindings.push(rstd::move(binding));
+        }
+    return Ok(compose::EffectLease([bindings = rstd::move(bindings), receiver = rstd::move(receiver)]() mutable {
+        if (auto live = receiver.upgrade())
+            live->get()->reset();
+        for (auto &binding : bindings)
+            binding.disconnect();
+    }));
+}
+
+namespace {
 struct DrawerSwipe {
-    using State = DrawerSwipeState;
+    using Node = DrawerSwipeState;
     Option<compose::NodeRef> viewport;
     Scalar edge_width;
     bool right_to_left, enabled;
     ClickAction request;
     Rc<DrawerDrag> drag;
 
-    auto create() const -> State { return { request, drag.clone(), edge_width, bool(viewport), right_to_left, enabled }; }
+    auto create() const -> compose::ComposeResult<Node> {
+        auto target = viewport ? Some(compose::NodeRef(*viewport)) : None<compose::NodeRef>();
+        return Ok(Node { request, drag.clone(), edge_width, bool(viewport), right_to_left, enabled, rstd::move(target) });
+    }
 
-    void update(State &state, compose::BehaviorContext &) const {
+    auto update(Node &state, compose::BehaviorContext &) const -> compose::ComposeResult<compose::ModifierChange> {
         if (!enabled || edge_width != state.edge_width || right_to_left != state.right_to_left ||
             drag.get() != state.drag.get())
             state.reset();
@@ -196,30 +228,7 @@ struct DrawerSwipe {
         state.enabled = enabled;
         state.drag = drag.clone();
         state.request = request;
-    }
-
-    auto attach(State &state, compose::BehaviorContext &context, Weak<State> receiver) const
-        -> compose::ComposeResult<compose::EffectLease> {
-        state.target = viewport ? rstd_try(viewport->id()) : context.target();
-        state.session = &context.session();
-        auto &input = context.session().input();
-        auto participant = rstd_try(input.arena().bind(state.target, receiver.clone()), Err(swipe_error(_e)));
-        Vec<Binding> bindings;
-        bindings.push(rstd::move(participant.binding));
-        if (viewport)
-            for (auto event : { EventType::CaptureGained, EventType::CaptureLost, EventType::PointerCancel, EventType::PointerMove, EventType::PointerUp }) {
-                auto binding = rstd_try(input.bind_on(state.target, event, receiver.clone(), [](State &state, auto &context, const auto &event) {
-                    state.handle(context, event);
-                }),
-                                        Err(swipe_error(_e)));
-                bindings.push(rstd::move(binding));
-            }
-        return Ok(compose::EffectLease([bindings = rstd::move(bindings), receiver = rstd::move(receiver)]() mutable {
-            if (auto live = receiver.upgrade())
-                live->get()->reset();
-            for (auto &binding : bindings)
-                binding.disconnect();
-        }));
+        return Ok(compose::ModifierChange::None);
     }
 };
 }

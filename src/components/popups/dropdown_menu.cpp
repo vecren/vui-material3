@@ -346,6 +346,7 @@ struct MenuGroupStyle {
 };
 
 struct MenuGroupState {
+    auto attach(BehaviorContext &context, Weak<MenuGroupState> receiver) -> ComposeResult<EffectLease>;
     MenuGroupStyle style;
     UiSession *session {};
     UiId node;
@@ -423,15 +424,47 @@ struct Impl<vui::MotionDriver, vui::material3::MenuGroupState> : ImplBase<vui::m
 }
 
 namespace vui::material3 {
+auto MenuGroupState::attach(BehaviorContext &context, Weak<MenuGroupState> receiver) -> ComposeResult<EffectLease> {
+    session = &context.session();
+    node = context.target();
+    auto driver = rstd_try(session->motion().bind(receiver),
+                           Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+    motion = driver.id;
+    auto bind = [&](EventType type, bool entered) -> ComposeResult<Binding> {
+        auto binding = session->input().bind_on(
+            node,
+            type,
+            receiver,
+            [entered](MenuGroupState &group, EventContext &, const RoutedEvent &event) {
+                if (event.input.pointer_kind != PointerKind::Touch)
+                    group.set_hovered(entered);
+            });
+        if (binding.is_err()) {
+            auto error = ComposeError(ComposeStage::Input);
+            error.input = Some(binding.unwrap_err());
+            return Err(rstd::move(error));
+        }
+        return Ok(binding.unwrap());
+    };
+    auto entered = rstd_try(bind(EventType::PointerEnter, true));
+    auto left = rstd_try(bind(EventType::PointerLeave, false));
+    return Ok(EffectLease(
+        [driver = rstd::move(driver.binding), entered = rstd::move(entered), left = rstd::move(left)]() mutable {
+            driver.disconnect();
+            entered.disconnect();
+            left.disconnect();
+        }));
+}
+
 namespace {
 struct MenuGroup {
-    using State = MenuGroupState;
+    using Node = MenuGroupState;
     MenuGroupStyle style;
 
-    auto create() const -> State { return { style }; }
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto create() const -> ComposeResult<Node> { return Ok(Node { style }); }
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         if (state.style == style)
-            return Ok(empty {});
+            return Ok(ModifierChange::Draw);
         const auto motion_changed = state.style.motion != style.motion;
         state.style = style;
         if (motion_changed && state.inactive.running(state.time)) {
@@ -440,38 +473,7 @@ struct MenuGroup {
         }
         rstd_try(context.document().invalidate_paint(context.target()),
                  Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        return Ok(empty {});
-    }
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        state.session = &context.session();
-        state.node = context.target();
-        auto driver = rstd_try(state.session->motion().bind(receiver),
-                               Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        state.motion = driver.id;
-        auto bind = [&](EventType type, bool entered) -> ComposeResult<Binding> {
-            auto binding = state.session->input().bind_on(
-                state.node,
-                type,
-                receiver,
-                [entered](State &group, EventContext &, const RoutedEvent &event) {
-                    if (event.input.pointer_kind != PointerKind::Touch)
-                        group.set_hovered(entered);
-                });
-            if (binding.is_err()) {
-                auto error = ComposeError(ComposeStage::Input);
-                error.input = Some(binding.unwrap_err());
-                return Err(rstd::move(error));
-            }
-            return Ok(binding.unwrap());
-        };
-        auto entered = rstd_try(bind(EventType::PointerEnter, true));
-        auto left = rstd_try(bind(EventType::PointerLeave, false));
-        return Ok(EffectLease(
-            [driver = rstd::move(driver.binding), entered = rstd::move(entered), left = rstd::move(left)]() mutable {
-                driver.disconnect();
-                entered.disconnect();
-                left.disconnect();
-            }));
+        return Ok(ModifierChange::Draw);
     }
 };
 } // namespace

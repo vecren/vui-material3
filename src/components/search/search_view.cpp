@@ -142,20 +142,20 @@ struct SearchPane {
 } // namespace
 
 struct SearchSurface {
-    using State = SearchSurface;
+    using Node = SearchSurface;
     Rc<SearchBounds> bounds;
     Color color;
     Scalar shadow;
 
-    auto create() const -> State { return { bounds.clone(), color, shadow }; }
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto create() const -> ComposeResult<Node> { return Ok(Node { bounds.clone(), color, shadow }); }
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         if (state.color != color || state.shadow != shadow) {
             state.color = color;
             state.shadow = shadow;
             rstd_try(context.document().invalidate_paint(context.target()),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
         }
-        return Ok(empty {});
+        return Ok(ModifierChange::Draw);
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {

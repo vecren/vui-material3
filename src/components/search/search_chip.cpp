@@ -80,14 +80,37 @@ constexpr Scalar clear_glyph = 14;
 auto faded(Color color, float alpha) -> Color { return color.modulate({ alpha, alpha, alpha, alpha }); }
 
 struct SearchChipEditTimer {
-    using State = Rc<SearchChipEditState>;
-    State value;
+    struct Node {
+        Rc<SearchChipEditState> value;
+
+        auto attach(BehaviorContext &context, Weak<Node>) -> ComposeResult<EffectLease> {
+            auto &timer = *value.get();
+            timer.timer = rstd_try(context.session().motion().bind(value.downgrade()),
+                                   Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+            timer.session = &context.session();
+            return Ok(EffectLease([weak = value.downgrade()] {
+                if (auto live = weak.upgrade()) {
+                    auto &timer = *live->get();
+                    timer.timer.binding.disconnect();
+                    timer.cancel();
+                    timer.session = nullptr;
+                    timer.action = None();
+                    timer.model = None();
+                }
+            }));
+        }
+    };
+
+    Rc<SearchChipEditState> value;
     TextEdit model;
     SearchChipEditAction action;
     Serial idle;
 
-    auto create() const -> State { return value.clone(); }
-    void update(State &state, BehaviorContext &) const { configure(*state.get()); }
+    auto create() const -> ComposeResult<Node> { return Ok(Node { value.clone() }); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        configure(*state.value.get());
+        return Ok(ModifierChange::None);
+    }
 
     void configure(SearchChipEditState &state) const {
         if (!state.model || !state.model->same_instance(model) || state.idle != idle)
@@ -96,44 +119,26 @@ struct SearchChipEditTimer {
         state.action = Some(SearchChipEditAction(action));
         state.idle = idle;
     }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State>) const -> ComposeResult<EffectLease> {
-        auto &timer = *state.get();
-        timer.timer = rstd_try(context.session().motion().bind(state.downgrade()),
-                               Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        timer.session = &context.session();
-        configure(timer);
-        return Ok(EffectLease([weak = state.downgrade()] {
-            if (auto live = weak.upgrade()) {
-                auto &timer = *live->get();
-                timer.timer.binding.disconnect();
-                timer.cancel();
-                timer.session = nullptr;
-                timer.action = None();
-                timer.model = None();
-            }
-        }));
-    }
 };
 
 struct SearchChipFrame {
-    using State = SearchChipFrame;
+    using Node = SearchChipFrame;
     FocusRequester focus;
     compose::State<bool> hovered;
     ShapeSpec shape;
     Color outline, layer, focus_outer, focus_inner;
     bool enabled, focused;
 
-    auto create() const -> State { return *this; }
-    auto update(State &state, BehaviorContext &) const -> ModifierChange {
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         const auto repaint = shape != state.shape || outline != state.outline || layer != state.layer ||
                              focused != state.focused || focus_outer != state.focus_outer ||
                              focus_inner != state.focus_inner;
         state = *this;
-        return repaint ? ModifierChange::Draw : ModifierChange::None;
+        return Ok(repaint ? ModifierChange::Draw : ModifierChange::None);
     }
 
-    auto attach(State &, BehaviorContext &context, Weak<State> weak) const -> ComposeResult<EffectLease> {
+    auto attach(BehaviorContext &context, Weak<Node> weak) -> ComposeResult<EffectLease> {
         auto &input = context.session().input();
         auto events = context.document().bindings().make();
         const auto node = context.target();

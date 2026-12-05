@@ -17,18 +17,18 @@ using rstd::cmp::min;
 namespace showcase {
 namespace {
 struct SurfacePaint {
-    using State = SurfacePaint;
+    using Node = SurfacePaint;
     ShapeSpec shape;
     Color fill, shadow, border;
     Scalar elevation;
 
-    auto create() const -> State { return *this; }
-    void update(State &state, BehaviorContext &context) const {
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         if (state.shape == shape && state.fill == fill && state.shadow == shadow && state.border == border &&
             state.elevation == elevation)
-            return;
+            return Ok(ModifierChange::None);
         state = *this;
-        context.document().invalidate_paint(context.target()).unwrap();
+        return Ok(ModifierChange::Draw);
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         auto &paint = context.paint();

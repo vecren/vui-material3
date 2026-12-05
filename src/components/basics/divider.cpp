@@ -39,21 +39,20 @@ struct DividerLayout {
 };
 
 struct DividerSurface {
-    using State = DividerSurface;
+    using Node = DividerSurface;
     Color color;
     Scalar start, end;
     bool vertical;
 
     friend auto operator==(const DividerSurface &, const DividerSurface &) -> bool = default;
 
-    auto create() const -> State { return *this; }
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         if (state != *this) {
-            rstd_try(context.document().invalidate_paint(context.target()),
-                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
             state = *this;
+            return Ok(ModifierChange::Draw);
         }
-        return Ok(empty {});
+        return Ok(ModifierChange::None);
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {

@@ -71,6 +71,8 @@ struct ListExpansionMotionState {
         rstd_try(context.request_tick(time + min(delay, ~Serial {} - time)));
         return Ok(MotionStatus::Running);
     }
+
+    auto attach(BehaviorContext &context, Weak<ListExpansionMotionState> receiver) -> ComposeResult<EffectLease>;
 };
 }
 
@@ -85,42 +87,43 @@ struct Impl<vui::MotionDriver, vui::material3::ListExpansionMotionState>
 }
 
 namespace vui::material3 {
+auto ListExpansionMotionState::attach(BehaviorContext &context, Weak<ListExpansionMotionState> receiver)
+    -> ComposeResult<EffectLease> {
+    binding = rstd_try(context.session().motion().bind(receiver),
+                       Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+    document = &context.document();
+    node = context.target();
+    return Ok(EffectLease([receiver] {
+        if (auto value = receiver.upgrade())
+            value->get()->binding.binding.disconnect();
+    }));
+}
+
 namespace {
 struct ListExpansionMotion {
-    using State = ListExpansionMotionState;
+    using Node = ListExpansionMotionState;
     Rc<Scalar> progress;
     compose::State<bool> mounted;
     SpringSpec motion;
     Option<Serial> duration_ns;
     bool expanded;
 
-    auto create() const -> State {
+    auto create() const -> ComposeResult<Node> {
         const Scalar initial = expanded ? 1 : 0;
-        return { progress.clone(), mounted, SpringTransition(initial), duration_ns, initial, initial };
+        return Ok(Node { progress.clone(), mounted, SpringTransition(initial), duration_ns, initial, initial });
     }
 
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        state.binding = rstd_try(context.session().motion().bind(receiver),
-                                 Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        state.document = &context.document();
-        state.node = context.target();
-        return Ok(EffectLease([receiver] {
-            if (auto value = receiver.upgrade())
-                value->get()->binding.binding.disconnect();
-        }));
-    }
-
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         if (!state.document)
-            return Ok(empty {});
+            return Ok(ModifierChange::None);
         const auto time = max(state.time, context.document().animation_sample_time().unwrap_or(state.time));
         if (!state.retarget(expanded ? 1 : 0, time, motion, duration_ns))
-            return Ok(empty {});
+            return Ok(ModifierChange::None);
         if (expanded)
             rstd_try(mounted.set(true));
         rstd_try(context.session().motion().request(state.binding.id),
                  Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
-        return Ok(empty {});
+        return Ok(ModifierChange::None);
     }
 };
 

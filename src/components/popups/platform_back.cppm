@@ -6,32 +6,39 @@ import :styles.theme;
 
 using namespace rstd::prelude;
 using namespace rstd::literals;
+using namespace vui::compose;
+using rstd::rc::Weak;
 
 namespace vui::material3 {
 using PlatformBackHandler = compose::Action<bool(const PlatformBackGesture &)>;
 
 struct AttachPlatformBack {
-    using State = PlatformBackHandler;
+    struct Node {
+        PlatformBackHandler handler;
+
+        auto attach(BehaviorContext &context, Weak<Node> receiver) -> ComposeResult<EffectLease> {
+            auto binding = rstd_try(context.session().input().on_platform_back(
+                                        context.target(),
+                                        [receiver = rstd::move(receiver)](const PlatformBackGesture &gesture) {
+                                            auto node = receiver.upgrade();
+                                            return node && node->get()->handler(gesture);
+                                        }),
+                                    [&] {
+                                        auto error = ComposeError(ComposeStage::Input);
+                                        error.input = Some(_e);
+                                        return Err(rstd::move(error));
+                                    }());
+            return Ok(EffectLease([binding = rstd::move(binding)]() mutable {
+                binding.disconnect();
+            }));
+        }
+    };
     PlatformBackHandler handler;
 
-    auto create() const -> State { return handler; }
-    void update(State &state, compose::BehaviorContext &) const { state = handler; }
-    auto attach(State &, compose::BehaviorContext &context, rstd::rc::Weak<State> receiver) const
-        -> compose::ComposeResult<compose::EffectLease> {
-        auto binding = rstd_try(context.session().input().on_platform_back(
-                                    context.target(),
-                                    [receiver = rstd::move(receiver)](const PlatformBackGesture &gesture) {
-                                        auto callback = receiver.upgrade();
-                                        return callback && (*callback->get())(gesture);
-                                    }),
-                                [&] {
-                                    auto error = compose::ComposeError(compose::ComposeStage::Input);
-                                    error.input = Some(_e);
-                                    return Err(rstd::move(error));
-                                }());
-        return Ok(compose::EffectLease([binding = rstd::move(binding)]() mutable {
-            binding.disconnect();
-        }));
+    auto create() const -> ComposeResult<Node> { return Ok(Node { handler }); }
+    auto update(Node &node, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        node.handler = handler;
+        return Ok(ModifierChange::None);
     }
 };
 

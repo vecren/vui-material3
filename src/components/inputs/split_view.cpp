@@ -32,6 +32,8 @@ auto effect_error(ControlError error) -> ComposeError {
 }
 
 struct SplitHandlePresentation {
+    auto attach(BehaviorContext &context, Weak<SplitHandlePresentation> receiver) -> ComposeResult<EffectLease>;
+
     UiSession *session {};
     UiId view, visual;
     SplitViewStatus status;
@@ -41,6 +43,7 @@ struct SplitHandlePresentation {
     Serial started {};
     Scalar from {}, value {}, target {};
     bool visual_focus {};
+    NodeRef handle_ref;
 
     auto paint(PaintContext &context) -> Result<empty, UiError> {
         auto size = context.size();
@@ -115,55 +118,55 @@ struct Impl<vui::MotionDriver, vui::material3::SplitHandlePresentation>
 } // namespace rstd
 
 namespace vui::material3 {
+
+auto SplitHandlePresentation::attach(BehaviorContext &context, Weak<SplitHandlePresentation> receiver) -> ComposeResult<EffectLease> {
+    auto &ui = context.document();
+    visual = rstd_try(handle_ref.id());
+    view = context.target();
+    session = &context.session();
+    auto lease = EffectLease([weak = receiver.clone()] {
+        if (auto state = weak.upgrade())
+            state->get()->detach();
+    });
+    painter = rstd_try(ui.bind_paint(visual, receiver.clone()), Err(effect_error(_e)));
+    motion = rstd_try(session->motion().bind(receiver.clone()), Err(effect_error(UiError::Limit)));
+    interactions = rstd_try(SplitView::on_status_changed(ui, view, [weak = receiver.clone()](SplitViewStatus status) {
+                                      if (auto current = weak.upgrade())
+                                          current->get()->refresh(status);
+                                  }),
+                                  Err(effect_error(_e)));
+    auto observation = session->input().on_focus_changed(view, [weak = receiver.clone()](const FocusState &) {
+        if (auto current = weak.upgrade()) {
+            auto &state = *current->get();
+            state.refresh(state.status);
+        }
+    });
+    if (!observation) {
+        auto error = ComposeError(ComposeStage::Effect);
+        error.input = Some(observation.unwrap_err());
+        return Err(error);
+    }
+    focus = rstd::move(observation).unwrap();
+    refresh(rstd_try(SplitView::status(ui, view), Err(effect_error(_e))));
+    return Ok(rstd::move(lease));
+}
+
 namespace {
 struct PresentSplitHandle {
-    using State = SplitHandlePresentation;
+    using Node = SplitHandlePresentation;
     NodeRef handle;
     HandleStyle style;
 
-    auto create() const -> State { return {}; }
+    auto create() const -> ComposeResult<Node> { return Ok(Node { .style = style, .handle_ref = handle }); }
 
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+        state.handle_ref = handle;
         if (state.style != style) {
             state.style = style;
             if (state.session)
                 rstd_try(context.document().invalidate_paint(state.visual), Err(effect_error(_e)));
         }
-        return Ok(empty {});
-    }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        auto &ui = context.document();
-        auto &session = context.session();
-        state.visual = rstd_try(handle.id());
-        state.view = context.target();
-        state.session = &session;
-        state.style = style;
-        auto lease = EffectLease([weak = receiver.clone()] {
-            if (auto state = weak.upgrade())
-                state->get()->detach();
-        });
-        state.painter = rstd_try(ui.bind_paint(state.visual, receiver.clone()), Err(effect_error(_e)));
-        state.motion = rstd_try(session.motion().bind(receiver.clone()), Err(effect_error(UiError::Limit)));
-        state.interactions = rstd_try(SplitView::on_status_changed(ui, state.view, [weak = receiver.clone()](SplitViewStatus status) {
-                                          if (auto current = weak.upgrade())
-                                              current->get()->refresh(status);
-                                      }),
-                                      Err(effect_error(_e)));
-        auto focus = session.input().on_focus_changed(state.view, [weak = receiver.clone()](const FocusState &) {
-            if (auto current = weak.upgrade()) {
-                auto &state = *current->get();
-                state.refresh(state.status);
-            }
-        });
-        if (!focus) {
-            auto error = ComposeError(ComposeStage::Effect);
-            error.input = Some(focus.unwrap_err());
-            return Err(error);
-        }
-        state.focus = rstd::move(focus).unwrap();
-        state.refresh(rstd_try(SplitView::status(ui, state.view), Err(effect_error(_e))));
-        return Ok(rstd::move(lease));
+        return Ok(ModifierChange::None);
     }
 };
 }

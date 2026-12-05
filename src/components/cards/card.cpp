@@ -67,19 +67,17 @@ auto checked_path() -> const Path & {
 }
 
 struct CardDecoration {
-    using State = CardDecoration;
+    using Node = CardDecoration;
     Color layer, checked_icon;
     bool right_to_left;
 
     auto operator==(const CardDecoration &) const -> bool = default;
-    auto create() const -> State { return *this; }
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         if (state == *this)
-            return Ok(empty {});
-        rstd_try(context.document().invalidate_paint(context.target()),
-                 Err(ComposeError(ComposeStage::Effect, Some(_e))));
+            return Ok(ModifierChange::None);
         state = *this;
-        return Ok(empty {});
+        return Ok(ModifierChange::Draw);
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {

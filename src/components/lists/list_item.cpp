@@ -19,21 +19,21 @@ using namespace tokens::ListTokens;
 auto faded(Color color, float opacity) -> Color { return color.modulate({ opacity, opacity, opacity, opacity }); }
 
 struct ListItemSurface {
-    using State = ListItemSurface;
+    using Node = ListItemSurface;
     ShapeSpec shape;
     Color color;
     bool right_to_left;
 
     friend auto operator==(const ListItemSurface &, const ListItemSurface &) -> bool = default;
 
-    auto create() const -> State { return *this; }
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         if (state != *this) {
             rstd_try(context.document().invalidate_paint(context.target()),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
             state = *this;
         }
-        return Ok(empty {});
+        return Ok(ModifierChange::Draw);
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         auto &paint = context.paint();

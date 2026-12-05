@@ -268,6 +268,8 @@ void record_label(Vec<FrameDraw> &draws, const SliderAppearance &appearance, con
 }
 
 struct SliderPresentationState {
+    auto attach(BehaviorContext &context, Weak<SliderPresentationState> receiver) -> ComposeResult<EffectLease>;
+
     SliderAppearance appearance;
     UiSession *session {};
     UiId target {};
@@ -396,15 +398,62 @@ struct Impl<vui::FrameOverlayDriver, vui::material3::SliderPresentationState>
 }
 
 namespace vui::material3 {
+
+auto SliderPresentationState::attach(BehaviorContext &context, Weak<SliderPresentationState> receiver) -> ComposeResult<EffectLease> {
+    session = &context.session();
+    target = context.target();
+    auto lease = EffectLease([weak = receiver.clone()] {
+        if (auto live = weak.upgrade())
+            live->get()->detach();
+    });
+    if (appearance.visibility != SliderLabelVisibility::Never)
+        overlay = rstd_try(session->frame_content().bind_overlay(receiver.clone()),
+                                 Err(ComposeError(ComposeStage::Effect, Some<UiError>(UiError::Limit))));
+    if (!appearance.floating())
+        return Ok(rstd::move(lease));
+    events = context.document().bindings().make();
+    auto &input = session->input();
+    const auto input_error = [](InputError cause) {
+        auto error = ComposeError(ComposeStage::Effect);
+        error.input = Some(cause);
+        return error;
+    };
+    const auto wake = [weak = receiver.clone()] {
+        if (auto live = weak.upgrade())
+            live->get()->wake();
+    };
+    for (auto phase : { RoutePhase::Capture, RoutePhase::Target })
+        for (auto type :
+             { EventType::PointerEnter, EventType::PointerLeave, EventType::PointerDown, EventType::PointerUp, EventType::PointerCancel, EventType::FocusGained, EventType::FocusLost })
+            rstd_try(input.on(
+                         target,
+                         type,
+                         events.guard(),
+                         [wake](auto &, const auto &) {
+                             wake();
+                         },
+                         phase),
+                     Err(input_error(_e)));
+    focus = rstd_try(input.on_focus_changed(target, [wake](const FocusState &) {
+        wake();
+    }),
+                           Err(input_error(_e)));
+    availability = rstd_try(input.on_pointer_availability_changed(target, [wake](bool) {
+        wake();
+    }),
+                                  Err(input_error(_e)));
+    return Ok(rstd::move(lease));
+}
+
 namespace {
 struct SliderPresentation {
-    using State = SliderPresentationState;
+    using Node = SliderPresentationState;
     SliderAppearance appearance;
 
-    auto create() const -> State { return { .appearance = appearance.clone() }; }
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto create() const -> ComposeResult<Node> { return Ok(Node { .appearance = appearance.clone() }); }
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         if (state.appearance == appearance)
-            return Ok(empty {});
+            return Ok(ModifierChange::None);
         if (state.appearance.typography != appearance.typography ||
             !same_formatter(state.appearance.formatter, appearance.formatter))
             for (auto &label : state.labels)
@@ -414,54 +463,9 @@ struct SliderPresentation {
         if (appearance.legacy)
             rstd_try(context.document().invalidate_paint(context.target()),
                      Err(ComposeError(ComposeStage::Effect, Some<UiError>(_e))));
-        return Ok(empty {});
+        return Ok(ModifierChange::None);
     }
 
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        state.session = &context.session();
-        state.target = context.target();
-        auto lease = EffectLease([weak = receiver.clone()] {
-            if (auto live = weak.upgrade())
-                live->get()->detach();
-        });
-        if (appearance.visibility != SliderLabelVisibility::Never)
-            state.overlay = rstd_try(state.session->frame_content().bind_overlay(receiver.clone()),
-                                     Err(ComposeError(ComposeStage::Effect, Some<UiError>(UiError::Limit))));
-        if (!appearance.floating())
-            return Ok(rstd::move(lease));
-        state.events = context.document().bindings().make();
-        auto &input = state.session->input();
-        const auto input_error = [](InputError cause) {
-            auto error = ComposeError(ComposeStage::Effect);
-            error.input = Some(cause);
-            return error;
-        };
-        const auto wake = [weak = receiver.clone()] {
-            if (auto live = weak.upgrade())
-                live->get()->wake();
-        };
-        for (auto phase : { RoutePhase::Capture, RoutePhase::Target })
-            for (auto type :
-                 { EventType::PointerEnter, EventType::PointerLeave, EventType::PointerDown, EventType::PointerUp, EventType::PointerCancel, EventType::FocusGained, EventType::FocusLost })
-                rstd_try(input.on(
-                             state.target,
-                             type,
-                             state.events.guard(),
-                             [wake](auto &, const auto &) {
-                                 wake();
-                             },
-                             phase),
-                         Err(input_error(_e)));
-        state.focus = rstd_try(input.on_focus_changed(state.target, [wake](const FocusState &) {
-            wake();
-        }),
-                               Err(input_error(_e)));
-        state.availability = rstd_try(input.on_pointer_availability_changed(state.target, [wake](bool) {
-            wake();
-        }),
-                                      Err(input_error(_e)));
-        return Ok(rstd::move(lease));
-    }
 };
 
 auto present(Element control, const Theme &theme, const SliderStyle &style, const Option<ValueFormatter> &formatter,

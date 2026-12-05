@@ -51,15 +51,15 @@ auto avatar(const Theme &theme) -> ListItemSlot {
 }
 
 struct TrailArtwork {
-    using State = TrailArtwork;
+    using Node = TrailArtwork;
     Color sky, coast, water;
 
-    auto create() const -> State { return *this; }
-    void update(State &state, BehaviorContext &context) const {
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         if (state.sky == sky && state.coast == coast && state.water == water)
-            return;
+            return Ok(ModifierChange::None);
         state = *this;
-        context.document().invalidate_paint(context.target()).unwrap();
+        return Ok(ModifierChange::Draw);
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {

@@ -143,6 +143,7 @@ struct SideContact {
 }
 
 struct SideSheetDragState {
+    auto attach(BehaviorContext &context, Weak<SideSheetDragState> receiver) -> ComposeResult<EffectLease>;
     Rc<SheetMotionFrame> frame;
     ClickAction dismiss;
     bool enabled, right, detached;
@@ -287,37 +288,38 @@ struct Impl<vui::InputParticipant, SideSheetDragState> : ImplBase<SideSheetDragS
 }
 
 namespace vui::material3 {
+auto SideSheetDragState::attach(BehaviorContext &context, Weak<SideSheetDragState> receiver) -> ComposeResult<EffectLease> {
+    session = &context.session();
+    node = context.target();
+    auto participant = rstd_try(session->input().arena().bind(node, receiver.clone()), [&] {
+        auto error = ComposeError(ComposeStage::Input);
+        error.input = Some(_e);
+        return Err(rstd::move(error));
+    }());
+    return Ok(EffectLease([binding = rstd::move(participant.binding), receiver = rstd::move(receiver)]() mutable {
+        if (auto value = receiver.upgrade())
+            value->get()->reset();
+        binding.disconnect();
+    }));
+}
+
 namespace {
 struct SideSheetDrag {
-    using State = SideSheetDragState;
+    using Node = SideSheetDragState;
     Rc<SheetMotionFrame> frame;
     ClickAction dismiss;
     bool enabled, right, detached;
 
-    auto create() const -> State { return { frame.clone(), dismiss, enabled, right, detached }; }
+    auto create() const -> ComposeResult<Node> { return Ok(Node { frame.clone(), dismiss, enabled, right, detached }); }
 
-    void update(State &state, BehaviorContext &) const {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         if (!enabled || right != state.right || detached != state.detached)
             state.reset();
         state.dismiss = dismiss;
         state.enabled = enabled;
         state.right = right;
         state.detached = detached;
-    }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        state.session = &context.session();
-        state.node = context.target();
-        auto participant = rstd_try(state.session->input().arena().bind(state.node, receiver.clone()), [&] {
-            auto error = ComposeError(ComposeStage::Input);
-            error.input = Some(_e);
-            return Err(rstd::move(error));
-        }());
-        return Ok(EffectLease([binding = rstd::move(participant.binding), receiver = rstd::move(receiver)]() mutable {
-            if (auto value = receiver.upgrade())
-                value->get()->reset();
-            binding.disconnect();
-        }));
+        return Ok(ModifierChange::None);
     }
 };
 

@@ -50,6 +50,7 @@ auto motion_error(MotionError error) -> ComposeError {
 } // namespace
 
 struct MenuReveal {
+    auto attach(BehaviorContext &context, Weak<MenuReveal> receiver) -> ComposeResult<EffectLease>;
     State<bool> retained;
     Rc<Point> pivot;
     MotionScheme scheme;
@@ -58,6 +59,7 @@ struct MenuReveal {
     UiId visual;
     PresentationLease presentation;
     SpringTransition scale { closed_scale }, opacity { 0 };
+    NodeRef visual_ref;
 
     auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
         const auto now = context.now_ns();
@@ -93,58 +95,61 @@ struct Impl<vui::MotionDriver, vui::material3::MenuReveal> : ImplBase<vui::mater
 } // namespace rstd
 
 namespace vui::material3 {
+auto MenuReveal::attach(BehaviorContext &context, Weak<MenuReveal> receiver) -> ComposeResult<EffectLease> {
+    auto &document = context.document();
+    auto &runtime = context.session().motion();
+    visual = rstd_try(visual_ref.id());
+    const PropertyKey properties[] { { visual, PresentationProperty::Opacity },
+                                     { visual, PresentationProperty::Transform } };
+    presentation =
+        rstd_try(document.take_over(slice<PropertyKey>::from_array(properties), TakeoverPolicy::RejectOccupied),
+                 Err(effect_error(_e)));
+    auto binding = rstd_try(runtime.bind(receiver.clone()), Err(motion_error(_e)));
+    motion = binding.id;
+    const auto shell = context.target();
+    auto geometry = rstd_try(document.on_geometry_changed(shell, shell, [receiver = rstd::move(receiver), &runtime](const Option<RelativeGeometry> &value) {
+        auto live = receiver.upgrade();
+        if (!live)
+            return;
+        auto &state = *live->get();
+        const auto visible = value && value->visible &&
+                             value->bounds.width > 0 &&
+                             value->bounds.height > 0;
+        if (visible == state.visible)
+            return;
+        state.visible = visible;
+        if (visible || !state.expanded)
+            (void)runtime.request(state.motion);
+    }),
+                             Err(effect_error(_e)));
+    return Ok(EffectLease([driver = rstd::move(binding.binding), visibility = rstd::move(geometry)]() mutable {
+        visibility.disconnect();
+        driver.disconnect();
+    }));
+}
+
 namespace {
 struct AnimateMenu {
-    using State = MenuReveal;
+    using Node = MenuReveal;
     compose::State<bool> retained;
     Rc<Point> pivot;
     MotionScheme scheme;
     bool expanded;
     NodeRef visual;
 
-    auto create() const -> State { return { retained, pivot.clone(), scheme, expanded }; }
+    auto create() const -> ComposeResult<Node> {
+        return Ok(Node { .retained = retained, .pivot = pivot.clone(), .scheme = scheme, .expanded = expanded, .visual_ref = visual });
+    }
 
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+        state.visual_ref = visual;
         if (state.expanded == expanded && state.scheme == scheme)
-            return Ok(empty {});
+            return Ok(ModifierChange::None);
         state.expanded = expanded;
         state.scheme = scheme;
         if (state.motion.value)
             rstd_try(context.session().motion().request(state.motion), Err(motion_error(_e)));
-        return Ok(empty {});
-    }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        auto &document = context.document();
-        auto &runtime = context.session().motion();
-        state.visual = rstd_try(visual.id());
-        const PropertyKey properties[] { { state.visual, PresentationProperty::Opacity },
-                                         { state.visual, PresentationProperty::Transform } };
-        state.presentation =
-            rstd_try(document.take_over(slice<PropertyKey>::from_array(properties), TakeoverPolicy::RejectOccupied),
-                     Err(effect_error(_e)));
-        auto binding = rstd_try(runtime.bind(receiver.clone()), Err(motion_error(_e)));
-        state.motion = binding.id;
-        const auto shell = context.target();
-        auto geometry = rstd_try(document.on_geometry_changed(shell, shell, [receiver = rstd::move(receiver), &runtime](const Option<RelativeGeometry> &value) {
-            auto live = receiver.upgrade();
-            if (!live)
-                return;
-            auto &state = *live->get();
-            const auto visible = value && value->visible &&
-                                 value->bounds.width > 0 &&
-                                 value->bounds.height > 0;
-            if (visible == state.visible)
-                return;
-            state.visible = visible;
-            if (visible || !state.expanded)
-                (void)runtime.request(state.motion);
-        }),
-                                 Err(effect_error(_e)));
-        return Ok(EffectLease([driver = rstd::move(binding.binding), visibility = rstd::move(geometry)]() mutable {
-            visibility.disconnect();
-            driver.disconnect();
-        }));
+        return Ok(ModifierChange::None);
     }
 };
 

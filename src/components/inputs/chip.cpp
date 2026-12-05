@@ -118,14 +118,14 @@ auto selection_indicator(const ChipContentScope &scope) -> Element {
 }
 
 struct CloseMark {
-    using State = CloseMark;
+    using Node = CloseMark;
     Color color;
-    auto create() const -> State { return *this; }
-    void update(State &state, BehaviorContext &context) const {
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         if (state.color == color)
-            return;
-        state = *this;
-        (void)context.document().invalidate_paint(context.target());
+            return Ok(ModifierChange::None);
+        state.color = color;
+        return Ok(ModifierChange::Draw);
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         const auto size = context.paint().size();

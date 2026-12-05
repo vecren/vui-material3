@@ -131,16 +131,16 @@ void draw_curve(Canvas &canvas, Rect bounds, MotionEasing easing, Color ink) {
 }
 
 struct CurveThumbnail {
-    using State = CurveThumbnail;
+    using Node = CurveThumbnail;
     MotionEasing easing;
     Color ink;
 
-    auto create() const -> State { return *this; }
-    void update(State &state, BehaviorContext &context) const {
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         if (state.easing == easing && state.ink == ink)
-            return;
+            return Ok(ModifierChange::None);
         state = *this;
-        context.document().invalidate_paint(context.target()).unwrap();
+        return Ok(ModifierChange::Draw);
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         auto &paint = context.paint();
@@ -152,16 +152,16 @@ struct CurveThumbnail {
 };
 
 struct TimingPlot {
-    using State = TimingPlot;
+    using Node = TimingPlot;
     Rc<TimingPreview> preview;
     Color axis, ink;
     bool artwork {};
 
-    auto create() const -> State { return { preview.clone(), axis, ink, artwork }; }
+    auto create() const -> ComposeResult<Node> { return Ok(Node { preview.clone(), axis, ink, artwork }); }
 
-    void update(State &state, BehaviorContext &context) const {
-        state = create();
-        context.document().invalidate_paint(context.target()).unwrap();
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        state = rstd_try(create());
+        return Ok(ModifierChange::Draw);
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {

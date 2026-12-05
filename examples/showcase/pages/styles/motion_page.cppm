@@ -160,39 +160,41 @@ struct MotionPreview {
 };
 
 struct PlaybackEffect {
-    struct State {
+    struct Node {
         Rc<MotionPreview> preview;
         auto sample(MotionContext &context, FrameTiming) -> Result<MotionStatus, MotionError> {
             return preview.get()->sample(context);
         }
+
+        auto attach(BehaviorContext &context, Weak<Node> receiver) -> ComposeResult<EffectLease> {
+            auto registration = rstd_try(context.session().motion().bind(rstd::move(receiver)),
+                                         Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+            auto &model = *preview.get();
+            model.session = &context.session();
+            model.motion = registration.id;
+            return Ok(EffectLease([preview = preview.clone(), binding = rstd::move(registration.binding)]() mutable {
+                binding.disconnect();
+                preview.get()->session = nullptr;
+            }));
+        }
     };
 
     Rc<MotionPreview> preview;
-    auto create() const -> State { return { preview.clone() }; }
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        auto registration = rstd_try(context.session().motion().bind(rstd::move(receiver)),
-                                     Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        auto &model = *state.preview.get();
-        model.session = &context.session();
-        model.motion = registration.id;
-        return Ok(EffectLease([preview = state.preview.clone(), binding = rstd::move(registration.binding)]() mutable {
-            binding.disconnect();
-            preview.get()->session = nullptr;
-        }));
-    }
+    auto create() const -> ComposeResult<Node> { return Ok(Node { preview.clone() }); }
+    auto update(Node &, BehaviorContext &) const -> ComposeResult<ModifierChange> { return Ok(ModifierChange::None); }
 };
 
 struct SpringRails {
-    using State = SpringRails;
+    using Node = SpringRails;
     Rc<MotionPreview> preview;
     Color guide, standard, expressive;
 
-    auto create() const -> State { return { preview.clone(), guide, standard, expressive }; }
-    void update(State &state, BehaviorContext &context) const {
-        if (state.guide == guide && state.standard == standard && state.expressive == expressive)
-            return;
-        state = create();
-        context.document().invalidate_paint(context.target()).unwrap();
+    auto create() const -> ComposeResult<Node> { return Ok(Node { preview.clone(), guide, standard, expressive }); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        if (state.preview.get() == preview.get() && state.guide == guide && state.standard == standard && state.expressive == expressive)
+            return Ok(ModifierChange::None);
+        state = rstd_try(create());
+        return Ok(ModifierChange::Draw);
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         rstd_try(context.draw_content());

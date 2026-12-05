@@ -85,31 +85,31 @@ struct IconMotionState {
         }
         return Ok(empty {});
     }
-};
 
-struct IconMotion {
-    using State = IconMotionState;
-    IconPose pose;
-
-    auto create() const -> State {
-        const Scalar initial = pose.selected ? 1 : 0;
-        return { .pose = pose, .spring = pose.spec.make({ initial }, initial) };
-    }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        state.document = &context.document();
-        state.id = context.target();
-        state.motion = rstd_try(context.session().motion().bind(receiver),
+    auto attach(BehaviorContext &context, Weak<IconMotionState> receiver) -> ComposeResult<EffectLease> {
+        document = &context.document();
+        id = context.target();
+        motion = rstd_try(context.session().motion().bind(receiver),
                                 Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
         return Ok(EffectLease([receiver] {
             if (auto state = receiver.upgrade())
                 state->get()->motion.binding.disconnect();
         }));
     }
+};
 
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+struct IconMotion {
+    using Node = IconMotionState;
+    IconPose pose;
+
+    auto create() const -> ComposeResult<Node> {
+        const Scalar initial = pose.selected ? 1 : 0;
+        return Ok(Node { .pose = pose, .spring = pose.spec.make({ initial }, initial) });
+    }
+
+
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         const bool changed = state.pose.selected != pose.selected;
-        const bool recolored = state.pose.color != pose.color;
         state.pose = pose;
         if (changed) {
             const auto time = max(state.sampled, context.document().animation_sample_time().unwrap_or(state.sampled));
@@ -120,10 +120,7 @@ struct IconMotion {
                 rstd_try(context.session().motion().request(state.motion.id),
                          Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
         }
-        if (changed || recolored)
-            rstd_try(context.document().invalidate_paint(context.target()),
-                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        return Ok(empty {});
+        return Ok(ModifierChange::Draw);
     }
 };
 

@@ -92,6 +92,8 @@ struct IndicatorStyle {
 } // namespace
 
 struct SelectionGraphicState {
+    auto attach(BehaviorContext &context, Weak<SelectionGraphicState> receiver) -> ComposeResult<EffectLease>;
+
     IndicatorStyle style;
     CheckboxStateColors previous;
     SpringTransition amount, flatten, color { 1 };
@@ -209,27 +211,27 @@ struct Impl<vui::MotionDriver, SelectionGraphicState> : ImplBase<SelectionGraphi
 } // namespace rstd
 
 namespace vui::material3 {
+
+auto SelectionGraphicState::attach(BehaviorContext &context, Weak<SelectionGraphicState> receiver) -> ComposeResult<EffectLease> {
+    session = &context.session();
+    node = context.target();
+    auto registered = rstd_try(session->motion().bind(rstd::move(receiver)),
+                           Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+    motion = registered.id;
+    return Ok(EffectLease([binding = rstd::move(registered.binding)]() mutable {
+        binding.disconnect();
+    }));
+}
+
 namespace {
 struct SelectionGraphic {
-    using State = SelectionGraphicState;
+    using Node = SelectionGraphicState;
     IndicatorStyle style;
 
-    auto create() const -> State { return State(style); }
-    auto update(State &state, BehaviorContext &) const -> ComposeResult<empty> {
-        return state.update(style).map_err(
-            [](UiError error) {
-                return ComposeError(ComposeStage::Effect, Some(error));
-            });
-    }
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        state.session = &context.session();
-        state.node = context.target();
-        auto motion = rstd_try(state.session->motion().bind(rstd::move(receiver)),
-                               Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        state.motion = motion.id;
-        return Ok(EffectLease([binding = rstd::move(motion.binding)]() mutable {
-            binding.disconnect();
-        }));
+    auto create() const -> ComposeResult<Node> { return Ok(Node(style)); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        rstd_try(state.update(style), Err(ComposeError(ComposeStage::Effect, Some(_e))));
+        return Ok(ModifierChange::Draw);
     }
 };
 

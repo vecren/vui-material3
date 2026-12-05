@@ -224,6 +224,7 @@ struct ButtonSurfaceState {
         return false;
     }
     void wake();
+    auto attach(BehaviorContext &context, Weak<ButtonSurfaceState> weak) -> ComposeResult<EffectLease>;
     void repaint() { (void)session->document().invalidate_paint(target); }
     auto present_selection() -> Result<empty, UiError> {
         const auto &label = config.spec.selection_label;
@@ -661,42 +662,43 @@ void ButtonSurfaceState::wake() {
     }
 }
 
+auto ButtonSurfaceState::attach(BehaviorContext &context, Weak<ButtonSurfaceState> weak) -> ComposeResult<EffectLease> {
+    session = &context.session();
+    target = context.target();
+    receiver = weak;
+    rstd_try(retarget(true), Err(ComposeError(ComposeStage::Effect, Some(_e))));
+    repaint();
+    if (config.interactive) {
+        input =
+            rstd_try(Button::on_interaction(context.document(), context.target(), [weak](UiDocument &document, const ButtonInteraction &event) {
+                         if (auto self = weak.upgrade())
+                             self->get()->relay(document, event);
+                     }),
+                     Err(ComposeError(ComposeStage::Effect, _e.ui)));
+        if (config.enabled) {
+            rstd_try(link(), [this](ComposeError error) {
+                input.disconnect();
+                return Err(rstd::move(error));
+            });
+        }
+    }
+    return Ok(EffectLease([weak] {
+        if (auto self = weak.upgrade()) {
+            auto &state = *self->get();
+            state.input.disconnect();
+            state.unlink();
+            state.motion = None();
+        }
+    }));
+}
+
 namespace {
 struct ButtonSurface {
-    using State = ButtonSurfaceState;
+    using Node = ButtonSurfaceState;
     SurfaceConfig config;
 
-    auto create() const -> State { return { .config = config.copy() }; }
-    auto update(State &state, BehaviorContext &) const -> ComposeResult<ModifierChange> { return state.update(config); }
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        state.session = &context.session();
-        state.target = context.target();
-        state.receiver = receiver;
-        rstd_try(state.retarget(true), Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        state.repaint();
-        if (state.config.interactive) {
-            state.input =
-                rstd_try(Button::on_interaction(context.document(), context.target(), [receiver](UiDocument &document, const ButtonInteraction &event) {
-                             if (auto self = receiver.upgrade())
-                                 self->get()->relay(document, event);
-                         }),
-                         Err(ComposeError(ComposeStage::Effect, _e.ui)));
-            if (state.config.enabled) {
-                rstd_try(state.link(), [&state](ComposeError error) {
-                    state.input.disconnect();
-                    return Err(rstd::move(error));
-                });
-            }
-        }
-        return Ok(EffectLease([receiver] {
-            if (auto self = receiver.upgrade()) {
-                auto &state = *self->get();
-                state.input.disconnect();
-                state.unlink();
-                state.motion = None();
-            }
-        }));
-    }
+    auto create() const -> ComposeResult<Node> { return Ok(Node { .config = config.copy() }); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> { return state.update(config); }
 };
 } // namespace
 

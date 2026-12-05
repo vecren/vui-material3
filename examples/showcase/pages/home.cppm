@@ -20,16 +20,16 @@ struct Card {
 };
 
 struct CardArtwork {
-    using State = CardArtwork;
+    using Node = CardArtwork;
     Page page;
     Color accent, on_accent;
 
-    auto create() const -> State { return *this; }
-    void update(State &state, BehaviorContext &context) const {
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         if (state.page == page && state.accent == accent && state.on_accent == on_accent)
-            return;
+            return Ok(ModifierChange::None);
         state = *this;
-        context.document().invalidate_paint(context.target()).unwrap();
+        return Ok(ModifierChange::Draw);
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {

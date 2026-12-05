@@ -1,6 +1,3 @@
-module;
-#include <rstd/macro.hpp>
-
 module vui.material3;
 import :components.popups.popup_surface;
 
@@ -11,22 +8,17 @@ using namespace vui::compose;
 namespace vui::material3 {
 namespace {
 struct PopupSurface {
-    using State = PopupSurface;
+    using Node = PopupSurface;
     ShapeSpec shape;
     Color color;
     Scalar elevation;
     Option<ButtonBorder> border;
     bool right_to_left;
 
-    auto create() const -> State { return *this; }
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
-        if (shape != state.shape || color != state.color || elevation != state.elevation ||
-            right_to_left != state.right_to_left || bool(border) != bool(state.border) ||
-            (border && (border->color != state.border->color || border->width != state.border->width)))
-            rstd_try(context.document().invalidate_paint(context.target()),
-                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        state = *this;
-        return Ok(empty {});
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
+    auto update(Node &node, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+        node = *this;
+        return Ok(ModifierChange::Draw);
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         auto &paint = context.paint();

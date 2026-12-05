@@ -62,17 +62,17 @@ void draw_path(Canvas &canvas, const Path &path, Point origin, Scalar extent, Co
 }
 
 struct TilePaint {
-    using State = TilePaint;
+    using Node = TilePaint;
     Color color;
     ShapeSpec shape;
     Option<Path> path;
 
-    auto create() const -> State { return { color, shape, path ? Some(Path(*path)) : None<Path>() }; }
-    void update(State &state, BehaviorContext &context) const {
+    auto create() const -> ComposeResult<Node> { return Ok(Node { color, shape, path ? Some(Path(*path)) : None<Path>() }); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         if (state.color == color && state.shape == shape && state.path == path)
-            return;
-        state = create();
-        context.document().invalidate_paint(context.target()).unwrap();
+            return Ok(ModifierChange::None);
+        state = rstd_try(create());
+        return Ok(ModifierChange::Draw);
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         auto &paint = context.paint();
@@ -178,7 +178,7 @@ struct ShapePlayback {
 };
 
 struct MorphPaint {
-    struct State {
+    struct Node {
         Rc<ShapePlayback> playback;
         Color color;
         Scalar preferred_extent;
@@ -216,6 +216,23 @@ struct MorphPaint {
             const auto size = paint.size();
             return playback->draw(paint.canvas(), size, min(preferred_extent, min(size.width, size.height)), color);
         }
+
+        auto attach(BehaviorContext &context, Weak<Node> receiver) -> ComposeResult<EffectLease> {
+            auto binding = rstd_try(context.session().motion().bind(rstd::move(receiver)),
+                                    Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+            motion = binding.id;
+            auto &model = *playback.get();
+            model.document = &context.document();
+            model.node = context.target();
+            return Ok(EffectLease(
+                [playback = playback.clone(), node = model.node, binding = rstd::move(binding.binding)]() mutable {
+                    binding.disconnect();
+                    if (playback->node == node) {
+                        playback.get()->document = nullptr;
+                        playback.get()->sampled = None();
+                    }
+                }));
+        }
     };
 
     Rc<ShapePlayback> playback;
@@ -223,8 +240,8 @@ struct MorphPaint {
     Scalar extent;
     bool playing;
 
-    auto create() const -> State { return { playback.clone(), color, extent, playing, {} }; }
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto create() const -> ComposeResult<Node> { return Ok(Node { playback.clone(), color, extent, playing, {} }); }
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         state.color = color;
         state.preferred_extent = extent;
         if (state.playing != playing)
@@ -235,23 +252,7 @@ struct MorphPaint {
                      Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
         }
         rstd_try(playback.get()->repaint(), Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        return Ok(empty {});
-    }
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        auto binding = rstd_try(context.session().motion().bind(rstd::move(receiver)),
-                                Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        state.motion = binding.id;
-        auto &model = *state.playback.get();
-        model.document = &context.document();
-        model.node = context.target();
-        return Ok(EffectLease(
-            [playback = playback.clone(), node = model.node, binding = rstd::move(binding.binding)]() mutable {
-                binding.disconnect();
-                if (playback->node == node) {
-                    playback.get()->document = nullptr;
-                    playback.get()->sampled = None();
-                }
-            }));
+        return Ok(ModifierChange::Draw);
     }
 };
 

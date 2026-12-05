@@ -197,6 +197,8 @@ struct FieldLayout {
 }
 
 struct TextFieldDecorationState {
+    auto attach(BehaviorContext &context, Weak<TextFieldDecorationState> weak) -> ComposeResult<EffectLease>;
+
     Rc<TextFieldGeometry> geometry;
     TextFieldPresentation presentation;
     FocusRequester focus;
@@ -257,19 +259,69 @@ struct Impl<vui::MotionDriver, vui::material3::TextFieldDecorationState>
 }
 
 namespace vui::material3 {
+
+auto TextFieldDecorationState::attach(BehaviorContext &context, Weak<TextFieldDecorationState> weak) -> ComposeResult<EffectLease> {
+    session = &context.session();
+    node = context.target();
+    events = context.document().bindings().make();
+    motion = rstd_try(session->motion().bind(weak.clone()),
+                            Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+    auto &input = session->input();
+    auto hover = [weak = weak.clone()](auto &, const RoutedEvent &event) {
+        if (event.input.pointer_kind == PointerKind::Touch)
+            return;
+        if (auto live = weak.upgrade()) {
+            const auto &state = **live;
+            const bool within =
+                event.input.type != EventType::PointerLeave && state.geometry->container.contains(event.local);
+            (void)state.hovered.set(within);
+        }
+    };
+    auto pointer = [weak = weak.clone()](EventContext &context, const RoutedEvent &event) {
+        if (context.default_prevented())
+            return;
+        if (event.input.pointer_kind != PointerKind::Touch && event.input.button != PointerButton::Primary)
+            return;
+        if (auto live = weak.upgrade()) {
+            const auto &state = **live;
+            if (state.presentation.enabled && event.target != state.focus.target().unwrap_or(UiId {}) &&
+                state.geometry->container.contains(event.local))
+                (void)state.focus.request_focus();
+        }
+    };
+    auto listen = [&](EventType type, auto callback, RoutePhase phase = RoutePhase::Target) -> ComposeResult<empty> {
+        rstd_try(input.on(node, type, events.guard(), rstd::move(callback), phase),
+                 Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
+        return Ok(empty {});
+    };
+    rstd_try(listen(EventType::PointerEnter, hover));
+    rstd_try(listen(EventType::PointerLeave, hover));
+    rstd_try(listen(EventType::PointerMove, hover));
+    rstd_try(listen(EventType::PointerMove, hover, RoutePhase::Bubble));
+    rstd_try(listen(EventType::PointerDown, pointer));
+    rstd_try(listen(EventType::PointerDown, pointer, RoutePhase::Bubble));
+    return Ok(EffectLease([weak] {
+        if (auto live = weak.upgrade()) {
+            live->get()->motion.binding.disconnect();
+            live->get()->events.disconnect();
+            live->get()->session = nullptr;
+        }
+    }));
+}
+
 namespace {
 struct FieldDecoration {
-    using State = TextFieldDecorationState;
+    using Node = TextFieldDecorationState;
     Rc<TextFieldGeometry> geometry;
     TextFieldPresentation presentation;
     FocusRequester focus;
     compose::State<bool> hovered;
 
-    auto create() const -> State {
-        return { geometry.clone(), presentation, focus, hovered, SpringTransition(presentation.floating ? 1 : 0) };
+    auto create() const -> ComposeResult<Node> {
+        return Ok(Node { geometry.clone(), presentation, focus, hovered, SpringTransition(presentation.floating ? 1 : 0) });
     }
 
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         const auto &previous = state.presentation;
         const bool repaint =
             previous.indicator != presentation.indicator || previous.container != presentation.container ||
@@ -280,61 +332,12 @@ struct FieldDecoration {
             rstd_try(context.document().invalidate_paint(context.target()),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
         if (!state.session)
-            return Ok(empty {});
+            return Ok(ModifierChange::Draw);
         state.time = max(state.time, context.document().animation_sample_time().unwrap_or(state.time));
         if (state.transition.retarget(presentation.floating ? 1 : 0, state.time, presentation.motion))
             rstd_try(state.session->motion().request(state.motion.id),
                      Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
-        return Ok(empty {});
-    }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> weak) const -> ComposeResult<EffectLease> {
-        state.session = &context.session();
-        state.node = context.target();
-        state.events = context.document().bindings().make();
-        state.motion = rstd_try(state.session->motion().bind(weak.clone()),
-                                Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        auto &input = state.session->input();
-        auto hover = [weak = weak.clone()](auto &, const RoutedEvent &event) {
-            if (event.input.pointer_kind == PointerKind::Touch)
-                return;
-            if (auto live = weak.upgrade()) {
-                const auto &state = **live;
-                const bool within =
-                    event.input.type != EventType::PointerLeave && state.geometry->container.contains(event.local);
-                (void)state.hovered.set(within);
-            }
-        };
-        auto pointer = [weak = weak.clone()](EventContext &context, const RoutedEvent &event) {
-            if (context.default_prevented())
-                return;
-            if (event.input.pointer_kind != PointerKind::Touch && event.input.button != PointerButton::Primary)
-                return;
-            if (auto live = weak.upgrade()) {
-                const auto &state = **live;
-                if (state.presentation.enabled && event.target != state.focus.target().unwrap_or(UiId {}) &&
-                    state.geometry->container.contains(event.local))
-                    (void)state.focus.request_focus();
-            }
-        };
-        auto listen = [&](EventType type, auto callback, RoutePhase phase = RoutePhase::Target) -> ComposeResult<empty> {
-            rstd_try(input.on(state.node, type, state.events.guard(), rstd::move(callback), phase),
-                     Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
-            return Ok(empty {});
-        };
-        rstd_try(listen(EventType::PointerEnter, hover));
-        rstd_try(listen(EventType::PointerLeave, hover));
-        rstd_try(listen(EventType::PointerMove, hover));
-        rstd_try(listen(EventType::PointerMove, hover, RoutePhase::Bubble));
-        rstd_try(listen(EventType::PointerDown, pointer));
-        rstd_try(listen(EventType::PointerDown, pointer, RoutePhase::Bubble));
-        return Ok(EffectLease([weak] {
-            if (auto live = weak.upgrade()) {
-                live->get()->motion.binding.disconnect();
-                live->get()->events.disconnect();
-                live->get()->session = nullptr;
-            }
-        }));
+        return Ok(ModifierChange::Draw);
     }
 };
 }

@@ -180,7 +180,7 @@ struct TrackDrawing {
 };
 
 struct TrackPaint {
-    using State = TrackPaint;
+    using Node = TrackPaint;
     NodeRef slider;
     SliderStyle style;
     vui::SliderOptions input;
@@ -189,15 +189,16 @@ struct TrackPaint {
     Option<SliderTrackIcon> active_start_icon;
     UiSession *session {};
 
-    auto create() const -> State { return *this; }
-    void update(State &state, BehaviorContext &) const {
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         auto *session = state.session;
         state = *this;
         state.session = session;
+        return Ok(ModifierChange::Draw);
     }
-    auto attach(State &state, BehaviorContext &context, Weak<State>) const -> EffectLease {
-        state.session = &context.session();
-        return {};
+    auto attach(BehaviorContext &context, Weak<Node>) -> ComposeResult<EffectLease> {
+        session = &context.session();
+        return Ok(EffectLease {});
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         rstd_try(context.draw_content());
@@ -280,7 +281,7 @@ struct TrackPaint {
 };
 
 struct ThumbPaint {
-    using State = ThumbPaint;
+    using Node = ThumbPaint;
     NodeRef slider;
     SliderStyle style;
     SliderVariant variant;
@@ -288,15 +289,16 @@ struct ThumbPaint {
     RangeSliderThumb thumb;
     UiSession *session {};
 
-    auto create() const -> State { return *this; }
-    void update(State &state, BehaviorContext &) const {
+    auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
         auto *session = state.session;
         state = *this;
         state.session = session;
+        return Ok(ModifierChange::Draw);
     }
-    auto attach(State &state, BehaviorContext &context, Weak<State>) const -> EffectLease {
-        state.session = &context.session();
-        return {};
+    auto attach(BehaviorContext &context, Weak<Node>) -> ComposeResult<EffectLease> {
+        session = &context.session();
+        return Ok(EffectLease {});
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         rstd_try(context.draw_content());

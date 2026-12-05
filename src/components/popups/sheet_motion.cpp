@@ -74,11 +74,23 @@ auto SheetMotionFrame::end_drag() -> Result<empty, UiError> {
 }
 
 struct SheetMotionDriver {
+    auto attach(BehaviorContext &context, Weak<SheetMotionDriver> receiver) -> ComposeResult<EffectLease>;
     Rc<SheetMotionFrame> frame;
     compose::State<bool> retained;
     MotionScheme scheme;
     Scalar target;
+    bool independent_scrim;
     Scalar published_scrim_opacity {};
+
+    void configure_scrim() {
+        auto &motion = *frame.get();
+        if (independent_scrim && !motion.scrim_fade) {
+            const auto opacity = motion.scrim_opacity();
+            motion.scrim_fade = Some(SheetMotionFrame::ScrimFade { opacity, opacity });
+        } else if (!independent_scrim) {
+            motion.scrim_fade = None();
+        }
+    }
 
     auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
         auto &motion = *frame.get();
@@ -121,31 +133,40 @@ struct Impl<vui::MotionDriver, vui::material3::SheetMotionDriver> : ImplBase<vui
 }
 
 namespace vui::material3 {
+auto SheetMotionDriver::attach(BehaviorContext &context, Weak<SheetMotionDriver> receiver) -> ComposeResult<EffectLease> {
+    auto registered = rstd_try(context.session().motion().bind(rstd::move(receiver)),
+                               Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+    frame.get()->session = &context.session();
+    frame.get()->stage = context.target();
+    frame.get()->driver = registered.id;
+    configure_scrim();
+    return Ok(EffectLease([frame = frame.clone(), binding = rstd::move(registered.binding)]() mutable {
+        binding.disconnect();
+        frame.get()->dragging = false;
+        frame.get()->back_from = None();
+        frame.get()->session = nullptr;
+    }));
+}
+
 namespace {
 struct AnimateSheet {
-    using State = SheetMotionDriver;
+    using Node = SheetMotionDriver;
     Rc<SheetMotionFrame> frame;
     compose::State<bool> retained;
     MotionScheme scheme;
     Scalar target;
     bool independent_scrim;
 
-    auto create() const -> State { return { frame.clone(), retained, scheme, target }; }
-
-    void configure_scrim(SheetMotionFrame &motion) const {
-        if (independent_scrim && !motion.scrim_fade) {
-            const auto opacity = motion.scrim_opacity();
-            motion.scrim_fade = Some(SheetMotionFrame::ScrimFade { opacity, opacity });
-        } else if (!independent_scrim) {
-            motion.scrim_fade = None();
-        }
+    auto create() const -> ComposeResult<Node> {
+        return Ok(Node { frame.clone(), retained, scheme, target, independent_scrim });
     }
 
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         auto &motion = *state.frame.get();
+        state.independent_scrim = independent_scrim;
         if (state.target == target && state.scheme == scheme && independent_scrim == bool(motion.scrim_fade))
-            return Ok(empty {});
-        configure_scrim(motion);
+            return Ok(ModifierChange::None);
+        state.configure_scrim();
         if (motion.scrim.valid())
             rstd_try(context.document().invalidate_paint(motion.scrim),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
@@ -158,48 +179,33 @@ struct AnimateSheet {
         if (motion.session)
             rstd_try(context.session().motion().request(motion.driver),
                      Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
-        return Ok(empty {});
-    }
-
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease> {
-        auto registered = rstd_try(context.session().motion().bind(rstd::move(receiver)),
-                                   Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-        state.frame.get()->session = &context.session();
-        state.frame.get()->stage = context.target();
-        state.frame.get()->driver = registered.id;
-        configure_scrim(*state.frame.get());
-        return Ok(EffectLease([frame = frame.clone(), binding = rstd::move(registered.binding)]() mutable {
-            binding.disconnect();
-            frame.get()->dragging = false;
-            frame.get()->back_from = None();
-            frame.get()->session = nullptr;
-        }));
+        return Ok(ModifierChange::None);
     }
 };
 
 struct SheetScrim {
-    using State = SheetScrim;
+    using Node = SheetScrim;
     Rc<SheetMotionFrame> frame;
     Color color;
 
-    auto create() const -> State { return { frame.clone(), color }; }
+    auto create() const -> ComposeResult<Node> { return Ok(Node { frame.clone(), color }); }
 
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
         if (color != state.color) {
             rstd_try(context.document().invalidate_paint(context.target()),
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
             state.color = color;
         }
-        return Ok(empty {});
+        return Ok(ModifierChange::Draw);
     }
 
-    auto attach(State &state, BehaviorContext &context, Weak<State>) const -> EffectLease {
+    auto attach(BehaviorContext &context, Weak<Node>) -> ComposeResult<EffectLease> {
         const auto node = context.target();
-        state.frame.get()->scrim = node;
-        return EffectLease([frame = frame.clone(), node]() mutable {
+        frame.get()->scrim = node;
+        return Ok(EffectLease([frame = frame.clone(), node]() mutable {
             if (frame->scrim == node)
                 frame.get()->scrim = {};
-        });
+        }));
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {

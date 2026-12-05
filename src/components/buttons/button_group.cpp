@@ -137,6 +137,8 @@ struct GroupMotion {
 
     explicit GroupMotion(Rc<GroupGeometry> config) : geometry(rstd::move(config)) { reset(); }
 
+    auto attach(BehaviorContext &context, Weak<GroupMotion> weak) -> ComposeResult<EffectLease>;
+
     void reset() {
         interactions.clear();
         from.clear();
@@ -329,12 +331,11 @@ auto item_node(Element content, const compose::Key &key, bool visible) -> Elemen
 }
 
 struct GroupRow {
-    using State = GroupMotion;
+    using Node = GroupMotion;
     Rc<GroupGeometry> geometry;
 
-    auto create() const -> State { return State(geometry); }
-    auto update(State &state, BehaviorContext &context) const -> ComposeResult<empty>;
-    auto attach(State &state, BehaviorContext &context, Weak<State> receiver) const -> ComposeResult<EffectLease>;
+    auto create() const -> ComposeResult<Node> { return Ok(Node(geometry)); }
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange>;
 };
 } // namespace
 } // namespace vui::material3
@@ -350,38 +351,36 @@ struct Impl<vui::MotionDriver, vui::material3::GroupMotion> : ImplBase<vui::mate
 
 namespace vui::material3 {
 namespace {
-auto GroupRow::attach(State &state, BehaviorContext &context, Weak<State> receiver) const
-    -> ComposeResult<EffectLease> {
-    state.document = &context.document();
-    state.node = context.target();
-    state.receiver = receiver;
-    state.registration = rstd_try(context.session().motion().bind(receiver),
-                                  Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
-    rstd_try(state.connect(context.session()));
+auto GroupMotion::attach(BehaviorContext &context, Weak<GroupMotion> weak) -> ComposeResult<EffectLease> {
+    document = &context.document();
+    node = context.target();
+    receiver = weak;
+    registration = rstd_try(context.session().motion().bind(weak),
+                            Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+    rstd_try(connect(context.session()));
     auto layout =
-        Box<LayoutStrategy>::from_raw(Box<GroupLayout>::make(receiver).into_raw().template cast<LayoutStrategy>());
-    rstd_try(state.document->set_layout_strategy(state.node, rstd::move(layout)),
+        Box<LayoutStrategy>::from_raw(Box<GroupLayout>::make(weak).into_raw().template cast<LayoutStrategy>());
+    rstd_try(document->set_layout_strategy(node, rstd::move(layout)),
              Err(ComposeError(ComposeStage::Effect, Some(_e))));
-    return Ok(EffectLease([receiver] {
-        if (auto live = receiver.upgrade()) {
+    return Ok(EffectLease([weak] {
+        if (auto live = weak.upgrade()) {
             live->get()->interactions.clear();
             live->get()->registration.binding.disconnect();
         }
     }));
 }
 
-auto GroupRow::update(State &state, BehaviorContext &context) const -> ComposeResult<empty> {
+auto GroupRow::update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
     if (same_geometry(*state.geometry, *geometry))
-        return Ok(empty {});
+        return Ok(ModifierChange::None);
     state.geometry = geometry;
     state.reset();
     if (!state.document)
-        return Ok(empty {});
+        return Ok(ModifierChange::None);
     // The layout and motion binding retain the mounted behavior, while sources can change after a resize.
     rstd_try(state.connect(context.session()));
-    return context.document().invalidate_layout(context.target()).map_err([](UiError error) {
-        return ComposeError(ComposeStage::Effect, Some(error));
-    });
+    rstd_try(context.document().invalidate_layout(context.target()), Err(ComposeError(ComposeStage::Effect, Some(_e))));
+    return Ok(ModifierChange::None);
 }
 
 auto group_shapes(usize i, usize count) -> ButtonShapes {
