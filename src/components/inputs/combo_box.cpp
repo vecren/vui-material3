@@ -496,8 +496,8 @@ struct ComboMenuKeys {
                      EventType::PointerDown,
                      lease.guard(),
                      [control = control, &input, &ui = context.document()](EventContext &context, const RoutedEvent &) {
-                         if (auto owner = control.upgrade(); owner && (*owner)->model && (*owner)->model->editable &&
-                                                             (*owner)->contains_focus(ui, input))
+                         // Menu items do not take focus on press. Keep the popup alive until the item activates.
+                         if (auto owner = control.upgrade(); owner && (*owner)->contains_focus(ui, input))
                              context.retain_focus_on_pointer_press();
                      },
                      RoutePhase::Capture),
