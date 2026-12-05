@@ -427,7 +427,8 @@ auto slider(String label, Scalar value, ValueAction changed, SliderOptions optio
                        .build())
             .reference(NodeRef(reference));
     if (options.variant == SliderVariant::Legacy || options.label_visibility == SliderLabelVisibility::Automatic ||
-        options.label_visibility == SliderLabelVisibility::Always)
+        options.label_visibility == SliderLabelVisibility::Always ||
+        options.label_visibility == SliderLabelVisibility::Floating)
         return slider_presentation(rstd::move(control), theme, options, style);
     return rstd::move(control);
 }

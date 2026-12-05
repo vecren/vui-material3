@@ -11,7 +11,7 @@ using vui::compose::NodeRef;
 export namespace vui::material3 {
 enum class SliderVariant { Expressive, Legacy };
 enum class SliderSize { ExtraSmall, Small, Medium, Large, ExtraLarge };
-enum class SliderLabelVisibility { Default, Automatic, Always, Never };
+enum class SliderLabelVisibility { Default, Automatic, Always, Never, Floating };
 
 struct SliderStyle {
     Color active, inactive, thumb;
