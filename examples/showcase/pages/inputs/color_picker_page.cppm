@@ -10,48 +10,50 @@ using rstd::cmp::min;
 
 namespace showcase {
 namespace {
-auto color_patch(Color color, Color background, Scalar width) -> Element {
-    auto patch = native(LayoutKind::Leaf).style(NodeStyleBuilder {}.width(width - 24).height(32).radius(8).background(color).horizontal(Alignment::Center).vertical(Alignment::Center).build());
-    return compose::Stack { rstd::move(patch) }.style(NodeStyleBuilder {}
-                                                          .width(width)
-                                                          .height(56)
-                                                          .radius(12)
-                                                          .background(background)
-                                                          .hit_test_visible(false)
-                                                          .build());
+auto picker_trigger(ref<str> title, Element button, const Theme &theme) -> Element {
+    return compose::Column {
+        label(title, theme, TypographyRole::LabelLarge).align_x(Alignment::Center),
+        rstd::move(button).align_x(Alignment::Center),
+    }
+        .width(110)
+        .gap(4);
 }
-} // namespace
-} // namespace showcase
 
-export namespace showcase {
-[[vui::compose]]
+auto picker_sample(ref<str> title, Element picker, const Theme &theme, Scalar width, Scalar padding) -> Element {
+    return panel(compose::Column { label(title, theme, TypographyRole::TitleMedium), rstd::move(picker) }.gap(8),
+                 theme,
+                 width,
+                 padding);
+}
+}
+
+export [[vui::compose]]
 auto color_picker_page(const Theme &theme, Scalar width) -> Element {
     constexpr Scalar inset = 16, gap = 12;
-    const auto picker_width = min(width, Scalar(472));
-    const auto well_width = width >= 660 ? width - picker_width - gap : picker_width;
-    const auto well_content_width = well_width - 2 * inset;
-    const auto patch_width = (well_content_width - 4) / 2;
-    auto selection = compose::state(0xb7478fb6_u32);
-    const auto value = compose::read(selection.value()).value();
-    auto changed = ColorPickerChange { [selection](Argb next) {
-        selection.set(next).unwrap();
+    const auto grid_width = min(width, Scalar(472));
+    const auto wheel_width = min(width, Scalar(392));
+    auto grid_selection = compose::state(0xb7478fb6_u32);
+    auto wheel_selection = compose::state(0xdc7152b8_u32);
+    const auto grid_color = compose::read(grid_selection).value();
+    const auto wheel_color = compose::read(wheel_selection).value();
+    auto grid_changed = ColorPickerChange { [grid_selection](Argb next) {
+        (void)grid_selection.set(next);
+    } };
+    auto wheel_changed = ColorPickerChange { [wheel_selection](Argb next) {
+        (void)wheel_selection.set(next);
     } };
 
-    auto picker = panel(color_picker(value, changed, { .max_width = picker_width - 2 * inset }), theme, picker_width, inset);
-    auto well = color_well("Edit color"_Str, value, changed);
-    auto header = compose::Stack {
-        center_in_row(label("Color well"_str, theme, TypographyRole::TitleMedium)),
-        rstd::move(well).align_x(Alignment::End).align_y(Alignment::Center),
-    }
-                      .style(NodeStyleBuilder {}.width(well_content_width).min_height(48).hit_self(false).build());
-    const auto ink = color_from_argb(value);
-    auto comparison = compose::Row {
-        color_patch(ink, color_from_argb(0xfff5f1f7_u32), patch_width),
-        color_patch(ink, color_from_argb(0xff292533_u32), patch_width),
-    }
-                          .gap(4);
-    auto sample = panel(compose::Column { rstd::move(header), rstd::move(comparison) }.gap(8), theme, well_width, inset);
-    return flow_row(elements({ rstd::move(picker), rstd::move(sample) }), { .column_spacing = gap, .row_spacing = gap })
-        .width(width);
+    auto well = color_well("Edit color"_Str, grid_color, grid_changed);
+    auto wheel_button = color_wheel_picker_button("Pick wheel color"_Str, wheel_color, wheel_changed);
+    auto triggers = panel(compose::Row { picker_trigger("Color well"_str, rstd::move(well), theme),
+                                         picker_trigger("Picker button"_str, rstd::move(wheel_button), theme) }
+                              .gap(gap),
+                          theme,
+                          min(width, Scalar(276)),
+                          inset);
+    auto palette = picker_sample("Palette"_str, color_picker(grid_color, grid_changed, { .max_width = grid_width - 2 * inset }), theme, grid_width, inset);
+    auto wheel = picker_sample("Color wheel"_str, color_wheel_picker(wheel_color, wheel_changed), theme, wheel_width, inset);
+    auto examples = flow_row(elements({ rstd::move(palette), rstd::move(wheel) }), { .column_spacing = gap, .row_spacing = gap }).width(width);
+    return compose::Column { rstd::move(triggers), rstd::move(examples) }.gap(gap);
 }
 }

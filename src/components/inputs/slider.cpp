@@ -31,6 +31,7 @@ auto disabled_style(SliderStyle style, const Theme &theme, bool enabled,
     style.active = apply_opacity(colors.get(DisabledActiveTrackColor), DisabledActiveTrackOpacity);
     style.inactive = apply_opacity(colors.get(DisabledInactiveTrackColor), DisabledInactiveTrackOpacity);
     style.thumb = apply_opacity(colors.get(DisabledHandleColor), DisabledHandleOpacity);
+    style.thumb_outline = apply_opacity(style.thumb_outline, DisabledHandleOpacity);
     style.active_stop = colors.get(DisabledActiveStopIndicatorContainerColor);
     style.inactive_stop =
         apply_opacity(colors.get(DisabledInactiveStopIndicatorContainerColor), DisabledInactiveTrackOpacity);
@@ -53,12 +54,12 @@ auto drawn_thumb_size(const SliderStyle &style, Scalar available, bool engaged) 
 auto valid_style(const SliderStyle &style) -> bool {
     const auto cross = thumb_cross_axis(style);
     const auto pressed = style.pressed_thumb_size ? *style.pressed_thumb_size : style.thumb_size;
-    for (const auto length : { style.length, style.thickness, style.thumb_size, cross, pressed, style.gap, style.inner_corner, style.stop_size, style.stop_inset, style.tick_size }) {
+    for (const auto length : { style.length, style.thickness, style.thumb_size, cross, pressed, style.gap, style.inner_corner, style.stop_size, style.stop_inset, style.tick_size, style.minimum_interactive_size, style.thumb_outline_width }) {
         if (!finite(length) || length < 0)
             return false;
     }
     const auto bounds = Rect { 0, 0, style.length, style.thickness };
-    return style.active.valid() && style.inactive.valid() && style.thumb.valid() && style.focus.valid() &&
+    return style.active.valid() && style.inactive.valid() && style.thumb.valid() && style.focus.valid() && style.thumb_outline.valid() &&
            style.active_stop.valid() && style.inactive_stop.valid() && style.active_shape.resolve(bounds).valid() &&
            style.inactive_shape.resolve(bounds).valid() &&
            style.thumb_shape.resolve({ 0, 0, style.thumb_size, cross }).valid();
@@ -313,7 +314,12 @@ struct ThumbPaint {
         const auto outline = style.thumb_shape.resolve(bounds);
         if (enabled && variant == SliderVariant::Legacy)
             canvas.shadow(outline, { .color = { 0, 0, 0, .24f }, .offset = { 0, 2 }, .sigma = 1.5 });
-        canvas.fill(outline, style.thumb);
+        if (style.thumb_outline_width > 0 && style.thumb_outline.a > 0) {
+            canvas.fill(outline, style.thumb_outline);
+            canvas.fill(outline.inset(style.thumb_outline_width), style.thumb);
+        } else {
+            canvas.fill(outline, style.thumb);
+        }
         if (variant == SliderVariant::Expressive && enabled && style.focus.a > 0 &&
             state.focused == Some(RangeSliderThumb(thumb)))
             canvas.border(Shape::capsule({ bounds.x - 2, bounds.y - 2, bounds.width + 4, bounds.height + 4 }), 1, style.focus);
@@ -421,8 +427,8 @@ auto slider(String label, Scalar value, ValueAction changed, SliderOptions optio
     auto control =
         compose::slider(rstd::move(track), rstd::move(thumb), value, rstd::move(changed), options.input, label, rstd::move(options.interaction), source)
             .style(NodeStyleBuilder {}
-                       .min_height(vertical ? 0 : 48)
-                       .min_width(vertical ? 48 : 0)
+                       .min_height(vertical ? 0 : style.minimum_interactive_size)
+                       .min_width(vertical ? style.minimum_interactive_size : 0)
                        .enabled(options.enabled)
                        .build())
             .reference(NodeRef(reference));
@@ -452,8 +458,8 @@ auto range_slider(String label, SliderRange values, RangeValueAction changed, Ra
                    : thumb_element({ reference, style, SliderVariant::Expressive, vertical, true, options.enabled, RangeSliderThumb::End });
     auto control = compose::range_slider(rstd::move(track), rstd::move(start), rstd::move(end), values, rstd::move(changed), options.input, label, rstd::move(options.interaction), source)
                        .style(NodeStyleBuilder {}
-                                  .min_height(vertical ? 0 : 48)
-                                  .min_width(vertical ? 48 : 0)
+                                  .min_height(vertical ? 0 : style.minimum_interactive_size)
+                                  .min_width(vertical ? style.minimum_interactive_size : 0)
                                   .enabled(options.enabled)
                                   .build())
                        .reference(rstd::move(reference));

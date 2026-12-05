@@ -31,6 +31,10 @@ struct SliderStyle {
     Scalar gap {}, inner_corner {}, stop_size {}, stop_inset {}, tick_size {};
     Color active_stop, inactive_stop;
     bool inactive_ticks { true };
+    // The minimum hit extent perpendicular to the track.
+    Scalar minimum_interactive_size { 48 };
+    Color thumb_outline { 0, 0, 0, 0 };
+    Scalar thumb_outline_width {};
 
     friend auto operator==(const SliderStyle &, const SliderStyle &) -> bool = default;
 };

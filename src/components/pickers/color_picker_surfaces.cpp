@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 module vui.material3;
 import :components.pickers.color_picker_surfaces;
+import :components.pickers.color_picker_slider;
 import :components.buttons.segmented_button;
-import :components.inputs.slider;
 import vui.material3.color;
 import vui.compose;
 import rstd;
@@ -15,6 +15,16 @@ using rstd::cmp::max;
 using rstd::cmp::min;
 
 namespace vui::material3::color_picker_detail {
+void draw_color_checker(Canvas &canvas, Rect bounds, Scalar tile) {
+    const auto light = color_from_argb(0xfff5f5f5_u32), dark = color_from_argb(0xffb9b9b9_u32);
+    canvas.fill(Shape::rectangle(bounds), light);
+    for (Scalar y = 0; y < bounds.height; y += tile) {
+        const auto offset = unsigned(y / tile) % 2 == 0 ? tile : 0;
+        for (Scalar x = offset; x < bounds.width; x += 2 * tile)
+            canvas.fill(Shape::rectangle({ bounds.x + x, bounds.y + y, min(tile, bounds.width - x), min(tile, bounds.height - y) }), dark);
+    }
+}
+
 namespace {
 constexpr Index grid_columns = 12, grid_rows = 10;
 constexpr Index spectrum_width = 96, spectrum_height = 80;
@@ -167,7 +177,7 @@ auto image(Index width, Index height, auto sample) -> ImageData {
             bytes.push(red_from_argb(color).to_primitive());
             bytes.push(green_from_argb(color).to_primitive());
             bytes.push(blue_from_argb(color).to_primitive());
-            bytes.push(255);
+            bytes.push(alpha_from_argb(color).to_primitive());
         }
     }
     return ImageData::rgba8_srgb(width, height, bytes.as_slice()).unwrap();
@@ -234,6 +244,16 @@ auto keyboard_point(vui::Key key, Point current, bool grid) -> Option<Point> {
     }
 }
 } // namespace
+
+auto make_rainbow_ring(Index resolution, Scalar inner_radius, Scalar outer_radius, bool clockwise) -> ImageData {
+    return image(resolution, resolution, [resolution, inner_radius, outer_radius, clockwise](Index x, Index y) {
+        const auto dx = (x + .5) / resolution - .5, dy = (y + .5) / resolution - .5;
+        const auto radius = __builtin_sqrt(dx * dx + dy * dy);
+        const auto angle = __builtin_atan2(clockwise ? dy : -dy, dx) / full_turn;
+        const auto coverage = unit(min(radius - inner_radius, outer_radius - radius) * resolution + .5);
+        return (hsl_rgb(angle, 1, .5) & 0xffffff_u32) | (byte(coverage).into<u32>() << 24_u64);
+    });
+}
 
 struct PlaneNode {
     Plane plane;
@@ -439,9 +459,6 @@ auto picker_spectrum(Argb value, ColorPickerChange changed, Scalar width, source
                          PickPoint { [pick, z = point.z](Point next) {
                              pick({ next, z });
                          } });
-    auto slider_appearance = slider_style(theme, SliderSize::ExtraSmall);
-    slider_appearance.length = max(Scalar(1), width - slider_appearance.thumb_size);
-    slider_appearance.tick_size = 0;
     const auto typography = theme.typography.get(TypographyRole::LabelMedium).format();
     auto number = model == SpectrumModel::Hsl ? rstd::format("{}%", z_sample) : rstd::format("{}", z_sample);
     auto labels = compose::Stack {
@@ -449,10 +466,13 @@ auto picker_spectrum(Argb value, ColorPickerChange changed, Scalar width, source
         compose::text(number.as_str()).format(typography).color(theme.colors.on_surface_variant).align_x(Alignment::End).align_y(Alignment::Center),
     }
                       .width(width);
-    auto level = slider(String::make(description.slider), point.z, ValueAction { [pick, xy = point.xy](Scalar next) {
-                            pick({ xy, next });
-                        } },
-                        { .input = { .step = step, .keyboard_step = step }, .style = Some(slider_appearance), .label_visibility = SliderLabelVisibility::Never });
+    auto level = picker_slider(String::make(description.slider), point.z, ValueAction { [pick, xy = point.xy](Scalar next) {
+                                   pick({ xy, next });
+                               } },
+                               { .step = step, .keyboard_step = step },
+                               width,
+                               { spectrum_color(model, { point.xy, 0 }), spectrum_color(model, { point.xy, 1 }), value | 0xff000000_u32 },
+                               source);
     return compose::Column { rstd::move(selector), rstd::move(plane), compose::Column { rstd::move(labels), rstd::move(level) }.gap(2) }
         .gap(8);
 }

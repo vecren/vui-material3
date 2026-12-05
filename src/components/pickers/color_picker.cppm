@@ -24,7 +24,7 @@ auto color_picker_sheet(BottomSheetValue value, String title, Argb color, ColorP
                         Action<void(BottomSheetValue)> set_value, ColorPickerOptions options = {},
                         Vec<Argb> recents = {}, source_location source = source_location::current()) -> Element;
 
-// Mount outside scrolling content. The host presents the sheet for its descendant color wells.
+// Mount outside scrolling content. The host presents overlays for its descendant picker buttons.
 [[vui::compose]]
 auto color_picker_host(compose::Content body, source_location source = source_location::current()) -> Element;
 
