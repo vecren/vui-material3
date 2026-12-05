@@ -36,14 +36,14 @@ struct AttachPlatformBack {
     PlatformBackHandler handler;
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { handler }); }
-    auto update(Node &node, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &node, BehaviorContext &) const -> ComposeResult<empty> {
         node.handler = handler;
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
 inline auto with_platform_back(compose::Element pane, PlatformBackHandler handler) -> compose::Element {
-    return rstd::move(pane).behavior(compose::Key { "material3.platform-back"_str },
+    return rstd::move(pane).behavior(
                                      AttachPlatformBack { rstd::move(handler) });
 }
 }

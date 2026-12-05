@@ -108,7 +108,7 @@ struct IconMotion {
     }
 
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         const bool changed = state.pose.selected != pose.selected;
         state.pose = pose;
         if (changed) {
@@ -120,7 +120,7 @@ struct IconMotion {
                 rstd_try(context.session().motion().request(state.motion.id),
                          Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
         }
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 };
 
@@ -134,7 +134,7 @@ auto animated_icon(VectorIcon first, Option<VectorIcon> second, Color color, Spr
                    .vertical(Alignment::Center)
                    .hit_test_visible(false)
                    .build())
-        .behavior(compose::Key { "symbol-motion"_str }, IconMotion { { first, second, color, spec, selected } });
+        .behavior(IconMotion { { first, second, color, spec, selected } });
 }
 } // namespace
 } // namespace showcase

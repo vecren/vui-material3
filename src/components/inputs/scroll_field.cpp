@@ -428,13 +428,13 @@ struct RunScrollField {
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { data.clone(), pitch, enabled }); }
 
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         if (!enabled || pitch != state.pitch)
             state.reset();
         state.pitch = pitch;
         state.enabled = enabled;
         state.data.get()->motion = motion;
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 }
@@ -479,8 +479,9 @@ auto scroll_field(ScrollFieldState state, String label, ScrollFieldOptions optio
             semantics.actions |=
                 semantics_action_mask(SemanticsAction::Increment) | semantics_action_mask(SemanticsAction::Decrement);
     }
-    return with_semantics(rstd::move(wheel).behavior(compose::Key { Serial(data->identity) },
-                                                     RunScrollField { data.clone(), options.item_height, theme.motion.fast_spatial, options.enabled }),
+    return with_semantics(rstd::move(wheel)
+                              .key(compose::Key { data->identity })
+                              .behavior(RunScrollField { data.clone(), options.item_height, theme.motion.fast_spatial, options.enabled }),
                           rstd::move(semantics));
 }
 }

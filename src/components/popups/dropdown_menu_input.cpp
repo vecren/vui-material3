@@ -150,22 +150,22 @@ struct MenuInput {
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { .options = copy_options(), .dismiss_keys = dismiss_keys }); }
 
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         if (!options.hover || options.hover_delay_ns != state.options.hover_delay_ns)
             state.cancel();
         state.options = copy_options();
         state.dismiss_keys = dismiss_keys;
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 }
 
 auto dropdown_menu_input(Element item, DropdownMenuInputOptions options) -> Element {
-    return rstd::move(item).behavior(compose::Key { "dropdown-menu-input"_str }, MenuInput { rstd::move(options) });
+    return rstd::move(item).behavior(MenuInput { rstd::move(options) });
 }
 
 auto dropdown_menu_back(Element menu, ClickAction close, Key back_key) -> Element {
-    return rstd::move(menu).behavior(compose::Key { "dropdown-menu-back"_str },
+    return rstd::move(menu).behavior(
                                      MenuInput { { .navigate = Some(rstd::move(close)), .navigation_key = back_key }, true });
 }
 }

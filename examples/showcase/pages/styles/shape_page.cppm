@@ -67,12 +67,12 @@ struct TilePaint {
     ShapeSpec shape;
     Option<Path> path;
 
+    auto eq(const TilePaint &other) const noexcept -> bool { return color == other.color && shape == other.shape && path == other.path; }
+    auto ne(const TilePaint &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node { color, shape, path ? Some(Path(*path)) : None<Path>() }); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (state.color == color && state.shape == shape && state.path == path)
-            return Ok(ModifierChange::None);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = rstd_try(create());
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         auto &paint = context.paint();
@@ -102,7 +102,7 @@ auto tile_art(Scalar width, Scalar height, TilePaint paint) -> Element {
                    .vertical(Alignment::Center)
                    .hit_test_visible(false)
                    .build())
-        .behavior(compose::Key { "shape-tile"_str }, rstd::move(paint));
+        .behavior(rstd::move(paint));
 }
 
 auto tile(const Theme &theme, Scalar width, ref<str> name, Element art) -> Element {
@@ -241,7 +241,7 @@ struct MorphPaint {
     bool playing;
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { playback.clone(), color, extent, playing, {} }); }
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         state.color = color;
         state.preferred_extent = extent;
         if (state.playing != playing)
@@ -252,7 +252,7 @@ struct MorphPaint {
                      Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
         }
         rstd_try(playback.get()->repaint(), Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 };
 
@@ -267,7 +267,7 @@ auto animated_shape(Scalar width, Scalar height, Scalar extent, Color ink, Color
                    .background(background)
                    .hit_test_visible(false)
                    .build())
-        .behavior(compose::Key { "morph-preview"_str }, MorphPaint { playback.clone(), ink, extent, playing });
+        .behavior(MorphPaint { playback.clone(), ink, extent, playing });
 }
 }
 }

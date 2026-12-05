@@ -399,19 +399,19 @@ struct FabVisibilityMotion {
                          .occupies_space = visible });
     }
 
-    auto retarget(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto retarget(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         const auto now = max(state.time, context.document().animation_sample_time().unwrap_or(state.time));
         state.retarget(visible, options, scheme, now);
         rstd_try(context.session().motion().request(state.driver.id),
                  Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         if (!state.driver.binding.alive())
-            return Ok(ModifierChange::None);
+            return Ok(empty {});
         if (visible == state.visible && options == state.options && scheme == state.scheme)
-            return Ok(ModifierChange::None);
+            return Ok(empty {});
         return retarget(state, context);
     }
 };
@@ -426,14 +426,14 @@ struct FabMotion {
         return Ok(Node { .progress = progress, .spring = SpringTransition(target), .published = target });
     }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         const auto time = max(state.sampled, context.document().animation_sample_time().unwrap_or(state.sampled));
         if (!state.spring.retarget(target, time, spring) || !state.spring.running(time))
-            return Ok(ModifierChange::None);
+            return Ok(empty {});
         state.sampled = time;
         rstd_try(context.session().motion().request(state.binding.id),
                  Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -442,12 +442,12 @@ struct FabReveal {
     Scalar progress;
     Alignment origin;
 
+    auto eq(const FabReveal &other) const noexcept -> bool { return progress == other.progress && origin == other.origin; }
+    auto ne(const FabReveal &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node { progress, origin }); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (state.progress == progress && state.origin == origin)
-            return Ok(ModifierChange::None);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = { progress, origin };
-        return Ok(ModifierChange::Layout);
+        return Ok(empty {});
     }
 };
 
@@ -465,11 +465,11 @@ struct FabMenuMotion {
         return Ok(rstd::move(state));
     }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         const Scalar target = expanded ? 1 : 0;
         const bool changed = state.items.get() != items.get();
         if (!changed && state.count.target() == target && state.scheme == scheme)
-            return Ok(ModifierChange::None);
+            return Ok(empty {});
         state.scheme = scheme;
         if (changed) {
             state.reconcile(*items, 0);
@@ -484,7 +484,7 @@ struct FabMenuMotion {
         if (state.opened)
             rstd_try(context.session().motion().request(state.binding.id),
                      Err(ComposeError(ComposeStage::Effect, Some(UiError::InvalidValue))));
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -495,7 +495,7 @@ auto animate_fab(bool active, SpringSpec spring, F view, source_location source)
         auto progress = compose::state(target);
         auto value = compose::read(progress.value());
         auto result = view(context, value.value());
-        return rstd::move(result).behavior(compose::Key { "fab-progress"_str }, FabMotion { progress, spring, target });
+        return rstd::move(result).behavior(FabMotion { progress, spring, target });
     } };
     return compose::Stack { { content.compose(compose::Key { "fab-motion"_str }, source) }, source }.style(
         NodeStyleBuilder {}.hit_self(false).build());
@@ -602,7 +602,7 @@ auto reveal_label(Element content, Scalar amount, Alignment origin) -> Element {
                    .visible(amount > 0)
                    .hit_test_visible(false)
                    .build())
-        .behavior(compose::Key { "fab-reveal"_str }, FabReveal { amount, origin });
+        .behavior(FabReveal { amount, origin });
 }
 
 struct FabMenuLayout {
@@ -724,7 +724,7 @@ struct FabMenuKeys {
     EventRouter *input {};
 
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         if (state.input && state.expanded && !expanded) {
             const auto snapshot = state.input->snapshot();
             const auto focused = state.input->focused();
@@ -743,7 +743,7 @@ struct FabMenuKeys {
         state.items = items;
         state.expanded = expanded;
         state.visible = visible;
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 
     void key(EventContext &event, const RoutedEvent &input_event) {
@@ -827,7 +827,7 @@ auto animate_floating_action_button(bool visible, Element button, FloatingAction
                        .hit_test_visible(visible)
                        .opacity(0)
                        .build())
-            .behavior(compose::Key { "fab-visibility"_str }, FabVisibilityMotion { layout_active, options, scheme, visible });
+            .behavior(FabVisibilityMotion { layout_active, options, scheme, visible });
     return element(FabVisibilityAnchor { occupies_space },
                    elements({ with_semantics(rstd::move(visual), { .exclude_subtree = !visible }) }),
                    source);
@@ -1004,8 +1004,8 @@ auto floating_action_button_menu(Element trigger, bool expanded, ClickAction dis
                           .key(compose::Key { "trigger"_str }));
         return element(FabMenuLayout { visible }, rstd::move(children), source)
             .style(NodeStyleBuilder {}.hit_self(false).build())
-            .behavior(compose::Key { "fab-menu-motion"_str }, FabMenuMotion { state, menu, scheme, expanded })
-            .behavior(compose::Key { "fab-menu-input"_str },
+            .behavior(FabMenuMotion { state, menu, scheme, expanded })
+            .behavior(
                       FabMenuKeys { dismiss, trigger_ref, items_ref, expanded, visible });
     } };
     return compose::Stack { { content.compose(compose::Key { "fab-menu"_str }, source) }, source }.style(

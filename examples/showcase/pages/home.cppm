@@ -24,12 +24,12 @@ struct CardArtwork {
     Page page;
     Color accent, on_accent;
 
+    auto eq(const CardArtwork &other) const noexcept -> bool { return page == other.page && accent == other.accent && on_accent == other.on_accent; }
+    auto ne(const CardArtwork &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (state.page == page && state.accent == accent && state.on_accent == on_accent)
-            return Ok(ModifierChange::None);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = *this;
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
@@ -298,7 +298,7 @@ auto component_card(const Theme &theme, Scalar width, Card card, ClickAction ope
                               .background(card.background)
                               .hit_test_visible(false)
                               .build())
-                   .behavior(compose::Key { "card-artwork"_str }, CardArtwork { card.page, card.accent, card.on_accent });
+                   .behavior(CardArtwork { card.page, card.accent, card.on_accent });
     const auto title_role = content_width < 180 ? TypographyRole::TitleSmall : TypographyRole::TitleMedium;
     const auto title = card.short_title.is_empty() ? page_title(card.page) : card.short_title;
     auto caption = compose::Stack { center_in_row(label(title, theme, title_role)) }.style(

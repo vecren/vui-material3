@@ -16,9 +16,9 @@ struct PopupSurface {
     bool right_to_left;
 
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &node, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &node, BehaviorContext &) const -> ComposeResult<empty> {
         node = *this;
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         auto &paint = context.paint();
@@ -38,7 +38,6 @@ struct PopupSurface {
 auto popup_surface(Element content, ShapeSpec shape, Color color, Scalar shadow_elevation, Option<ButtonBorder> border,
                    bool right_to_left) -> Element {
     return compose::Stack { rstd::move(content) }.behavior(
-        compose::Key { "popup-surface"_str },
         PopupSurface { shape, color, shadow_elevation, border, right_to_left });
 }
 }

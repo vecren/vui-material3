@@ -107,9 +107,9 @@ struct SearchChipEditTimer {
     Serial idle;
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { value.clone() }); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         configure(*state.value.get());
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 
     void configure(SearchChipEditState &state) const {
@@ -123,6 +123,7 @@ struct SearchChipEditTimer {
 
 struct SearchChipFrame {
     using Node = SearchChipFrame;
+    static constexpr bool auto_invalidate = false;
     FocusRequester focus;
     compose::State<bool> hovered;
     ShapeSpec shape;
@@ -130,12 +131,14 @@ struct SearchChipFrame {
     bool enabled, focused;
 
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         const auto repaint = shape != state.shape || outline != state.outline || layer != state.layer ||
                              focused != state.focused || focus_outer != state.focus_outer ||
                              focus_inner != state.focus_inner;
         state = *this;
-        return Ok(repaint ? ModifierChange::Draw : ModifierChange::None);
+        if (repaint)
+            context.invalidate_draw();
+        return Ok(empty {});
     }
 
     auto attach(BehaviorContext &context, Weak<Node> weak) -> ComposeResult<EffectLease> {
@@ -279,9 +282,9 @@ auto search_chip(const TextEdit &query, SearchChipOptions options, source_locati
     }
     auto body = search_header(rstd::move(editor), Some(rstd::move(leading)), rstd::move(trailing), chip::ContainerHeight, options.right_to_left, source, SearchDensity::Chip)
                     .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).height(chip::ContainerHeight).enabled(options.enabled).hit_self(true).build())
-                    .behavior(compose::Key { "search-chip-frame"_str }, SearchChipFrame { focus, hovered, theme.shapes.get(chip::ContainerShape), options.enabled ? theme.colors.get(chip::UnselectedOutlineColor) : faded(theme.colors.get(chip::DisabledUnselectedOutlineColor), chip::DisabledUnselectedOutlineOpacity), is_hovered ? faded(hint, tokens::StateLayerTokens::HoverOpacity) : Color { 0, 0, 0, 0 }, theme.colors.secondary, theme.colors.on_secondary, options.enabled, is_focused });
+                    .behavior(SearchChipFrame { focus, hovered, theme.shapes.get(chip::ContainerShape), options.enabled ? theme.colors.get(chip::UnselectedOutlineColor) : faded(theme.colors.get(chip::DisabledUnselectedOutlineColor), chip::DisabledUnselectedOutlineOpacity), is_hovered ? faded(hint, tokens::StateLayerTokens::HoverOpacity) : Color { 0, 0, 0, 0 }, theme.colors.secondary, theme.colors.on_secondary, options.enabled, is_focused });
     if (delayed)
-        body = rstd::move(body).behavior(compose::Key { "search-chip-edit-timer"_str }, SearchChipEditTimer { timer.clone(), query.clone(), rstd::move(*options.edited), options.edit_idle_ns });
+        body = rstd::move(body).behavior(SearchChipEditTimer { timer.clone(), query.clone(), rstd::move(*options.edited), options.edit_idle_ns });
     body = focus_properties(rstd::move(body), { .retain_on_pointer_press_inside = true });
     return compose::Stack { { rstd::move(body) }, source }.style(
         NodeStyleBuilder {}.width(search_chip_default_width).hit_self(false).build());

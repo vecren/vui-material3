@@ -259,9 +259,9 @@ struct ComboAnchor {
         return Ok(Node { overlay.clone(), owner.clone(), hovered });
     }
 
-    auto update(Node &, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &, BehaviorContext &) const -> ComposeResult<empty> {
         publish_model(owner, overlay, model);
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -364,9 +364,9 @@ struct EditableComboAnchor {
         return Ok(Node { overlay.clone(), owner.clone(), editor.clone(), focus });
     }
 
-    auto update(Node &, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &, BehaviorContext &) const -> ComposeResult<empty> {
         publish_model(owner, overlay, model);
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -438,9 +438,9 @@ struct ComboDecoration {
         return Ok(Node { geometry.clone(), shape, outline, arrow, stroke, rtl });
     }
 
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = { geometry.clone(), shape, outline, arrow, stroke, rtl };
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
@@ -483,9 +483,9 @@ struct ComboMenuKeys {
         return Ok(Node { rows.clone(), control, overlay, generation });
     }
 
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state.rows = rows.clone();
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 
     auto attach(BehaviorContext &context, Weak<Node> weak) -> ComposeResult<EffectLease> {
@@ -606,7 +606,7 @@ auto combo_menu(Rc<ComboOverlay> overlay, Rc<ComboControl> control, bool expande
         control.get()->rows = rows.clone();
         return Ok(empty {});
     });
-    group = rstd::move(group).reference(menu).behavior(compose::Key { "combo-menu-keys"_str },
+    group = rstd::move(group).reference(menu).behavior(
                                                        ComboMenuKeys { make_rc<Vec<NodeRef>>(rstd::move(enabled)), control.downgrade(), overlay.downgrade(), generation });
     return dropdown_menu(
         expanded,
@@ -709,7 +709,7 @@ auto combo_box(String label, Vec<ComboBoxItem> items, Option<compose::Key> selec
                                    combo_text(options.show_label ? label.as_str() : ""_str, caption_format, caption) }),
                         source)
                     .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_test_visible(false).build())
-                    .behavior(compose::Key { "combo-outline"_str },
+                    .behavior(
                               ComboDecoration { rstd::move(geometry),
                                                 theme.shapes.get(tokens::OutlinedTextFieldTokens::ContainerShape),
                                                 outline,
@@ -731,7 +731,7 @@ auto combo_box(String label, Vec<ComboBoxItem> items, Option<compose::Key> selec
     semantics.expanded = Some(bool(expanded));
     semantics.label = rstd::move(label);
     semantics.value = String::make(value);
-    return with_semantics(rstd::move(element).behavior(compose::Key { "combo-anchor"_str },
+    return with_semantics(rstd::move(element).behavior(
                                                        ComboAnchor { rstd::move(overlay), rstd::move(owner), rstd::move(model), hovered }),
                           rstd::move(semantics));
 }
@@ -809,7 +809,6 @@ auto editable_combo_box(const TextEdit &editor, String label, Vec<ComboBoxItem> 
     return focus_properties(rstd::move(field), { .retain_on_pointer_press_inside = true })
         .reference(anchor)
         .behavior(
-            compose::Key { "editable-combo-anchor"_str },
             EditableComboAnchor { rstd::move(overlay), rstd::move(owner), rstd::move(model), editor.clone(), focus });
 }
 } // namespace vui::material3

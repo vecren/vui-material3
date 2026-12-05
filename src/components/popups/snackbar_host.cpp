@@ -401,7 +401,7 @@ struct PresentSnackbarHost {
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { .display = display.clone(), .revision = revision }); }
 
-    auto update(Node &node, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &node, BehaviorContext &) const -> ComposeResult<empty> {
         node.animate = animate;
         node.motion = motion;
         node.recommended_timeout = recommended_timeout ? Some(Action<Serial(Serial, bool)>(*recommended_timeout))
@@ -410,7 +410,7 @@ struct PresentSnackbarHost {
         node.item = item ? Some(NodeRef(*item)) : None<NodeRef>();
         if (node.session)
             rstd_try(node.configure());
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 } // namespace
@@ -450,7 +450,7 @@ auto snackbar_host(SnackbarHostState host_state, SnackbarHostOptions options, so
     }
     return compose::Stack { rstd::move(children), source }
         .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build())
-        .behavior(compose::Key { "material3.snackbar.host"_str },
+        .behavior(
                   PresentSnackbarHost { host_state, display, revision, rstd::move(target), options.animate, theme.motion, rstd::move(options.recommended_timeout) });
 }
 } // namespace vui::material3

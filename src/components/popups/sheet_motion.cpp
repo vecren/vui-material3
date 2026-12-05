@@ -161,11 +161,11 @@ struct AnimateSheet {
         return Ok(Node { frame.clone(), retained, scheme, target, independent_scrim });
     }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         auto &motion = *state.frame.get();
         state.independent_scrim = independent_scrim;
         if (state.target == target && state.scheme == scheme && independent_scrim == bool(motion.scrim_fade))
-            return Ok(ModifierChange::None);
+            return Ok(empty {});
         state.configure_scrim();
         if (motion.scrim.valid())
             rstd_try(context.document().invalidate_paint(motion.scrim),
@@ -179,7 +179,7 @@ struct AnimateSheet {
         if (motion.session)
             rstd_try(context.session().motion().request(motion.driver),
                      Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -188,15 +188,13 @@ struct SheetScrim {
     Rc<SheetMotionFrame> frame;
     Color color;
 
+    auto eq(const SheetScrim &other) const noexcept -> bool { return color == other.color; }
+    auto ne(const SheetScrim &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node { frame.clone(), color }); }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
-        if (color != state.color) {
-            rstd_try(context.document().invalidate_paint(context.target()),
-                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
-            state.color = color;
-        }
-        return Ok(ModifierChange::Draw);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
+        state.color = color;
+        return Ok(empty {});
     }
 
     auto attach(BehaviorContext &context, Weak<Node>) -> ComposeResult<EffectLease> {
@@ -240,7 +238,6 @@ auto sheet_transition(Scalar target, bool enter_from_hidden, ContentFor<const Sh
 auto with_sheet_motion(Element stage, const SheetTransition &transition, MotionScheme scheme, bool independent_scrim)
     -> Element {
     return rstd::move(stage).behavior(
-        compose::Key { "sheet-motion"_str },
         AnimateSheet { transition.frame.clone(), transition.retained, scheme, transition.target, independent_scrim });
 }
 
@@ -313,7 +310,7 @@ auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Actio
             : theme.colors.get(tokens::ScrimTokens::ContainerColor).modulate({ opacity, opacity, opacity, opacity });
     auto scrim = native(LayoutKind::Leaf)
                      .style(NodeStyleBuilder(fill).hit_test_visible(false).build())
-                     .behavior(compose::Key { "sheet-scrim"_str }, SheetScrim { transition.frame.clone(), color });
+                     .behavior(SheetScrim { transition.frame.clone(), color });
     return compose::Stack { { rstd::move(scrim), rstd::move(overlay) }, source }.style(fill);
 }
 }

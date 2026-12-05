@@ -488,7 +488,7 @@ struct BottomDrag {
         return Ok(Node { frame.clone(), anchors.clone(), change, value, focus_color, surface, gestures_enabled });
     }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         state.change = change;
         if (state.value != value || (state.gestures_enabled && !gestures_enabled)) {
             if (state.contact)
@@ -504,7 +504,7 @@ struct BottomDrag {
                      Err(ComposeError(ComposeStage::Effect, Some(_e))));
             state.focus_color = focus_color;
         }
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 };
 
@@ -622,13 +622,13 @@ struct BottomNestedDrag {
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { frame.clone(), anchors.clone(), change, value, enabled }); }
 
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         if (state.value != value || !enabled)
             state.cancel();
         state.change = change;
         state.value = value;
         state.enabled = enabled;
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -657,7 +657,7 @@ auto bottom_handle(BottomSheetValue value, const SheetTransition &transition, co
     auto handle =
         pressable(rstd::move(grip), rstd::move(action), { .focus_on_press = false, .pointer_enabled = false }, source)
             .style(style)
-            .behavior(compose::Key { "bottom-sheet-drag"_str },
+            .behavior(
                       BottomDrag { transition.frame.clone(), anchors.clone(), change, value, theme.colors.get(FocusIndicatorColor) });
     auto semantics = Button::default_semantics();
     semantics.label = String::make("Bottom sheet handle"_str);
@@ -704,11 +704,9 @@ auto bottom_stage(Option<Element> body, BottomSheetValue value, const Content &s
                          .key(compose::Key { "bottom-sheet-panel"_str });
         if (options.scroll_content)
             panel = rstd::move(panel).behavior(
-                compose::Key { "bottom-sheet-panel-scroll"_str },
                 BottomDrag { transition.frame.clone(), anchors.clone(), change, value, {}, true, options.gestures_enabled });
         else if (options.nested_drag)
             panel = rstd::move(panel).behavior(
-                compose::Key { "bottom-sheet-nested-drag"_str },
                 BottomNestedDrag { transition.frame.clone(), anchors.clone(), change, value, options.gestures_enabled });
         children.push(with_semantics(rstd::move(panel), { .role = modal ? SemanticsRole::Dialog : SemanticsRole::Generic, .label = String::make("Bottom sheet"_str), .exclude_subtree = !interactive }));
     }

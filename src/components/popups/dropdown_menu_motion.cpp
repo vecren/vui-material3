@@ -141,15 +141,15 @@ struct AnimateMenu {
         return Ok(Node { .retained = retained, .pivot = pivot.clone(), .scheme = scheme, .expanded = expanded, .visual_ref = visual });
     }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         state.visual_ref = visual;
         if (state.expanded == expanded && state.scheme == scheme)
-            return Ok(ModifierChange::None);
+            return Ok(empty {});
         state.expanded = expanded;
         state.scheme = scheme;
         if (state.motion.value)
             rstd_try(context.session().motion().request(state.motion), Err(motion_error(_e)));
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -192,7 +192,7 @@ auto animate_dropdown_menu(bool expanded, Element menu, Vec<Element> overlays, c
                        .reference(visual);
     auto animated = compose::Stack { rstd::move(content) }
                         .style(NodeStyleBuilder {}.hit_self(false).enabled(expanded).build())
-                        .behavior(compose::Key { "menu-reveal"_str },
+                        .behavior(
                                   AnimateMenu { retained, rstd::move(pivot), theme.motion, expanded, rstd::move(visual) });
     return popup_with_overlays(
         rstd::move(animated),

@@ -22,13 +22,15 @@ struct SurfacePaint {
     Color fill, shadow, border;
     Scalar elevation;
 
+    auto eq(const SurfacePaint &other) const noexcept -> bool {
+        return shape == other.shape && fill == other.fill && shadow == other.shadow && border == other.border &&
+               elevation == other.elevation;
+    }
+    auto ne(const SurfacePaint &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (state.shape == shape && state.fill == fill && state.shadow == shadow && state.border == border &&
-            state.elevation == elevation)
-            return Ok(ModifierChange::None);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = *this;
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         auto &paint = context.paint();
@@ -73,7 +75,7 @@ auto tile(const Theme &theme, const Sample &sample, Scalar width, Scalar height)
                    .horizontal(Alignment::Center)
                    .hit_test_visible(false)
                    .build())
-        .behavior(compose::Key { "elevation-surface"_str },
+        .behavior(
                   SurfacePaint { sample.shape, sample.fill, theme.colors.shadow.modulate({ .24f, .24f, .24f, .24f }), sample.border, sample.elevation });
 }
 

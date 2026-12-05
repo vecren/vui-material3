@@ -270,7 +270,7 @@ struct LoadingPaint {
         return Ok(empty {});
     }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         const bool replaced = !state.sequence->matches(polygons.as_slice(), !appearance.progress, fit);
         const bool running = appearance.running();
         if (state.motion.value && state.visible && running && (replaced || !state.appearance.running()))
@@ -283,7 +283,7 @@ struct LoadingPaint {
         if (replaced || !running)
             state.sampled = None();
         state.appearance = appearance;
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 };
 
@@ -314,7 +314,7 @@ auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, sou
     };
     auto indicator = native(LayoutKind::Leaf, {}, source)
                          .style(NodeStyleBuilder {}.width(size).height(size).hit_test_visible(false).build())
-                         .behavior(compose::Key { "material3-loading-indicator"_str },
+                         .behavior(
                                    LoadingPaint { { color, container, shape, options.progress, active_ratio, options.animate, contained },
                                                   options.fit,
                                                   retained_polygons(options.polygons.as_slice()) });

@@ -34,13 +34,12 @@ struct IconPaint {
     Path path;
     Color color;
 
+    auto eq(const IconPaint &other) const noexcept -> bool { return color == other.color && path.commands() == other.path.commands(); }
+    auto ne(const IconPaint &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (state.color != color || state.path.commands() != path.commands()) {
-            state = *this;
-            return Ok(ModifierChange::Draw);
-        }
-        return Ok(ModifierChange::None);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
+        state = *this;
+        return Ok(empty {});
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         rstd_try(context.draw_content());
@@ -99,7 +98,7 @@ auto symbol(VectorIcon icon, Scalar size, Color color, Scalar fill) -> Result<El
                              .vertical(Alignment::Center)
                              .hit_test_visible(false)
                              .build())
-                  .behavior(compose::Key { "vector-icon"_str }, IconPaint { rstd::move(path), color }));
+                  .behavior(IconPaint { rstd::move(path), color }));
 }
 
 auto draw_symbol(Canvas &canvas, VectorIcon icon, Point origin, Scalar size, Color color, Scalar fill)

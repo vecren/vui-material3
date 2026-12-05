@@ -412,12 +412,12 @@ struct PresentScrollbar {
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { configuration }); }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         if (state.session)
             rstd_try(state.configure(context.document(), configuration));
         else
             state.configuration = configuration;
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -446,7 +446,7 @@ auto scrollbar_overlay(Element viewport, NodeRef scroll, const ScrollbarOptions 
                    elements({ rstd::move(viewport), rstd::move(track) }),
                    source)
         .style(overlay_style)
-        .behavior(compose::Key { "material3.scrollbar"_str },
+        .behavior(
                   PresentScrollbar { { style, interactive, vertical, options.right_to_left, options.fade, rail, scroll } });
 }
 } // namespace

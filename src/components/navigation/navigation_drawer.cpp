@@ -396,12 +396,12 @@ struct AnimateDrawer {
         return Ok(rstd::move(state));
     }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         state.sheet_reference = sheet;
         state.scrim_reference = scrim;
         if (state.open == open && state.right_to_left == right_to_left && state.motion == motion &&
             state.reveal == reveal)
-            return Ok(ModifierChange::None);
+            return Ok(empty {});
         state.drag.get()->ready = false;
         if (state.open != open && state.drag->back_progress) {
             state.drag.get()->back_progress = None();
@@ -417,7 +417,7 @@ struct AnimateDrawer {
         state.reveal = reveal;
         if (state.driver.value)
             rstd_try(context.session().motion().request(state.driver), Err(motion_error(_e)));
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -430,14 +430,14 @@ struct AnimateInlineDrawer {
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { progress.clone(), retained, motion, open, SpringTransition(*progress) }); }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         if (state.open == open && state.motion == motion)
-            return Ok(ModifierChange::None);
+            return Ok(empty {});
         state.open = open;
         state.motion = motion;
         if (state.driver.value)
             rstd_try(context.session().motion().request(state.driver), Err(motion_error(_e)));
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -687,9 +687,9 @@ auto modal_drawer(Element sheet, bool open, NodeRef viewport, ClickAction dismis
     auto scrim = native(LayoutKind::Leaf)
                      .style(NodeStyleBuilder(fill).background(scrim_color).opacity(0).hit_test_visible(false).build())
                      .reference(scrim_ref);
-    layers.push(compose::Stack { { rstd::move(scrim), rstd::move(overlay) }, source }.style(fill).behavior(
-                                                                                                     compose::Key { "drawer-reveal"_str },
-                                                                                                     AnimateDrawer { phase, theme.motion, open, rtl, options.reveal, rstd::move(drag), rstd::move(sheet_ref), rstd::move(scrim_ref) })
+    layers.push(compose::Stack { { rstd::move(scrim), rstd::move(overlay) }, source }
+                    .style(fill)
+                    .behavior(AnimateDrawer { phase, theme.motion, open, rtl, options.reveal, rstd::move(drag), rstd::move(sheet_ref), rstd::move(scrim_ref) })
                     .key(compose::Key { "drawer-layer"_str }));
     return compose::Stack { rstd::move(layers), source }.style(fill);
 }
@@ -753,7 +753,6 @@ auto dismissible_navigation_drawer(Element sheet, Element content, bool open, Na
     });
     auto focusable_sheet = focus_group(compose::Stack { rstd::move(sheet) }.reference(sheet_ref));
     return inline_drawer(rstd::move(focusable_sheet), rstd::move(content), open, shown, { options.right_to_left, progress.clone() }, source)
-        .behavior(compose::Key { "drawer-reveal"_str },
-                  AnimateInlineDrawer { rstd::move(progress), retained, theme.motion, open });
+        .behavior(AnimateInlineDrawer { rstd::move(progress), retained, theme.motion, open });
 }
 } // namespace vui::material3

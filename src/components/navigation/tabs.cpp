@@ -326,9 +326,9 @@ struct TabStripMotion {
     NodeRef scroll;
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { animation.clone(), scroll }); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state.scroll = scroll;
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -451,7 +451,7 @@ auto tab_row(Index selected, Vec<TabItem> items, TabRowOptions options, bool pri
                 rstd::move(children),
                 source)
             .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build())
-            .behavior(compose::Key { "tab-strip-motion"_str }, TabStripMotion { rstd::move(animation), scroll_node });
+            .behavior(TabStripMotion { rstd::move(animation), scroll_node });
     strip = focus_group(with_semantics(
         rstd::move(strip),
         { .role = SemanticsRole::TabList,

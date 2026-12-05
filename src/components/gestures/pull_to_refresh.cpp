@@ -159,7 +159,7 @@ struct PullRefresh {
                          indicator });
     }
 
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         const bool reset = state.threshold != threshold || state.refreshing != refreshing || !enabled;
         state.threshold = threshold;
         state.enabled = enabled;
@@ -172,7 +172,7 @@ struct PullRefresh {
             state.distance = 0;
             state.pose.settle(refreshing ? threshold : 0, state.pose.now());
         }
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 }
@@ -206,7 +206,7 @@ auto pull_to_refresh(Element content, bool refreshing, ClickAction on_refresh, P
                     .reference(indicator);
     return element(detail::GestureLayout { true }, elements({ rstd::move(content), rstd::move(mark) }), source)
         .style(NodeStyleBuilder {}.hit_self(false).build())
-        .behavior(compose::Key { "pull-to-refresh"_str },
+        .behavior(
                   PullRefresh { indicator, progress, rstd::move(on_refresh), theme.motion.fast_effects, options.threshold, options.enabled, refreshing });
 }
 }

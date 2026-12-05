@@ -15,12 +15,12 @@ struct ChannelTrack {
     ColorPickerTrack kind;
 
     auto operator==(const ChannelTrack &) const -> bool = default;
+    auto eq(const ChannelTrack &other) const noexcept -> bool { return *this == other; }
+    auto ne(const ChannelTrack &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(*this); }
-    auto update(Node &node, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (node == *this)
-            return Ok(ModifierChange::None);
+    auto update(Node &node, BehaviorContext &) const -> ComposeResult<empty> {
         node = *this;
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
@@ -75,7 +75,7 @@ auto picker_slider(String label, Scalar value, ValueAction changed, vui::SliderO
     style.minimum_interactive_size = 24;
     style.length = max(Scalar(1), width - style.thumb_size);
     auto track = SliderTrackContent { [paint = ChannelTrack { color_from_argb(colors.low | 0xff000000_u32), color_from_argb(colors.high | 0xff000000_u32), colors.track }](const SliderTrackScope &scope) {
-        return native(LayoutKind::Leaf).width(scope.style.length).height(scope.style.thickness).hit_test_visible(false).behavior(compose::Key { "channel-gradient"_str }, paint);
+        return native(LayoutKind::Leaf).width(scope.style.length).height(scope.style.thickness).hit_test_visible(false).behavior(paint);
     } };
     return slider(rstd::move(label), value, rstd::move(changed), { .input = input, .style = Some(style), .slots = { .track = Some(rstd::move(track)) }, .label_visibility = SliderLabelVisibility::Never }, source);
 }

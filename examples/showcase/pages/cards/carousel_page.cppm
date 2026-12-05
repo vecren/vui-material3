@@ -35,12 +35,12 @@ struct SkyArtwork {
     using Node = SkyArtwork;
     Index index;
 
+    auto eq(const SkyArtwork &other) const noexcept -> bool { return index == other.index; }
+    auto ne(const SkyArtwork &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (state.index == index)
-            return Ok(ModifierChange::None);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = *this;
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
@@ -110,7 +110,7 @@ auto study_artwork(Index index) -> Element {
         native(LayoutKind::Leaf)
             .style(
                 NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build())
-            .behavior(compose::Key { "sky-artwork"_str }, SkyArtwork { index });
+            .behavior(SkyArtwork { index });
     return with_semantics(rstd::move(art), { .role = SemanticsRole::Image, .label = String::make(studies[index].name) });
 }
 

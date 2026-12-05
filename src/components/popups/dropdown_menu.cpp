@@ -461,19 +461,17 @@ struct MenuGroup {
     using Node = MenuGroupState;
     MenuGroupStyle style;
 
+    auto eq(const MenuGroup &other) const noexcept -> bool { return style == other.style; }
+    auto ne(const MenuGroup &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node { style }); }
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
-        if (state.style == style)
-            return Ok(ModifierChange::Draw);
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         const auto motion_changed = state.style.motion != style.motion;
         state.style = style;
         if (motion_changed && state.inactive.running(state.time)) {
             state.time = max(state.time, context.document().animation_sample_time().unwrap_or(state.time));
             state.inactive.retarget(state.inactive.target(), state.time, style.motion);
         }
-        rstd_try(context.document().invalidate_paint(context.target()),
-                 Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 };
 } // namespace
@@ -630,7 +628,7 @@ auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options, s
     content.push(rstd::move(spacer));
     return compose::Column { rstd::move(content), source }
         .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).build())
-        .behavior(compose::Key { "material3-dropdown-menu-group"_str },
+        .behavior(
                   MenuGroup { { shape, inactive, color, theme.colors.shadow, elevation, rstd::move(options.border), theme.motion.fast_spatial } });
 }
 

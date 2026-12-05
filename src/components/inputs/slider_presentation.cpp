@@ -268,6 +268,8 @@ void record_label(Vec<FrameDraw> &draws, const SliderAppearance &appearance, con
 }
 
 struct SliderPresentationState {
+    static constexpr bool auto_invalidate = false;
+
     auto attach(BehaviorContext &context, Weak<SliderPresentationState> receiver) -> ComposeResult<EffectLease>;
 
     SliderAppearance appearance;
@@ -446,14 +448,15 @@ auto SliderPresentationState::attach(BehaviorContext &context, Weak<SliderPresen
 }
 
 namespace {
+template <SliderLabelVisibility Visibility>
 struct SliderPresentation {
     using Node = SliderPresentationState;
     SliderAppearance appearance;
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { .appearance = appearance.clone() }); }
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         if (state.appearance == appearance)
-            return Ok(ModifierChange::None);
+            return Ok(empty {});
         if (state.appearance.typography != appearance.typography ||
             !same_formatter(state.appearance.formatter, appearance.formatter))
             for (auto &label : state.labels)
@@ -461,9 +464,8 @@ struct SliderPresentation {
         state.appearance = appearance.clone();
         state.wake();
         if (appearance.legacy)
-            rstd_try(context.document().invalidate_paint(context.target()),
-                     Err(ComposeError(ComposeStage::Effect, Some<UiError>(_e))));
-        return Ok(ModifierChange::None);
+            context.invalidate_draw();
+        return Ok(empty {});
     }
 
 };
@@ -474,25 +476,23 @@ auto present(Element control, const Theme &theme, const SliderStyle &style, cons
     const auto halo = style.thumb.modulate({ halo_opacity, halo_opacity, halo_opacity, halo_opacity });
     const auto floating = visibility == SliderLabelVisibility::Floating;
     const auto shadow = theme.colors.shadow.modulate({ .24f, .24f, .24f, .24f });
-    return rstd::move(control).behavior(
-        compose::Key { floating ? "material3-slider-floating-presentation"_str : "material3-slider-presentation"_str },
-        SliderPresentation { { copy_formatter(formatter),
-                               theme.typography.get(floating ? TypographyRole::LabelMedium
-                                                    : legacy ? TypographyRole::BodySmall
-                                                             : TypographyRole::LabelLarge),
-                               floating ? theme.colors.inverse_surface
-                               : legacy ? theme.colors.primary
-                                        : theme.colors.get(ValueIndicatorContainerColor),
-                               floating ? theme.colors.inverse_on_surface
-                               : legacy ? theme.colors.on_primary
-                                        : theme.colors.get(ValueIndicatorLabelLabelTextColor),
-                               halo,
-                               shadow,
-                               visibility,
-                               legacy,
-                               vertical,
-                               enabled,
-                               range } });
+    SliderAppearance appearance { copy_formatter(formatter),
+                                  theme.typography.get(floating ? TypographyRole::LabelMedium
+                                                       : legacy ? TypographyRole::BodySmall
+                                                                : TypographyRole::LabelLarge),
+                                  floating ? theme.colors.inverse_surface
+                                  : legacy ? theme.colors.primary
+                                           : theme.colors.get(ValueIndicatorContainerColor),
+                                  floating ? theme.colors.inverse_on_surface
+                                  : legacy ? theme.colors.on_primary
+                                           : theme.colors.get(ValueIndicatorLabelLabelTextColor),
+                                  halo, shadow, visibility, legacy, vertical, enabled, range };
+    // Each mode registers a different set of overlay and input listeners.
+    if (floating)
+        return rstd::move(control).behavior(SliderPresentation<SliderLabelVisibility::Floating> { rstd::move(appearance) });
+    if (visibility == SliderLabelVisibility::Never)
+        return rstd::move(control).behavior(SliderPresentation<SliderLabelVisibility::Never> { rstd::move(appearance) });
+    return rstd::move(control).behavior(SliderPresentation<SliderLabelVisibility::Automatic> { rstd::move(appearance) });
 }
 }
 

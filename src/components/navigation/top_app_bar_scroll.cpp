@@ -354,12 +354,12 @@ struct ConnectTopAppBarScroll {
 
     auto create() const -> ComposeResult<Node> { return Ok(Node {}); }
 
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         if (state.session)
             rstd_try(state.configure(configuration.scroll, configuration.data, configuration.options, configuration.changed));
         else
             state.pending = Some(detail::TopAppBarScrollConfiguration(configuration));
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 }
@@ -393,7 +393,6 @@ auto with_top_app_bar_scroll(Element content, NodeRef scroll_view, TopAppBarScro
     return compose::Stack { { rstd::move(content) }, source }
         .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build())
         .behavior(
-            compose::Key { "top-app-bar-scroll"_str },
             ConnectTopAppBarScroll { { rstd::move(scroll_view), rstd::move(state.data_), rstd::move(changed), options } });
 }
 }

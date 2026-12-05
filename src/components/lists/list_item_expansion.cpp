@@ -113,17 +113,17 @@ struct ListExpansionMotion {
         return Ok(Node { progress.clone(), mounted, SpringTransition(initial), duration_ns, initial, initial });
     }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         if (!state.document)
-            return Ok(ModifierChange::None);
+            return Ok(empty {});
         const auto time = max(state.time, context.document().animation_sample_time().unwrap_or(state.time));
         if (!state.retarget(expanded ? 1 : 0, time, motion, duration_ns))
-            return Ok(ModifierChange::None);
+            return Ok(empty {});
         if (expanded)
             rstd_try(mounted.set(true));
         rstd_try(context.session().motion().request(state.binding.id),
                  Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -187,7 +187,7 @@ auto make_list_item_expansion(bool expanded, Content content, ListItemExpansionO
     }
     return element(ListExpansionLayout { progress.clone(), options.alignment }, rstd::move(children), source)
         .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build())
-        .behavior(compose::Key { "list-expansion-motion"_str },
+        .behavior(
                   ListExpansionMotion { progress.clone(), mounted, theme.motion.fast_spatial, options.duration_ns, expanded });
 }
 }

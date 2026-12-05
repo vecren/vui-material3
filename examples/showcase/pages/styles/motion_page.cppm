@@ -181,7 +181,7 @@ struct PlaybackEffect {
 
     Rc<MotionPreview> preview;
     auto create() const -> ComposeResult<Node> { return Ok(Node { preview.clone() }); }
-    auto update(Node &, BehaviorContext &) const -> ComposeResult<ModifierChange> { return Ok(ModifierChange::None); }
+    auto update(Node &, BehaviorContext &) const -> ComposeResult<empty> { return Ok(empty {}); }
 };
 
 struct SpringRails {
@@ -189,12 +189,15 @@ struct SpringRails {
     Rc<MotionPreview> preview;
     Color guide, standard, expressive;
 
+    auto eq(const SpringRails &other) const noexcept -> bool {
+        return preview.get() == other.preview.get() && guide == other.guide && standard == other.standard &&
+               expressive == other.expressive;
+    }
+    auto ne(const SpringRails &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node { preview.clone(), guide, standard, expressive }); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (state.preview.get() == preview.get() && state.guide == guide && state.standard == standard && state.expressive == expressive)
-            return Ok(ModifierChange::None);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = rstd_try(create());
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         rstd_try(context.draw_content());
@@ -227,7 +230,7 @@ auto spring_panel(const Theme &theme, Scalar width, const Rc<MotionPreview> &pre
             .style(
                 NodeStyleBuilder {}.width(available - label_column).height(track_height).hit_test_visible(false).build())
             .reference(preview->rails)
-            .behavior(compose::Key { "spring-rails"_str }, SpringRails { preview.clone(), theme.colors.outline_variant, theme.colors.primary, theme.colors.tertiary });
+            .behavior(SpringRails { preview.clone(), theme.colors.outline_variant, theme.colors.primary, theme.colors.tertiary });
     auto track_label = [&](ref<str> name) {
         return compose::Stack { center_in_row(label(name, theme, TypographyRole::LabelLarge)) }.style(
             NodeStyleBuilder {}.height(track_height / 2).hit_self(false).build());
@@ -417,6 +420,6 @@ auto motion_page(const Theme &theme, Scalar width, Borrowed<MotionDemo> demo) ->
         compose::Column { label("Transitions"_str, theme, TypographyRole::TitleLarge), rstd::move(transitions) }.gap(10),
     }
         .gap(22)
-        .behavior(compose::Key { "motion-playback"_str }, PlaybackEffect { rstd::move(preview) });
+        .behavior(PlaybackEffect { rstd::move(preview) });
 }
 }

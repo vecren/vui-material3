@@ -54,12 +54,12 @@ struct TrailArtwork {
     using Node = TrailArtwork;
     Color sky, coast, water;
 
+    auto eq(const TrailArtwork &other) const noexcept -> bool { return sky == other.sky && coast == other.coast && water == other.water; }
+    auto ne(const TrailArtwork &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (state.sky == sky && state.coast == coast && state.water == water)
-            return Ok(ModifierChange::None);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = *this;
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
@@ -98,7 +98,7 @@ auto trail_thumbnail(const Theme &theme, Scalar width) -> ListItemSlot {
     return ListItemSlot { [artwork, width](const ListItemScope &) {
         return native(LayoutKind::Leaf)
             .style(NodeStyleBuilder {}.width(width).height(56).hit_test_visible(false).build())
-            .behavior(compose::Key { "trail-artwork"_str }, artwork);
+            .behavior(artwork);
     } };
 }
 

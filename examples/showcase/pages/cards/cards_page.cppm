@@ -21,13 +21,13 @@ struct ListeningChart {
     using Node = ListeningChart;
     Color grid, bar, peak;
 
+    auto eq(const ListeningChart &other) const noexcept -> bool { return grid == other.grid && bar == other.bar && peak == other.peak; }
+    auto ne(const ListeningChart &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
 
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (state.grid == grid && state.bar == bar && state.peak == peak)
-            return Ok(ModifierChange::None);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = *this;
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
@@ -103,7 +103,7 @@ auto listening_card(const Theme &theme, Scalar width) -> Element {
                                                 .background(theme.colors.secondary_container)
                                                 .hit_test_visible(false)
                                                 .build())
-                                     .behavior(compose::Key { "listening-chart"_str },
+                                     .behavior(
                                                ListeningChart { theme.colors.outline_variant, theme.colors.secondary, theme.colors.on_secondary_container });
                     chart = with_semantics(rstd::move(chart),
                                            { .role = SemanticsRole::Image,

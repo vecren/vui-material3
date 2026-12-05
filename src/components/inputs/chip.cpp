@@ -120,12 +120,12 @@ auto selection_indicator(const ChipContentScope &scope) -> Element {
 struct CloseMark {
     using Node = CloseMark;
     Color color;
+    auto eq(const CloseMark &other) const noexcept -> bool { return color == other.color; }
+    auto ne(const CloseMark &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (state.color == color)
-            return Ok(ModifierChange::None);
-        state.color = color;
-        return Ok(ModifierChange::Draw);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
+        state = *this;
+        return Ok(empty {});
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         const auto size = context.paint().size();
@@ -156,7 +156,7 @@ auto close_mark(Color color) -> Element {
     constexpr auto size = ChipsTokens::TrailingIconSize;
     return native(LayoutKind::Leaf)
         .style(NodeStyleBuilder {}.width(size).height(size).hit_test_visible(false).build())
-        .behavior(compose::Key { "chip-close-mark"_str }, CloseMark { color });
+        .behavior(CloseMark { color });
 }
 
 auto dismiss_button(Element graphic, ChipDismiss dismiss, const Theme &theme, Color color, bool enabled,

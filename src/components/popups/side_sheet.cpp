@@ -312,14 +312,14 @@ struct SideSheetDrag {
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { frame.clone(), dismiss, enabled, right, detached }); }
 
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         if (!enabled || right != state.right || detached != state.detached)
             state.reset();
         state.dismiss = dismiss;
         state.enabled = enabled;
         state.right = right;
         state.detached = detached;
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -345,7 +345,7 @@ auto panel(Content content, bool open, bool modal, bool right, const SideSheetOp
     const auto elevation = modal ? tokens::ElevationTokens::Level1 : tokens::ElevationTokens::Level0;
     auto surface = popup_surface(rstd::move(clipped), shape, color, elevation, {}, options.right_to_left)
                        .style(fill_style().enabled(open).hit_self(true).hit_test_visible(open).build())
-                       .behavior(compose::Key { "side-sheet-drag"_str },
+                       .behavior(
                                  SideSheetDrag { transition.frame.clone(), rstd::move(dismiss), open && options.gestures_enabled, right, options.detached })
                        .key(compose::Key { "side-sheet-panel"_str });
     if (!open)

@@ -148,14 +148,10 @@ struct SearchSurface {
     Scalar shadow;
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { bounds.clone(), color, shadow }); }
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
-        if (state.color != color || state.shadow != shadow) {
-            state.color = color;
-            state.shadow = shadow;
-            rstd_try(context.document().invalidate_paint(context.target()),
-                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        }
-        return Ok(ModifierChange::Draw);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
+        state.color = color;
+        state.shadow = shadow;
+        return Ok(empty {});
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
@@ -298,7 +294,7 @@ auto search_view(bool expanded, const NodeRef &anchor, const TextEdit &query, Co
                                  elements({ rstd::move(pane) }),
                                  source)
                              .style(stretch().hit_self(false).build())
-                             .behavior(compose::Key { "search-surface"_str },
+                             .behavior(
                                        SearchSurface { geometry.clone(), theme.colors.get(View::ContainerColor), full ? Scalar(0) : View::ContainerElevation });
             stage = with_sheet_motion(rstd::move(stage), transition, theme.motion);
             compose::PopupOptions popup_options;

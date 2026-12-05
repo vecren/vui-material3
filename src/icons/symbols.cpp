@@ -48,13 +48,12 @@ struct SymbolPaint {
     Scalar size;
     Color color;
 
+    auto eq(const SymbolPaint &other) const noexcept -> bool { return layout.id() == other.layout.id() && size == other.size && color == other.color; }
+    auto ne(const SymbolPaint &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (state.layout.id() != layout.id() || state.size != size || state.color != color) {
-            state = *this;
-            return Ok(ModifierChange::Draw);
-        }
-        return Ok(ModifierChange::None);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
+        state = *this;
+        return Ok(empty {});
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         rstd_try(context.draw_content());
@@ -163,6 +162,6 @@ auto symbol(const MaterialSymbols &font, Index codepoint, Scalar size, Color col
                              .vertical(Alignment::Center)
                              .hit_test_visible(false)
                              .build())
-                  .behavior(compose::Key { "material-symbol"_str }, SymbolPaint { rstd::move(layout), size, color }));
+                  .behavior(SymbolPaint { rstd::move(layout), size, color }));
 }
 } // namespace vui::material3

@@ -190,6 +190,8 @@ auto state_layer_color(Color background, Color content, float amount) -> Color {
 }
 
 struct ButtonSurfaceState {
+    static constexpr bool auto_invalidate = false;
+
     SurfaceConfig config;
     UiSession *session {};
     UiId target;
@@ -383,10 +385,10 @@ struct ButtonSurfaceState {
         }
         return Ok(empty {});
     }
-    auto update(const SurfaceConfig &options) -> ComposeResult<ModifierChange> {
+    auto update(const SurfaceConfig &options, BehaviorContext &context) -> ComposeResult<empty> {
         if (!session) {
             config = options.copy();
-            return Ok(ModifierChange::None);
+            return Ok(empty {});
         }
         const auto changed = bool(config.source) != bool(options.source) ||
                              (config.source && options.source && !config.source->same_instance(*options.source));
@@ -398,7 +400,7 @@ struct ButtonSurfaceState {
         if (!changed && !enabling && !disabling && !changed_elevation_override && current_spec == next_spec &&
             config.indication == options.indication && config.right_to_left == options.right_to_left &&
             config.fill_bounds == options.fill_bounds && config.interactive == options.interactive)
-            return Ok(ModifierChange::None);
+            return Ok(empty {});
         time = now();
         const auto &before = current_spec.style;
         const auto &after = next_spec.style;
@@ -441,7 +443,10 @@ struct ButtonSurfaceState {
             ripples.clear();
         rstd_try(retarget(disabling || enabling || changed, changed_elevation_override),
                  Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        return Ok(layout_changed ? ModifierChange::Layout : ModifierChange::Draw);
+        if (layout_changed)
+            context.invalidate_layout();
+        context.invalidate_draw();
+        return Ok(empty {});
     }
     auto sample_frame(MotionContext &context) -> Result<MotionStatus, MotionError> {
         const auto was_running = running(time);
@@ -693,12 +698,19 @@ auto ButtonSurfaceState::attach(BehaviorContext &context, Weak<ButtonSurfaceStat
 }
 
 namespace {
+template <bool Interactive>
 struct ButtonSurface {
     using Node = ButtonSurfaceState;
     SurfaceConfig config;
 
-    auto create() const -> ComposeResult<Node> { return Ok(Node { .config = config.copy() }); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> { return state.update(config); }
+    auto create() const -> ComposeResult<Node> {
+        auto mounted = config.copy();
+        mounted.interactive = Interactive;
+        return Ok(Node { .config = rstd::move(mounted) });
+    }
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
+        return state.update(config, context);
+    }
 };
 } // namespace
 
@@ -720,12 +732,11 @@ auto make_button_surface(Element content, Click clicked, ButtonSurfaceSpec spec,
                        .hit_self(false);
     return pressable(rstd::move(aligned), rstd::move(clicked), { .focus_on_press = false, .activation_enabled = activation_enabled }, source)
         .style(NodeStyleBuilder {}.enabled(options.enabled).build())
-        .behavior(compose::Key { "material3-button-surface"_str },
-                  ButtonSurface { { .spec = rstd::move(spec),
-                                    .source = rstd::move(interactions),
-                                    .indication = options.indication,
-                                    .enabled = options.enabled,
-                                    .right_to_left = options.right_to_left } });
+        .behavior(ButtonSurface<true> { { .spec = rstd::move(spec),
+                                          .source = rstd::move(interactions),
+                                          .indication = options.indication,
+                                          .enabled = options.enabled,
+                                          .right_to_left = options.right_to_left } });
 }
 }
 
@@ -758,20 +769,22 @@ auto container_surface(Element content, Option<ClickAction> clicked, ButtonStyle
     auto node = interactive
                     ? pressable(rstd::move(aligned), clicked.unwrap(), { .focus_on_press = focus_on_press }, source)
                     : compose::Stack { { rstd::move(aligned) }, source };
-    return rstd::move(node)
-        .style(NodeStyleBuilder {}
-                   .horizontal(Alignment::Stretch)
-                   .vertical(Alignment::Stretch)
-                   .enabled(options.enabled)
-                   .build())
-        .behavior(compose::Key { interactive ? "material3-interactive-container"_str : "material3-passive-container"_str },
-                  ButtonSurface { { .spec = { .style = style, .shapes = { shape, shape }, .motion = motion },
-                                    .source = rstd::move(interactions),
-                                    .indication = options.indication,
-                                    .enabled = options.enabled,
-                                    .right_to_left = options.right_to_left,
-                                    .fill_bounds = true,
-                                    .interactive = interactive,
-                                    .elevation_override = elevation_override } });
+    auto styled = rstd::move(node).style(NodeStyleBuilder {}
+                                            .horizontal(Alignment::Stretch)
+                                            .vertical(Alignment::Stretch)
+                                            .enabled(options.enabled)
+                                            .build());
+    SurfaceConfig config { .spec = { .style = style, .shapes = { shape, shape }, .motion = motion },
+                           .source = rstd::move(interactions),
+                           .indication = options.indication,
+                           .enabled = options.enabled,
+                           .right_to_left = options.right_to_left,
+                           .fill_bounds = true,
+                           .interactive = interactive,
+                           .elevation_override = elevation_override };
+    // Switching interaction modes retires the old input subscriptions.
+    if (interactive)
+        return rstd::move(styled).behavior(ButtonSurface<true> { rstd::move(config) });
+    return rstd::move(styled).behavior(ButtonSurface<false> { rstd::move(config) });
 }
 } // namespace vui::material3

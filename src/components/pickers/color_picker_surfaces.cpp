@@ -256,6 +256,8 @@ auto make_rainbow_ring(Index resolution, Scalar inner_radius, Scalar outer_radiu
 }
 
 struct PlaneNode {
+    static constexpr bool auto_invalidate = false;
+
     Plane plane;
     PickPoint picked;
     Option<PointerKey> pointer;
@@ -376,12 +378,13 @@ struct PlaneModifier {
     PickPoint picked;
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { plane, picked }); }
-    auto update(Node &node, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &node, BehaviorContext &context) const -> ComposeResult<empty> {
         node.picked = picked;
         if (node.plane == plane)
-            return Ok(ModifierChange::None);
+            return Ok(empty {});
         node.plane = plane;
-        return Ok(ModifierChange::Draw);
+        context.invalidate_draw();
+        return Ok(empty {});
     }
 };
 
@@ -389,7 +392,7 @@ auto surface(Plane plane, Scalar width, ref<str> label, Argb color, PickPoint pi
     const auto height = min(Scalar(260), width * grid_rows / grid_columns);
     auto contents = focusable(native(LayoutKind::Leaf).style(NodeStyleBuilder {}.width(width).height(height).build()));
     return with_semantics(rstd::move(contents), { .role = SemanticsRole::Slider, .label = String::make(label), .value = rstd::format("#{:06X}", rgb_of(color)), .actions = semantics_action_mask(SemanticsAction::Increment) | semantics_action_mask(SemanticsAction::Decrement) })
-        .behavior(compose::Key { "color-picker-plane"_str }, PlaneModifier { rstd::move(plane), rstd::move(picked) });
+        .behavior(PlaneModifier { rstd::move(plane), rstd::move(picked) });
 }
 
 struct SpectrumPick {

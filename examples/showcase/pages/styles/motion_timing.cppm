@@ -135,12 +135,12 @@ struct CurveThumbnail {
     MotionEasing easing;
     Color ink;
 
+    auto eq(const CurveThumbnail &other) const noexcept -> bool { return easing == other.easing && ink == other.ink; }
+    auto ne(const CurveThumbnail &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (state.easing == easing && state.ink == ink)
-            return Ok(ModifierChange::None);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = *this;
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         auto &paint = context.paint();
@@ -159,9 +159,9 @@ struct TimingPlot {
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { preview.clone(), axis, ink, artwork }); }
 
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = rstd_try(create());
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
@@ -208,7 +208,7 @@ auto plot(const Theme &theme, Scalar width, Scalar height, const Rc<TimingPrevie
                        .background(theme.colors.surface_container)
                        .hit_test_visible(false)
                        .build())
-            .behavior(compose::Key { "timing-plot"_str },
+            .behavior(
                       TimingPlot { preview.clone(), theme.colors.outline_variant, theme.colors.primary, artwork });
     if (!artwork)
         return rstd::move(canvas).reference(preview->plot);
@@ -236,7 +236,7 @@ auto easing_caption(const EasingChoice &choice, const Theme &theme) -> ButtonSlo
                                         .horizontal(Alignment::Center)
                                         .hit_test_visible(false)
                                         .build())
-                             .behavior(compose::Key { "curve-thumbnail"_str }, CurveThumbnail { easing, scope.color });
+                             .behavior(CurveThumbnail { easing, scope.color });
         auto caption = compose::text(name.as_str())
                            .format(format)
                            .color(scope.color)

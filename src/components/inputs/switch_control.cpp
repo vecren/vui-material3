@@ -376,9 +376,9 @@ struct SwitchBehavior {
         return on_change ? Some(Action<void(bool)>(*on_change)) : None<Action<void(bool)>>();
     }
     auto create() const -> ComposeResult<Node> { return Ok(Node(config, callback())); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state.configure(config, callback());
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 };
 
@@ -428,11 +428,11 @@ auto make_switch(ref<str> label, bool checked, Option<Action<void(bool)>> on_cha
         semantics.label = String::make(label);
         semantics.checked = Some(bool(checked));
         return with_semantics(rstd::move(element), rstd::move(semantics))
-            .behavior(compose::Key { "material3-switch"_str }, SwitchBehavior { config, rstd::move(on_change) });
+            .behavior(SwitchBehavior { config, rstd::move(on_change) });
     }
     return compose::Stack { { rstd::move(content) }, source }
         .style(NodeStyleBuilder {}.width(TrackWidth).height(TrackHeight).hit_test_visible(false).build())
-        .behavior(compose::Key { "material3-switch"_str }, SwitchBehavior { config, {} });
+        .behavior(SwitchBehavior { config, {} });
 }
 } // namespace
 

@@ -335,7 +335,7 @@ struct GroupRow {
     Rc<GroupGeometry> geometry;
 
     auto create() const -> ComposeResult<Node> { return Ok(Node(geometry)); }
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange>;
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty>;
 };
 } // namespace
 } // namespace vui::material3
@@ -370,17 +370,17 @@ auto GroupMotion::attach(BehaviorContext &context, Weak<GroupMotion> weak) -> Co
     }));
 }
 
-auto GroupRow::update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+auto GroupRow::update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
     if (same_geometry(*state.geometry, *geometry))
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     state.geometry = geometry;
     state.reset();
     if (!state.document)
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     // The layout and motion binding retain the mounted behavior, while sources can change after a resize.
     rstd_try(state.connect(context.session()));
-    rstd_try(context.document().invalidate_layout(context.target()), Err(ComposeError(ComposeStage::Effect, Some(_e))));
-    return Ok(ModifierChange::None);
+    context.invalidate_layout();
+    return Ok(empty {});
 }
 
 auto group_shapes(usize i, usize count) -> ButtonShapes {
@@ -507,7 +507,7 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> El
     dimensions.items.push({ hidden ? indicator_width : natural_width(items.len()), 0, 0, {}, hidden });
     auto strip = native(LayoutKind::Stack, rstd::move(children))
                      .style(NodeStyleBuilder {}.hit_self(false).build())
-                     .behavior(compose::Key { "button-group-layout"_str }, GroupRow { rstd::move(geometry) });
+                     .behavior(GroupRow { rstd::move(geometry) });
     strip = feedback.bind(rstd::move(strip));
     SemanticsProperties semantics;
     semantics.collection = Some(SemanticsCollection { Some(Index(1)), Some(Index(shown.to_primitive() + hidden)), true });

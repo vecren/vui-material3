@@ -26,14 +26,12 @@ struct ListItemSurface {
 
     friend auto operator==(const ListItemSurface &, const ListItemSurface &) -> bool = default;
 
+    auto eq(const ListItemSurface &other) const noexcept -> bool { return *this == other; }
+    auto ne(const ListItemSurface &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
-        if (state != *this) {
-            rstd_try(context.document().invalidate_paint(context.target()),
-                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
-            state = *this;
-        }
-        return Ok(ModifierChange::Draw);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
+        state = *this;
+        return Ok(empty {});
     }
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
         auto &paint = context.paint();
@@ -114,7 +112,7 @@ auto make_list_item(ListItemSlots slots, Option<ClickAction> clicked, SemanticsR
             rstd::move(content)
                 .style(
                     NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).enabled(options.enabled).build())
-                .behavior(compose::Key { "list-item-surface"_str }, ListItemSurface { shape, palette.container, rtl });
+                .behavior(ListItemSurface { shape, palette.container, rtl });
         return with_semantics(rstd::move(passive), rstd::move(semantics));
     }
 

@@ -46,13 +46,12 @@ struct DividerSurface {
 
     friend auto operator==(const DividerSurface &, const DividerSurface &) -> bool = default;
 
+    auto eq(const DividerSurface &other) const noexcept -> bool { return *this == other; }
+    auto ne(const DividerSurface &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (state != *this) {
-            state = *this;
-            return Ok(ModifierChange::Draw);
-        }
-        return Ok(ModifierChange::None);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
+        state = *this;
+        return Ok(empty {});
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
@@ -82,7 +81,7 @@ auto divider(DividerOptions options, bool vertical, source_location source) -> E
         style.horizontal(Alignment::Stretch);
     return element(DividerLayout { options.thickness, vertical }, {}, source)
         .style(style.build())
-        .behavior(compose::Key { "divider"_str },
+        .behavior(
                   DividerSurface { color, mirror ? options.end_inset : options.start_inset, mirror ? options.start_inset : options.end_inset, vertical });
 }
 }

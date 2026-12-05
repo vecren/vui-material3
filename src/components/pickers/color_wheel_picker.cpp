@@ -215,6 +215,8 @@ auto dial_key(Hsv hsv, const InputEvent &event) -> Option<Hsv> {
 
 namespace color_picker_detail {
 struct WheelNode {
+    static constexpr bool auto_invalidate = false;
+
     struct Drag {
         PointerKey key;
         WheelRegion region;
@@ -340,14 +342,15 @@ struct WheelPaint {
     Color focus;
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { hsv, triangle, changed, focus }); }
-    auto update(Node &node, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &node, BehaviorContext &context) const -> ComposeResult<empty> {
         node.changed = changed;
         if (node.hsv == hsv && node.triangle == triangle && node.focus == focus)
-            return Ok(ModifierChange::None);
+            return Ok(empty {});
         node.hsv = hsv;
         node.triangle = triangle;
         node.focus = focus;
-        return Ok(ModifierChange::Draw);
+        context.invalidate_draw();
+        return Ok(empty {});
     }
 };
 
@@ -370,7 +373,7 @@ auto wheel(Hsv hsv, HsvAction changed, Scalar extent, const Theme &theme, source
     });
     auto node = focusable(native(LayoutKind::Leaf).width(extent).height(extent).align_x(Alignment::Center));
     return with_semantics(rstd::move(node), { .role = SemanticsRole::Slider, .label = "Hue wheel"_Str, .value = rstd::format("{:.0}°", hsv.hue * 360), .actions = semantics_action_mask(SemanticsAction::Increment) | semantics_action_mask(SemanticsAction::Decrement) })
-        .behavior(compose::Key { "wheel-drag"_str }, WheelPaint { hsv, *require(bitmap.get(), source), changed, theme.colors.primary });
+        .behavior(WheelPaint { hsv, *require(bitmap.get(), source), changed, theme.colors.primary });
 }
 
 enum class Channel { Hue,

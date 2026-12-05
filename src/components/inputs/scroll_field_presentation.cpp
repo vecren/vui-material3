@@ -228,15 +228,13 @@ struct ScrollFieldSurface {
     using Node = ScrollFieldSurfaceState;
     ScrollFieldSurfaceStyle style;
 
+    auto eq(const ScrollFieldSurface &other) const noexcept -> bool { return style == other.style; }
+    auto ne(const ScrollFieldSurface &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node { style }); }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
-        if (state.style != style) {
-            rstd_try(context.document().invalidate_paint(context.target()),
-                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
-            state.style = style;
-        }
-        return Ok(ModifierChange::Draw);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
+        state.style = style;
+        return Ok(empty {});
     }
 };
 
@@ -246,9 +244,9 @@ struct AnimateScrollFieldText {
 
     auto create() const -> ComposeResult<Node> { return Ok(Node(style)); }
 
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         rstd_try(state.update(style));
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 
 };
@@ -281,7 +279,7 @@ auto scroll_field_default_item(String label, const ScrollFieldItemScope &scope, 
     return compose::text(label.as_str(), source)
         .color(scope.color)
         .format(scope.format.view())
-        .behavior(compose::Key { "scroll-field-text"_str }, AnimateScrollFieldText { style });
+        .behavior(AnimateScrollFieldText { style });
 }
 
 auto scroll_field_presentation(Vec<Element> items, long long first_page, Rc<Scalar> position,
@@ -301,7 +299,7 @@ auto scroll_field_presentation(Vec<Element> items, long long first_page, Rc<Scal
                    rstd::move(children),
                    source)
         .style(style)
-        .behavior(compose::Key { "scroll-field-surface"_str },
+        .behavior(
                   ScrollFieldSurface { { shape, color, focus_color, options.enabled } });
 }
 }

@@ -72,12 +72,12 @@ struct CardDecoration {
     bool right_to_left;
 
     auto operator==(const CardDecoration &) const -> bool = default;
+    auto eq(const CardDecoration &other) const noexcept -> bool { return *this == other; }
+    auto ne(const CardDecoration &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (state == *this)
-            return Ok(ModifierChange::None);
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = *this;
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
@@ -153,7 +153,7 @@ auto card_face(Element content, Option<ClickAction> clicked, Option<bool> checke
         compose::Column { { rstd::move(content) }, source }
             .style(
                 NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build())
-            .behavior(compose::Key { "material3-card-decoration"_str },
+            .behavior(
                       CardDecoration { layer, icon, options.right_to_left });
     auto face = container_surface(rstd::move(body), rstd::move(clicked), appearance, style.shape, theme.motion, { .enabled = enabled, .indication = { .focus = ButtonFocusIndication::InsetRing }, .right_to_left = options.right_to_left }, dragged ? Some(Scalar(elevation.dragged)) : None<Scalar>(), source);
     if (clickable) {

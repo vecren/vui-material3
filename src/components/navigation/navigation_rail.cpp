@@ -359,7 +359,7 @@ struct WideRailMotion {
     Rc<WideRailSize> frame;
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { frame.clone() }); }
-    auto update(Node &, BehaviorContext &) const -> ComposeResult<ModifierChange> { return Ok(ModifierChange::None); }
+    auto update(Node &, BehaviorContext &) const -> ComposeResult<empty> { return Ok(empty {}); }
 };
 }
 
@@ -478,7 +478,7 @@ auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailO
                         rstd::move(items),
                         source)
                     .style(NodeStyleBuilder {}.background(color).vertical(Alignment::Stretch).hit_self(false).build())
-                    .behavior(compose::Key { "wide-navigation-rail-motion"_str }, WideRailMotion { rstd::move(frame) });
+                    .behavior(WideRailMotion { rstd::move(frame) });
     SemanticsProperties semantics;
     semantics.collection = Some(SemanticsCollection { Some(Index(destinations)), Some(Index(1)), false });
     return with_semantics(rstd::move(rail), rstd::move(semantics));

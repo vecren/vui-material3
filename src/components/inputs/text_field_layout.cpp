@@ -321,23 +321,15 @@ struct FieldDecoration {
         return Ok(Node { geometry.clone(), presentation, focus, hovered, SpringTransition(presentation.floating ? 1 : 0) });
     }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
-        const auto &previous = state.presentation;
-        const bool repaint =
-            previous.indicator != presentation.indicator || previous.container != presentation.container ||
-            previous.shape != presentation.shape || previous.thickness != presentation.thickness ||
-            previous.right_to_left != presentation.right_to_left || previous.variant != presentation.variant;
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         state.presentation = presentation;
-        if (repaint)
-            rstd_try(context.document().invalidate_paint(context.target()),
-                     Err(ComposeError(ComposeStage::Effect, Some(_e))));
         if (!state.session)
-            return Ok(ModifierChange::Draw);
+            return Ok(empty {});
         state.time = max(state.time, context.document().animation_sample_time().unwrap_or(state.time));
         if (state.transition.retarget(presentation.floating ? 1 : 0, state.time, presentation.motion))
             rstd_try(state.session->motion().request(state.motion.id),
                      Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 };
 }
@@ -351,7 +343,7 @@ auto text_field_layout(Vec<Element> children, TextFieldParts parts, const TextFi
                                .vertical(Alignment::Stretch)
                                .enabled(presentation.enabled)
                                .build())
-                    .behavior(compose::Key { "material3-text-field-decoration"_str },
+                    .behavior(
                               FieldDecoration { geometry.clone(), presentation, focus, hovered });
     body = focus_properties(rstd::move(body), { .retain_on_pointer_press_inside = true });
     return compose::Stack { { rstd::move(body) }, source }.style(NodeStyleBuilder {}.hit_self(false).build());

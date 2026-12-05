@@ -242,7 +242,7 @@ struct SwipeDismiss {
         return Ok(Node { detail::GestureOffset { .spring = spring }, dismissed, options, surface });
     }
 
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         if (!options.enabled || state.options.right_to_left != options.right_to_left ||
             state.options.start_to_end != options.start_to_end || state.options.end_to_start != options.end_to_start)
             state.cancel();
@@ -250,7 +250,7 @@ struct SwipeDismiss {
         state.dismissed = dismissed;
         state.pose.spring = spring;
         state.surface = surface;
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 }
@@ -267,7 +267,7 @@ auto swipe_to_dismiss(Element content, Element background, Action<void(SwipeDism
     auto backdrop = compose::Stack { { rstd::move(background) }, source }.hit_test_visible(false);
     backdrop = with_semantics(rstd::move(backdrop), { .exclude_subtree = true });
     return element(detail::GestureLayout { false }, elements({ rstd::move(backdrop), rstd::move(foreground) }), source)
-        .behavior(compose::Key { "swipe-to-dismiss"_str },
+        .behavior(
                   SwipeDismiss { surface, rstd::move(on_dismiss), options, theme.motion.fast_spatial });
 }
 }

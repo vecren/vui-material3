@@ -245,11 +245,11 @@ struct DialPointer {
 
     auto create() const -> compose::ComposeResult<Node> { return Ok(Node { dial, picked, enabled }); }
 
-    auto update(Node &state, compose::BehaviorContext &) const -> compose::ComposeResult<compose::ModifierChange> {
+    auto update(Node &state, compose::BehaviorContext &) const -> compose::ComposeResult<empty> {
         state.dial = dial;
         state.picked = picked;
         state.enabled = enabled;
-        return Ok(compose::ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -350,7 +350,7 @@ auto clock(CivilTime time, const Dial &dial, const Theme &theme, DialAction pick
         clock_marks(true);
     return compose::Stack { rstd::move(children) }
         .style(NodeStyleBuilder {}.width(dial.size).height(dial.size).enabled(enabled).build())
-        .behavior(compose::Key { "time-dial"_str }, DialPointer { dial, picked, enabled });
+        .behavior(DialPointer { dial, picked, enabled });
 }
 
 auto digits_only(ref<str> text) -> bool {

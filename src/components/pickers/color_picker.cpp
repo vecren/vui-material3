@@ -31,12 +31,12 @@ struct ColorSwatchPaint {
     bool circle;
 
     auto operator==(const ColorSwatchPaint &) const -> bool = default;
+    auto eq(const ColorSwatchPaint &other) const noexcept -> bool { return *this == other; }
+    auto ne(const ColorSwatchPaint &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(*this); }
-    auto update(Node &value, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (value == *this)
-            return Ok(ModifierChange::None);
+    auto update(Node &value, BehaviorContext &) const -> ComposeResult<empty> {
         value = *this;
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
@@ -64,7 +64,7 @@ struct ColorSwatchPaint {
 auto swatch(Argb value, Color outline, Scalar size, bool circle) -> Element {
     return native(LayoutKind::Leaf)
         .style(NodeStyleBuilder {}.width(size).height(size).hit_test_visible(false).build())
-        .behavior(compose::Key { "color-swatch-paint"_str }, ColorSwatchPaint { color_from_argb(value), outline, circle });
+        .behavior(ColorSwatchPaint { color_from_argb(value), outline, circle });
 }
 
 constexpr Scalar well_diameter = 28, well_ring = 3, well_gap = 2;
@@ -74,12 +74,12 @@ struct WellFace {
     Color color;
 
     auto operator==(const WellFace &) const -> bool = default;
+    auto eq(const WellFace &other) const noexcept -> bool { return *this == other; }
+    auto ne(const WellFace &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(*this); }
-    auto update(Node &node, BehaviorContext &) const -> ComposeResult<ModifierChange> {
-        if (node == *this)
-            return Ok(ModifierChange::None);
+    auto update(Node &node, BehaviorContext &) const -> ComposeResult<empty> {
         node = *this;
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 
     auto draw(ModifierDrawContext &context) -> Result<empty, UiError> {
@@ -135,7 +135,7 @@ auto color_button(String label, Argb value, ClickAction click, const Theme &them
     const auto corners = ShapeSpec::rounded(wheel ? 8 : well_diameter / 2);
     auto face = shape == PickerButtonFace::Recent ? swatch(value, theme.colors.outline_variant, well_diameter, true)
                 : wheel                           ? wheel_button_face(value, theme)
-                                                  : native(LayoutKind::Leaf).width(well_diameter).height(well_diameter).hit_test_visible(false).behavior(compose::Key { "color-well-paint"_str }, WellFace { color_from_argb(value) });
+                                                  : native(LayoutKind::Leaf).width(well_diameter).height(well_diameter).hit_test_visible(false).behavior(WellFace { color_from_argb(value) });
     auto entry = button(rstd::move(face), rstd::move(click), { .variant = ButtonVariant::Text, .style = Some(style), .shapes = Some(ButtonShapes { corners, corners }), .indication = { .focus = ButtonFocusIndication::InsetRing } }, source);
     auto semantics = Button::default_semantics();
     semantics.label = rstd::move(label);

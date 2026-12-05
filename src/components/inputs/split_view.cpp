@@ -159,14 +159,14 @@ struct PresentSplitHandle {
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { .style = style, .handle_ref = handle }); }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         state.handle_ref = handle;
         if (state.style != style) {
             state.style = style;
             if (state.session)
                 rstd_try(context.document().invalidate_paint(state.visual), Err(effect_error(_e)));
         }
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 }
@@ -194,7 +194,7 @@ auto split_view(Element leading, Element trailing, SplitViewOptions options, Nod
                       .reference(handle);
     return compose::split_view(rstd::move(leading), rstd::move(trailing), Some(rstd::move(visual)), options.control, source)
         .reference(view)
-        .behavior(compose::Key { "material3.split_handle"_str },
+        .behavior(
                   PresentSplitHandle { handle,
                                        { theme->colors.outline, theme->colors.on_surface, theme->colors.inverse_on_surface, theme->shapes.full, theme->shapes.medium } });
 }

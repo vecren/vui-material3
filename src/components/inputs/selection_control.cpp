@@ -229,9 +229,9 @@ struct SelectionGraphic {
     IndicatorStyle style;
 
     auto create() const -> ComposeResult<Node> { return Ok(Node(style)); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         rstd_try(state.update(style), Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 };
 
@@ -242,7 +242,7 @@ auto selection_control(ref<str> label, IndicatorStyle indicator, const Theme &th
     const auto extent = radio ? radio_tokens::IconSize + 2 * radio_padding : check_tokens::ContainerSize;
     auto graphic = native(LayoutKind::Leaf, {}, location)
                        .style(NodeStyleBuilder {}.width(extent).height(extent).hit_test_visible(false).build())
-                       .behavior(compose::Key { "selection-graphic"_str }, SelectionGraphic { indicator });
+                       .behavior(SelectionGraphic { indicator });
     if (!clicked)
         return graphic;
 

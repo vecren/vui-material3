@@ -562,7 +562,7 @@ struct IndicatorPaint {
                          .label = label.clone() });
     }
 
-    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         auto &session = context.session();
         state.node = context.target();
         const bool source_changed = state.live.id() != live.id();
@@ -581,7 +581,7 @@ struct IndicatorPaint {
             rstd_try(state.watch(session), Err(ComposeError(ComposeStage::Effect, Some(_e))));
         else if (label_changed)
             rstd_try(state.describe(session), Err(ComposeError(ComposeStage::Effect, Some(_e))));
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
 };
 } // namespace
@@ -720,7 +720,7 @@ auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, sourc
     auto label = options.label.is_empty() ? l10n::progress_indicator_label() : rstd::move(options.label);
     auto element = native(LayoutKind::Leaf, {}, source)
                        .style(NodeStyleBuilder {}.width(extent).height(height).hit_test_visible(false).build())
-                       .behavior(compose::Key { "material3-progress"_str },
+                       .behavior(
                                  IndicatorPaint { style, options.progress, buffer, options.animate, options.live_value, theme.colors.primary_container, label.clone() });
     if (live)
         return element;

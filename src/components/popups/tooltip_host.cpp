@@ -341,30 +341,29 @@ auto TooltipAnimation::attach(BehaviorContext &context, Weak<TooltipAnimation> w
 }
 
 namespace {
+template <bool PassiveHover>
 struct TooltipTriggerBinding {
     using Node = TooltipAnchor;
     Rc<TooltipOverlay> overlay;
     NodeRef anchor;
     TooltipContent content;
     TooltipOptions options;
-    bool hover_only {};
 
     auto create() const -> ComposeResult<Node> {
-        return Ok(Node { .overlay = overlay.clone(), .anchor = anchor, .content = content, .options = options, .hover_only = hover_only });
+        return Ok(Node { .overlay = overlay.clone(), .anchor = anchor, .content = content, .options = options, .hover_only = PassiveHover });
     }
 
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         if (state.overlay.get() != overlay.get())
             state.hide(true);
         state.overlay = overlay.clone();
         state.options = options;
-        state.hover_only = hover_only;
         state.content = content;
         if (!options.enabled)
             state.hide(true);
         else
             state.overlay.get()->update(state.owner, content, options);
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -376,13 +375,13 @@ struct AnimateTooltip {
     bool closing;
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { overlay.clone(), activation, scheme }); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         if (state.session) {
             state.scheme = scheme;
             if (closing)
                 state.wake();
         }
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -434,9 +433,9 @@ struct TooltipKeys {
     NodeRef panel;
 
     auto create() const -> ComposeResult<Node> { return Ok(Node { overlay.clone(), panel }); }
-    auto update(Node &node, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &node, BehaviorContext &) const -> ComposeResult<empty> {
         node.panel = panel;
-        return Ok(ModifierChange::None);
+        return Ok(empty {});
     }
 };
 
@@ -452,7 +451,7 @@ auto tooltip_popup(const Rc<TooltipOverlay> &overlay, const TooltipEntry &entry,
                                  .build())
                       .reference(panel);
     if (entry.options.animate)
-        bubble = rstd::move(bubble).behavior(compose::Key { "material3.tooltip.motion"_str },
+        bubble = rstd::move(bubble).behavior(
                                              AnimateTooltip { overlay.clone(), entry.activation, motion, entry.closing });
     if (entry.closing)
         bubble = with_semantics(rstd::move(bubble), { .exclude_subtree = true });
@@ -503,7 +502,7 @@ auto tooltip_host(Content body, source_location source) -> Element {
                                      source),
                              rstd::move(layers),
                              source)
-        .behavior(compose::Key { "material3.tooltip.keys"_str }, TooltipKeys { overlay, panel });
+        .behavior(TooltipKeys { overlay, panel });
 }
 
 auto tooltip_box(Element anchor, TooltipContent content, TooltipOptions options, source_location source) -> Element {
@@ -513,11 +512,11 @@ auto tooltip_box(Element anchor, TooltipContent content, TooltipOptions options,
     if (!overlay || !options.enabled)
         return anchor;
     auto reference = compose::node();
-    const auto hover_only = options.passive_hover;
     auto style = NodeStyle { .layout = anchor.data().style.layout, .hit_self = false };
     style.layout.padding = style.layout.gap = 0;
-    return compose::Stack { { rstd::move(anchor) }, source }.style(style).reference(reference).behavior(
-        compose::Key { hover_only ? "material3.tooltip.passive-hover"_str : "material3.tooltip.anchor"_str },
-        TooltipTriggerBinding { overlay, reference, rstd::move(content), options, hover_only });
+    auto trigger = compose::Stack { { rstd::move(anchor) }, source }.style(style).reference(reference);
+    if (options.passive_hover)
+        return rstd::move(trigger).behavior(TooltipTriggerBinding<true> { overlay, reference, rstd::move(content), options });
+    return rstd::move(trigger).behavior(TooltipTriggerBinding<false> { overlay, reference, rstd::move(content), options });
 }
 } // namespace vui::material3

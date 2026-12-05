@@ -191,11 +191,11 @@ struct TrackPaint {
     UiSession *session {};
 
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         auto *session = state.session;
         state = *this;
         state.session = session;
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
     auto attach(BehaviorContext &context, Weak<Node>) -> ComposeResult<EffectLease> {
         session = &context.session();
@@ -291,11 +291,11 @@ struct ThumbPaint {
     UiSession *session {};
 
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
-    auto update(Node &state, BehaviorContext &) const -> ComposeResult<ModifierChange> {
+    auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         auto *session = state.session;
         state = *this;
         state.session = session;
-        return Ok(ModifierChange::Draw);
+        return Ok(empty {});
     }
     auto attach(BehaviorContext &context, Weak<Node>) -> ComposeResult<EffectLease> {
         session = &context.session();
@@ -335,7 +335,7 @@ auto track_element(TrackPaint track) -> Element {
                    .width(vertical ? style.thickness : style.length)
                    .height(vertical ? style.length : style.thickness)
                    .build())
-        .behavior(compose::Key { "material3-slider-track"_str }, rstd::move(track));
+        .behavior(rstd::move(track));
 }
 
 auto thumb_element(ThumbPaint thumb) -> Element {
@@ -346,7 +346,7 @@ auto thumb_element(ThumbPaint thumb) -> Element {
                    .width(thumb.vertical ? cross : style.thumb_size)
                    .height(thumb.vertical ? style.thumb_size : cross)
                    .build())
-        .behavior(compose::Key { "material3-slider-thumb"_str }, rstd::move(thumb));
+        .behavior(rstd::move(thumb));
 }
 
 template <class Scope>
