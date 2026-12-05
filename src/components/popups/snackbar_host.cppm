@@ -8,6 +8,12 @@ using vui::compose::ContentFor;
 using vui::compose::Element;
 
 export namespace vui::material3 {
+enum class SnackbarPresentation {
+    Queue,
+    // Shows the latest notice, suspending indefinite notices and restoring them in reverse order.
+    ReplaceTransient,
+};
+
 struct [[pmacro::derive("rstd::Clone")]] SnackbarHostOptions {
     bool animate{true}, right_to_left{};
     Option<ContentFor<const SnackbarData &>> content;
@@ -22,6 +28,7 @@ class SnackbarHostState {
 
   public:
     SnackbarHostState();
+    explicit SnackbarHostState(SnackbarPresentation presentation);
     SnackbarHostState(const SnackbarHostState &);
     SnackbarHostState(SnackbarHostState &&) noexcept;
     auto operator=(const SnackbarHostState &) -> SnackbarHostState &;

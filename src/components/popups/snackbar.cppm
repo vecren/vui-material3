@@ -3,12 +3,15 @@ import :styles.theme;
 
 using namespace rstd::prelude;
 using vui::compose::Action;
+using vui::compose::ContentFor;
 using vui::compose::Element;
 
 export namespace vui::material3 {
 using SnackbarId = Serial;
 enum class SnackbarDuration { Short, Long, Indefinite };
 enum class SnackbarResult { Dismissed, ActionPerformed };
+enum class SnackbarWidth { Fill, FitContent };
+using SnackbarActionContent = ContentFor<Element, SnackbarId, Action<void()>>;
 
 struct [[pmacro::derive("rstd::Clone")]] SnackbarRequest {
     String message;
@@ -17,6 +20,13 @@ struct [[pmacro::derive("rstd::Clone")]] SnackbarRequest {
     Option<SnackbarDuration> duration;
     // When present, resolves the message in the displayed Snackbar's composition instead of using message.
     Option<Action<String()>> message_content;
+    // Overrides the nominal duration before the host applies its accessibility timeout policy.
+    Option<Serial> timeout_ns;
+    // Receives the default action button and completes the current item explicitly.
+    Option<SnackbarActionContent> action_content;
+    Option<Action<String()>> action_label_content;
+
+    auto has_action() const -> bool { return action_label.is_some() || action_label_content.is_some(); }
 };
 
 struct [[pmacro::derive("rstd::Clone")]] SnackbarData {
@@ -30,10 +40,13 @@ struct [[pmacro::derive("rstd::Clone")]] SnackbarSlots {
     Option<Element> action, dismiss;
 };
 
-struct SnackbarOptions {
+struct [[pmacro::derive("rstd::Clone")]] SnackbarOptions {
     bool action_on_new_line{}, right_to_left{};
     Option<Color> container_color, content_color, action_color, dismiss_color;
     Option<ShapeSpec> shape;
+    SnackbarWidth width{SnackbarWidth::Fill};
+    Scalar minimum_width{}, maximum_width{600};
+    Option<TextFormatValue> message_format;
 };
 
 [[vui::compose]]

@@ -20,8 +20,10 @@ constexpr Scalar hidden_scale = .8;
 auto after(Serial now, Serial delay) -> Serial { return now + min(delay, ~Serial{} - now); }
 
 auto timeout_ns(const SnackbarRequest &request) -> Option<Serial> {
+    if (request.timeout_ns)
+        return request.timeout_ns;
     const auto duration = request.duration       ? *request.duration
-                          : request.action_label ? SnackbarDuration::Indefinite
+                          : request.has_action() ? SnackbarDuration::Indefinite
                                                  : SnackbarDuration::Short;
     switch (duration) {
     case SnackbarDuration::Short:
@@ -54,6 +56,7 @@ struct SnackbarHostState::Data {
     Vec<Item> queue;
     SnackbarId next{1};
     Weak<SnackbarHostConnection> owner;
+    SnackbarPresentation presentation{SnackbarPresentation::Queue};
 
     auto front() const -> const Item * { return queue.is_empty() ? nullptr : &queue[usize()]; }
     void notify();
@@ -62,7 +65,7 @@ struct SnackbarHostState::Data {
         for (usize index{}; index < queue.len(); ++index) {
             if (queue[index].id != id)
                 continue;
-            if (result == SnackbarResult::ActionPerformed && (index != usize{} || !queue[index].request.action_label))
+            if (result == SnackbarResult::ActionPerformed && (index != usize{} || !queue[index].request.has_action()))
                 return false;
             auto finished = rstd::move(queue[index].on_finished);
             queue.remove(index);
@@ -246,7 +249,7 @@ struct SnackbarHostConnection {
             if (duration && recommended_timeout) {
                 const auto &request = display->item->request;
                 *duration =
-                    (*recommended_timeout)(*duration, request.action_label.is_some() || request.with_dismiss_action);
+                    (*recommended_timeout)(*duration, request.has_action() || request.with_dismiss_action);
                 if (!is_current(id)) {
                     if (!display->exiting)
                         return Ok(MotionStatus::Idle);
@@ -292,6 +295,9 @@ void SnackbarHostState::Data::notify() {
 }
 
 SnackbarHostState::SnackbarHostState() : data_(rstd::rc::make_rc<Data>()) {}
+SnackbarHostState::SnackbarHostState(SnackbarPresentation presentation) : SnackbarHostState() {
+    data_.get()->presentation = presentation;
+}
 SnackbarHostState::SnackbarHostState(const SnackbarHostState &) = default;
 SnackbarHostState::SnackbarHostState(SnackbarHostState &&) noexcept = default;
 auto SnackbarHostState::operator=(const SnackbarHostState &) -> SnackbarHostState & = default;
@@ -308,6 +314,18 @@ auto SnackbarHostState::show(SnackbarRequest request, Option<Action<void(Snackba
     if (data->next == ~SnackbarId{})
         return 0;
     const auto id = data.get()->next++;
+    if (data->presentation == SnackbarPresentation::ReplaceTransient) {
+        Option<Action<void(SnackbarResult)>> replaced;
+        if (const auto current = data->front(); current && timeout_ns(current->request)) {
+            replaced = rstd::move(data.get()->queue[usize()].on_finished);
+            data.get()->queue.remove(usize());
+        }
+        data.get()->queue.insert(usize(), {id, rstd::move(request), rstd::move(on_finished)});
+        data.get()->notify();
+        if (replaced)
+            (*replaced)(SnackbarResult::Dismissed);
+        return id;
+    }
     const auto was_empty = data->queue.is_empty();
     data.get()->queue.push({id, rstd::move(request), rstd::move(on_finished)});
     if (was_empty)

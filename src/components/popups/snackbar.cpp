@@ -20,12 +20,13 @@ namespace vui::material3 {
 namespace {
 using namespace tokens::SnackbarTokens;
 
-constexpr Scalar max_width = 600;
 constexpr Scalar content_inset = 16, action_end_inset = 8, text_gap = 8;
 constexpr Scalar text_padding = 14, action_bottom_inset = 4;
 
 struct SnackbarLayout {
     bool has_action, has_dismiss, action_on_new_line, right_to_left;
+    SnackbarWidth sizing;
+    Scalar minimum_width, maximum_width;
 
     auto action_start(Scalar width) const -> Scalar { return min(width, content_inset); }
     auto action_end(Scalar width) const -> Scalar {
@@ -39,7 +40,8 @@ struct SnackbarLayout {
     auto dismiss_index() const -> usize { return has_action ? usize(2) : usize(1); }
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
-        const auto width = max(limits.min_width, min(max_width, limits.max_width.unwrap_or(max_width)));
+        auto width = max(limits.min_width, min(maximum_width, limits.max_width.unwrap_or(maximum_width)));
+        const auto min_width = max(limits.min_width, min(width, minimum_width));
         auto end = action_end(width);
         const auto start = action_start(width);
         const auto button_limit = [&](Scalar available) -> LayoutConstraints {
@@ -59,6 +61,17 @@ struct SnackbarLayout {
         const auto text_height = limits.max_height
                                      ? Some(max(Scalar(0), *limits.max_height - 2 * text_padding - control_row))
                                      : None<Scalar>();
+        if (sizing == SnackbarWidth::FitContent) {
+            const auto intrinsic = rstd_try(context.measure_child(usize(), {{}, text_height}));
+            const auto controls_width = action.width + dismiss.width;
+            const auto pad = has_dismiss ? content_inset : content_inset + action_end_inset + text_gap;
+            const auto required = action_on_new_line
+                                      ? max(intrinsic.width + 2 * content_inset,
+                                            controls_width + content_inset + (has_dismiss ? 0 : action_end_inset))
+                                      : intrinsic.width + controls_width + pad;
+            width = max(min_width, min(width, required));
+            end = action_end(width) - controls_width;
+        }
         const auto message = rstd_try(context.measure_child(usize(), {Some(text_width(width, end)), text_height}));
         const auto height = max(ContainerHeight, max(controls_height, message.height + 2 * text_padding + control_row));
         return Ok(Size{width, max(limits.min_height, min(height, limits.max_height.unwrap_or(height)))});
@@ -127,11 +140,13 @@ auto slot(Element content, ref<str> key) -> Element {
     return compose::Stack{rstd::move(content)}.style(NodeStyleBuilder{}.hit_self(false).build()).key(compose::Key{key});
 }
 
-auto snackbar_face(SnackbarSlots slots, SnackbarOptions options, const Theme &theme, source_location source)
+auto snackbar_face(SnackbarSlots slots, const SnackbarOptions &options, const Theme &theme, source_location source)
     -> Element {
-    const auto color = options.container_color.unwrap_or(theme.colors.get(ContainerColor));
-    const auto shape = options.shape.unwrap_or(theme.shapes.get(ContainerShape));
-    if (!color.valid() || !shape.resolve({0, 0, max_width, ContainerHeight}, options.right_to_left).valid())
+    const auto color = options.container_color ? *options.container_color : theme.colors.get(ContainerColor);
+    const auto shape = options.shape ? *options.shape : theme.shapes.get(ContainerShape);
+    if (!color.valid() ||
+        !(options.minimum_width >= 0 && options.maximum_width > 0 && options.minimum_width <= options.maximum_width) ||
+        !shape.resolve({0, 0, options.maximum_width, ContainerHeight}, options.right_to_left).valid())
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     const auto has_action = slots.action.is_some(), has_dismiss = slots.dismiss.is_some();
@@ -141,12 +156,14 @@ auto snackbar_face(SnackbarSlots slots, SnackbarOptions options, const Theme &th
         children.push(slot(slots.action.unwrap(), "action"_str));
     if (has_dismiss)
         children.push(slot(slots.dismiss.unwrap(), "dismiss"_str));
-    auto content = element(SnackbarLayout{has_action, has_dismiss, options.action_on_new_line && has_action,
-                                          options.right_to_left},
-                           rstd::move(children), source)
-                       .style(NodeStyleBuilder{}.hit_self(false).build());
+    auto content =
+        element(SnackbarLayout{has_action, has_dismiss, options.action_on_new_line && has_action, options.right_to_left,
+                               options.width, options.minimum_width, options.maximum_width},
+                rstd::move(children), source)
+            .style(NodeStyleBuilder{}.hit_self(false).build());
     return popup_surface(rstd::move(content), shape, color, ContainerElevation, {}, options.right_to_left)
-        .style(NodeStyleBuilder{}.max_width(max_width).horizontal(Alignment::Center).hit_self(false).build());
+        .style(
+            NodeStyleBuilder{}.max_width(options.maximum_width).horizontal(Alignment::Center).hit_self(false).build());
 }
 } // namespace
 
@@ -163,7 +180,8 @@ auto snackbar(const SnackbarData &data, SnackbarOptions options, source_location
     if (!color.valid() || !action_color.valid() || !dismiss_color.valid())
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    auto format = theme.typography.get(SupportingTextFont).format();
+    auto format = options.message_format ? options.message_format->view()
+                                         : theme.typography.get(SupportingTextFont).format();
     if (options.right_to_left)
         format.direction = TextDirection::RightToLeft;
     format.alignment = TextAlignment::Start;
@@ -172,17 +190,25 @@ auto snackbar(const SnackbarData &data, SnackbarOptions options, source_location
                             .format(format)
                             .color(color)
                             .style(NodeStyleBuilder{}.hit_test_visible(false).build())};
-    if (data.request.action_label) {
+    if (data.request.has_action()) {
         auto style = button_style(theme, ButtonVariant::Text);
         style.content = action_color;
         auto label_format = theme.typography.get(ActionLabelTextFont).format();
         label_format.max_lines = 1;
         label_format.overflow = TextOverflow::Ellipsis;
-        slots.action = Some(button(data.request.action_label->clone(), data.perform_action,
-                                   {.variant = ButtonVariant::Text,
-                                    .style = Some(style),
-                                    .label_format = Some(TextFormatValue(label_format)),
-                                    .right_to_left = options.right_to_left}));
+        auto label = data.request.action_label_content ? (*data.request.action_label_content)()
+                                                       : data.request.action_label->clone();
+        auto action =
+            button(rstd::move(label), data.request.action_content ? Action<void()>{[] {}} : data.perform_action,
+                   {.variant = ButtonVariant::Text,
+                    .style = Some(style),
+                    .label_format = Some(TextFormatValue(label_format)),
+                    .right_to_left = options.right_to_left});
+        slots.action =
+            Some(data.request.action_content
+                     ? data.request.action_content->compose(compose::Key{"snackbar-action"_str}, rstd::move(action),
+                                                            data.id, data.perform_action, source)
+                     : rstd::move(action));
     }
     if (data.request.with_dismiss_action) {
         auto style = icon_button_style(theme);
