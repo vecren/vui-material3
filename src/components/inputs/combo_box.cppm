@@ -9,6 +9,7 @@ struct ComboBoxItem {
     compose::Key key;
     String text;
     bool enabled { true };
+    String tooltip;
 };
 
 struct ComboBoxOptions {
@@ -16,6 +17,7 @@ struct ComboBoxOptions {
     Option<Scalar> max_popup_width;
     Option<Scalar> max_popup_height;
     bool show_label { true };
+    TextFieldSize size { TextFieldSize::Small };
 };
 
 struct [[pmacro::derive("rstd::Clone")]] EditableComboBoxOptions {
@@ -53,6 +55,6 @@ struct rstd::Impl<rstd::clone::Clone, vui::material3::ComboBoxItem>
     : rstd::DefaultInImpl<rstd::clone::Clone, vui::material3::ComboBoxItem> {
     auto clone() const -> vui::material3::ComboBoxItem {
         const auto &item = this->self();
-        return { vui::compose::Key(item.key), item.text.clone(), item.enabled };
+        return { vui::compose::Key(item.key), item.text.clone(), item.enabled, item.tooltip.clone() };
     }
 };

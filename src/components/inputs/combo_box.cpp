@@ -6,6 +6,7 @@ import :components.inputs.combo_box;
 import :components.inputs.outlined_field;
 import :components.buttons.icon_button;
 import :components.popups.dropdown_menu;
+import :components.popups.tooltip_host;
 import :icons.vector_icons;
 import vui.material3.tokens.components;
 
@@ -377,6 +378,7 @@ struct ComboGeometry {
 struct ComboLayout {
     Rc<ComboGeometry> geometry;
     bool floating, rtl;
+    Scalar height;
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
         constexpr auto reserved = field_inset * 2 + indicator_size;
@@ -384,8 +386,8 @@ struct ComboLayout {
         const auto value = rstd_try(context.measure_child(usize(0), { text_width, limits.max_height }));
         const auto label = rstd_try(context.measure_child(usize(1), { text_width, limits.max_height }));
         const auto width = max(max(field_min_width, limits.min_width), max(value.width, label.width) + reserved);
-        const auto height = max(field_height, limits.min_height);
-        return Ok(Size { min(width, limits.max_width.unwrap_or(width)), min(height, limits.max_height.unwrap_or(height)) });
+        const auto desired_height = max(height, limits.min_height);
+        return Ok(Size { min(width, limits.max_width.unwrap_or(width)), min(desired_height, limits.max_height.unwrap_or(desired_height)) });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
@@ -423,6 +425,13 @@ auto combo_text(ref<str> value, TextFormat format, Color color) -> Element {
     format.max_lines = 1;
     format.overflow = TextOverflow::Ellipsis;
     return compose::text(value).format(format).color(color).hit_test_visible(false);
+}
+
+auto item_tooltip(Element target, ref<str> tooltip, source_location source) -> Element {
+    if (tooltip->is_empty()) return target;
+    return tooltip_box(rstd::move(target), TooltipContent {
+        [label = String::make(tooltip)](const TooltipScope &) { return plain_tooltip(label.clone()); }
+    }, { .passive_hover = true }, source);
 }
 } // namespace
 
@@ -576,8 +585,7 @@ auto combo_menu(Rc<ComboOverlay> overlay, Rc<ComboControl> control, bool expande
             if (selected)
                 chosen = Some(NodeRef(row));
         }
-        entries.push(
-            dropdown_menu_item(
+        auto entry = dropdown_menu_item(
                 { .label = item.text.clone(), .selected_leading = selected ? Some(check_icon()) : None<ButtonSlot>() },
                 ClickAction { [overlay = overlay.downgrade(), generation, key = compose::Key(item.key)] {
                     if (auto live = overlay.upgrade())
@@ -591,8 +599,8 @@ auto combo_menu(Rc<ComboOverlay> overlay, Rc<ComboControl> control, bool expande
                   .reference = Some(NodeRef(row)),
                   .item_height = Some(Scalar(48)),
                   .highlighted = model.editable && control->highlighted == Some(compose::Key(item.key)) },
-                source)
-                .key(item.key));
+                source);
+        entries.push(item_tooltip(rstd::move(entry), item.tooltip.as_str(), source).key(item.key));
     }
     if (!chosen && !enabled.is_empty())
         chosen = Some(NodeRef(enabled[usize(0)]));
@@ -704,7 +712,11 @@ auto combo_box(String label, Vec<ComboBoxItem> items, Option<compose::Key> selec
                             }).get(),
                             source)
                         ->clone();
-    auto face = element(ComboLayout { geometry.clone(), floating, options.right_to_left },
+    const auto height = options.size == TextFieldSize::ExtraSmall ? Scalar(32)
+                        : options.size == TextFieldSize::Small ? field_height
+                        : options.size == TextFieldSize::Large ? Scalar(64)
+                        : options.size == TextFieldSize::ExtraLarge ? Scalar(72) : Scalar(56);
+    auto face = element(ComboLayout { geometry.clone(), floating, options.right_to_left, height },
                         elements({ combo_text(value, text_format, foreground),
                                    combo_text(options.show_label ? label.as_str() : ""_str, caption_format, caption) }),
                         source)
@@ -728,9 +740,11 @@ auto combo_box(String label, Vec<ComboBoxItem> items, Option<compose::Key> selec
                                } });
     auto description = semantics({ .role = Some(SemanticsRole::ComboBox), .label = Some(rstd::move(label)),
                                    .value = Some(String::make(value)), .expanded = Some(bool(expanded)) });
-    return rstd::move(element)
-        .behavior(ComboAnchor { rstd::move(overlay), rstd::move(owner), rstd::move(model), hovered })
+    auto target = rstd::move(element)
+        .behavior(ComboAnchor { rstd::move(overlay), rstd::move(owner), model.clone(), hovered })
         .modifier(compose::Modifier {}.then(rstd::move(description)));
+    return index ? item_tooltip(rstd::move(target), model->items[*index].tooltip.as_str(), source)
+                 : rstd::move(target);
 }
 
 auto editable_combo_box(const TextEdit &editor, String label, Vec<ComboBoxItem> items, Option<compose::Key> selected,
@@ -790,7 +804,7 @@ auto editable_combo_box(const TextEdit &editor, String label, Vec<ComboBoxItem> 
                               .submitted = rstd::move(options.submitted),
                               .input = { .propagate_escape = true },
                               .focus_requester = Some(FocusRequester(focus)),
-                              .size = TextFieldSize::Small,
+                              .size = config.size,
                               .edited = Some(TextFieldEditedAction {
                                   [overlay = overlay.clone(), owner = owner.clone()](const TextEditState &) mutable {
                                       overlay.get()->open(owner);
