@@ -115,36 +115,9 @@ constexpr IconPathSegment restore_icon[] { { 0, slice<PathCommand>::from_array(r
 constexpr IconPathSegment close_icon[] { { 0, slice<PathCommand>::from_array(close_path), {} } };
 constexpr IconPathSegment menu_icon[] { { 0, slice<PathCommand>::from_array(menu_path), {} } };
 constexpr IconPathSegment menu_open_icon[] { { 0, slice<PathCommand>::from_array(menu_open_path), {} } };
-constexpr Scalar chrome_control_height = 24;
-
-auto chrome_button_style(const Theme &theme) -> vui::material3::ButtonStyle {
-    auto style = button_style(theme, ButtonVariant::Text);
-    style.minimum_width = 32;
-    style.minimum_interactive_size = chrome_control_height;
-    style.container_height = chrome_control_height;
-    style.content_padding = { 8, 2, 8, 2 };
-    style.radius = 8;
-    return style;
-}
-
-auto window_button(const Theme &theme, ref<str> name, VectorIcon icon, ClickAction click, bool enabled = true)
-    -> Element {
-    auto style = chrome_button_style(theme);
-    style.content = theme.colors.on_surface_variant;
-    return button(
-        ButtonSlots {
-            .label = String::make(name),
-            .content = Some(
-                ButtonSlot { [icon](const ButtonContentScope &scope) {
-                    return symbol(icon, 16, scope.color).unwrap();
-                } }),
-        },
-        rstd::move(click),
-        { .variant = ButtonVariant::Text,
-          .enabled = enabled,
-          .style = Some(style),
-          .indication = { .focus = ButtonFocusIndication::InsetRing } });
-}
+constexpr WindowTitleBarIconButtonOptions window_control_options {
+    .container = { 32, 24 }, .icon_size = 16, .radius = 8
+};
 
 auto bounds(const InputSnapshot &snapshot, const NodeRef &reference) -> Option<Rect> {
     auto id = reference.id();
@@ -235,22 +208,27 @@ class WindowBar {
             reset_references();
             merged_ = bool(app_bar);
         }
-        auto minimize = window_button(theme, "Minimize window"_str, { slice<IconPathSegment>::from_array(minimize_icon) }, ClickAction { [this] {
-                                          (void)app_.window().minimize();
-                                      } });
+        auto minimize = window_title_bar_icon_button(
+            { "Minimize window"_Str, { slice<IconPathSegment>::from_array(minimize_icon) }, ClickAction { [this] {
+                  (void)app_.window().minimize();
+              } } },
+            window_control_options);
         const bool maximized = maximized_.unwrap_or(false);
-        auto maximize = window_button(
-            theme,
-            maximized ? "Restore window"_str : "Maximize window"_str,
-            { maximized ? slice<IconPathSegment>::from_array(restore_icon)
-                        : slice<IconPathSegment>::from_array(maximize_icon) },
-            ClickAction { [this] {
-                (void)app_.window().set_maximized(!app_.window().maximized().unwrap_or(false));
-            } },
-            maximized_.is_some());
-        auto close = window_button(theme, "Close window"_str, { slice<IconPathSegment>::from_array(close_icon) }, ClickAction { [this] {
-                                       app_.request_close();
-                                   } });
+        auto maximize_options = window_control_options;
+        maximize_options.enabled = maximized_.is_some();
+        auto maximize = window_title_bar_icon_button(
+            { String::make(maximized ? "Restore window"_str : "Maximize window"_str),
+              { maximized ? slice<IconPathSegment>::from_array(restore_icon)
+                          : slice<IconPathSegment>::from_array(maximize_icon) },
+              ClickAction { [this] {
+                  (void)app_.window().set_maximized(!app_.window().maximized().unwrap_or(false));
+              } } },
+            maximize_options);
+        auto close = window_title_bar_icon_button(
+            { "Close window"_Str, { slice<IconPathSegment>::from_array(close_icon) }, ClickAction { [this] {
+                  app_.request_close();
+              } } },
+            window_control_options);
         auto actions =
             compose::Row { rstd::move(minimize), rstd::move(maximize).reference(maximize_), rstd::move(close) }.gap(3);
         if (app_bar) {
