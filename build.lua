@@ -9,7 +9,7 @@ for _, definition in ipairs(environment.definitions) do
 end
 if not enabled then return end
 
-local generator = lito.host_tool(target, "vui-l10n", "vui-arb")
+local generator = lito.host_tool(target, "vui-arb", "vui-arb")
 
 local generated = lito.run({
   tool = generator,

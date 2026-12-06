@@ -20,7 +20,8 @@ licolor = { version = "0.1.0" }
 vui = { version = "0.1.0", pub = true }
 vui-compose-plugin = { version = "0.1.0" }
 vui-image = { version = "0.1.0" }
-vui-l10n = { version = "0.1.0", usage = ["compile", "link", "tool"], condition = "feature.l10n" }
+vui-arb = { version = "0.1.0", usage = "tool", condition = "feature.l10n" }
+vui-l10n = { version = "0.1.0", condition = "feature.l10n" }
 vectext = { version = "0.1.0" }
 rstd-std = { version = "0.1.17" }
 rstd-macro = { version = "0.1.5" }
