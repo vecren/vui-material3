@@ -134,6 +134,7 @@ struct GroupMotion {
     Option<usize> pressed;
     SpringTransition progress;
     Serial time {};
+    Scalar position { 1 };
 
     explicit GroupMotion(Rc<GroupGeometry> config) : geometry(rstd::move(config)) { reset(); }
 
@@ -148,20 +149,33 @@ struct GroupMotion {
             to.push(0);
         }
         pressed = None();
-        progress.snap(1, time);
+        position = 1;
+        progress.snap(position, time);
     }
 
-    auto position() const -> Scalar { return min(Scalar(1), max(Scalar(0), progress.sample(time).value)); }
+    auto sample_position() const -> Scalar { return min(Scalar(1), max(Scalar(0), progress.sample(time).value)); }
 
-    auto width(usize index) const -> Scalar {
-        const auto offset = from[index] + (to[index] - from[index]) * position();
+    auto width(usize index, Scalar fraction) const -> Scalar {
+        const auto offset = from[index] + (to[index] - from[index]) * fraction;
         return geometry->items[index].width + offset;
+    }
+
+    auto width(usize index) const -> Scalar { return width(index, position); }
+
+    auto widths_changed(Scalar before, Scalar after) const -> bool {
+        if (before != after)
+            for (usize i; i < from.len(); ++i)
+                if (width(i, before) != width(i, after))
+                    return true;
+        return false;
     }
 
     void retarget(Option<usize> target, UiSession &session) {
         time = max(time, document->animation_sample_time().unwrap_or(time));
+        const auto current = sample_position();
+        const bool changed = widths_changed(position, current);
         for (usize i; i < from.len(); ++i) {
-            from[i] = width(i) - geometry->items[i].width;
+            from[i] = width(i, current) - geometry->items[i].width;
             to[i] = 0;
         }
         if (target) {
@@ -183,15 +197,21 @@ struct GroupMotion {
             to[i] = left_loss + right_loss;
         }
         pressed = target;
-        progress.snap(0, time);
-        progress.retarget(1, time, geometry->motion);
-        (void)document->invalidate_layout(node);
-        (void)session.motion().request(registration.id);
+        const bool animated = widths_changed(0, 1);
+        position = animated ? 0 : 1;
+        progress.snap(position, time);
+        if (changed)
+            (void)document->invalidate_layout(node);
+        if (animated && progress.retarget(1, time, geometry->motion))
+            (void)session.motion().request(registration.id);
     }
 
     auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
         time = max(time, context.now_ns());
-        rstd_try(document->invalidate_layout(node), Err(MotionError::Unavailable));
+        const auto previous = position;
+        position = sample_position();
+        if (widths_changed(previous, position))
+            rstd_try(document->invalidate_layout(node), Err(MotionError::Unavailable));
         if (!progress.running(time))
             return Ok(MotionStatus::Idle);
         constexpr Serial interval = 8'333'333;
