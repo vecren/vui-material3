@@ -37,7 +37,7 @@ auto section(const Theme &theme, ref<str> title, Vec<Element> fields) -> Element
 auto field_icon(VectorIcon icon) -> TextFieldContent {
     return TextFieldContent {
         [icon](const TextFieldContentScope &scope) {
-            return symbol(icon, 24, scope.color).unwrap();
+            return symbol(icon, scope.icon_size, scope.color).unwrap();
         }
     };
 }
@@ -110,7 +110,23 @@ auto text_fields_page(const Theme &theme, Scalar width) -> Element {
         text_field(*tag.get().unwrap(),
                    { .label = "Tag"_Str, .placeholder = "Add a tag"_Str, .semantic_label = "Compact outlined field"_Str },
                    { .variant = TextFieldVariant::Outlined, .size = TextFieldSize::Small });
-    auto compact = pair_fields(wide, field_width(rstd::move(compact_filled), cell), field_width(rstd::move(compact_outlined), cell));
+    auto filter = compose::remember<TextEdit>(initialize_edit("Sketches"_str));
+    auto medium_state = compose::remember<TextEdit>(initialize_edit("Design team"_str));
+    auto large_state = compose::remember<TextEdit>(initialize_edit("Collections"_str));
+    auto extra_large_state = compose::remember<TextEdit>(initialize_edit("Studio archive"_str));
+    auto extra_small = text_field(*filter.get().unwrap(),
+                                  { .label = "Extra small"_Str, .leading = Some(field_icon(symbols::search())) },
+                                  { .variant = TextFieldVariant::Outlined, .size = TextFieldSize::ExtraSmall });
+    auto medium = text_field(*medium_state.get().unwrap(), { .label = "Medium"_Str }, { .variant = TextFieldVariant::Outlined });
+    auto large = text_field(*large_state.get().unwrap(), { .label = "Large"_Str }, { .variant = TextFieldVariant::Outlined, .size = TextFieldSize::Large });
+    auto extra_large = text_field(*extra_large_state.get().unwrap(),
+                                  { .label = "Extra large"_Str, .leading = Some(field_icon(symbols::search())) },
+                                  { .variant = TextFieldVariant::Outlined, .size = TextFieldSize::ExtraLarge });
+    auto sizes = elements({
+        pair_fields(wide, field_width(rstd::move(extra_small), cell), field_width(rstd::move(compact_outlined), cell)),
+        pair_fields(wide, field_width(rstd::move(compact_filled), cell), field_width(rstd::move(medium), cell)),
+        pair_fields(wide, field_width(rstd::move(large), cell), field_width(rstd::move(extra_large), cell)),
+    });
 
     auto query = compose::remember<TextEdit>(initialize_edit("Design systems"_str));
     const auto &query_edit = *query.get().unwrap();
@@ -154,7 +170,7 @@ auto text_fields_page(const Theme &theme, Scalar width) -> Element {
 
     return compose::Column {
         rstd::move(variants),
-        section(theme, "Compact"_str, elements({ rstd::move(compact) })),
+        section(theme, "Sizes"_str, rstd::move(sizes)),
         section(theme, "Configurations"_str, elements({ rstd::move(search), rstd::move(details), field_width(rstd::move(phone_field), width), field_width(rstd::move(note_field), width) })),
         section(theme, "Disabled and read-only"_str, elements({ rstd::move(availability) }))
     }

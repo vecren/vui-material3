@@ -13,11 +13,15 @@ export namespace vui::material3 {
 enum class TextFieldVariant { Filled,
                               Outlined };
 enum class TextFieldSize { Medium,
-                           Small };
+                           Small,
+                           ExtraSmall,
+                           Large,
+                           ExtraLarge };
 
 struct TextFieldContentScope {
     Color color;
     bool enabled;
+    Scalar icon_size { 24 };
     auto operator==(const TextFieldContentScope &) const -> bool = default;
 };
 using TextFieldContent = ContentFor<const TextFieldContentScope &>;

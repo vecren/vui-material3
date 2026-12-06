@@ -17,7 +17,6 @@ namespace vui::material3 {
 namespace {
 using enum TextFieldPart;
 constexpr Scalar default_width = 280;
-constexpr Scalar icon_inset = 12;
 constexpr Scalar affix_gap = 2;
 constexpr Scalar caption_gap = 4;
 constexpr Scalar counter_gap = 16;
@@ -34,25 +33,19 @@ struct FieldLayout {
     TextFieldPresentation presentation;
 
     auto outlined() const -> bool { return presentation.variant == TextFieldVariant::Outlined; }
-    auto small() const -> bool { return presentation.size == TextFieldSize::Small; }
-    auto container_height() const -> Scalar { return small() ? 48 : 56; }
-    auto text_inset() const -> Scalar { return small() ? 12 : 16; }
-    auto icon_gap() const -> Scalar { return small() ? 8 : 16; }
-    auto icon_size() const -> Scalar { return small() ? 20 : 24; }
-    auto vertical_inset() const -> Scalar { return small() ? 6 : 8; }
     auto floating_height() const -> Scalar { return outlined() ? Scalar(0) : presentation.label_line_height; }
 
     auto outer_inset(TextFieldPart icon, Scalar width) const -> Scalar {
-        return min(parts[icon] ? icon_inset : text_inset(), width / 3);
+        return min(parts[icon] ? presentation.size.icon_inset : presentation.size.text_inset, width / 3);
     }
 
     auto icon_span(Scalar width, Scalar edge) const -> Scalar {
-        return width - min(max(Scalar(0), width - icon_size()), 2 * edge);
+        return width - min(max(Scalar(0), width - presentation.size.icon_size), 2 * edge);
     }
 
     auto horizontal_gaps(Scalar room) const -> Scalar {
         const auto icons = Scalar(bool(parts[Leading])) + Scalar(bool(parts[Trailing]));
-        return icons > 0 ? min(room / (icons + 1), icon_gap()) : 0;
+        return icons > 0 ? min(room / (icons + 1), presentation.size.icon_gap) : 0;
     }
 
     auto affix_spacing(Scalar room) const -> Scalar {
@@ -61,6 +54,7 @@ struct FieldLayout {
     }
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
+        const auto &metrics = presentation.size;
         const auto width =
             min(max(default_width, limits.min_width), limits.max_width.unwrap_or(max(default_width, limits.min_width)));
         auto probe = [&](TextFieldPart part, Scalar room, Option<Scalar> height = {}) -> Result<Size, UiError> {
@@ -68,7 +62,7 @@ struct FieldLayout {
                 return context.measure_child(*index, { Some(max(Scalar(0), room)), height });
             return Ok(Size {});
         };
-        const auto caption_width = max(Scalar(0), width - 2 * text_inset());
+        const auto caption_width = max(Scalar(0), width - 2 * metrics.text_inset);
         const auto counter = rstd_try(probe(Counter, caption_width));
         const auto caption_width_left = caption_width - counter.width - (parts[Counter] ? counter_gap : 0);
         const auto support = rstd_try(probe(Supporting, caption_width_left));
@@ -87,15 +81,18 @@ struct FieldLayout {
         remaining = max(Scalar(0), remaining - prefix.width - suffix.width);
         remaining -= affix_spacing(remaining) * (Scalar(bool(parts[Prefix])) + Scalar(bool(parts[Suffix])));
         const auto label_height = floating_height();
-        const auto reserved = 2 * vertical_inset() + label_height + captions;
+        const auto reserved = 2 * metrics.vertical_inset + label_height + captions;
         const auto editor = rstd_try(probe(Editor, remaining, reduced(limits.max_height, reserved)));
         const auto content_height = max(max(editor.height, prefix.height), suffix.height);
-        const auto height = max(container_height(), max(max(leading.height, trailing.height), content_height + 2 * vertical_inset() + label_height));
+        const auto height =
+            max(metrics.container_height,
+                max(max(leading.height, trailing.height), content_height + 2 * metrics.vertical_inset + label_height));
         const auto total = max(limits.min_height, height + captions);
         return Ok(Size { width, min(total, limits.max_height.unwrap_or(total)) });
     }
 
     auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
+        const auto &metrics = presentation.size;
         Size measured[unsigned(Count)];
         for (unsigned part {}; part < unsigned(Count); ++part)
             if (auto index = parts[static_cast<TextFieldPart>(part)])
@@ -143,8 +140,8 @@ struct FieldLayout {
         const auto progress = next.label_progress;
         const auto float_height = floating_height();
         const auto editor_height =
-            min(part_size(Editor).height, max(Scalar(0), field_height - 2 * vertical_inset() - float_height));
-        const auto text_y = !outline && parts[Label] ? vertical_inset() + float_height : center_y(editor_height);
+            min(part_size(Editor).height, max(Scalar(0), field_height - 2 * metrics.vertical_inset - float_height));
+        const auto text_y = !outline && parts[Label] ? metrics.vertical_inset + float_height : center_y(editor_height);
         rstd_try(place(Editor, editor_start, text_y, { editor_width, editor_height }));
         rstd_try(place(Prefix, text_start, text_y, prefix));
         rstd_try(place(Suffix, text_end - suffix.width, text_y, suffix));
@@ -156,11 +153,11 @@ struct FieldLayout {
             const auto target_scale = presentation.floating ? presentation.label_scale : Scalar(1);
             const auto scale = lerp(1, presentation.label_scale, progress) / target_scale;
             const Size scaled { label.width * scale, label.height * scale };
-            const auto end_label = outline ? min(text_inset(), size.width / 3) : text_start;
+            const auto end_label = outline ? min(metrics.text_inset, size.width / 3) : text_start;
             const auto label_x = x_for(lerp(text_start, end_label, progress), scaled.width);
-            const auto lower_label = presentation.max_lines == 1 ? center_y(scaled.height) : vertical_inset();
+            const auto lower_label = presentation.max_lines == 1 ? center_y(scaled.height) : metrics.vertical_inset;
             const auto upper_label =
-                outline ? -scaled.height / 2 : vertical_inset() + (float_height - scaled.height) / 2;
+                outline ? -scaled.height / 2 : metrics.vertical_inset + (float_height - scaled.height) / 2;
             const auto label_y = lerp(lower_label, upper_label, progress);
             rstd_try(context.place_child(
                 *index,
@@ -174,7 +171,7 @@ struct FieldLayout {
             }
         }
         const auto footer_y = field_height + caption_gap;
-        const auto footer_inset = min(text_inset(), size.width / 3);
+        const auto footer_inset = min(metrics.text_inset, size.width / 3);
         rstd_try(place(Supporting, footer_inset, footer_y, support));
         rstd_try(place(Counter, max(footer_inset, size.width - footer_inset - counter.width), footer_y, counter));
 

@@ -27,6 +27,11 @@ struct TextFieldGeometry {
     auto operator==(const TextFieldGeometry &) const -> bool = default;
 };
 
+struct TextFieldSizeMetrics {
+    Scalar container_height, text_inset, vertical_inset, icon_inset, icon_size, icon_gap;
+    TypographyRole input_font;
+};
+
 struct TextFieldPresentation {
     TextFieldVariant variant;
     bool enabled, right_to_left, floating;
@@ -35,7 +40,7 @@ struct TextFieldPresentation {
     Color container, indicator;
     Scalar thickness, label_scale, label_line_height;
     SpringSpec motion;
-    TextFieldSize size;
+    TextFieldSizeMetrics size;
 };
 
 auto text_field_layout(Vec<Element> children, TextFieldParts parts, const TextFieldPresentation &presentation,

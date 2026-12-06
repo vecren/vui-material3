@@ -15,6 +15,23 @@ struct NamedTextField {};
 namespace Filled = tokens::FilledTextFieldTokens;
 namespace Outlined = tokens::OutlinedTextFieldTokens;
 
+auto field_size(TextFieldSize size) -> Option<TextFieldSizeMetrics> {
+    using enum TextFieldSize;
+    switch (size) {
+    case ExtraSmall:
+        return Some(TextFieldSizeMetrics { 40, 12, 4, 12, 18, 8, TypographyRole::BodySmall });
+    case Small:
+        return Some(TextFieldSizeMetrics { 48, 12, 6, 12, 20, 8, TypographyRole::BodyMedium });
+    case Medium:
+        return Some(TextFieldSizeMetrics { 56, 16, 8, 12, 24, 16, Filled::InputFont });
+    case Large:
+        return Some(TextFieldSizeMetrics { 64, 20, 12, 20, 24, 12, Filled::InputFont });
+    case ExtraLarge:
+        return Some(TextFieldSizeMetrics { 72, 24, 16, 24, 32, 16, Filled::InputFont });
+    }
+    return None();
+}
+
 struct FieldColors {
     Color container, indicator, input, label, hint, leading, trailing, supporting, caret, selection;
     Scalar thickness;
@@ -116,7 +133,8 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
             "text field line range is invalid"_str,
             source);
     require(unsigned(options.variant) <= unsigned(TextFieldVariant::Outlined), "text field variant is invalid"_str, source);
-    require(unsigned(options.size) <= unsigned(TextFieldSize::Small), "text field size is invalid"_str, source);
+    const auto size = field_size(options.size);
+    require(size.is_some(), "text field size is invalid"_str, source);
     const auto theme = require(current_theme(), source);
     const auto edited = compose::read(model.value()).value();
     const auto focused = compose::state(false);
@@ -134,8 +152,7 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
     const auto count = edited.text.graphemes().len() - usize(1);
     const auto error = options.is_error || (options.counter_limit && count > usize(options.counter_limit));
     const auto colors = field_colors(theme, options, has_focus, has_hover, error);
-    const auto body =
-        theme.typography.get(options.size == TextFieldSize::Small ? TypographyRole::BodyMedium : Filled::InputFont);
+    const auto body = theme.typography.get(size->input_font);
     const auto supporting_style = theme.typography.get(Filled::SupportingFont);
     const bool outlined = options.variant == TextFieldVariant::Outlined;
     const bool multiline = !model.options().single_line;
@@ -192,9 +209,14 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
     }
     if (slots.leading)
         add(TextFieldPart::Leading,
-            slots.leading->compose(compose::Key { "text-field-leading"_str }, { colors.leading, options.enabled }, source));
+            slots.leading->compose(compose::Key { "text-field-leading"_str },
+                                   { colors.leading, options.enabled, size->icon_size },
+                                   source));
     if (slots.trailing)
-        add(TextFieldPart::Trailing, slots.trailing->compose(compose::Key { "text-field-trailing"_str }, { colors.trailing, options.enabled }, source));
+        add(TextFieldPart::Trailing,
+            slots.trailing->compose(compose::Key { "text-field-trailing"_str },
+                                    { colors.trailing, options.enabled, size->icon_size },
+                                    source));
     if (!support->is_empty()) {
         auto caption = decoration_text(support, colors.supporting, supporting_style, true);
         add(TextFieldPart::Supporting,
@@ -227,7 +249,7 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
           .label_scale = body.size > 0 && supporting_style.size > 0 ? supporting_style.size / body.size : Scalar(1),
           .label_line_height = has_label ? supporting_style.line_height : Scalar(0),
           .motion = theme.motion.fast_spatial,
-          .size = options.size },
+          .size = *size },
         geometry,
         focus,
         hovered,
