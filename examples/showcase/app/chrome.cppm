@@ -68,6 +68,24 @@ constexpr PathCommand close_path[] {
     { PathVerb::Line, { 4, 5 } },
     { PathVerb::Close },
 };
+constexpr PathCommand diagnostics_path[] {
+    { PathVerb::Move, { 3, 4 } },
+    { PathVerb::Line, { 5, 4 } },
+    { PathVerb::Line, { 5, 19 } },
+    { PathVerb::Line, { 21, 19 } },
+    { PathVerb::Line, { 21, 21 } },
+    { PathVerb::Line, { 3, 21 } },
+    { PathVerb::Close },
+    { PathVerb::Move, { 7, 14 } },
+    { PathVerb::Line, { 11.5, 9.5 } },
+    { PathVerb::Line, { 15, 13 } },
+    { PathVerb::Line, { 19.5, 6.5 } },
+    { PathVerb::Line, { 21, 7.5 } },
+    { PathVerb::Line, { 15.3, 16 } },
+    { PathVerb::Line, { 11.5, 12.2 } },
+    { PathVerb::Line, { 8.4, 15.4 } },
+    { PathVerb::Close },
+};
 constexpr PathCommand menu_path[] {
     { PathVerb::Move, { 3, 5 } },
     { PathVerb::Line, { 21, 5 } },
@@ -113,6 +131,7 @@ constexpr IconPathSegment minimize_icon[] { { 0, slice<PathCommand>::from_array(
 constexpr IconPathSegment maximize_icon[] { { 0, slice<PathCommand>::from_array(maximize_path), {} } };
 constexpr IconPathSegment restore_icon[] { { 0, slice<PathCommand>::from_array(restore_path), {} } };
 constexpr IconPathSegment close_icon[] { { 0, slice<PathCommand>::from_array(close_path), {} } };
+constexpr IconPathSegment diagnostics_icon[] { { 0, slice<PathCommand>::from_array(diagnostics_path), {} } };
 constexpr IconPathSegment menu_icon[] { { 0, slice<PathCommand>::from_array(menu_path), {} } };
 constexpr IconPathSegment menu_open_icon[] { { 0, slice<PathCommand>::from_array(menu_open_path), {} } };
 constexpr WindowTitleBarIconButtonOptions window_control_options {
@@ -201,6 +220,16 @@ class WindowBar {
     }
 
     auto visible() const -> bool { return client_ && !fullscreen_; }
+
+    auto diagnostics_action(State<bool> diagnostics, bool enabled) -> WindowTitleBarAction {
+        return { String::make(enabled ? "Hide diagnostics"_str : "Show diagnostics"_str),
+                 { slice<IconPathSegment>::from_array(diagnostics_icon) },
+                 ClickAction { [this, diagnostics] {
+                     const auto next = !vui::state::read(diagnostics.value()).unwrap().value();
+                     diagnostics.set(next).unwrap();
+                     app_.set_diagnostics_enabled(next);
+                 } } };
+    }
 
     auto view(const Theme &theme, Scalar width, Option<TopAppBarSlots> app_bar = {}, Scalar overlap = 0,
               Scalar navigation_width = 0, CaptionSlots caption = {}) -> Element {

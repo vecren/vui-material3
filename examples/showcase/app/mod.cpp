@@ -139,6 +139,7 @@ struct ShowcaseStates {
     State<SelectionDemo> selection;
     State<AppBarsState> app_bars;
     State<Scalar> title_overlap;
+    State<bool> diagnostics;
     SnackbarHostState snackbar;
     State<SheetShowcaseState> sheets;
     SearchShowcaseState search;
@@ -356,7 +357,8 @@ struct Showcase {
             { .overlap_fraction = title_progress });
     }
 
-    auto caption_slots(const Theme &theme, Scalar overlap) -> CaptionSlots {
+    auto caption_slots(const Theme &theme, Scalar overlap, State<bool> diagnostics, bool diagnostics_enabled)
+        -> CaptionSlots {
         if (shows_app_bar())
             return {};
         auto format = theme.typography.get(TypographyRole::TitleSmall).format();
@@ -366,7 +368,9 @@ struct Showcase {
                                       scrolling_title(page_title(page), format, theme.colors.on_surface, overlap, 16 * (1 - overlap), overlap >= .5) }
                          .style(NodeStyleBuilder {}.hit_self(false).build());
         auto mode = window_title_bar_icon_button(theme_action(dark, toggle_theme()));
-        return { Some(rstd::move(title)), Some(rstd::move(mode)) };
+        auto panel = window_title_bar_icon_button(window_bar.diagnostics_action(diagnostics, diagnostics_enabled));
+        auto actions = compose::Row { rstd::move(panel), rstd::move(mode) }.gap(3);
+        return { Some(rstd::move(title)), Some(rstd::move(actions)) };
     }
 
     auto page_content(const Theme &theme, Scalar width, const ShowcaseStates &state, const ColorScheme &preview)
@@ -509,9 +513,10 @@ struct Showcase {
             notice = Some(compose::Stack { snackbar_host(state.snackbar) }.padding(12).hit_self(false));
         Vec<Element> sections;
         if (shows_window_bar()) {
-            sections.push(Content { [owner = compose::borrow(*this), theme, overlap = state.title_overlap] [[vui::compose]] () -> Element {
+            sections.push(Content { [owner = compose::borrow(*this), theme, overlap = state.title_overlap, diagnostics = state.diagnostics] [[vui::compose]] () -> Element {
                               const auto progress = compose::read(overlap.value()).value();
-                              auto caption = owner->caption_slots(theme, progress);
+                              const auto diagnostics_enabled = compose::read(diagnostics).value();
+                              auto caption = owner->caption_slots(theme, progress, diagnostics, diagnostics_enabled);
                               return owner->window_bar.view(theme, owner->size.width, {}, progress, 0, rstd::move(caption));
                           } }.compose(compose::Key { "window-bar"_str }));
         }
@@ -570,7 +575,7 @@ struct Showcase {
 };
 
 [[vui::compose]]
-auto showcase_content(Borrowed<Showcase> owner) -> Element {
+auto showcase_content(Borrowed<Showcase> owner, bool initial_diagnostics) -> Element {
     auto host = compose::remember<SnackbarHostState>(
         compose::EffectKeys { compose::Key { Serial(owner->page == Page::Snackbar) } },
         [] {
@@ -609,6 +614,7 @@ auto showcase_content(Borrowed<Showcase> owner) -> Element {
         compose::state(SelectionDemo {}),
         compose::state(AppBarsState {}),
         compose::state(Scalar(0)),
+        compose::state(initial_diagnostics),
         *vui::compose::require(host.get()),
         compose::state(SheetShowcaseState {}),
         rstd::move(search),
@@ -735,8 +741,8 @@ auto showcase::run(int argc, char **argv) -> int {
     }
     composition
         .set_content(
-            [owner = compose::borrow(showcase)](CompositionContext &) -> Element {
-                return showcase_content(owner);
+            [owner = compose::borrow(showcase), diagnostics](CompositionContext &) -> Element {
+                return showcase_content(owner, diagnostics);
             })
         .unwrap();
     session.input().set_navigation([&](EventRouter &router, const InputEvent &event) {
