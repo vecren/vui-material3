@@ -20,6 +20,7 @@ constexpr Scalar button_gap = 2;
 constexpr WindowTitleBarIconButtonOptions caption_button_options {
     .container = { button_width, button_height }, .icon_size = 16, .radius = 6
 };
+constexpr WindowTitleBarIconButtonOptions app_button_options {};
 
 constexpr PathCommand minimize_path[] {
     { PathVerb::Move, { 4, 16 } },
@@ -123,7 +124,8 @@ auto window_title_bar(String title, Scalar width, const WindowCaptionControls &c
     const auto theme = require(current_theme());
     const auto content_width = rstd::cmp::max(Scalar(0), width - 2 * inset);
     const auto items = controls.buttons ? controls.buttons->as_slice() : slice<WindowCaptionButton> {};
-    const auto reserved = Scalar((items.len() + app_actions.len()).to_primitive()) * (button_width + button_gap);
+    const auto reserved = Scalar(items.len().to_primitive()) * (caption_button_options.container.width + button_gap) +
+                          Scalar(app_actions.len().to_primitive()) * (app_button_options.container.width + button_gap);
     auto format = theme.typography.get(TypographyRole::TitleSmall).format();
     format.max_lines = 1;
     format.overflow = TextOverflow::Ellipsis;
@@ -132,7 +134,7 @@ auto window_title_bar(String title, Scalar width, const WindowCaptionControls &c
         auto key = compose::Key { action.label.as_str() };
         auto group = compose::group(key);
         auto button =
-            window_title_bar_icon_button({ action.label.clone(), action.icon, action.activate }, caption_button_options);
+            window_title_bar_icon_button({ action.label.clone(), action.icon, action.activate }, app_button_options);
         buttons.push(tooltip_box(rstd::move(button),
                                  TooltipContent { [label = action.label.clone()](const TooltipScope &) {
                                      return plain_tooltip(label.clone());
