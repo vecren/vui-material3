@@ -73,3 +73,5 @@ struct MotionScheme {
     friend auto operator==(const MotionScheme &, const MotionScheme &) -> bool = default;
 };
 } // namespace vui::material3
+
+export template class rstd::option::Option<vui::material3::ShapeSpec>;

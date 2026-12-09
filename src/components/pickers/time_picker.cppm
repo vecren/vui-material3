@@ -63,20 +63,15 @@ class TimePickerState {
 
   public:
     [[clang::annotate("vui.compose.hook.v2")]]
-    auto read(CallSite site = {}) const -> vui::state::ValueSnapshot<TimePickerValue> {
-        return compose::read(state_, site);
-    }
+    auto read(CallSite site = {}) const -> vui::state::ValueSnapshot<TimePickerValue>;
 
     auto current() const -> ComposeResult<TimePickerValue>;
     auto set_mode(TimePickerMode mode) const -> ComposeResult<empty>;
 };
 
 [[clang::annotate("vui.compose.hook.v2")]]
-inline auto remember_time_picker_state(CivilTime initial, TimePickerMode initial_mode = TimePickerMode::Dial,
-                                       CallSite site = {}) -> TimePickerState {
-    const auto picker = initial_mode == TimePickerMode::Scroll ? TimePickerMode::Scroll : TimePickerMode::Dial;
-    return TimePickerState(compose::state(TimePickerValue { initial, initial_mode, picker }, site));
-}
+auto remember_time_picker_state(CivilTime initial, TimePickerMode initial_mode = TimePickerMode::Dial,
+                                       CallSite site = {}) -> TimePickerState;
 
 [[vui::compose]]
 auto time_picker(TimePickerState state, TimePickerOptions options = {},

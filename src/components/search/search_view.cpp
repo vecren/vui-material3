@@ -248,9 +248,7 @@ auto search_view(bool expanded, const NodeRef &anchor, const TextEdit &query, Co
                 }).get(),
                 source)
             ->clone();
-    const auto focus = *require(remember<FocusRequester>([] {
-                                    return FocusRequester {};
-                                }).get(),
+    const auto focus = *require(remember_focus_requester().get(),
                                 source);
     return sheet_transition(
         expanded ? 1 : 0,

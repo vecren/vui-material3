@@ -139,9 +139,7 @@ auto text_field(const TextEdit &model, TextFieldSlots slots, TextFieldOptions op
     const auto edited = compose::read(model.value()).value();
     const auto focused = compose::state(false);
     const auto hovered = compose::state(false);
-    const auto local_focus = compose::remember<FocusRequester>([] {
-        return FocusRequester {};
-    });
+    const auto local_focus = compose::remember_focus_requester();
     const auto focus = options.focus_requester ? *options.focus_requester : *require(local_focus.get(), source);
     const auto has_focus = options.enabled && compose::read(focused.value()).value();
     const auto has_hover = options.enabled && compose::read(hovered.value()).value();

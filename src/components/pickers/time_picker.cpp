@@ -544,9 +544,7 @@ auto time_input(CivilTime initial, TimeInputAction changed, TimePickerOptions op
     const auto hours_invalid =
         !shown_hour || (options.use_24_hour ? *shown_hour >= u8(24) : *shown_hour < u8(1) || *shown_hour > u8(12));
     const auto minutes_invalid = !shown_minute || *shown_minute >= u8(60);
-    auto minutes_request = compose::remember<compose::FocusRequester>([] {
-        return compose::FocusRequester {};
-    });
+    auto minutes_request = compose::remember_focus_requester();
     const auto minutes_focus = *compose::require(minutes_request.get(), source);
     const auto height = options.inline_layout ? inline_wheel_height : time_field_height;
     auto hour =
@@ -667,6 +665,16 @@ auto time_scroll(CivilTime value, TimeSelectionAction changed, TimePickerOptions
                 period_width,
                 options.inline_layout ? Scalar(88) : time_field_height));
     return compose::Row { rstd::move(fields) };
+}
+
+auto TimePickerState::read(CallSite site) const -> vui::state::ValueSnapshot<TimePickerValue> {
+    return compose::read(state_, site);
+}
+
+auto remember_time_picker_state(CivilTime initial, TimePickerMode initial_mode,
+                                       CallSite site) -> TimePickerState {
+    const auto picker = initial_mode == TimePickerMode::Scroll ? TimePickerMode::Scroll : TimePickerMode::Dial;
+    return TimePickerState(compose::state(TimePickerValue { initial, initial_mode, picker }, site));
 }
 
 auto TimePickerState::current() const -> ComposeResult<TimePickerValue> {

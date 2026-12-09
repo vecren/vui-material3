@@ -70,3 +70,13 @@ auto linear_wavy_progress_indicator(ProgressIndicatorOptions options = {},
 auto circular_wavy_progress_indicator(ProgressIndicatorOptions options = {},
                                       source_location source = source_location::current()) -> Element;
 }
+
+export template struct vui::compose::compiler::Invocation<
+    vui::compose::compiler::FunctionTag<&vui::material3::linear_progress_indicator>,
+    vui::compose::compiler::Signature<decltype(&vui::material3::linear_progress_indicator)>,
+    decltype(&vui::material3::linear_progress_indicator)>;
+
+export template struct vui::compose::compiler::Invocation<
+    vui::compose::compiler::FunctionTag<&vui::material3::circular_progress_indicator>,
+    vui::compose::compiler::Signature<decltype(&vui::material3::circular_progress_indicator)>,
+    decltype(&vui::material3::circular_progress_indicator)>;

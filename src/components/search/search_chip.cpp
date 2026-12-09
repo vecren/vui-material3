@@ -215,9 +215,7 @@ auto clear_button(const Theme &theme, ClickAction clear, source_location source)
 
 auto search_chip(const TextEdit &query, SearchChipOptions options, source_location source) -> Element {
     const auto theme = require(current_theme(), source);
-    const auto focus = *require(remember<FocusRequester>([] {
-                                    return FocusRequester {};
-                                }).get(),
+    const auto focus = *require(remember_focus_requester().get(),
                                 source);
     const auto timer = *require(remember<Rc<SearchChipEditState>>([] {
                                     return make_rc<SearchChipEditState>();

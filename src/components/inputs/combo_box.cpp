@@ -760,9 +760,7 @@ auto editable_combo_box(const TextEdit &editor, String label, Vec<ComboBoxItem> 
     require(bool(overlay), "editable combo box requires combo_box_host"_str, source);
     const auto anchor = compose::node();
     const auto open = compose::state(false);
-    const auto focus = *require(remember<FocusRequester>([] {
-                                    return FocusRequester {};
-                                }).get(),
+    const auto focus = *require(remember_focus_requester().get(),
                                 source);
     auto owner =
         require(remember<Rc<ComboControl>>([anchor, open] {

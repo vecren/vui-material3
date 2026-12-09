@@ -82,9 +82,7 @@ auto search_bar(const TextEdit &query, const NodeRef &anchor, ClickAction open, 
 auto search_bar(const TextEdit &query, compose::Action<void(ref<str>)> submit, SearchSlots slots,
                 SearchBarOptions options, source_location source) -> Element {
     const auto theme = require(current_theme(), source);
-    const auto focus = *require(remember<FocusRequester>([] {
-                                    return FocusRequester {};
-                                }).get());
+    const auto focus = *require(remember_focus_requester().get());
     const auto value = compose::read(query.value()).value();
     auto placeholder = slots.placeholder.is_empty() ? l10n::search_bar_placeholder() : rstd::move(slots.placeholder);
     const auto format = theme.typography.get(InputTextFont).format();
