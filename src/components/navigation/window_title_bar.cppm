@@ -2,11 +2,13 @@ export module vui.material3:components.navigation.window_title_bar;
 import :icons.vector_icons;
 import vui.compose;
 import vui.compose.window_caption;
+import vui.material3.tokens.foundation;
 
 using namespace rstd::prelude;
 
 export namespace vui::material3 {
 inline constexpr Scalar window_title_bar_height = 36;
+inline constexpr Scalar window_corner_radius = tokens::ShapeTokens::CornerLarge.radii.top_left;
 
 struct [[pmacro::derive("rstd::Clone")]] WindowTitleBarAction {
     String label;

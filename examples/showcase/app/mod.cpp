@@ -11,7 +11,7 @@ import :app.smoke;
 import vui.host;
 import vui.material3.adaptive;
 import vui.material3.tokens.components;
-import vui.material3.tokens.foundation;
+import vui.material3;
 import vectext;
 
 using namespace vui;
@@ -20,7 +20,6 @@ using namespace vui::host;
 using namespace vui::material3;
 using adaptive::ExpandedWidthLowerBound;
 using adaptive::MediumWidthLowerBound;
-using tokens::ShapeTokens::CornerMedium;
 using namespace rstd::prelude;
 using namespace rstd::literals;
 using namespace showcase;
@@ -705,7 +704,7 @@ auto showcase::run(int argc, char **argv) -> int {
                              .validation = false,
                              .decoration = frameless ? WindowDecoration::Frameless : WindowDecoration::Client,
                              .client_shadow = shadow,
-                             .client_corner_radius = CornerMedium.radii.top_left,
+                             .client_corner_radius = window_corner_radius,
                              .transparency = transparency,
                              .diagnostics = diagnostics });
     if (opened.is_err()) {
