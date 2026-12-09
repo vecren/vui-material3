@@ -23,10 +23,10 @@ constexpr WindowTitleBarIconButtonOptions caption_button_options {
 constexpr WindowTitleBarIconButtonOptions app_button_options {};
 
 constexpr PathCommand minimize_path[] {
-    { PathVerb::Move, { 4, 16 } },
-    { PathVerb::Line, { 20, 16 } },
-    { PathVerb::Line, { 20, 18 } },
-    { PathVerb::Line, { 4, 18 } },
+    { PathVerb::Move, { 4, 11 } },
+    { PathVerb::Line, { 20, 11 } },
+    { PathVerb::Line, { 20, 13 } },
+    { PathVerb::Line, { 4, 13 } },
     { PathVerb::Close },
 };
 constexpr PathCommand maximize_path[] {
@@ -159,6 +159,7 @@ auto window_title_bar(String title, Scalar width, const WindowCaptionControls &c
                                   .gap(button_gap)
                                   .hit_self(false)
                                   .build())
+                       .linear_layout({ .cross_axis_alignment = Some(Alignment::Center) })
                        .reference(controls.buttons_region);
     auto caption = compose::text(title.as_str())
                        .format(format)
