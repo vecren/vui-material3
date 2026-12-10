@@ -585,19 +585,21 @@ auto showcase_content(Borrowed<Showcase> owner, bool initial_diagnostics) -> Ele
     };
     auto full_screen_query = compose::remember<Rc<TextEdit>>(make_search_query);
     auto docked_query = compose::remember<Rc<TextEdit>>(make_search_query);
-    struct SearchAnchors {
+    struct SearchPageResources {
         NodeRef full_screen, docked;
+        Rc<TextEdit> inline_query;
     };
-    auto anchors = compose::remember<SearchAnchors>(
+    auto search_page = compose::remember<SearchPageResources>(
         compose::EffectKeys { compose::Key { Serial(owner->page == Page::Search) } },
-        [] {
-            return SearchAnchors {};
+        [make_search_query] {
+            return SearchPageResources { .inline_query = make_search_query() };
         });
-    const auto *search_anchors = vui::compose::require(anchors.get());
+    const auto *search_resources = vui::compose::require(search_page.get());
     auto search = SearchShowcaseState {
         compose::state(SearchExample::Closed),
-        { *vui::compose::require(full_screen_query.get()), search_anchors->full_screen, compose::state(String {}) },
-        { *vui::compose::require(docked_query.get()), search_anchors->docked, compose::state(String {}) },
+        { *vui::compose::require(full_screen_query.get()), search_resources->full_screen, compose::state(String {}) },
+        { *vui::compose::require(docked_query.get()), search_resources->docked, compose::state(String {}) },
+        search_resources->inline_query.clone(),
     };
     ShowcaseStates state {
         compose::state(ButtonDemo {}),

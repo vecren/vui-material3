@@ -24,6 +24,7 @@ struct SearchExampleState {
 struct SearchShowcaseState {
     State<SearchExample> active;
     SearchExampleState full_screen, docked;
+    Rc<TextEdit> inline_query;
 };
 } // namespace showcase
 
@@ -192,14 +193,11 @@ auto example_view(const Theme &theme, SearchExample example, const SearchExample
 }
 
 [[vui::compose]]
-auto inline_chip_example(const Theme &theme, Scalar width) -> Element {
+auto inline_chip_example(const Theme &theme, Scalar width, const TextEdit &edit) -> Element {
     constexpr ref<str> titles[] { "Field notes"_str, "Color study"_str, "Studio notes"_str, "Weekend plans"_str };
-    auto edit = remember<TextEdit>([] {
-        return TextEdit::create(""_str).unwrap();
-    });
     auto query = compose::state(String {});
     auto submitted = compose::state(String {});
-    auto chip = search_chip(*require(edit.get()),
+    auto chip = search_chip(edit,
                             { .placeholder = "Search titles"_Str,
                               .cleared = Some(ClickAction { [submitted] {
                                   submitted.set(String {}).unwrap();
@@ -239,7 +237,7 @@ auto search_page(const Theme &theme, Scalar width, const SearchShowcaseState &st
     const auto bar_width = min(Scalar(480), width);
     auto full_screen = example_section(theme, bar_width, state.active, SearchExample::FullScreen, state.full_screen);
     auto docked = example_section(theme, bar_width, state.active, SearchExample::Docked, state.docked);
-    auto compact = inline_chip_example(theme, width);
+    auto compact = inline_chip_example(theme, width, *state.inline_query);
     return compose::Column { rstd::move(full_screen), rstd::move(docked), rstd::move(compact) }.gap(24);
 }
 
