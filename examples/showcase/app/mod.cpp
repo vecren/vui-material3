@@ -555,7 +555,7 @@ struct Showcase {
 
     auto screen_with_overlays(Element body, Vec<Element> overlays, const ShowcaseStates &state) -> Element {
         auto theme = vui::compose::require(current_theme());
-        overlays.push(popup_overlays(theme, state.popups, compose::borrow(popups), page == Page::Menu));
+        overlays.push(popup_overlays(theme, state.popups, compose::borrow(popups), page == Page::Dialog, page == Page::Menu));
         if (page == Page::Sheets)
             overlays.push(sheet_overlays(theme, state.sheets).key(compose::Key { "sheet-examples"_str }));
         if (page == Page::Search)

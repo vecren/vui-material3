@@ -26,6 +26,8 @@ struct [[pmacro::derive("rstd::Clone")]] PageDialogOptions {
     Option<ShapeSpec> shape;
     bool right_to_left {};
     Option<String> label;
+    // Keep the call composed when setting open to false to play the exit animation.
+    bool open { true };
 };
 
 struct [[pmacro::derive("rstd::Clone")]] PageDialogSlots {

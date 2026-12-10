@@ -3,6 +3,7 @@ module;
 
 module vui.material3;
 import :components.popups.page_dialog;
+import :components.popups.dialog_motion;
 import :components.popups.popup_surface;
 import :l10n.messages;
 import vui.material3.tokens.components;
@@ -138,10 +139,10 @@ auto page_dialog(PageDialogSlots slots, Action<void(PopupCloseReason)> on_dismis
                                    ? theme.colors.get(ContainerColor).modulate({ opacity, opacity, opacity, opacity })
                                    : Color { 0, 0, 0, 0 };
     popup_options.backdrop = options.scrim ? *options.scrim : default_scrim;
-    return popup(
-        rstd::move(panel),
-        [on_dismiss_request](PopupCloseReason reason) {
+    return animate_dialog(options.open, centered, rstd::move(panel), {},
+        [on_dismiss_request](PopupCloseReason reason) -> ComposeResult<empty> {
             on_dismiss_request(reason);
+            return Ok(empty {});
         },
         rstd::move(popup_options),
         source);

@@ -286,7 +286,7 @@ auto notification_group(ref<str> heading, slice<NotificationSetting> settings, c
 
 [[vui::compose]]
 auto notifications_dialog(const Theme &theme, NotificationSettings draft, State<PopupState> state, ClickAction dismiss,
-                          Action<void(PopupCloseReason)> dismiss_requested) -> Element {
+                          Action<void(PopupCloseReason)> dismiss_requested, bool open) -> Element {
     auto save = ClickAction { [state] {
         state
             .update([](PopupState next) {
@@ -318,7 +318,7 @@ auto notifications_dialog(const Theme &theme, NotificationSettings draft, State<
     return page_dialog(
         { .content = rstd::move(body), .app_bar = Some(rstd::move(bar)) },
         rstd::move(dismiss_requested),
-        { .presentation = PageDialogPresentation::FillContent, .label = Some("Notification settings"_Str) });
+        { .presentation = PageDialogPresentation::FillContent, .label = Some("Notification settings"_Str), .open = open });
 }
 
 [[vui::compose]]
@@ -444,7 +444,7 @@ auto sort_group(State<PopupState> state) -> Element {
 
 export namespace showcase {
 [[vui::compose]]
-auto popup_overlays(const Theme &theme, State<PopupState> state, Borrowed<PopupDemo> owner, bool show_menus)
+auto popup_overlays(const Theme &theme, State<PopupState> state, Borrowed<PopupDemo> owner, bool show_dialogs, bool show_menus)
     -> Element {
     Vec<Element> result;
     const auto snapshot = compose::read(state.value());
@@ -460,7 +460,7 @@ auto popup_overlays(const Theme &theme, State<PopupState> state, Borrowed<PopupD
     const auto dismiss_requested = Action<void(PopupCloseReason)> { [dismiss](PopupCloseReason) {
         dismiss();
     } };
-    if (popup.dialog == DialogExample::RemoveFavorite) {
+    if (show_dialogs) {
         auto cancel = button("Keep favorite"_Str, dismiss, { .variant = ButtonVariant::Text });
         auto confirm = button("Remove from favorites"_Str, ClickAction { [state] {
                                   state
@@ -487,7 +487,8 @@ auto popup_overlays(const Theme &theme, State<PopupState> state, Borrowed<PopupD
         result.push(
             alert_dialog({ .confirm = rstd::move(confirm),
                            .on_dismiss_request = dismiss_requested },
-                         { alert_dialog_option::dismiss = rstd::move(cancel),
+                         { alert_dialog_option::open = (popup.dialog == DialogExample::RemoveFavorite),
+                           alert_dialog_option::dismiss = rstd::move(cancel),
                            alert_dialog_option::width = 400,
                            alert_dialog_option::icon = [](const DialogContentStyle &style) {
                                return symbol(symbols::favorite(), style.icon_size, style.color).unwrap();
@@ -498,7 +499,7 @@ auto popup_overlays(const Theme &theme, State<PopupState> state, Borrowed<PopupD
                            alert_dialog_option::auxiliary_action = rstd::move(archive) })
                 .key(compose::Key { "favorites-dialog"_str }));
     }
-    if (popup.dialog == DialogExample::Shortcuts) {
+    if (show_dialogs) {
         auto done = button("Done"_Str, ClickAction { [state] {
                                state
                                    .update([](PopupState next) {
@@ -525,10 +526,12 @@ auto popup_overlays(const Theme &theme, State<PopupState> state, Borrowed<PopupD
                            .horizontal(Alignment::Stretch)
                            .build());
         result.push(
-            basic_alert_dialog(rstd::move(content), dismiss_requested).key(compose::Key { "shortcuts-dialog"_str }));
+            basic_alert_dialog(rstd::move(content), dismiss_requested, { .open = popup.dialog == DialogExample::Shortcuts })
+                .key(compose::Key { "shortcuts-dialog"_str }));
     }
-    if (popup.dialog == DialogExample::Notifications)
-        result.push(notifications_dialog(theme, popup.draft_notifications, state, dismiss, dismiss_requested)
+    if (show_dialogs)
+        result.push(notifications_dialog(theme, popup.draft_notifications, state, dismiss, dismiss_requested,
+                                        popup.dialog == DialogExample::Notifications)
                         .key(compose::Key { "notifications-dialog"_str }));
     if (show_menus) {
         auto view = dropdown_menu(popup.menu == MenuExample::View, owner->view_anchor, Content { [state] {

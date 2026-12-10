@@ -33,6 +33,8 @@ struct [[pmacro::derive("rstd::Clone")]] DialogOptions {
     Scalar shadow_elevation {};
     // With no explicit width, measure the pane's preferred width before wrapping its contents.
     bool fit_width {};
+    // Keep the call composed when setting open to false to play the exit animation.
+    bool open { true };
 };
 
 struct DialogContentStyle {
@@ -62,7 +64,7 @@ class AlertDialogArg {
               (Dismiss, (Element value;)), (Icon, (DialogSlot value;)), (Title, (DialogSlot value;)),
               (Text, (DialogSlot value;)), (Body, (DialogSlot value;)), (AuxiliaryAction, (Element value;)),
               (Overlays, (Vec<Element> value;)), (Width, (Scalar value;)), (InitialFocus, (NodeRef value;)),
-              (FitWidth, (bool value;)), (RightToLeft, (bool value;)))
+              (FitWidth, (bool value;)), (RightToLeft, (bool value;)), (Open, (bool value;)))
 
     AlertDialogArg(option::RightToLeftArg option) : AlertDialogArg(RightToLeft(option.value)) {}
 };
@@ -78,6 +80,7 @@ inline constexpr detail::ValueKeyword<AlertDialogArg, Vec<Element>> overlays { A
 inline constexpr detail::ValueKeyword<AlertDialogArg, Scalar> width { AlertDialogArg::Width<Scalar> };
 inline constexpr detail::ValueKeyword<AlertDialogArg, NodeRef> initial_focus { AlertDialogArg::InitialFocus<NodeRef> };
 inline constexpr detail::ValueKeyword<AlertDialogArg, bool> fit_width { AlertDialogArg::FitWidth<bool> };
+inline constexpr detail::ValueKeyword<AlertDialogArg, bool> open { AlertDialogArg::Open<bool> };
 }
 
 auto alert_dialog(AlertDialogRequired required, rstd::initializer_list<AlertDialogArg> arguments = {},

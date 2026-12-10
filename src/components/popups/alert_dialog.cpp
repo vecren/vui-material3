@@ -3,6 +3,7 @@ module;
 
 module vui.material3;
 import :components.popups.alert_dialog;
+import :components.popups.dialog_motion;
 import :components.popups.popup_surface;
 import :components.options;
 import :l10n.messages;
@@ -153,14 +154,15 @@ auto slot_box(Element content, ref<str> key, Insets padding = {}) -> Element {
     return section_inset(compose::Stack { rstd::move(content) }.style(NodeStyleBuilder {}.hit_self(false).build()), padding)
         .key(compose::Key { key });
 }
-template <class Close>
-auto alert_dialog_pane(Element content, Vec<Element> overlays, Close on_dismiss_request, const DialogOptions &options,
-                       source_location source) -> Element {
+auto alert_dialog_pane(Element content, const DialogOptions &options, source_location source) -> Element {
     if ((options.width && (!finite(*options.width) || *options.width <= 0)) || !valid_color(options.scrim))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     auto pane = element(DialogElement { DialogPane { options.width, options.fit_width } }, elements({ rstd::move(content) }), source);
-    pane = with_semantics(rstd::move(pane), { .role = SemanticsRole::Dialog, .label = l10n::dialog_label() });
+    return with_semantics(rstd::move(pane), { .role = SemanticsRole::Dialog, .label = l10n::dialog_label() });
+}
+
+auto alert_popup_options(const DialogOptions &options) -> compose::PopupOptions {
     compose::PopupOptions popup_options;
     if (options.initial_focus)
         popup_options.initial_focus = Some(NodeRef(*options.initial_focus));
@@ -168,18 +170,23 @@ auto alert_dialog_pane(Element content, Vec<Element> overlays, Close on_dismiss_
     popup_options.outside_press = options.outside_press;
     popup_options.backdrop = options.scrim ? *options.scrim : Color { 0, 0, 0, .32f };
     popup_options.content_insets = { window_inset, window_inset, window_inset, window_inset };
-    return popup_with_overlays(rstd::move(pane), rstd::move(overlays), rstd::move(on_dismiss_request), rstd::move(popup_options), source);
+    return popup_options;
 }
 } // namespace
 
 auto basic_alert_dialog(Element content, Action<void(PopupCloseReason)> on_dismiss_request,
                         const DialogOptions &options, source_location source) -> Element {
-    return alert_dialog_pane(rstd::move(content), {}, rstd::move(on_dismiss_request), options, source);
+    return basic_alert_dialog(rstd::move(content),
+        Action<ComposeResult<empty>(PopupCloseReason)> { [dismiss = rstd::move(on_dismiss_request)](PopupCloseReason reason) -> ComposeResult<empty> {
+            dismiss(reason);
+            return Ok(empty {});
+        } }, options, source);
 }
 
 auto basic_alert_dialog(Element content, Action<ComposeResult<empty>(PopupCloseReason)> on_dismiss_request,
                         const DialogOptions &options, source_location source) -> Element {
-    return alert_dialog_pane(rstd::move(content), {}, rstd::move(on_dismiss_request), options, source);
+    return animate_dialog(options.open, true, alert_dialog_pane(rstd::move(content), options, source), {},
+                          rstd::move(on_dismiss_request), alert_popup_options(options), source);
 }
 
 auto alert_dialog(AlertDialogRequired required, rstd::initializer_list<AlertDialogArg> arguments,
@@ -204,6 +211,7 @@ auto alert_dialog(AlertDialogRequired required, rstd::initializer_list<AlertDial
         case AlertDialogArg::Tag::InitialFocus: options.initial_focus = Some(NodeRef(argument.as_InitialFocus().value)); break;
         case AlertDialogArg::Tag::FitWidth: options.fit_width = argument.as_FitWidth().value; break;
         case AlertDialogArg::Tag::RightToLeft: options.right_to_left = argument.as_RightToLeft().value; break;
+        case AlertDialogArg::Tag::Open: options.open = argument.as_Open().value; break;
         }
     }
     return component<NamedAlertDialog>(
@@ -283,6 +291,13 @@ auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dism
     auto surface = popup_surface(rstd::move(content), shape, color, options.shadow_elevation);
     if (options.width)
         surface = rstd::move(surface).style(NodeStyleBuilder {}.width(*options.width).horizontal(Alignment::Stretch).build());
-    return alert_dialog_pane(rstd::move(surface), rstd::move(slots.overlays), rstd::move(on_dismiss_request), options, source);
+    auto dismiss = Action<ComposeResult<empty>(PopupCloseReason)> {
+        [callback = rstd::move(on_dismiss_request)](PopupCloseReason reason) -> ComposeResult<empty> {
+            callback(reason);
+            return Ok(empty {});
+        }
+    };
+    return animate_dialog(options.open, true, alert_dialog_pane(rstd::move(surface), options, source),
+                          rstd::move(slots.overlays), rstd::move(dismiss), alert_popup_options(options), source);
 }
 } // namespace vui::material3
