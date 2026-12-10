@@ -209,7 +209,7 @@ auto plot(const Theme &theme, Scalar width, Scalar height, const Rc<TimingPrevie
                        .hit_test_visible(false)
                        .build())
             .behavior(
-                      TimingPlot { preview.clone(), theme.colors.outline_variant, theme.colors.primary, artwork });
+                TimingPlot { preview.clone(), theme.colors.outline_variant, theme.colors.primary, artwork });
     if (!artwork)
         return rstd::move(canvas).reference(preview->plot);
     return canvas;

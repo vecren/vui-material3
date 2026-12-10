@@ -36,19 +36,22 @@ auto action_choice(ref<str> name, ref<str> options_label, bool expanded, bool Sp
             .trailing_label = String::make(options_label),
             .on_click = ClickAction { [state] {
                 state.update([](SplitButtonDemo next) {
-                    ++next.clicks;
-                    return next;
-                }).unwrap();
+                         ++next.clicks;
+                         return next;
+                     })
+                    .unwrap();
             } },
             .expanded = expanded,
             .on_expanded_change = Action<void(bool)> { [state, member](bool value) {
                 state.update([member, value](SplitButtonDemo next) {
-                    next.*member = value;
-                    return next;
-                }).unwrap();
+                         next.*member = value;
+                         return next;
+                     })
+                    .unwrap();
             } },
         },
-        options, source);
+        options,
+        source);
 }
 
 auto split_section(const Theme &theme, Scalar width, Scalar padding, const SplitButtonDemo &demo,
@@ -82,10 +85,18 @@ auto split_section(const Theme &theme, Scalar width, Scalar padding, const Split
 auto split_variants(const Theme &theme, Scalar width, Scalar padding, const SplitButtonDemo &demo,
                     State<SplitButtonDemo> state) -> Element {
     auto share = action_choice(
-        "Share"_str, "Share options"_str, demo.share_expanded, &SplitButtonDemo::share_expanded, state,
+        "Share"_str,
+        "Share options"_str,
+        demo.share_expanded,
+        &SplitButtonDemo::share_expanded,
+        state,
         { split_button_option::variant = ButtonVariant::FilledTonal, split_button_option::size = ButtonSize::ExtraSmall });
     auto print = action_choice(
-        "Print"_str, "Print options"_str, demo.print_expanded, &SplitButtonDemo::print_expanded, state,
+        "Print"_str,
+        "Print options"_str,
+        demo.print_expanded,
+        &SplitButtonDemo::print_expanded,
+        state,
         {
             split_button_option::trailing_content = [](const SplitButtonTrailingScope &scope) {
                 return symbol(symbols::settings(), scope.content.icon_size, scope.content.color).unwrap();
@@ -94,7 +105,11 @@ auto split_variants(const Theme &theme, Scalar width, Scalar padding, const Spli
             split_button_option::variant = ButtonVariant::Outlined,
         });
     auto build = action_choice(
-        "Build"_str, "Build options"_str, demo.build_expanded, &SplitButtonDemo::build_expanded, state,
+        "Build"_str,
+        "Build options"_str,
+        demo.build_expanded,
+        &SplitButtonDemo::build_expanded,
+        state,
         { split_button_option::variant = ButtonVariant::Elevated, split_button_option::trailing_enabled = false });
     auto samples = width - padding * 2 >= 486
                        ? compose::Row { center_in_row(rstd::move(share)), center_in_row(rstd::move(print)), center_in_row(rstd::move(build)) }

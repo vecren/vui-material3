@@ -216,7 +216,7 @@ auto SelectionGraphicState::attach(BehaviorContext &context, Weak<SelectionGraph
     session = &context.session();
     node = context.target();
     auto registered = rstd_try(session->motion().bind(rstd::move(receiver)),
-                           Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+                               Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
     motion = registered.id;
     return Ok(EffectLease([binding = rstd::move(registered.binding)]() mutable {
         binding.disconnect();

@@ -196,7 +196,7 @@ auto animate_dropdown_menu(bool expanded, Element menu, Vec<Element> overlays, c
     auto animated = compose::Stack { rstd::move(content) }
                         .style(NodeStyleBuilder {}.hit_self(false).enabled(expanded).build())
                         .behavior(
-                                  AnimateMenu { retained, rstd::move(pivot), theme.motion, expanded, rstd::move(visual) });
+                            AnimateMenu { retained, rstd::move(pivot), theme.motion, expanded, rstd::move(visual) });
     return popup_with_overlays(
         rstd::move(animated),
         rstd::move(overlays),

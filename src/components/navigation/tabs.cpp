@@ -381,9 +381,7 @@ auto tab_item(const TabItem &item, Index index, bool selected, bool rtl, Color a
         theme.motion,
         { .enabled = item.enabled, .indication = { .focus = ButtonFocusIndication::InsetRing }, .right_to_left = rtl },
         source);
-    auto description = semantics({ .role = Some(SemanticsRole::Tab), .label = Some(item.label.clone()),
-                                   .selected = Some(bool(selected)),
-                                   .collection_position = Some(SemanticsPosition { 0, index }) });
+    auto description = semantics({ .role = Some(SemanticsRole::Tab), .label = Some(item.label.clone()), .selected = Some(bool(selected)), .collection_position = Some(SemanticsPosition { 0, index }) });
     const auto key = item.key.encoded();
     return rstd::move(visual).modifier(compose::Modifier {}.then(rstd::move(description))).key(compose::Key { key.as_str() });
 }

@@ -436,15 +436,21 @@ struct FloatingSliderLabelInput {
                 live->get()->wake();
         };
         for (auto phase : { RoutePhase::Capture, RoutePhase::Target })
-            for (auto type : { EventType::PointerEnter, EventType::PointerLeave, EventType::PointerDown,
-                               EventType::PointerUp, EventType::PointerCancel, EventType::FocusGained,
-                               EventType::FocusLost })
-                rstd_try(input.on(target, type, events.guard(), [wake](auto &, const auto &) { wake(); }, phase),
+            for (auto type : { EventType::PointerEnter, EventType::PointerLeave, EventType::PointerDown, EventType::PointerUp, EventType::PointerCancel, EventType::FocusGained, EventType::FocusLost })
+                rstd_try(input.on(target, type, events.guard(), [wake](auto &, const auto &) {
+                    wake();
+                },
+                                  phase),
                          Err(input_error(_e)));
-        auto focus = rstd_try(input.on_focus_changed(target, [wake](const FocusState &) { wake(); }), Err(input_error(_e)));
-        auto availability = rstd_try(input.on_pointer_availability_changed(target, [wake](bool) { wake(); }), Err(input_error(_e)));
-        return Ok(EffectLease([events = rstd::move(events), focus = rstd::move(focus),
-                               availability = rstd::move(availability)]() mutable {
+        auto focus = rstd_try(input.on_focus_changed(target, [wake](const FocusState &) {
+            wake();
+        }),
+                              Err(input_error(_e)));
+        auto availability = rstd_try(input.on_pointer_availability_changed(target, [wake](bool) {
+            wake();
+        }),
+                                     Err(input_error(_e)));
+        return Ok(EffectLease([events = rstd::move(events), focus = rstd::move(focus), availability = rstd::move(availability)]() mutable {
             availability.disconnect();
             focus.disconnect();
             events.disconnect();
@@ -519,7 +525,13 @@ auto present(Element control, const Theme &theme, const SliderStyle &style, cons
                                   floating ? theme.colors.inverse_on_surface
                                   : legacy ? theme.colors.on_primary
                                            : theme.colors.get(ValueIndicatorLabelLabelTextColor),
-                                  halo, shadow, visibility, legacy, vertical, enabled, range };
+                                  halo,
+                                  shadow,
+                                  visibility,
+                                  legacy,
+                                  vertical,
+                                  enabled,
+                                  range };
     return rstd::move(control).behavior(SliderPresentation { rstd::move(appearance) });
 }
 }

@@ -69,12 +69,7 @@ auto pane_split(Element leading, Element trailing, bool show_leading, bool show_
         axis.leading.minimum = 0;
         axis.trailing.minimum = 0;
     }
-    return split_view(rstd::move(leading), rstd::move(trailing),
-                      { .control = { .layout = { axis },
-                                     .leading_expanded = show_leading,
-                                     .trailing_expanded = show_trailing,
-                                     .transition = motion } },
-                      {}, source);
+    return split_view(rstd::move(leading), rstd::move(trailing), { .control = { .layout = { axis }, .leading_expanded = show_leading, .trailing_expanded = show_trailing, .transition = motion } }, {}, source);
 }
 
 auto panes(compose::Key key, AdaptivePaneSlots slots, AdaptivePane narrow_pane, AdaptivePaneOptions options,
@@ -95,7 +90,8 @@ auto panes(compose::Key key, AdaptivePaneSlots slots, AdaptivePane narrow_pane, 
     return with_constraints(
         rstd::move(key),
         [slots = rstd::move(slots), narrow_pane, options, fill, source, min_divider, two_pane_width, three_pane_width](
-            CompositionContext &, LayoutConstraints limits) {
+            CompositionContext &,
+            LayoutConstraints limits) {
             const auto width = limits.max_width ? *limits.max_width : limits.min_width;
             const auto theme = require(current_theme(), source);
             const auto motion = options.animate ? Some(SpringSpec(theme.motion.fast_spatial)) : None<SpringSpec>();
@@ -108,20 +104,11 @@ auto panes(compose::Key key, AdaptivePaneSlots slots, AdaptivePane narrow_pane, 
             auto primary = slots.primary.compose(compose::Key { "primary"_str }, source);
             auto secondary = slots.secondary.compose(compose::Key { "secondary"_str }, source);
             if (slots.extra) {
-                secondary = pane_split(rstd::move(secondary), slots.extra->compose(compose::Key { "extra"_str }, source),
-                                       show_secondary, show_extra,
-                                       { .leading = { .minimum = minima.secondary, .preferred = options.supporting_width },
-                                         .trailing = { .minimum = minima.extra, .preferred = options.supporting_width },
-                                         .fill = SplitSide::Leading },
-                                       motion, source);
+                secondary = pane_split(rstd::move(secondary), slots.extra->compose(compose::Key { "extra"_str }, source), show_secondary, show_extra, { .leading = { .minimum = minima.secondary, .preferred = options.supporting_width }, .trailing = { .minimum = minima.extra, .preferred = options.supporting_width }, .fill = SplitSide::Leading }, motion, source);
             }
             const auto fixed = fill == SplitSide::Leading ? options.supporting_width : options.list_width;
             const auto detail_minimum = minima.secondary + (show_extra ? min_divider + minima.extra : 0);
-            return pane_split(rstd::move(primary), rstd::move(secondary), show_primary, show_secondary || show_extra,
-                              { .leading = { .minimum = minima.primary, .preferred = fixed },
-                                .trailing = { .minimum = detail_minimum, .preferred = fixed },
-                                .fill = fill },
-                              motion, source);
+            return pane_split(rstd::move(primary), rstd::move(secondary), show_primary, show_secondary || show_extra, { .leading = { .minimum = minima.primary, .preferred = fixed }, .trailing = { .minimum = detail_minimum, .preferred = fixed }, .fill = fill }, motion, source);
         },
         source);
 }

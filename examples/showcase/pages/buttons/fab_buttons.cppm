@@ -95,17 +95,20 @@ auto sample_panel(const Theme &theme, Scalar width, Scalar padding, ClickAction 
 auto extended_panel(const Theme &theme, Scalar width, Scalar padding, bool expanded, ClickAction toggle,
                     ClickAction clicked) -> Element {
     return panel(compose::Column {
-        extended_floating_action_button(
-            { .label = "Search library"_Str, .on_click = clicked },
-            { fab_option::leading = graphic(symbols::search()), fab_option::expanded = expanded }),
-        vui::material3::button(expanded ? "Collapse extended FAB"_Str : "Expand extended FAB"_Str,
-                               rstd::move(toggle),
-                               { .variant = ButtonVariant::Text }),
-        extended_floating_action_button(
-            { .label = "Settings"_Str, .on_click = rstd::move(clicked) },
-            { fab_option::color = FloatingActionButtonColor::SecondaryContainer, fab_option::size = FloatingActionButtonSize::Medium,
-              fab_option::leading = graphic(symbols::settings()) }),
-    }.gap(12), theme, width, padding);
+                     extended_floating_action_button(
+                         { .label = "Search library"_Str, .on_click = clicked },
+                         { fab_option::leading = graphic(symbols::search()), fab_option::expanded = expanded }),
+                     vui::material3::button(expanded ? "Collapse extended FAB"_Str : "Expand extended FAB"_Str,
+                                            rstd::move(toggle),
+                                            { .variant = ButtonVariant::Text }),
+                     extended_floating_action_button(
+                         { .label = "Settings"_Str, .on_click = rstd::move(clicked) },
+                         { fab_option::color = FloatingActionButtonColor::SecondaryContainer, fab_option::size = FloatingActionButtonSize::Medium, fab_option::leading = graphic(symbols::settings()) }),
+                 }
+                     .gap(12),
+                 theme,
+                 width,
+                 padding);
 }
 
 auto menu_panel(const Theme &theme, Scalar width, Scalar padding, bool expanded, Action<void(bool)> changed,

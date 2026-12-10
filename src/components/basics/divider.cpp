@@ -82,7 +82,7 @@ auto divider(DividerOptions options, bool vertical, source_location source) -> E
     return element(DividerLayout { options.thickness, vertical }, {}, source)
         .style(style.build())
         .behavior(
-                  DividerSurface { color, mirror ? options.end_inset : options.start_inset, mirror ? options.start_inset : options.end_inset, vertical });
+            DividerSurface { color, mirror ? options.end_inset : options.start_inset, mirror ? options.start_inset : options.end_inset, vertical });
 }
 }
 

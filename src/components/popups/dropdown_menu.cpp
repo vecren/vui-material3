@@ -29,27 +29,30 @@ struct HostedMenu {
     DropdownMenuOptions options;
 
     auto copy() const -> HostedMenu {
-        return {anchor, groups, dismiss, rstd::as<rstd::clone::Clone>(options).clone()};
+        return { anchor, groups, dismiss, rstd::as<rstd::clone::Clone>(options).clone() };
     }
 };
 
 struct HostedMenus {
     State<Serial> revision;
-    Serial version{}, activation{};
+    Serial version {}, activation {};
     Rc<HostedMenu> active;
 
     void refresh() { (void)revision.set(++version); }
 
     void open(Rc<HostedMenu> item) {
-        if (active.get() == item.get()) return;
-        if (active) active->dismiss();
+        if (active.get() == item.get())
+            return;
+        if (active)
+            active->dismiss();
         active = rstd::move(item);
         ++activation;
         refresh();
     }
 
-    void close(const HostedMenu* item) {
-        if (active.get() != item) return;
+    void close(const HostedMenu *item) {
+        if (active.get() != item)
+            return;
         active = {};
         refresh();
     }
@@ -57,15 +60,15 @@ struct HostedMenus {
 
 struct MenuHostEnvironment {
     Rc<HostedMenus> menus;
-    auto operator==(const MenuHostEnvironment& other) const -> bool { return menus.get() == other.menus.get(); }
+    auto operator==(const MenuHostEnvironment &other) const -> bool { return menus.get() == other.menus.get(); }
 };
 
-const CompositionLocal<StableValue<MenuHostEnvironment>> local_menu_host{StableValue{MenuHostEnvironment{}}};
+const CompositionLocal<StableValue<MenuHostEnvironment>> local_menu_host { StableValue { MenuHostEnvironment {} } };
 
-auto same_options(const DropdownMenuOptions& left, const DropdownMenuOptions& right) -> bool {
+auto same_options(const DropdownMenuOptions &left, const DropdownMenuOptions &right) -> bool {
     const auto same_focus = left.initial_focus && right.initial_focus
-        ? left.initial_focus->link().get() == right.initial_focus->link().get()
-        : bool(left.initial_focus) == bool(right.initial_focus);
+                                ? left.initial_focus->link().get() == right.initial_focus->link().get()
+                                : bool(left.initial_focus) == bool(right.initial_focus);
     return left.offset == right.offset && left.right_to_left == right.right_to_left &&
            left.escape == right.escape && left.outside_press == right.outside_press &&
            left.max_height == right.max_height && left.submenu == right.submenu && same_focus &&
@@ -85,43 +88,60 @@ auto dropdown_menu_host(Content body, source_location source) -> Element {
     auto revision = compose::state<Serial>(0);
     (void)compose::read(revision.value());
     auto menus = require(remember<Rc<HostedMenus>>([revision] {
-        return make_rc<HostedMenus>(HostedMenus{revision, 0, 0, {}});
-    }).get(), source)->clone();
+                             return make_rc<HostedMenus>(HostedMenus { revision, 0, 0, {} });
+                         }).get(),
+                         source)
+                     ->clone();
     Vec<Element> overlays;
-    if (const auto& item = menus->active) {
-        const auto scope = compose::group(compose::Key{menus->activation});
-        overlays.push(dropdown_menu(true, item->anchor, item->groups,
-            Action<void(PopupCloseReason)>{[dismiss = item->dismiss](PopupCloseReason) { dismiss(); }},
-            rstd::as<rstd::clone::Clone>(item->options).clone(), source).key(compose::Key{menus->activation}));
+    if (const auto &item = menus->active) {
+        const auto scope = compose::group(compose::Key { menus->activation });
+        overlays.push(dropdown_menu(true, item->anchor, item->groups, Action<void(PopupCloseReason)> { [dismiss = item->dismiss](PopupCloseReason) {
+                                        dismiss();
+                                    } },
+                                    rstd::as<rstd::clone::Clone>(item->options).clone(),
+                                    source)
+                          .key(compose::Key { menus->activation }));
     }
-    return window_popup_host(provide({local_menu_host.provides(StableValue{MenuHostEnvironment{menus.clone()}})},
-                                    rstd::move(body), source), rstd::move(overlays), source);
+    return window_popup_host(provide({ local_menu_host.provides(StableValue { MenuHostEnvironment { menus.clone() } }) },
+                                     rstd::move(body),
+                                     source),
+                             rstd::move(overlays),
+                             source);
 }
 
 auto hosted_dropdown_menu(Element body, bool expanded, NodeRef anchor, Content groups, ClickAction dismiss,
                           DropdownMenuOptions options, source_location source) -> Element {
     auto menus = compose::read(local_menu_host).value().value.menus.clone();
-    if (!menus) return window_popup_host(rstd::move(body), {
-        dropdown_menu(expanded, anchor, rstd::move(groups), Action<void(PopupCloseReason)>{
-            [dismiss](PopupCloseReason) { dismiss(); }}, rstd::move(options), source)
-    }, source);
+    if (!menus)
+        return window_popup_host(rstd::move(body), { dropdown_menu(expanded, anchor, rstd::move(groups), Action<void(PopupCloseReason)> { [dismiss](PopupCloseReason) {
+                                                                       dismiss();
+                                                                   } },
+                                                                   rstd::move(options),
+                                                                   source) },
+                                 source);
 
-    auto args = make_rc<HostedMenu>(HostedMenu{anchor, groups, dismiss, rstd::move(options)});
+    auto args = make_rc<HostedMenu>(HostedMenu { anchor, groups, dismiss, rstd::move(options) });
     auto item = require(remember<Rc<HostedMenu>>([args] {
-        return make_rc<HostedMenu>(args->copy());
-    }).get(), source)->clone();
-    on_commit([menus, item, args](CommittedContext&) mutable -> ComposeResult<empty> {
+                            return make_rc<HostedMenu>(args->copy());
+                        }).get(),
+                        source)
+                    ->clone();
+    on_commit([menus, item, args](CommittedContext &) mutable -> ComposeResult<empty> {
         const auto changed = !item->groups.same_instance(args->groups) ||
                              item->anchor.link().get() != args->anchor.link().get() ||
                              !same_options(item->options, args->options);
         *item.get() = args->copy();
-        if (changed && menus->active.get() == item.get()) menus.get()->refresh();
-        return Ok(empty{});
+        if (changed && menus->active.get() == item.get())
+            menus.get()->refresh();
+        return Ok(empty {});
     });
-    effect({compose::Key{Serial(expanded)}}, [expanded, menus = rstd::move(menus), item = rstd::move(item)]() mutable {
-        if (!expanded) return EffectLease{};
+    effect({ compose::Key { Serial(expanded) } }, [expanded, menus = rstd::move(menus), item = rstd::move(item)]() mutable {
+        if (!expanded)
+            return EffectLease {};
         menus.get()->open(item.clone());
-        return EffectLease{[menus, item]() mutable { menus.get()->close(item.get()); }};
+        return EffectLease { [menus, item]() mutable {
+            menus.get()->close(item.get());
+        } };
     });
     return body;
 }
@@ -739,7 +759,7 @@ auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options, s
     return compose::Column { rstd::move(content), source }
         .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).build())
         .behavior(
-                  MenuGroup { { shape, inactive, color, theme.colors.shadow, elevation, rstd::move(options.border), theme.motion.fast_spatial } });
+            MenuGroup { { shape, inactive, color, theme.colors.shadow, elevation, rstd::move(options.border), theme.motion.fast_spatial } });
 }
 
 auto dropdown_menu_group_label(String label, MenuColorStyle colors, bool right_to_left, source_location source)
@@ -817,27 +837,48 @@ auto dropdown_menu_item(DropdownMenuItemRequired required, rstd::initializer_lis
         const auto tag = argument.tag();
         detail::check_named_option(seen, unsigned(tag), "Duplicate DropdownMenuItem option"_str, source);
         switch (tag) {
-        case DropdownMenuItemArg::Tag::Leading: slots.leading = Some(ButtonSlot(argument.as_Leading().value)); break;
-        case DropdownMenuItemArg::Tag::Trailing: slots.trailing = Some(ButtonSlot(argument.as_Trailing().value)); break;
-        case DropdownMenuItemArg::Tag::Content: slots.content = Some(ButtonSlot(argument.as_Content().value)); break;
+        case DropdownMenuItemArg::Tag::Leading:
+            slots.leading = Some(ButtonSlot(argument.as_Leading().value));
+            break;
+        case DropdownMenuItemArg::Tag::Trailing:
+            slots.trailing = Some(ButtonSlot(argument.as_Trailing().value));
+            break;
+        case DropdownMenuItemArg::Tag::Content:
+            slots.content = Some(ButtonSlot(argument.as_Content().value));
+            break;
         case DropdownMenuItemArg::Tag::SelectedLeading:
             slots.selected_leading = Some(ButtonSlot(argument.as_SelectedLeading().value));
             break;
-        case DropdownMenuItemArg::Tag::SupportingText: slots.supporting_text = Some(argument.as_SupportingText().value.clone()); break;
-        case DropdownMenuItemArg::Tag::TrailingText: slots.trailing_text = Some(argument.as_TrailingText().value.clone()); break;
-        case DropdownMenuItemArg::Tag::Checked: options.checked = Some(bool(argument.as_Checked().value)); break;
-        case DropdownMenuItemArg::Tag::Selected: options.selected = Some(bool(argument.as_Selected().value)); break;
-        case DropdownMenuItemArg::Tag::Position: options.position = argument.as_Position().value; break;
-        case DropdownMenuItemArg::Tag::Colors: options.colors = argument.as_Colors().value; break;
-        case DropdownMenuItemArg::Tag::Enabled: options.enabled = argument.as_Enabled().value; break;
-        case DropdownMenuItemArg::Tag::RightToLeft: options.right_to_left = argument.as_RightToLeft().value; break;
+        case DropdownMenuItemArg::Tag::SupportingText:
+            slots.supporting_text = Some(argument.as_SupportingText().value.clone());
+            break;
+        case DropdownMenuItemArg::Tag::TrailingText:
+            slots.trailing_text = Some(argument.as_TrailingText().value.clone());
+            break;
+        case DropdownMenuItemArg::Tag::Checked:
+            options.checked = Some(bool(argument.as_Checked().value));
+            break;
+        case DropdownMenuItemArg::Tag::Selected:
+            options.selected = Some(bool(argument.as_Selected().value));
+            break;
+        case DropdownMenuItemArg::Tag::Position:
+            options.position = argument.as_Position().value;
+            break;
+        case DropdownMenuItemArg::Tag::Colors:
+            options.colors = argument.as_Colors().value;
+            break;
+        case DropdownMenuItemArg::Tag::Enabled:
+            options.enabled = argument.as_Enabled().value;
+            break;
+        case DropdownMenuItemArg::Tag::RightToLeft:
+            options.right_to_left = argument.as_RightToLeft().value;
+            break;
         }
     }
     return component<NamedDropdownMenuItem>(
         detail::named_call_identity(source),
         [slots = rstd::move(slots), options = rstd::move(options), clicked = rstd::move(required.on_click), source](CompositionContext &) {
-            return dropdown_menu_item(rstd::as<rstd::clone::Clone>(slots).clone(), clicked,
-                                      rstd::as<rstd::clone::Clone>(options).clone(), source);
+            return dropdown_menu_item(rstd::as<rstd::clone::Clone>(slots).clone(), clicked, rstd::as<rstd::clone::Clone>(options).clone(), source);
         },
         source);
 }

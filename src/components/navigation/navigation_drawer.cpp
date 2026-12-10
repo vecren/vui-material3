@@ -567,7 +567,9 @@ auto navigation_drawer_item(String label, bool selected, ClickAction activated, 
     auto item = button_surface(rstd::move(face), rstd::move(activated), style, { shape, shape }, theme.motion, { .enabled = options.enabled, .indication = { .focus = ButtonFocusIndication::InsetRing }, .right_to_left = options.right_to_left }, source, true, {}, {}, Alignment::Stretch)
                     .style(NodeStyleBuilder {}.enabled(options.enabled).horizontal(Alignment::Stretch).build());
     return rstd::move(item).modifier(compose::Modifier {}.then(semantics({
-        .role = Some(SemanticsRole::RadioButton), .label = Some(String::make(label)), .checked = Some(bool(selected)),
+        .role = Some(SemanticsRole::RadioButton),
+        .label = Some(String::make(label)),
+        .checked = Some(bool(selected)),
     })));
 }
 

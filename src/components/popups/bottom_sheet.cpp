@@ -658,7 +658,7 @@ auto bottom_handle(BottomSheetValue value, const SheetTransition &transition, co
         pressable(rstd::move(grip), rstd::move(action), { .focus_on_press = false, .pointer_enabled = false }, source)
             .style(style)
             .behavior(
-                      BottomDrag { transition.frame.clone(), anchors.clone(), change, value, theme.colors.get(FocusIndicatorColor) });
+                BottomDrag { transition.frame.clone(), anchors.clone(), change, value, theme.colors.get(FocusIndicatorColor) });
     auto semantics = Button::default_semantics();
     semantics.label = String::make("Bottom sheet handle"_str);
     return with_semantics(rstd::move(handle), rstd::move(semantics));

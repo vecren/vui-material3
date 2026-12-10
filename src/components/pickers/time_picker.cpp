@@ -75,7 +75,7 @@ auto face_button(ref<str> caption, String label, ClickAction action, const Theme
         button(String::make(caption), rstd::move(action), { .variant = ButtonVariant::Text, .enabled = enabled, .style = Some(style), .size = Some(ButtonSize::ExtraSmall), .label_format = Some(TextFormatValue(theme.typography.get(period ? TypographyRole::LabelLarge : TypographyRole::DisplayLargeEmphasized).format())) })
             .layout(LayoutStyle { .width = Some(width), .height = Some(height) });
     return rstd::move(control).modifier(compose::Modifier {}.then(semantics({ .label = Some(rstd::move(label)),
-                                                                            .selected = Some(selected) })));
+                                                                              .selected = Some(selected) })));
 }
 
 auto period_selector(bool afternoon, Action<void(bool)> changed, const Theme &theme, bool enabled, Scalar width,
@@ -672,7 +672,7 @@ auto TimePickerState::read(CallSite site) const -> vui::state::ValueSnapshot<Tim
 }
 
 auto remember_time_picker_state(CivilTime initial, TimePickerMode initial_mode,
-                                       CallSite site) -> TimePickerState {
+                                CallSite site) -> TimePickerState {
     const auto picker = initial_mode == TimePickerMode::Scroll ? TimePickerMode::Scroll : TimePickerMode::Dial;
     return TimePickerState(compose::state(TimePickerValue { initial, initial_mode, picker }, site));
 }

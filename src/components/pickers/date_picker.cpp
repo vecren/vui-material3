@@ -259,8 +259,8 @@ auto browse_button(ref<str> label, bool selected, bool enabled, Scalar width, Cl
     auto control =
         button(String::make(label), rstd::move(action), { .variant = variant, .enabled = enabled, .style = Some(appearance), .label_format = Some(TextFormatValue(theme.typography.get(date_tokens::YearLabelTextFont).format())) });
     auto item = rstd::move(control)
-        .layout(LayoutStyle { .width = Some(Scalar(extent)), .horizontal = Alignment::Center, .vertical = Alignment::Center })
-        .modifier(compose::Modifier {}.then(semantics({ .label = Some(String::make(label)), .selected = Some(selected) })));
+                    .layout(LayoutStyle { .width = Some(Scalar(extent)), .horizontal = Alignment::Center, .vertical = Alignment::Center })
+                    .modifier(compose::Modifier {}.then(semantics({ .label = Some(String::make(label)), .selected = Some(selected) })));
     return compose::Stack { rstd::move(item) }.style(box(width, 48));
 }
 

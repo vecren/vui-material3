@@ -180,7 +180,9 @@ auto example_view(const Theme &theme, SearchExample example, const SearchExample
             .content = Content { [theme, example, state, active] [[vui::compose]] () -> Element {
                 return result_rows(theme, example, state, active);
             } },
-            .on_dismiss = ClickAction { [active] { (void)active.set(SearchExample::Closed); } },
+            .on_dismiss = ClickAction { [active] {
+                (void)active.set(SearchExample::Closed);
+            } },
             .on_submit = Action<void(ref<str>)> { [submitted = state.submitted, active](ref<str> query) {
                 submit(submitted, active, query);
             } },

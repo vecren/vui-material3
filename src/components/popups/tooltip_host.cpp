@@ -363,7 +363,10 @@ struct ActiveTooltipInput {
         }),
                               Err(effect_error(_e)));
         auto long_press = rstd_try(bind_tooltip_long_press(
-            session, target, role, Action<void(bool)> { [weak = anchor.clone()](bool pressed) {
+            session,
+            target,
+            role,
+            Action<void(bool)> { [weak = anchor.clone()](bool pressed) {
                 if (auto live = weak.upgrade()) {
                     if (pressed)
                         live->get()->show(TooltipTrigger::LongPress);
@@ -372,8 +375,7 @@ struct ActiveTooltipInput {
                 }
             } }));
         anchor_state->get()->focus_changed(input.focus_state(target));
-        return Ok(EffectLease([events = rstd::move(events), focus = rstd::move(focus),
-                               long_press = rstd::move(long_press)]() mutable {
+        return Ok(EffectLease([events = rstd::move(events), focus = rstd::move(focus), long_press = rstd::move(long_press)]() mutable {
             long_press.close();
             focus.disconnect();
             events.disconnect();
@@ -397,8 +399,7 @@ struct TooltipTriggerBinding {
     TooltipOptions options;
 
     auto create() const -> ComposeResult<Node> {
-        return Ok(Node { make_rc<TooltipAnchor>(TooltipAnchor { .overlay = overlay.clone(), .anchor = anchor,
-                                                               .content = content, .options = options }) });
+        return Ok(Node { make_rc<TooltipAnchor>(TooltipAnchor { .overlay = overlay.clone(), .anchor = anchor, .content = content, .options = options }) });
     }
 
     auto delegates(const Node &node, ModifierDelegates &children) const -> ComposeResult<empty> {
@@ -523,7 +524,7 @@ auto tooltip_popup(const Rc<TooltipOverlay> &overlay, const TooltipEntry &entry,
                       .reference(panel);
     if (entry.options.animate)
         bubble = rstd::move(bubble).behavior(
-                                             AnimateTooltip { overlay.clone(), entry.activation, motion, entry.closing });
+            AnimateTooltip { overlay.clone(), entry.activation, motion, entry.closing });
     if (entry.closing)
         bubble = with_semantics(rstd::move(bubble), { .exclude_subtree = true });
     compose::PopupOptions options;

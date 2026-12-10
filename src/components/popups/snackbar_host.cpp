@@ -451,6 +451,6 @@ auto snackbar_host(SnackbarHostState host_state, SnackbarHostOptions options, so
     return compose::Stack { rstd::move(children), source }
         .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build())
         .behavior(
-                  PresentSnackbarHost { host_state, display, revision, rstd::move(target), options.animate, theme.motion, rstd::move(options.recommended_timeout) });
+            PresentSnackbarHost { host_state, display, revision, rstd::move(target), options.animate, theme.motion, rstd::move(options.recommended_timeout) });
 }
 } // namespace vui::material3

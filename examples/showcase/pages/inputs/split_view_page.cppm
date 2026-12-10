@@ -158,10 +158,7 @@ auto split_view_page(const Theme &theme, Scalar width) -> Element {
         },
         .orientation = across ? SplitOrientation::Horizontal : SplitOrientation::Vertical,
     };
-    auto workspace = vui::material3::split_view(rstd::move(list), rstd::move(detail),
-                                               { .control = { .layout = layout,
-                                                              .transition = Some(SpringSpec { .stiffness = 250, .damping_ratio = .85 }),
-                                                              .collapse_anchors = { .leading = true, .trailing = true } } })
+    auto workspace = vui::material3::split_view(rstd::move(list), rstd::move(detail), { .control = { .layout = layout, .transition = Some(SpringSpec { .stiffness = 250, .damping_ratio = .85 }), .collapse_anchors = { .leading = true, .trailing = true } } })
                          .style(NodeStyleBuilder {}.width(width - padding * 2).height(across ? 300 : 460).build());
     return compose::Column {
         label("Collapsible panes"_str, theme, TypographyRole::TitleLarge),

@@ -198,42 +198,64 @@ auto named_icon_button(String label, ButtonSlot content, ClickResultAction click
         const auto tag = argument.tag();
         detail::check_named_option(seen, unsigned(tag), "Duplicate IconButton option"_str, source);
         switch (tag) {
-        case IconButtonArg::Tag::Enabled: options.enabled = argument.as_Enabled().value; break;
-        case IconButtonArg::Tag::Variant: options.variant = argument.as_Variant().value; break;
-        case IconButtonArg::Tag::Size: options.size = argument.as_Size().value; break;
-        case IconButtonArg::Tag::Width: options.width = argument.as_Width().value; break;
-        case IconButtonArg::Tag::Shape: options.shape = argument.as_Shape().value; break;
-        case IconButtonArg::Tag::Shapes: options.shapes = Some(IconButtonShapes(argument.as_Shapes().value)); break;
-        case IconButtonArg::Tag::Style: options.style = Some(ButtonStyle(argument.as_Style().value)); break;
-        case IconButtonArg::Tag::CheckedStyle: options.checked_style = Some(ButtonStyle(argument.as_CheckedStyle().value)); break;
-        case IconButtonArg::Tag::InteractionSource: options.interaction_source = Some(ButtonInteractionSource(argument.as_InteractionSource().value)); break;
-        case IconButtonArg::Tag::Indication: options.indication = argument.as_Indication().value; break;
-        case IconButtonArg::Tag::RightToLeft: options.right_to_left = argument.as_RightToLeft().value; break;
-        case IconButtonArg::Tag::Modifier: modifier = argument.as_Modifier().value; break;
+        case IconButtonArg::Tag::Enabled:
+            options.enabled = argument.as_Enabled().value;
+            break;
+        case IconButtonArg::Tag::Variant:
+            options.variant = argument.as_Variant().value;
+            break;
+        case IconButtonArg::Tag::Size:
+            options.size = argument.as_Size().value;
+            break;
+        case IconButtonArg::Tag::Width:
+            options.width = argument.as_Width().value;
+            break;
+        case IconButtonArg::Tag::Shape:
+            options.shape = argument.as_Shape().value;
+            break;
+        case IconButtonArg::Tag::Shapes:
+            options.shapes = Some(IconButtonShapes(argument.as_Shapes().value));
+            break;
+        case IconButtonArg::Tag::Style:
+            options.style = Some(ButtonStyle(argument.as_Style().value));
+            break;
+        case IconButtonArg::Tag::CheckedStyle:
+            options.checked_style = Some(ButtonStyle(argument.as_CheckedStyle().value));
+            break;
+        case IconButtonArg::Tag::InteractionSource:
+            options.interaction_source = Some(ButtonInteractionSource(argument.as_InteractionSource().value));
+            break;
+        case IconButtonArg::Tag::Indication:
+            options.indication = argument.as_Indication().value;
+            break;
+        case IconButtonArg::Tag::RightToLeft:
+            options.right_to_left = argument.as_RightToLeft().value;
+            break;
+        case IconButtonArg::Tag::Modifier:
+            modifier = argument.as_Modifier().value;
+            break;
         }
     }
-    return component<Tag>(detail::named_call_identity(source),
-                          [label = rstd::move(label), content = rstd::move(content), clicked = rstd::move(clicked),
-                           checked = rstd::move(checked), options = rstd::move(options), source](CompositionContext &) {
-                              return make_icon_button(label.as_str(), content, clicked,
-                                                      rstd::as<rstd::clone::Clone>(options).clone(), checked, source);
-                          }, source)
+    return component<Tag>(detail::named_call_identity(source), [label = rstd::move(label), content = rstd::move(content), clicked = rstd::move(clicked), checked = rstd::move(checked), options = rstd::move(options), source](CompositionContext &) {
+               return make_icon_button(label.as_str(), content, clicked, rstd::as<rstd::clone::Clone>(options).clone(), checked, source);
+           },
+                          source)
         .modifier(modifier);
 }
 } // namespace
 
 auto icon_button(IconButtonRequired required, rstd::initializer_list<IconButtonArg> options, source_location source)
     -> Element {
-    return named_icon_button<NamedIconButtonTag>(rstd::move(required.label), rstd::move(required.content),
-                                                  rstd::move(required.on_click), None(), options, source);
+    return named_icon_button<NamedIconButtonTag>(rstd::move(required.label), rstd::move(required.content), rstd::move(required.on_click), None(), options, source);
 }
 
 auto icon_toggle_button(IconToggleButtonRequired required, rstd::initializer_list<IconButtonArg> options, source_location source)
     -> Element {
     const auto checked = required.checked;
-    auto clicked = ClickResultAction { [checked, on_change = rstd::move(required.on_change)] { on_change(!checked); } };
-    return named_icon_button<NamedIconToggleButtonTag>(rstd::move(required.label), rstd::move(required.content),
-                                                        rstd::move(clicked), Some(bool(checked)), options, source);
+    auto clicked = ClickResultAction { [checked, on_change = rstd::move(required.on_change)] {
+        on_change(!checked);
+    } };
+    return named_icon_button<NamedIconToggleButtonTag>(rstd::move(required.label), rstd::move(required.content), rstd::move(clicked), Some(bool(checked)), options, source);
 }
 
 auto icon_button_metrics(const Theme &theme, ButtonSize size, IconButtonWidth width, IconButtonShape shape)

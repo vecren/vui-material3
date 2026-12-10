@@ -131,10 +131,10 @@ auto SplitHandlePresentation::attach(BehaviorContext &context, Weak<SplitHandleP
     painter = rstd_try(ui.bind_paint(visual, receiver.clone()), Err(effect_error(_e)));
     motion = rstd_try(session->motion().bind(receiver.clone()), Err(effect_error(UiError::Limit)));
     interactions = rstd_try(SplitView::on_status_changed(ui, view, [weak = receiver.clone()](SplitViewStatus status) {
-                                      if (auto current = weak.upgrade())
-                                          current->get()->refresh(status);
-                                  }),
-                                  Err(effect_error(_e)));
+                                if (auto current = weak.upgrade())
+                                    current->get()->refresh(status);
+                            }),
+                            Err(effect_error(_e)));
     auto observation = session->input().on_focus_changed(view, [weak = receiver.clone()](const FocusState &) {
         if (auto current = weak.upgrade()) {
             auto &state = *current->get();
@@ -195,7 +195,7 @@ auto split_view(Element leading, Element trailing, SplitViewOptions options, Nod
     return compose::split_view(rstd::move(leading), rstd::move(trailing), Some(rstd::move(visual)), options.control, source)
         .reference(view)
         .behavior(
-                  PresentSplitHandle { handle,
-                                       { theme->colors.outline, theme->colors.on_surface, theme->colors.inverse_on_surface, theme->shapes.full, theme->shapes.medium } });
+            PresentSplitHandle { handle,
+                                 { theme->colors.outline, theme->colors.on_surface, theme->colors.inverse_on_surface, theme->shapes.full, theme->shapes.medium } });
 }
 }

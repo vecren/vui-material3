@@ -207,6 +207,6 @@ auto pull_to_refresh(Element content, bool refreshing, ClickAction on_refresh, P
     return element(detail::GestureLayout { true }, elements({ rstd::move(content), rstd::move(mark) }), source)
         .style(NodeStyleBuilder {}.hit_self(false).build())
         .behavior(
-                  PullRefresh { indicator, progress, rstd::move(on_refresh), theme.motion.fast_effects, options.threshold, options.enabled, refreshing });
+            PullRefresh { indicator, progress, rstd::move(on_refresh), theme.motion.fast_effects, options.threshold, options.enabled, refreshing });
 }
 }

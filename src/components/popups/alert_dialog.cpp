@@ -177,16 +177,17 @@ auto alert_popup_options(const DialogOptions &options) -> compose::PopupOptions 
 auto basic_alert_dialog(Element content, Action<void(PopupCloseReason)> on_dismiss_request,
                         const DialogOptions &options, source_location source) -> Element {
     return basic_alert_dialog(rstd::move(content),
-        Action<ComposeResult<empty>(PopupCloseReason)> { [dismiss = rstd::move(on_dismiss_request)](PopupCloseReason reason) -> ComposeResult<empty> {
-            dismiss(reason);
-            return Ok(empty {});
-        } }, options, source);
+                              Action<ComposeResult<empty>(PopupCloseReason)> { [dismiss = rstd::move(on_dismiss_request)](PopupCloseReason reason) -> ComposeResult<empty> {
+                                  dismiss(reason);
+                                  return Ok(empty {});
+                              } },
+                              options,
+                              source);
 }
 
 auto basic_alert_dialog(Element content, Action<ComposeResult<empty>(PopupCloseReason)> on_dismiss_request,
                         const DialogOptions &options, source_location source) -> Element {
-    return animate_dialog(options.open, true, alert_dialog_pane(rstd::move(content), options, source), {},
-                          rstd::move(on_dismiss_request), alert_popup_options(options), source);
+    return animate_dialog(options.open, true, alert_dialog_pane(rstd::move(content), options, source), {}, rstd::move(on_dismiss_request), alert_popup_options(options), source);
 }
 
 auto alert_dialog(AlertDialogRequired required, rstd::initializer_list<AlertDialogArg> arguments,
@@ -198,26 +199,47 @@ auto alert_dialog(AlertDialogRequired required, rstd::initializer_list<AlertDial
         const auto tag = argument.tag();
         detail::check_named_option(seen, unsigned(tag), "Duplicate AlertDialog option"_str, source);
         switch (tag) {
-        case AlertDialogArg::Tag::Dismiss: slots.dismiss = Some(Element(argument.as_Dismiss().value)); break;
-        case AlertDialogArg::Tag::Icon: slots.icon = Some(DialogSlot(argument.as_Icon().value)); break;
-        case AlertDialogArg::Tag::Title: slots.title = Some(DialogSlot(argument.as_Title().value)); break;
-        case AlertDialogArg::Tag::Text: slots.text = Some(DialogSlot(argument.as_Text().value)); break;
-        case AlertDialogArg::Tag::Body: slots.body = Some(DialogSlot(argument.as_Body().value)); break;
+        case AlertDialogArg::Tag::Dismiss:
+            slots.dismiss = Some(Element(argument.as_Dismiss().value));
+            break;
+        case AlertDialogArg::Tag::Icon:
+            slots.icon = Some(DialogSlot(argument.as_Icon().value));
+            break;
+        case AlertDialogArg::Tag::Title:
+            slots.title = Some(DialogSlot(argument.as_Title().value));
+            break;
+        case AlertDialogArg::Tag::Text:
+            slots.text = Some(DialogSlot(argument.as_Text().value));
+            break;
+        case AlertDialogArg::Tag::Body:
+            slots.body = Some(DialogSlot(argument.as_Body().value));
+            break;
         case AlertDialogArg::Tag::AuxiliaryAction:
             slots.auxiliary_action = Some(Element(argument.as_AuxiliaryAction().value));
             break;
-        case AlertDialogArg::Tag::Overlays: slots.overlays = argument.as_Overlays().value.clone(); break;
-        case AlertDialogArg::Tag::Width: options.width = Some(Scalar(argument.as_Width().value)); break;
-        case AlertDialogArg::Tag::InitialFocus: options.initial_focus = Some(NodeRef(argument.as_InitialFocus().value)); break;
-        case AlertDialogArg::Tag::FitWidth: options.fit_width = argument.as_FitWidth().value; break;
-        case AlertDialogArg::Tag::RightToLeft: options.right_to_left = argument.as_RightToLeft().value; break;
-        case AlertDialogArg::Tag::Open: options.open = argument.as_Open().value; break;
+        case AlertDialogArg::Tag::Overlays:
+            slots.overlays = argument.as_Overlays().value.clone();
+            break;
+        case AlertDialogArg::Tag::Width:
+            options.width = Some(Scalar(argument.as_Width().value));
+            break;
+        case AlertDialogArg::Tag::InitialFocus:
+            options.initial_focus = Some(NodeRef(argument.as_InitialFocus().value));
+            break;
+        case AlertDialogArg::Tag::FitWidth:
+            options.fit_width = argument.as_FitWidth().value;
+            break;
+        case AlertDialogArg::Tag::RightToLeft:
+            options.right_to_left = argument.as_RightToLeft().value;
+            break;
+        case AlertDialogArg::Tag::Open:
+            options.open = argument.as_Open().value;
+            break;
         }
     }
     return component<NamedAlertDialog>(
         detail::named_call_identity(source),
-        [slots = rstd::move(slots), options = rstd::move(options),
-         dismiss = rstd::move(required.on_dismiss_request), source](CompositionContext &) {
+        [slots = rstd::move(slots), options = rstd::move(options), dismiss = rstd::move(required.on_dismiss_request), source](CompositionContext &) {
             return alert_dialog(rstd::as<rstd::clone::Clone>(slots).clone(), dismiss, options, source);
         },
         source);
@@ -297,7 +319,6 @@ auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dism
             return Ok(empty {});
         }
     };
-    return animate_dialog(options.open, true, alert_dialog_pane(rstd::move(surface), options, source),
-                          rstd::move(slots.overlays), rstd::move(dismiss), alert_popup_options(options), source);
+    return animate_dialog(options.open, true, alert_dialog_pane(rstd::move(surface), options, source), rstd::move(slots.overlays), rstd::move(dismiss), alert_popup_options(options), source);
 }
 } // namespace vui::material3

@@ -240,33 +240,62 @@ auto split_button(SplitButtonRequired required, rstd::initializer_list<SplitButt
         const auto tag = argument.tag();
         detail::check_named_option(seen, unsigned(tag), "Duplicate SplitButton option"_str, source);
         switch (tag) {
-        case SplitButtonArg::Tag::Variant: options.variant = argument.as_Variant().value; break;
-        case SplitButtonArg::Tag::Size: options.size = argument.as_Size().value; break;
-        case SplitButtonArg::Tag::LeadingEnabled: options.leading_enabled = argument.as_LeadingEnabled().value; break;
-        case SplitButtonArg::Tag::TrailingEnabled: options.trailing_enabled = argument.as_TrailingEnabled().value; break;
-        case SplitButtonArg::Tag::LeadingIcon: slots.leading.leading = Some(ButtonSlot(argument.as_LeadingIcon().value)); break;
-        case SplitButtonArg::Tag::LeadingEndIcon: slots.leading.trailing = Some(ButtonSlot(argument.as_LeadingEndIcon().value)); break;
-        case SplitButtonArg::Tag::LeadingContent: slots.leading.content = Some(ButtonSlot(argument.as_LeadingContent().value)); break;
-        case SplitButtonArg::Tag::TrailingContent: slots.trailing = Some(SplitButtonTrailingSlot(argument.as_TrailingContent().value)); break;
-        case SplitButtonArg::Tag::LeadingStyle: options.leading_style = Some(ButtonStyle(argument.as_LeadingStyle().value)); break;
-        case SplitButtonArg::Tag::TrailingStyle: options.trailing_style = Some(ButtonStyle(argument.as_TrailingStyle().value)); break;
-        case SplitButtonArg::Tag::Shapes: options.shapes = Some(SplitButtonShapes(argument.as_Shapes().value)); break;
+        case SplitButtonArg::Tag::Variant:
+            options.variant = argument.as_Variant().value;
+            break;
+        case SplitButtonArg::Tag::Size:
+            options.size = argument.as_Size().value;
+            break;
+        case SplitButtonArg::Tag::LeadingEnabled:
+            options.leading_enabled = argument.as_LeadingEnabled().value;
+            break;
+        case SplitButtonArg::Tag::TrailingEnabled:
+            options.trailing_enabled = argument.as_TrailingEnabled().value;
+            break;
+        case SplitButtonArg::Tag::LeadingIcon:
+            slots.leading.leading = Some(ButtonSlot(argument.as_LeadingIcon().value));
+            break;
+        case SplitButtonArg::Tag::LeadingEndIcon:
+            slots.leading.trailing = Some(ButtonSlot(argument.as_LeadingEndIcon().value));
+            break;
+        case SplitButtonArg::Tag::LeadingContent:
+            slots.leading.content = Some(ButtonSlot(argument.as_LeadingContent().value));
+            break;
+        case SplitButtonArg::Tag::TrailingContent:
+            slots.trailing = Some(SplitButtonTrailingSlot(argument.as_TrailingContent().value));
+            break;
+        case SplitButtonArg::Tag::LeadingStyle:
+            options.leading_style = Some(ButtonStyle(argument.as_LeadingStyle().value));
+            break;
+        case SplitButtonArg::Tag::TrailingStyle:
+            options.trailing_style = Some(ButtonStyle(argument.as_TrailingStyle().value));
+            break;
+        case SplitButtonArg::Tag::Shapes:
+            options.shapes = Some(SplitButtonShapes(argument.as_Shapes().value));
+            break;
         case SplitButtonArg::Tag::LeadingInteractionSource:
-            options.leading_interaction_source = Some(ButtonInteractionSource(argument.as_LeadingInteractionSource().value)); break;
+            options.leading_interaction_source = Some(ButtonInteractionSource(argument.as_LeadingInteractionSource().value));
+            break;
         case SplitButtonArg::Tag::TrailingInteractionSource:
-            options.trailing_interaction_source = Some(ButtonInteractionSource(argument.as_TrailingInteractionSource().value)); break;
-        case SplitButtonArg::Tag::Indication: options.indication = argument.as_Indication().value; break;
-        case SplitButtonArg::Tag::RightToLeft: options.right_to_left = argument.as_RightToLeft().value; break;
-        case SplitButtonArg::Tag::Modifier: modifier = argument.as_Modifier().value; break;
+            options.trailing_interaction_source = Some(ButtonInteractionSource(argument.as_TrailingInteractionSource().value));
+            break;
+        case SplitButtonArg::Tag::Indication:
+            options.indication = argument.as_Indication().value;
+            break;
+        case SplitButtonArg::Tag::RightToLeft:
+            options.right_to_left = argument.as_RightToLeft().value;
+            break;
+        case SplitButtonArg::Tag::Modifier:
+            modifier = argument.as_Modifier().value;
+            break;
         }
     }
     return component<NamedSplitButtonTag>(
-        detail::named_call_identity(source),
-        [slots = rstd::move(slots), options = rstd::move(options), clicked = rstd::move(required.on_click),
-         expanded = required.expanded, changed = rstd::move(required.on_expanded_change), source](CompositionContext &) {
-            return split_button(rstd::as<rstd::clone::Clone>(slots).clone(), clicked, expanded, changed,
-                                rstd::as<rstd::clone::Clone>(options).clone(), source);
-        }, source)
+               detail::named_call_identity(source),
+               [slots = rstd::move(slots), options = rstd::move(options), clicked = rstd::move(required.on_click), expanded = required.expanded, changed = rstd::move(required.on_expanded_change), source](CompositionContext &) {
+                   return split_button(rstd::as<rstd::clone::Clone>(slots).clone(), clicked, expanded, changed, rstd::as<rstd::clone::Clone>(options).clone(), source);
+               },
+               source)
         .modifier(modifier);
 }
 } // namespace vui::material3

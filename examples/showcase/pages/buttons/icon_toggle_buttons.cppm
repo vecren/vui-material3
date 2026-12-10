@@ -57,7 +57,9 @@ auto icon_samples(IconToggleButtonsState state, ToggleSample on_toggle, ClickAct
             {
                 .label = String::make(sample.toggle),
                 .checked = checked,
-                .on_change = Action<void(bool)> { [index, on_toggle](bool next) { on_toggle(index, next); } },
+                .on_change = Action<void(bool)> { [index, on_toggle](bool next) {
+                    on_toggle(index, next);
+                } },
                 .content = icon_slot(symbols::favorite(), checked ? 1 : 0),
             },
             { icon_button_option::variant = sample.variant }));
@@ -78,29 +80,29 @@ auto animated_icon_samples(const Theme &theme, IconToggleButtonsState state, Tog
             {
                 .label = "Animated favorite"_Str,
                 .checked = checked,
-                .on_change = Action<void(bool)> { [on_toggle](bool value) { on_toggle(toggle_index, value); } },
+                .on_change = Action<void(bool)> { [on_toggle](bool value) {
+                    on_toggle(toggle_index, value);
+                } },
                 .content = icon_slot(symbols::favorite(), checked ? 1 : 0),
             },
             { icon_button_option::shapes = shapes, icon_button_option::variant = IconButtonVariant::FilledTonal }),
-    }.gap(8);
+    }
+        .gap(8);
 }
 
 auto icon_sizes(Scalar width, ClickAction on_click) -> Element {
     auto xs = icon_button(
         { .label = "Extra small, narrow"_Str, .on_click = on_click, .content = icon_slot(symbols::search()) },
-        { icon_button_option::variant = IconButtonVariant::Filled, icon_button_option::size = ButtonSize::ExtraSmall,
-          icon_button_option::width = IconButtonWidth::Narrow, icon_button_option::shape = IconButtonShape::Square });
+        { icon_button_option::variant = IconButtonVariant::Filled, icon_button_option::size = ButtonSize::ExtraSmall, icon_button_option::width = IconButtonWidth::Narrow, icon_button_option::shape = IconButtonShape::Square });
     auto sm = icon_button(
         { .label = "Small, uniform"_Str, .on_click = on_click, .content = icon_slot(symbols::home()) },
         { icon_button_option::variant = IconButtonVariant::Filled });
     auto md = icon_button(
         { .label = "Medium, wide"_Str, .on_click = on_click, .content = icon_slot(symbols::settings()) },
-        { icon_button_option::variant = IconButtonVariant::FilledTonal, icon_button_option::size = ButtonSize::Medium,
-          icon_button_option::width = IconButtonWidth::Wide });
+        { icon_button_option::variant = IconButtonVariant::FilledTonal, icon_button_option::size = ButtonSize::Medium, icon_button_option::width = IconButtonWidth::Wide });
     auto lg = icon_button(
         { .label = "Large, disabled"_Str, .on_click = on_click, .content = icon_slot(symbols::home()) },
-        { icon_button_option::variant = IconButtonVariant::Filled, option::enabled = false,
-          icon_button_option::size = ButtonSize::Large, icon_button_option::width = IconButtonWidth::Narrow });
+        { icon_button_option::variant = IconButtonVariant::Filled, option::enabled = false, icon_button_option::size = ButtonSize::Large, icon_button_option::width = IconButtonWidth::Narrow });
     auto xl = icon_button(
         {
             .label = "Extra large, custom slot"_Str,
@@ -115,7 +117,8 @@ auto icon_sizes(Scalar width, ClickAction on_click) -> Element {
                 return compose::Row {
                     native(LayoutKind::Leaf).style(dot),
                     native(LayoutKind::Leaf).style(dot),
-                }.gap(scope.icon_size / 6);
+                }
+                    .gap(scope.icon_size / 6);
             } },
         },
         { icon_button_option::size = ButtonSize::ExtraLarge, icon_button_option::variant = IconButtonVariant::Outlined });

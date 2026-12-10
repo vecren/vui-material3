@@ -216,23 +216,38 @@ auto search_view(SearchViewRequired required, rstd::initializer_list<SearchViewA
         const auto tag = argument.tag();
         detail::check_named_option(seen, unsigned(tag), "Duplicate SearchView option"_str, source);
         switch (tag) {
-        case SearchViewArg::Tag::Mode: options.mode = argument.as_Mode().value; break;
-        case SearchViewArg::Tag::ShowClear: options.show_clear = argument.as_ShowClear().value; break;
-        case SearchViewArg::Tag::Placeholder: slots.placeholder = argument.as_Placeholder().value.clone(); break;
-        case SearchViewArg::Tag::SemanticLabel: slots.semantic_label = argument.as_SemanticLabel().value.clone(); break;
-        case SearchViewArg::Tag::Leading: slots.leading = Some(SearchSlot(argument.as_Leading().value)); break;
-        case SearchViewArg::Tag::Trailing: slots.trailing = Some(SearchSlot(argument.as_Trailing().value)); break;
-        case SearchViewArg::Tag::RightToLeft: options.right_to_left = argument.as_RightToLeft().value; break;
-        case SearchViewArg::Tag::Modifier: modifier = argument.as_Modifier().value; break;
+        case SearchViewArg::Tag::Mode:
+            options.mode = argument.as_Mode().value;
+            break;
+        case SearchViewArg::Tag::ShowClear:
+            options.show_clear = argument.as_ShowClear().value;
+            break;
+        case SearchViewArg::Tag::Placeholder:
+            slots.placeholder = argument.as_Placeholder().value.clone();
+            break;
+        case SearchViewArg::Tag::SemanticLabel:
+            slots.semantic_label = argument.as_SemanticLabel().value.clone();
+            break;
+        case SearchViewArg::Tag::Leading:
+            slots.leading = Some(SearchSlot(argument.as_Leading().value));
+            break;
+        case SearchViewArg::Tag::Trailing:
+            slots.trailing = Some(SearchSlot(argument.as_Trailing().value));
+            break;
+        case SearchViewArg::Tag::RightToLeft:
+            options.right_to_left = argument.as_RightToLeft().value;
+            break;
+        case SearchViewArg::Tag::Modifier:
+            modifier = argument.as_Modifier().value;
+            break;
         }
     }
     return component<NamedSearchViewTag>(
-        detail::named_call_identity(source),
-        [expanded = required.expanded, anchor = rstd::move(required.anchor), query = required.query.clone(),
-         content = rstd::move(required.content), dismiss = rstd::move(required.on_dismiss),
-         submit = rstd::move(required.on_submit), slots = rstd::move(slots), options, source](CompositionContext &) {
-            return search_view(expanded, anchor, query, content, dismiss, submit, slots.clone(), options, source);
-        }, source)
+               detail::named_call_identity(source),
+               [expanded = required.expanded, anchor = rstd::move(required.anchor), query = required.query.clone(), content = rstd::move(required.content), dismiss = rstd::move(required.on_dismiss), submit = rstd::move(required.on_submit), slots = rstd::move(slots), options, source](CompositionContext &) {
+                   return search_view(expanded, anchor, query, content, dismiss, submit, slots.clone(), options, source);
+               },
+               source)
         .modifier(modifier);
 }
 
@@ -326,7 +341,7 @@ auto search_view(bool expanded, const NodeRef &anchor, const TextEdit &query, Co
                                  source)
                              .style(stretch().hit_self(false).build())
                              .behavior(
-                                       SearchSurface { geometry.clone(), theme.colors.get(View::ContainerColor), full ? Scalar(0) : View::ContainerElevation });
+                                 SearchSurface { geometry.clone(), theme.colors.get(View::ContainerColor), full ? Scalar(0) : View::ContainerElevation });
             stage = with_sheet_motion(rstd::move(stage), transition, theme.motion);
             compose::PopupOptions popup_options;
             popup_options.backdrop = transparent;

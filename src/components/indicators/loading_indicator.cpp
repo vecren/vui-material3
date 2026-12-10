@@ -315,9 +315,9 @@ auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, sou
     auto indicator = native(LayoutKind::Leaf, {}, source)
                          .style(NodeStyleBuilder {}.width(size).height(size).hit_test_visible(false).build())
                          .behavior(
-                                   LoadingPaint { { color, container, shape, options.progress, active_ratio, options.animate, contained },
-                                                  options.fit,
-                                                  retained_polygons(options.polygons.as_slice()) });
+                             LoadingPaint { { color, container, shape, options.progress, active_ratio, options.animate, contained },
+                                            options.fit,
+                                            retained_polygons(options.polygons.as_slice()) });
     return with_semantics(rstd::move(indicator), rstd::move(semantics));
 }
 }

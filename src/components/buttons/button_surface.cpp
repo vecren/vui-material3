@@ -770,10 +770,10 @@ auto container_surface(Element content, Option<ClickAction> clicked, ButtonStyle
                     ? pressable(rstd::move(aligned), clicked.unwrap(), { .focus_on_press = focus_on_press }, source)
                     : compose::Stack { { rstd::move(aligned) }, source };
     auto styled = rstd::move(node).style(NodeStyleBuilder {}
-                                            .horizontal(Alignment::Stretch)
-                                            .vertical(Alignment::Stretch)
-                                            .enabled(options.enabled)
-                                            .build());
+                                             .horizontal(Alignment::Stretch)
+                                             .vertical(Alignment::Stretch)
+                                             .enabled(options.enabled)
+                                             .build());
     SurfaceConfig config { .spec = { .style = style, .shapes = { shape, shape }, .motion = motion },
                            .source = rstd::move(interactions),
                            .indication = options.indication,

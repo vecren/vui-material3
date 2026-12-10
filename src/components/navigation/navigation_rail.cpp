@@ -432,7 +432,9 @@ auto navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAct
     const auto shape = theme.shapes.get(ActiveIndicatorShape);
     auto item = button_surface(rstd::move(face), rstd::move(activated), style, { shape, shape }, theme.motion, { .enabled = options.enabled, .indication = { .focus = ButtonFocusIndication::InsetRing } }, source, true, {}, {}, Alignment::Center, Some(ButtonContentFrame { .width = Some(Scalar(ActiveIndicatorWidth)), .height = Some(Scalar(indicator_height)) }));
     return rstd::move(item).modifier(compose::Modifier {}.then(semantics({
-        .role = Some(SemanticsRole::Tab), .label = Some(String::make(label)), .selected = Some(bool(selected)),
+        .role = Some(SemanticsRole::Tab),
+        .label = Some(String::make(label)),
+        .selected = Some(bool(selected)),
     })));
 }
 
@@ -547,7 +549,9 @@ auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, Cli
     const auto alignment = horizontal ? (options.right_to_left ? Alignment::End : Alignment::Start) : Alignment::Center;
     auto item = button_surface(rstd::move(face), rstd::move(activated), style, { shape, shape }, theme.motion, { .enabled = options.enabled, .indication = { .focus = ButtonFocusIndication::InsetRing }, .right_to_left = options.right_to_left }, source, true, {}, {}, alignment, Some(frame));
     return rstd::move(item).modifier(compose::Modifier {}.then(semantics({
-        .role = Some(SemanticsRole::Tab), .label = Some(String::make(label)), .selected = Some(bool(selected)),
+        .role = Some(SemanticsRole::Tab),
+        .label = Some(String::make(label)),
+        .selected = Some(bool(selected)),
     })));
 }
 

@@ -721,7 +721,7 @@ auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, sourc
     auto element = native(LayoutKind::Leaf, {}, source)
                        .style(NodeStyleBuilder {}.width(extent).height(height).hit_test_visible(false).build())
                        .behavior(
-                                 IndicatorPaint { style, options.progress, buffer, options.animate, options.live_value, theme.colors.primary_container, label.clone() });
+                           IndicatorPaint { style, options.progress, buffer, options.animate, options.live_value, theme.colors.primary_container, label.clone() });
     if (live)
         return element;
     return with_semantics(rstd::move(element), { .role = SemanticsRole::ProgressBar, .label = rstd::move(label), .progress = Some(SemanticsProgress { .value = options.progress }) });

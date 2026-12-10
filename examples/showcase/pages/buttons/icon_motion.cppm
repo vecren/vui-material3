@@ -90,7 +90,7 @@ struct IconMotionState {
         document = &context.document();
         id = context.target();
         motion = rstd_try(context.session().motion().bind(receiver),
-                                Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+                          Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
         return Ok(EffectLease([receiver] {
             if (auto state = receiver.upgrade())
                 state->get()->motion.binding.disconnect();
@@ -106,7 +106,6 @@ struct IconMotion {
         const Scalar initial = pose.selected ? 1 : 0;
         return Ok(Node { .pose = pose, .spring = pose.spec.make({ initial }, initial) });
     }
-
 
     auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         const bool changed = state.pose.selected != pose.selected;

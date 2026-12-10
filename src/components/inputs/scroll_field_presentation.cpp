@@ -248,7 +248,6 @@ struct AnimateScrollFieldText {
         rstd_try(state.update(style));
         return Ok(empty {});
     }
-
 };
 }
 
@@ -300,6 +299,6 @@ auto scroll_field_presentation(Vec<Element> items, long long first_page, Rc<Scal
                    source)
         .style(style)
         .behavior(
-                  ScrollFieldSurface { { shape, color, focus_color, options.enabled } });
+            ScrollFieldSurface { { shape, color, focus_color, options.enabled } });
 }
 }

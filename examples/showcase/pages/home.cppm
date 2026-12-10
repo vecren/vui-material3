@@ -86,9 +86,7 @@ struct CardArtwork {
         case Page::TimePickers:
             return draw_symbol(canvas, symbols::schedule(), { 65, 31 }, 50, accent);
         case Page::ColorPicker: {
-            constexpr Argb samples[] { 0xffe5a6a4_u32, 0xffecc687_u32, 0xffb6c69a_u32, 0xff9dc4d8_u32,
-                                       0xffbe5f69_u32, 0xffbf8840_u32, 0xff709571_u32, 0xff477eaa_u32,
-                                       0xff773d56_u32, 0xff875a40_u32, 0xff3a685d_u32, 0xff3d5379_u32 };
+            constexpr Argb samples[] { 0xffe5a6a4_u32, 0xffecc687_u32, 0xffb6c69a_u32, 0xff9dc4d8_u32, 0xffbe5f69_u32, 0xffbf8840_u32, 0xff709571_u32, 0xff477eaa_u32, 0xff773d56_u32, 0xff875a40_u32, 0xff3a685d_u32, 0xff3d5379_u32 };
             canvas.fill(Shape::rounded_rect({ 25, 15, 130, 82 }, 12), on_accent);
             for (int row = 0; row < 3; ++row) {
                 for (int column = 0; column < 4; ++column) {

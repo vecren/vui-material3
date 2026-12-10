@@ -52,8 +52,7 @@ struct DialogReveal {
             const auto alpha = float(sampled.opacity);
             PresentationBatch appearance;
             appearance.opacity(visual, sampled.opacity);
-            appearance.transform(visual, { scale, 0, 0, scale, size->width * (1 - scale) / 2,
-                                           size->height * (1 - scale) / 2 });
+            appearance.transform(visual, { scale, 0, 0, scale, size->width * (1 - scale) / 2, size->height * (1 - scale) / 2 });
             appearance.background(root, scrim.modulate({ alpha, alpha, alpha, alpha }));
             rstd_try(context.write(presentation, appearance));
             if (running && now - since < MotionTransitionSpec {}.duration(target)) {
@@ -94,18 +93,19 @@ auto DialogReveal::attach(BehaviorContext &context, Weak<DialogReveal> receiver)
                  Err(ComposeError(ComposeStage::Effect, Some(_e))));
     auto driver = rstd_try(runtime.bind(receiver.clone()), Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
     motion = driver.id;
-    auto geometry = rstd_try(document.on_geometry_changed(visual, visual,
-        [receiver = rstd::move(receiver), &runtime](const Option<RelativeGeometry> &value) {
-            if (auto live = receiver.upgrade()) {
-                auto &state = *live->get();
-                const auto size = value && value->visible && value->bounds.width > 0 && value->bounds.height > 0
-                                      ? Some(Size { value->bounds.width, value->bounds.height }) : None<Size>();
-                if (size != state.size) {
-                    state.size = size;
-                    (void)runtime.request(state.motion);
-                }
+    auto geometry = rstd_try(document.on_geometry_changed(visual, visual, [receiver = rstd::move(receiver), &runtime](const Option<RelativeGeometry> &value) {
+        if (auto live = receiver.upgrade()) {
+            auto &state = *live->get();
+            const auto size = value && value->visible && value->bounds.width > 0 && value->bounds.height > 0
+                                  ? Some(Size { value->bounds.width, value->bounds.height })
+                                  : None<Size>();
+            if (size != state.size) {
+                state.size = size;
+                (void)runtime.request(state.motion);
             }
-        }), Err(ComposeError(ComposeStage::Effect, Some(_e))));
+        }
+    }),
+                             Err(ComposeError(ComposeStage::Effect, Some(_e))));
     return Ok(EffectLease([binding = rstd::move(driver.binding), geometry = rstd::move(geometry)]() mutable {
         geometry.disconnect();
         binding.disconnect();
@@ -121,8 +121,7 @@ struct AnimateDialog {
     bool open, scale_panel;
 
     auto create() const -> ComposeResult<Node> {
-        return Ok(Node { .retained = retained, .pane = pane, .scrim = scrim, .open = open,
-                         .scale_panel = scale_panel });
+        return Ok(Node { .retained = retained, .pane = pane, .scrim = scrim, .open = open, .scale_panel = scale_panel });
     }
 
     auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
@@ -146,7 +145,9 @@ auto animate_dialog(bool open, bool scale_panel, Element panel, Vec<Element> ove
     if (!open && !shown)
         return {};
     if (open && !shown)
-        compose::on_commit([retained](CommittedContext &) { return retained.set(true); });
+        compose::on_commit([retained](CommittedContext &) {
+            return retained.set(true);
+        });
 
     auto visual = compose::node();
     auto style = NodeStyleBuilder(panel.data().style);
@@ -159,10 +160,11 @@ auto animate_dialog(bool open, bool scale_panel, Element panel, Vec<Element> ove
     panel = rstd::move(panel).style(style.build()).reference(visual);
     const auto scrim = options.backdrop;
     options.backdrop = { 0, 0, 0, 0 };
-    return popup_with_overlays(rstd::move(panel), rstd::move(overlays),
-        [open, dismiss](PopupCloseReason reason) -> ComposeResult<empty> {
-            return open ? dismiss(reason) : ComposeResult<empty>(Ok(empty {}));
-        }, rstd::move(options), source)
+    return popup_with_overlays(rstd::move(panel), rstd::move(overlays), [open, dismiss](PopupCloseReason reason) -> ComposeResult<empty> {
+               return open ? dismiss(reason) : ComposeResult<empty>(Ok(empty {}));
+           },
+                               rstd::move(options),
+                               source)
         .behavior(AnimateDialog { retained, rstd::move(visual), scrim, open, scale_panel });
 }
 }

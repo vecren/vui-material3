@@ -494,8 +494,7 @@ auto popup_overlays(const Theme &theme, State<PopupState> state, Borrowed<PopupD
                                return symbol(symbols::favorite(), style.icon_size, style.color).unwrap();
                            },
                            alert_dialog_option::title = dialog_label("Remove from favorites?"_str),
-                           alert_dialog_option::text = dialog_label(
-                               "Remove this document from favorites, or archive it to hide it from your library."_str),
+                           alert_dialog_option::text = dialog_label("Remove this document from favorites, or archive it to hide it from your library."_str),
                            alert_dialog_option::auxiliary_action = rstd::move(archive) })
                 .key(compose::Key { "favorites-dialog"_str }));
     }
@@ -530,8 +529,7 @@ auto popup_overlays(const Theme &theme, State<PopupState> state, Borrowed<PopupD
                 .key(compose::Key { "shortcuts-dialog"_str }));
     }
     if (show_dialogs)
-        result.push(notifications_dialog(theme, popup.draft_notifications, state, dismiss, dismiss_requested,
-                                        popup.dialog == DialogExample::Notifications)
+        result.push(notifications_dialog(theme, popup.draft_notifications, state, dismiss, dismiss_requested, popup.dialog == DialogExample::Notifications)
                         .key(compose::Key { "notifications-dialog"_str }));
     if (show_menus) {
         auto view = dropdown_menu(popup.menu == MenuExample::View, owner->view_anchor, Content { [state] {

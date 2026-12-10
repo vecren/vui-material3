@@ -9,7 +9,7 @@ import :components.pickers.color_picker_surfaces;
 import :components.buttons.segmented_button;
 import :components.popups.alert_dialog;
 import :styles.text;
-import vui.image;
+import vui;
 
 using namespace rstd::prelude;
 using namespace rstd::literals;

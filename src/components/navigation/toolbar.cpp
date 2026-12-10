@@ -154,9 +154,7 @@ auto toolbar_actions(compose::Key key, Vec<ButtonGroupItem> actions, bool right_
     if (has_dropdown_menu_host())
         popup = Some(ButtonGroupOverflowPresentation {
             [right_to_left] [[vui::compose]] (Element row, NodeRef anchor, Content entries, ClickAction dismiss, bool open) -> Element {
-                return hosted_dropdown_menu(rstd::move(row), open, rstd::move(anchor), rstd::move(entries),
-                    rstd::move(dismiss), {.offset = {0, 4}, .right_to_left = right_to_left,
-                        .max_height = Some(Scalar(320)), .min_width = Some(Scalar(144)), .max_width = Some(Scalar(280))});
+                return hosted_dropdown_menu(rstd::move(row), open, rstd::move(anchor), rstd::move(entries), rstd::move(dismiss), { .offset = { 0, 4 }, .right_to_left = right_to_left, .max_height = Some(Scalar(320)), .min_width = Some(Scalar(144)), .max_width = Some(Scalar(280)) });
             } });
     return button_group(rstd::move(key), rstd::move(actions), { .right_to_left = right_to_left, .gap = Some(Scalar(DockedToolbarTokens::ContainerMinSpacing)), .expanded_ratio = 0, .overflow_presentation = rstd::move(popup) }, source);
 }

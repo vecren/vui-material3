@@ -262,7 +262,7 @@ auto TextFieldDecorationState::attach(BehaviorContext &context, Weak<TextFieldDe
     node = context.target();
     events = context.document().bindings().make();
     motion = rstd_try(session->motion().bind(weak.clone()),
-                            Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
+                      Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
     auto &input = session->input();
     auto hover = [weak = weak.clone()](auto &, const RoutedEvent &event) {
         if (event.input.pointer_kind == PointerKind::Touch)
@@ -341,7 +341,7 @@ auto text_field_layout(Vec<Element> children, TextFieldParts parts, const TextFi
                                .enabled(presentation.enabled)
                                .build())
                     .behavior(
-                              FieldDecoration { geometry.clone(), presentation, focus, hovered });
+                        FieldDecoration { geometry.clone(), presentation, focus, hovered });
     body = focus_properties(rstd::move(body), { .retain_on_pointer_press_inside = true });
     return compose::Stack { { rstd::move(body) }, source }.style(NodeStyleBuilder {}.hit_self(false).build());
 }

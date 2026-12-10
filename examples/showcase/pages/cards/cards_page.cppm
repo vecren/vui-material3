@@ -104,7 +104,7 @@ auto listening_card(const Theme &theme, Scalar width) -> Element {
                                                 .hit_test_visible(false)
                                                 .build())
                                      .behavior(
-                                               ListeningChart { theme.colors.outline_variant, theme.colors.secondary, theme.colors.on_secondary_container });
+                                         ListeningChart { theme.colors.outline_variant, theme.colors.secondary, theme.colors.on_secondary_container });
                     chart = with_semantics(rstd::move(chart),
                                            { .role = SemanticsRole::Image,
                                              .label = String::make("Listening minutes by day, Monday to Sunday"_str) });

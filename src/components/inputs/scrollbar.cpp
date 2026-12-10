@@ -143,11 +143,11 @@ struct ScrollbarPresentation {
         const auto &style = configuration.style;
         const auto visible = available();
         const auto amount = visible ? (configuration.fade ? float(opacity) : 1.f) : 0.f;
-        const auto color = !configuration.interactive           ? style.thumb
-                           : status.drag_moved    ? style.dragged_thumb
-                           : status.thumb_pressed ? style.pressed_thumb
-                           : status.thumb_hovered ? style.hovered_thumb
-                                                  : style.thumb;
+        const auto color = !configuration.interactive ? style.thumb
+                           : status.drag_moved        ? style.dragged_thumb
+                           : status.thumb_pressed     ? style.pressed_thumb
+                           : status.thumb_hovered     ? style.hovered_thumb
+                                                      : style.thumb;
         const auto maximum = style.thickness - 2 * (style.thumb_cross_padding ? *style.thumb_cross_padding : 0);
         const auto thickness = configuration.interactive && !held() ? min(style.idle_thickness, maximum) : maximum;
         return { alpha(style.track, amount),
@@ -447,7 +447,7 @@ auto scrollbar_overlay(Element viewport, NodeRef scroll, const ScrollbarOptions 
                    source)
         .style(overlay_style)
         .behavior(
-                  PresentScrollbar { { style, interactive, vertical, options.right_to_left, options.fade, rail, scroll } });
+            PresentScrollbar { { style, interactive, vertical, options.right_to_left, options.fade, rail, scroll } });
 }
 } // namespace
 

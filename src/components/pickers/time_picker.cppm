@@ -71,7 +71,7 @@ class TimePickerState {
 
 [[clang::annotate("vui.compose.hook.v2")]]
 auto remember_time_picker_state(CivilTime initial, TimePickerMode initial_mode = TimePickerMode::Dial,
-                                       CallSite site = {}) -> TimePickerState;
+                                CallSite site = {}) -> TimePickerState;
 
 [[vui::compose]]
 auto time_picker(TimePickerState state, TimePickerOptions options = {},

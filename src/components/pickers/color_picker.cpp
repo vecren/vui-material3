@@ -138,7 +138,7 @@ auto color_button(String label, Argb value, ClickAction click, const Theme &them
                                                   : native(LayoutKind::Leaf).width(well_diameter).height(well_diameter).hit_test_visible(false).behavior(WellFace { color_from_argb(value) });
     auto entry = button(rstd::move(face), rstd::move(click), { .variant = ButtonVariant::Text, .style = Some(style), .shapes = Some(ButtonShapes { corners, corners }), .indication = { .focus = ButtonFocusIndication::InsetRing } }, source);
     return rstd::move(entry).modifier(compose::Modifier {}.then(semantics({ .label = Some(rstd::move(label)),
-                                                                          .value = Some(hex_color(value)) })));
+                                                                            .value = Some(hex_color(value)) })));
 }
 
 auto caption(ref<str> value, TypographyRole role, Color color) -> Element {

@@ -346,7 +346,7 @@ auto panel(Content content, bool open, bool modal, bool right, const SideSheetOp
     auto surface = popup_surface(rstd::move(clipped), shape, color, elevation, {}, options.right_to_left)
                        .style(fill_style().enabled(open).hit_self(true).hit_test_visible(open).build())
                        .behavior(
-                                 SideSheetDrag { transition.frame.clone(), rstd::move(dismiss), open && options.gestures_enabled, right, options.detached })
+                           SideSheetDrag { transition.frame.clone(), rstd::move(dismiss), open && options.gestures_enabled, right, options.detached })
                        .key(compose::Key { "side-sheet-panel"_str });
     if (!open)
         return with_semantics(rstd::move(surface), { .exclude_subtree = true });

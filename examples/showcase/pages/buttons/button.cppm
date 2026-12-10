@@ -142,48 +142,50 @@ auto slots_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_s
                 .label = searches ? format("Search ({})", searches) : "Search"_Str,
                 .on_click = [on_sample, search] {
                     on_sample("Search"_str);
-                    return search.update([](unsigned clicks) { return clicks + 1; });
+                    return search.update([](unsigned clicks) {
+                        return clicks + 1;
+                    });
                 },
             },
             {
                 button_option::modifier = frame,
                 button_option::leading = button_icon_slot(symbols::search()),
             }),
-        button(
-            {
-                .label = advances ? format("Continue ({})", advances) : "Continue"_Str,
-                .on_click = [on_sample, next] {
-                    on_sample("Continue"_str);
-                    return next.update([](unsigned clicks) { return clicks + 1; });
-                },
-            },
-            {
-                button_option::variant = ButtonVariant::Outlined,
-                button_option::trailing = button_icon_slot(symbols::arrow_forward()),
-                button_option::modifier = frame,
-            }),
-        button(
-            {
-                .label = String::make(accent_label),
-                .on_click = [on_sample, active] {
-                    on_sample("Accent"_str);
-                    return active.update([](bool value) {
-                        return !value;
-                    });
-                },
-            },
-            {
-                button_option::content = [accent_label, accent = theme.colors.tertiary](const ButtonContentScope &scope) {
-                    return compose::Row {
-                        native(LayoutKind::Leaf)
-                            .style(NodeStyleBuilder {}.width(12).height(12).radius(6).background(accent).hit_test_visible(false).build()),
-                        scope.text(accent_label),
-                    }
-                        .gap(scope.icon_spacing)
-                        .linear_layout({ .cross_axis_alignment = Some(Alignment::Center) });
-                },
-                button_option::variant = ButtonVariant::FilledTonal,
-            }),
+        button({
+                   .label = advances ? format("Continue ({})", advances) : "Continue"_Str,
+                   .on_click = [on_sample, next] {
+                       on_sample("Continue"_str);
+                       return next.update([](unsigned clicks) {
+                           return clicks + 1;
+                       });
+                   },
+               },
+               {
+                   button_option::variant = ButtonVariant::Outlined,
+                   button_option::trailing = button_icon_slot(symbols::arrow_forward()),
+                   button_option::modifier = frame,
+               }),
+        button({
+                   .label = String::make(accent_label),
+                   .on_click = [on_sample, active] {
+                       on_sample("Accent"_str);
+                       return active.update([](bool value) {
+                           return !value;
+                       });
+                   },
+               },
+               {
+                   button_option::content = [accent_label, accent = theme.colors.tertiary](const ButtonContentScope &scope) {
+                       return compose::Row {
+                           native(LayoutKind::Leaf)
+                               .style(NodeStyleBuilder {}.width(12).height(12).radius(6).background(accent).hit_test_visible(false).build()),
+                           scope.text(accent_label),
+                       }
+                           .gap(scope.icon_spacing)
+                           .linear_layout({ .cross_axis_alignment = Some(Alignment::Center) });
+                   },
+                   button_option::variant = ButtonVariant::FilledTonal,
+               }),
     });
     const auto across = width - padding * 2 >= 450;
     return panel(across ? compose::Row { rstd::move(items) }.gap(12) : compose::Column { rstd::move(items) }.gap(6), theme, width, padding);

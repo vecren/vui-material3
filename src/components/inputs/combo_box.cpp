@@ -428,10 +428,13 @@ auto combo_text(ref<str> value, TextFormat format, Color color) -> Element {
 }
 
 auto item_tooltip(Element target, ref<str> tooltip, source_location source) -> Element {
-    if (tooltip->is_empty()) return target;
-    return tooltip_box(rstd::move(target), TooltipContent {
-        [label = String::make(tooltip)](const TooltipScope &) { return plain_tooltip(label.clone()); }
-    }, { .passive_hover = true }, source);
+    if (tooltip->is_empty())
+        return target;
+    return tooltip_box(rstd::move(target), TooltipContent { [label = String::make(tooltip)](const TooltipScope &) {
+                           return plain_tooltip(label.clone());
+                       } },
+                       { .passive_hover = true },
+                       source);
 }
 } // namespace
 
@@ -586,20 +589,20 @@ auto combo_menu(Rc<ComboOverlay> overlay, Rc<ComboControl> control, bool expande
                 chosen = Some(NodeRef(row));
         }
         auto entry = dropdown_menu_item(
-                { .label = item.text.clone(), .selected_leading = selected ? Some(check_icon()) : None<ButtonSlot>() },
-                ClickAction { [overlay = overlay.downgrade(), generation, key = compose::Key(item.key)] {
-                    if (auto live = overlay.upgrade())
-                        live->get()->choose(generation, key);
-                } },
-                { .enabled = item.enabled,
-                  .right_to_left = rtl,
-                  .selected = Some(bool(selected)),
-                  .shape = Some(ShapeSpec::rounded(12)),
-                  .selected_shape = Some(ShapeSpec::rounded(12)),
-                  .reference = Some(NodeRef(row)),
-                  .item_height = Some(Scalar(48)),
-                  .highlighted = model.editable && control->highlighted == Some(compose::Key(item.key)) },
-                source);
+            { .label = item.text.clone(), .selected_leading = selected ? Some(check_icon()) : None<ButtonSlot>() },
+            ClickAction { [overlay = overlay.downgrade(), generation, key = compose::Key(item.key)] {
+                if (auto live = overlay.upgrade())
+                    live->get()->choose(generation, key);
+            } },
+            { .enabled = item.enabled,
+              .right_to_left = rtl,
+              .selected = Some(bool(selected)),
+              .shape = Some(ShapeSpec::rounded(12)),
+              .selected_shape = Some(ShapeSpec::rounded(12)),
+              .reference = Some(NodeRef(row)),
+              .item_height = Some(Scalar(48)),
+              .highlighted = model.editable && control->highlighted == Some(compose::Key(item.key)) },
+            source);
         entries.push(item_tooltip(rstd::move(entry), item.tooltip.as_str(), source).key(item.key));
     }
     if (!chosen && !enabled.is_empty())
@@ -615,7 +618,7 @@ auto combo_menu(Rc<ComboOverlay> overlay, Rc<ComboControl> control, bool expande
         return Ok(empty {});
     });
     group = rstd::move(group).reference(menu).behavior(
-                                                       ComboMenuKeys { make_rc<Vec<NodeRef>>(rstd::move(enabled)), control.downgrade(), overlay.downgrade(), generation });
+        ComboMenuKeys { make_rc<Vec<NodeRef>>(rstd::move(enabled)), control.downgrade(), overlay.downgrade(), generation });
     return dropdown_menu(
         expanded,
         control->anchor,
@@ -712,22 +715,23 @@ auto combo_box(String label, Vec<ComboBoxItem> items, Option<compose::Key> selec
                             }).get(),
                             source)
                         ->clone();
-    const auto height = options.size == TextFieldSize::ExtraSmall ? Scalar(32)
-                        : options.size == TextFieldSize::Small ? field_height
-                        : options.size == TextFieldSize::Large ? Scalar(64)
-                        : options.size == TextFieldSize::ExtraLarge ? Scalar(72) : Scalar(56);
+    const auto height = options.size == TextFieldSize::ExtraSmall   ? Scalar(32)
+                        : options.size == TextFieldSize::Small      ? field_height
+                        : options.size == TextFieldSize::Large      ? Scalar(64)
+                        : options.size == TextFieldSize::ExtraLarge ? Scalar(72)
+                                                                    : Scalar(56);
     auto face = element(ComboLayout { geometry.clone(), floating, options.right_to_left, height },
                         elements({ combo_text(value, text_format, foreground),
                                    combo_text(options.show_label ? label.as_str() : ""_str, caption_format, caption) }),
                         source)
                     .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_test_visible(false).build())
                     .behavior(
-                              ComboDecoration { rstd::move(geometry),
-                                                theme.shapes.get(tokens::OutlinedTextFieldTokens::ContainerShape),
-                                                outline,
-                                                foreground,
-                                                active ? Scalar(2) : Scalar(1),
-                                                options.right_to_left });
+                        ComboDecoration { rstd::move(geometry),
+                                          theme.shapes.get(tokens::OutlinedTextFieldTokens::ContainerShape),
+                                          outline,
+                                          foreground,
+                                          active ? Scalar(2) : Scalar(1),
+                                          options.right_to_left });
     auto element = pressable(rstd::move(face), ClickAction { [overlay = overlay.clone(), owner = owner.clone()]() mutable {
                                  overlay.get()->toggle(owner);
                              } },
@@ -738,11 +742,10 @@ auto combo_box(String label, Vec<ComboBoxItem> items, Option<compose::Key> selec
     element = on_focus_changed(rstd::move(element), FocusChangedAction { [focused](FocusState state) {
                                    (void)focused.set(state.is_focused);
                                } });
-    auto description = semantics({ .role = Some(SemanticsRole::ComboBox), .label = Some(rstd::move(label)),
-                                   .value = Some(String::make(value)), .expanded = Some(bool(expanded)) });
+    auto description = semantics({ .role = Some(SemanticsRole::ComboBox), .label = Some(rstd::move(label)), .value = Some(String::make(value)), .expanded = Some(bool(expanded)) });
     auto target = rstd::move(element)
-        .behavior(ComboAnchor { rstd::move(overlay), rstd::move(owner), model.clone(), hovered })
-        .modifier(compose::Modifier {}.then(rstd::move(description)));
+                      .behavior(ComboAnchor { rstd::move(overlay), rstd::move(owner), model.clone(), hovered })
+                      .modifier(compose::Modifier {}.then(rstd::move(description)));
     return index ? item_tooltip(rstd::move(target), model->items[*index].tooltip.as_str(), source)
                  : rstd::move(target);
 }

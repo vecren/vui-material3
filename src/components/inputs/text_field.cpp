@@ -104,19 +104,45 @@ auto text_field(TextFieldRequired required, rstd::initializer_list<TextFieldArg>
         const auto tag = argument.tag();
         detail::check_named_option(seen, unsigned(tag), "Duplicate TextField option"_str, source);
         switch (tag) {
-        case TextFieldArg::Tag::Label: slots.label = argument.as_Label().value.clone(); break;
-        case TextFieldArg::Tag::Placeholder: slots.placeholder = argument.as_Placeholder().value.clone(); break;
-        case TextFieldArg::Tag::Prefix: slots.prefix = argument.as_Prefix().value.clone(); break;
-        case TextFieldArg::Tag::Suffix: slots.suffix = argument.as_Suffix().value.clone(); break;
-        case TextFieldArg::Tag::Supporting: slots.supporting = argument.as_Supporting().value.clone(); break;
-        case TextFieldArg::Tag::Error: slots.error = argument.as_Error().value.clone(); break;
-        case TextFieldArg::Tag::SemanticLabel: slots.semantic_label = argument.as_SemanticLabel().value.clone(); break;
-        case TextFieldArg::Tag::Leading: slots.leading = Some(TextFieldContent(argument.as_Leading().value)); break;
-        case TextFieldArg::Tag::Trailing: slots.trailing = Some(TextFieldContent(argument.as_Trailing().value)); break;
-        case TextFieldArg::Tag::Variant: options.variant = argument.as_Variant().value; break;
-        case TextFieldArg::Tag::Size: options.size = argument.as_Size().value; break;
-        case TextFieldArg::Tag::Enabled: options.enabled = argument.as_Enabled().value; break;
-        case TextFieldArg::Tag::ReadOnly: options.read_only = argument.as_ReadOnly().value; break;
+        case TextFieldArg::Tag::Label:
+            slots.label = argument.as_Label().value.clone();
+            break;
+        case TextFieldArg::Tag::Placeholder:
+            slots.placeholder = argument.as_Placeholder().value.clone();
+            break;
+        case TextFieldArg::Tag::Prefix:
+            slots.prefix = argument.as_Prefix().value.clone();
+            break;
+        case TextFieldArg::Tag::Suffix:
+            slots.suffix = argument.as_Suffix().value.clone();
+            break;
+        case TextFieldArg::Tag::Supporting:
+            slots.supporting = argument.as_Supporting().value.clone();
+            break;
+        case TextFieldArg::Tag::Error:
+            slots.error = argument.as_Error().value.clone();
+            break;
+        case TextFieldArg::Tag::SemanticLabel:
+            slots.semantic_label = argument.as_SemanticLabel().value.clone();
+            break;
+        case TextFieldArg::Tag::Leading:
+            slots.leading = Some(TextFieldContent(argument.as_Leading().value));
+            break;
+        case TextFieldArg::Tag::Trailing:
+            slots.trailing = Some(TextFieldContent(argument.as_Trailing().value));
+            break;
+        case TextFieldArg::Tag::Variant:
+            options.variant = argument.as_Variant().value;
+            break;
+        case TextFieldArg::Tag::Size:
+            options.size = argument.as_Size().value;
+            break;
+        case TextFieldArg::Tag::Enabled:
+            options.enabled = argument.as_Enabled().value;
+            break;
+        case TextFieldArg::Tag::ReadOnly:
+            options.read_only = argument.as_ReadOnly().value;
+            break;
         }
     }
     return component<NamedTextField>(

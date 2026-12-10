@@ -188,7 +188,7 @@ auto make_list_item_expansion(bool expanded, Content content, ListItemExpansionO
     return element(ListExpansionLayout { progress.clone(), options.alignment }, rstd::move(children), source)
         .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build())
         .behavior(
-                  ListExpansionMotion { progress.clone(), mounted, theme.motion.fast_spatial, options.duration_ns, expanded });
+            ListExpansionMotion { progress.clone(), mounted, theme.motion.fast_spatial, options.duration_ns, expanded });
 }
 }
 

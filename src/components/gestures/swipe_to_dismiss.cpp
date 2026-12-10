@@ -215,8 +215,7 @@ auto SwipeDismissState::attach(BehaviorContext &context, Weak<SwipeDismissState>
     auto participant = rstd_try(input.arena().bind(root, receiver.clone()), Err(swipe_input_error(_e)));
     Vec<Binding> bindings;
     bindings.push(rstd::move(participant.binding));
-    for (auto event : { EventType::CaptureGained, EventType::CaptureLost, EventType::PointerCancel, EventType::PointerMove,
-                        EventType::PointerUp }) {
+    for (auto event : { EventType::CaptureGained, EventType::CaptureLost, EventType::PointerCancel, EventType::PointerMove, EventType::PointerUp }) {
         auto binding = rstd_try(
             input.bind_on(root, event, receiver.clone(), [](SwipeDismissState &state, auto &context, const auto &event) {
                 state.handle(context, event);
@@ -268,6 +267,6 @@ auto swipe_to_dismiss(Element content, Element background, Action<void(SwipeDism
     backdrop = with_semantics(rstd::move(backdrop), { .exclude_subtree = true });
     return element(detail::GestureLayout { false }, elements({ rstd::move(backdrop), rstd::move(foreground) }), source)
         .behavior(
-                  SwipeDismiss { surface, rstd::move(on_dismiss), options, theme.motion.fast_spatial });
+            SwipeDismiss { surface, rstd::move(on_dismiss), options, theme.motion.fast_spatial });
 }
 }

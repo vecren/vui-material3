@@ -76,7 +76,7 @@ auto tile(const Theme &theme, const Sample &sample, Scalar width, Scalar height)
                    .hit_test_visible(false)
                    .build())
         .behavior(
-                  SurfacePaint { sample.shape, sample.fill, theme.colors.shadow.modulate({ .24f, .24f, .24f, .24f }), sample.border, sample.elevation });
+            SurfacePaint { sample.shape, sample.fill, theme.colors.shadow.modulate({ .24f, .24f, .24f, .24f }), sample.border, sample.elevation });
 }
 
 auto samples(const Theme &theme, slice<Sample> items, Scalar width, unsigned columns) -> Element {

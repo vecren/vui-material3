@@ -166,6 +166,6 @@ auto dropdown_menu_input(Element item, DropdownMenuInputOptions options) -> Elem
 
 auto dropdown_menu_back(Element menu, ClickAction close, Key back_key) -> Element {
     return rstd::move(menu).behavior(
-                                     MenuInput { { .navigate = Some(rstd::move(close)), .navigation_key = back_key }, true });
+        MenuInput { { .navigate = Some(rstd::move(close)), .navigation_key = back_key }, true });
 }
 }

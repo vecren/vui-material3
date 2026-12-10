@@ -424,8 +424,10 @@ auto make_switch(ref<str> label, bool checked, Option<Action<void(bool)>> on_cha
                 .style(
                     NodeStyleBuilder {}.width(TrackWidth).height(minimum_touch_height).enabled(options.enabled).build());
         return rstd::move(element).modifier(compose::Modifier {}.then(semantics({
-            .role = Some(SemanticsRole::Switch), .label = Some(String::make(label)), .checked = Some(bool(checked)),
-        })))
+                                                .role = Some(SemanticsRole::Switch),
+                                                .label = Some(String::make(label)),
+                                                .checked = Some(bool(checked)),
+                                            })))
             .behavior(SwitchBehavior { config, rstd::move(on_change) });
     }
     return compose::Stack { { rstd::move(content) }, source }

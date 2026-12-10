@@ -154,11 +154,11 @@ auto card_face(Element content, Option<ClickAction> clicked, Option<bool> checke
             .style(
                 NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build())
             .behavior(
-                      CardDecoration { layer, icon, options.right_to_left });
+                CardDecoration { layer, icon, options.right_to_left });
     auto face = container_surface(rstd::move(body), rstd::move(clicked), appearance, style.shape, theme.motion, { .enabled = enabled, .indication = { .focus = ButtonFocusIndication::InsetRing }, .right_to_left = options.right_to_left }, dragged ? Some(Scalar(elevation.dragged)) : None<Scalar>(), source);
     if (clickable && checked)
         face = rstd::move(face).modifier(compose::Modifier {}.then(semantics({ .role = Some(SemanticsRole::Checkbox),
-                                                                             .checked = checked })));
+                                                                               .checked = checked })));
     return compose::Stack { { rstd::move(face) }, source }.style(NodeStyleBuilder {}.hit_self(false).build());
 }
 

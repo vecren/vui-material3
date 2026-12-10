@@ -44,6 +44,6 @@ struct AttachPlatformBack {
 
 inline auto with_platform_back(compose::Element pane, PlatformBackHandler handler) -> compose::Element {
     return rstd::move(pane).behavior(
-                                     AttachPlatformBack { rstd::move(handler) });
+        AttachPlatformBack { rstd::move(handler) });
 }
 }
