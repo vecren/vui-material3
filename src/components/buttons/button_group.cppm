@@ -1,5 +1,6 @@
 export module vui.material3:components.buttons.button_group;
 import :components.buttons.button;
+import :components.buttons.icon_button;
 import vui.material3.tokens.button;
 
 using namespace rstd::prelude;
@@ -53,4 +54,8 @@ auto button_group_item(compose::Key key, ButtonSlots slots, bool checked, Action
 
 [[vui::compose]]
 auto button_group(ButtonGroupArgs args) -> Element;
+}
+
+namespace vui::material3::detail {
+auto overflow_indicator(IconButtonVariant variant, Option<String> label = {}) -> ButtonGroupOverflowSlot;
 }

@@ -509,12 +509,9 @@ auto group_content(CompositionContext &context, const ButtonGroupArgs &options, 
     auto reveal = ClickAction { [menu_state] {
         (void)menu_state.set(true);
     } };
-    auto trigger = options.overflow_indicator
-                       ? options.overflow_indicator->compose(compose::Key { "trigger"_str }, rstd::move(reveal))
-                       : icon_button({ .label = "More actions"_Str,
-                                       .on_click = rstd::move(reveal),
-                                       .variant = IconButtonVariant::Filled,
-                                       .content = overflow_icon });
+    auto indicator = options.overflow_indicator ? *options.overflow_indicator
+                                                : detail::overflow_indicator(IconButtonVariant::Filled);
+    auto trigger = indicator.compose(compose::Key { "trigger"_str }, rstd::move(reveal));
     NodeRef anchor;
     if (options.overflow_presentation) {
         anchor = vui::compose::require(context.node(compose::Key { "overflow-anchor"_str }));
@@ -579,6 +576,15 @@ auto group_content(CompositionContext &context, const ButtonGroupArgs &options, 
                 rstd::move(popup_options)) });
 }
 } // namespace
+
+auto detail::overflow_indicator(IconButtonVariant variant, Option<String> label) -> ButtonGroupOverflowSlot {
+    return ButtonGroupOverflowSlot { [variant, label = rstd::move(label)](ClickAction reveal) {
+        return icon_button({ .label = label ? label->clone() : "More actions"_Str,
+                             .on_click = rstd::move(reveal),
+                             .variant = variant,
+                             .content = overflow_icon });
+    } };
+}
 
 auto button_group_item(compose::Key key, ButtonSlots slots, ClickAction clicked, ButtonGroupItemOptions options)
     -> ButtonGroupItem {

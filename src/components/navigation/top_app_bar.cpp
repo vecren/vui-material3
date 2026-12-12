@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :components.navigation.top_app_bar;
 import :components.navigation.toolbar;
+import :styles.surface_context;
 import vui.material3.tokens.components;
 import vui.material3.tokens.foundation;
 
@@ -377,7 +378,7 @@ auto make_title(const Theme &theme, const TopAppBarArgs &slots, const TopAppBarO
 
 auto make_side(const OptionalButtonSlot &slot, ref<str> key, ButtonContentScope scope) -> Element {
     if (slot)
-        return slot_box(slot->compose(compose::Key { key }, scope));
+        return slot_box(provide({ detail::content_color_binding(scope.color) }, slot->compose(compose::Key { key }, scope)));
     return compose::Stack {}.style(NodeStyleBuilder {}.hit_self(false).build());
 }
 

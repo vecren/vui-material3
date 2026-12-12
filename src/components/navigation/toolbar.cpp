@@ -3,8 +3,10 @@ module;
 
 module vui.material3;
 import :components.navigation.toolbar;
+import :components.buttons.icon_button;
 import :components.popups.dropdown_menu;
 import :components.popups.popup_surface;
+import :styles.surface_context;
 import vui.material3.tokens.components;
 
 using namespace rstd::literals;
@@ -128,7 +130,8 @@ auto toolbar(ToolbarArgs slots, const Theme &theme, bool floating, source_locati
             element(ToolbarLayout { inner, cross, gap, horizontal, rtl, !floating, main }, rstd::move(contents), source)
                 .hit_self(false);
         const auto depth = floating ? FloatingToolbarTokens::ContainerElevation : 0;
-        auto container = popup_surface(rstd::move(content), shape, palette.container, depth, {}, options.right_to_left)
+        auto body = provide({ detail::content_color_binding(palette.content) }, rstd::move(content));
+        auto container = popup_surface(rstd::move(body), shape, palette.container, depth, {}, options.right_to_left)
                              .key(compose::Key { "surface"_str });
         if (!floating)
             container =
@@ -150,6 +153,9 @@ auto toolbar_host(ToolbarHostArgs args) -> Element {
 
 auto toolbar_actions(ToolbarActionsArgs args) -> Element {
     const auto right_to_left = args.right_to_left;
+    auto indicator = args.overflow_indicator
+                         ? *args.overflow_indicator
+                         : detail::overflow_indicator(IconButtonVariant::Standard, rstd::move(args.overflow_label));
     Option<ButtonGroupOverflowPresentation> popup;
     if (has_dropdown_menu_host())
         popup = Some(ButtonGroupOverflowPresentation {
@@ -176,7 +182,7 @@ auto toolbar_actions(ToolbarActionsArgs args) -> Element {
         .right_to_left = right_to_left,
         .gap = Some(Scalar(DockedToolbarTokens::ContainerMinSpacing)),
         .expanded_ratio = 0,
-        .overflow_indicator = rstd::move(args.overflow_indicator),
+        .overflow_indicator = Some(rstd::move(indicator)),
         .overflow_presentation = rstd::move(popup),
     });
 }

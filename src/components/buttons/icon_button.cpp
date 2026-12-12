@@ -1,6 +1,7 @@
 module vui.material3;
 import :components.buttons.icon_button;
 import :components.buttons.button_surface;
+import :styles.surface_context;
 import vui.material3.tokens.components;
 
 using namespace rstd::prelude;
@@ -80,8 +81,8 @@ auto with_alpha(Color color, float alpha) -> Color {
     return { color.r / color.a * alpha, color.g / color.a * alpha, color.b / color.a * alpha, alpha };
 }
 
-auto icon_style(const Theme &theme, IconButtonVariant variant, const IconButtonMetrics &metrics, Option<bool> checked)
-    -> ButtonStyle {
+auto icon_style(const Theme &theme, IconButtonVariant variant, const IconButtonMetrics &metrics, Option<bool> checked,
+                CompositionContext *context = nullptr) -> ButtonStyle {
     const auto &colors = theme.colors;
     const auto selected = checked == Some(true);
     auto style = button_style(theme, ButtonVariant::Text);
@@ -92,9 +93,13 @@ auto icon_style(const Theme &theme, IconButtonVariant variant, const IconButtonM
     switch (variant) {
     case IconButtonVariant::Standard: {
         namespace T = StandardIconButtonTokens;
-        style.content = colors.get(selected ? T::SelectedColor : checked ? T::UnselectedColor
-                                                                         : T::Color);
-        style.disabled_content = with_alpha(colors.get(T::DisabledColor), T::DisabledOpacity);
+        if (checked) {
+            style.content = colors.get(selected ? T::SelectedColor : T::UnselectedColor);
+            style.disabled_content = with_alpha(colors.get(T::DisabledColor), T::DisabledOpacity);
+        } else {
+            style.content = context ? detail::inherited_content_color(*context, colors) : colors.on_surface;
+            style.disabled_content = with_alpha(style.content, T::DisabledOpacity);
+        }
         break;
     }
     case IconButtonVariant::Filled: {
@@ -140,7 +145,8 @@ auto icon_style(const Theme &theme, IconButtonVariant variant, const IconButtonM
 
 template <class Args, class Click>
 auto make_icon_button(Args &options, Click clicked, Option<bool> checked, const Theme &active,
-                      source_location source) -> Element {
+                      CompositionContext &context) -> Element {
+    const auto source = context.source();
     require(!options.label.as_str().is_empty(), "icon button needs a label"_str, source);
     if (unsigned(options.variant) > unsigned(IconButtonVariant::Outlined) ||
         unsigned(options.size) > unsigned(ButtonSize::ExtraLarge) ||
@@ -151,7 +157,7 @@ auto make_icon_button(Args &options, Click clicked, Option<bool> checked, const 
     const bool selected = checked == Some(true);
     const auto &override_style = selected && options.checked_style ? options.checked_style : options.style;
     const auto metrics = icon_button_metrics(active, options.size, options.width, options.shape);
-    auto style = override_style ? *override_style : icon_style(active, options.variant, metrics, checked);
+    auto style = override_style ? *override_style : icon_style(active, options.variant, metrics, checked, &context);
     const auto &normal = metrics.shapes.normal;
     const auto shapes = options.shapes ? *options.shapes : IconButtonShapes { normal, normal, normal };
     const auto target = selected ? shapes.checked : shapes.normal;
@@ -160,14 +166,15 @@ auto make_icon_button(Args &options, Click clicked, Option<bool> checked, const 
 
     const auto color = options.enabled ? style.content : style.disabled_content;
     const ButtonContentScope scope { color, button_metrics(active, options.size).typography.format(), metrics.icon_size, 0 };
-    auto icon =
-        compose::Stack { options.content.compose(compose::Key { "icon"_str }, scope) }.style(NodeStyleBuilder {}
-                                                                                         .width(metrics.icon_size)
-                                                                                         .height(metrics.icon_size)
-                                                                                         .horizontal(Alignment::Center)
-                                                                                         .vertical(Alignment::Center)
-                                                                                         .hit_self(false)
-                                                                                         .build());
+    auto content = options.content.compose(compose::Key { "icon"_str }, scope);
+    auto icon = compose::Stack { provide({ detail::content_color_binding(color) }, rstd::move(content)) }
+                    .style(NodeStyleBuilder {}
+                               .width(metrics.icon_size)
+                               .height(metrics.icon_size)
+                               .horizontal(Alignment::Center)
+                               .vertical(Alignment::Center)
+                               .hit_self(false)
+                               .build());
     auto element = button_surface(rstd::move(icon), rstd::move(clicked), { .style = style, .shapes = { target, shapes.pressed }, .motion = active.motion }, { .enabled = options.enabled, .interaction_source = rstd::move(options.interaction_source), .indication = options.indication, .right_to_left = options.right_to_left }, source);
     return rstd::move(element).modifier(compose::Modifier {}.then(semantics({
         .role = checked ? Some(SemanticsRole::Checkbox) : None<SemanticsRole>(),
@@ -207,7 +214,7 @@ auto icon_toggle_button_style(const Theme &theme, IconButtonVariant variant, boo
 }
 
 auto icon_button(IconButtonArgs args) -> Element {
-    return make_icon_button(args, rstd::move(args.on_click), None(), current_theme(), compose::compiler::context()->source());
+    return make_icon_button(args, rstd::move(args.on_click), None(), current_theme(), *compose::compiler::context());
 }
 
 auto icon_toggle_button(IconToggleButtonArgs args) -> Element {
@@ -215,6 +222,6 @@ auto icon_toggle_button(IconToggleButtonArgs args) -> Element {
         on_change(!checked);
     } };
     return make_icon_button(args, rstd::move(clicked), Some(bool(args.checked)), current_theme(),
-                            compose::compiler::context()->source());
+                            *compose::compiler::context());
 }
 } // namespace vui::material3
