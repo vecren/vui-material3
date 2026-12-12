@@ -44,12 +44,12 @@ auto green(Argb color) -> Scalar { return Scalar(green_from_argb(color).to_primi
 
 auto blue(Argb color) -> Scalar { return Scalar(blue_from_argb(color).to_primitive()) / 255; }
 
-auto wrap_fraction(Scalar value) -> Scalar { return value - __builtin_floor(value); }
+auto wrap_fraction(Scalar value) -> Scalar { return value - rstd::f64(value).floor().to_primitive(); }
 
 auto hsl_rgb(Scalar hue, Scalar saturation, Scalar lightness) -> Argb {
-    const auto chroma = (1 - __builtin_fabs(2 * lightness - 1)) * saturation;
+    const auto chroma = (1 - rstd::f64(2 * lightness - 1).abs().to_primitive()) * saturation;
     auto channel = [&](Scalar offset) {
-        const auto wave = __builtin_fabs(6 * wrap_fraction(hue + offset) - 3) - 1;
+        const auto wave = rstd::f64(6 * wrap_fraction(hue + offset) - 3).abs().to_primitive() - 1;
         return byte(lightness + chroma * (unit(wave) - .5));
     };
     return argb_from_rgb(channel(0), channel(2.0 / 3), channel(1.0 / 3));
@@ -71,7 +71,8 @@ auto hsl_point(Argb color) -> SpectrumPoint {
     const auto hue = (high == r ? (g - b) / chroma : high == g ? 2 + (b - r) / chroma
                                                                : 4 + (r - g) / chroma) /
                      6;
-    return { { wrap_fraction(hue), 1 - lightness }, unit(chroma / (1 - __builtin_fabs(2 * lightness - 1))) };
+    return { { wrap_fraction(hue), 1 - lightness },
+             unit(chroma / (1 - rstd::f64(2 * lightness - 1).abs().to_primitive())) };
 }
 
 enum class SpectrumModel { Hsl,
@@ -248,8 +249,8 @@ auto keyboard_point(vui::Key key, Point current, bool grid) -> Option<Point> {
 auto make_rainbow_ring(Index resolution, Scalar inner_radius, Scalar outer_radius, bool clockwise) -> ImageData {
     return image(resolution, resolution, [resolution, inner_radius, outer_radius, clockwise](Index x, Index y) {
         const auto dx = (x + .5) / resolution - .5, dy = (y + .5) / resolution - .5;
-        const auto radius = __builtin_sqrt(dx * dx + dy * dy);
-        const auto angle = __builtin_atan2(clockwise ? dy : -dy, dx) / full_turn;
+        const auto radius = rstd::f64(dx * dx + dy * dy).sqrt().to_primitive();
+        const auto angle = rstd::f64(clockwise ? dy : -dy).atan2(rstd::f64(dx)).to_primitive() / full_turn;
         const auto coverage = unit(min(radius - inner_radius, outer_radius - radius) * resolution + .5);
         return (hsl_rgb(angle, 1, .5) & 0xffffff_u32) | (byte(coverage).into<u32>() << 24_u64);
     });

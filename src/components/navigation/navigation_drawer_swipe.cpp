@@ -2,6 +2,7 @@ module;
 #include <rstd/macro.hpp>
 
 module vui.material3;
+import rstd;
 import :components.navigation.navigation_drawer_swipe;
 
 using namespace rstd::prelude;
@@ -99,10 +100,10 @@ struct DrawerSwipeState {
             return reject();
         if (input.type == EventType::PointerMove) {
             velocity.add(input);
-            const auto dy = input.position.y - contact->start.y;
+            const auto dy = rstd::f64(input.position.y - contact->start.y).abs().to_primitive();
             const auto movement = leading(input.position.x - contact->start.x);
             const auto dx = opening ? movement : -movement;
-            if (dx <= -threshold || (__builtin_fabs(dy) >= threshold && __builtin_fabs(dy) > dx))
+            if (dx <= -threshold || (dy >= threshold && dy > dx))
                 return reject();
             if (dx > threshold)
                 return InputDecision::accept();
@@ -146,7 +147,7 @@ struct DrawerSwipeState {
             velocity.add(input);
             update_progress(input.position);
             const auto speed = leading(velocity.velocity(contact->pointer).unwrap_or(Point {}).x);
-            const auto settle_open = __builtin_fabs(speed) >= velocity_threshold ? speed > 0 : drag->progress() >= .5;
+            const auto settle_open = rstd::f64(speed).abs().to_primitive() >= velocity_threshold ? speed > 0 : drag->progress() >= .5;
             const auto change = enabled && settle_open == opening;
             reset();
             context.prevent_default();

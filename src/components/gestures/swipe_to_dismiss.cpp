@@ -2,6 +2,7 @@ module;
 #include <rstd/macro.hpp>
 
 module vui.material3;
+import rstd;
 import :components.gestures.swipe_to_dismiss;
 import :components.gestures.presentation;
 
@@ -89,8 +90,8 @@ struct SwipeDismissState {
             return {};
         if (input.type == EventType::PointerMove) {
             const auto dx = position.x - contact->start.x;
-            const auto dy = __builtin_fabs(position.y - contact->start.y);
-            const auto across = __builtin_fabs(dx);
+            const auto dy = rstd::f64(position.y - contact->start.y).abs().to_primitive();
+            const auto across = rstd::f64(dx).abs().to_primitive();
             if ((dy >= touch_slop && dy > across) || (across >= touch_slop && !allows(dx)))
                 return reject();
             if (across >= touch_slop)
@@ -148,9 +149,9 @@ struct SwipeDismissState {
         if (event.input.type != EventType::PointerUp)
             return;
         const auto speed = velocity.velocity(contact->key).unwrap_or(Point {}).x;
-        const bool fling = __builtin_fabs(speed) >= options.velocity_threshold;
+        const bool fling = rstd::f64(speed).abs().to_primitive() >= options.velocity_threshold;
         const bool forward = direction(speed) == direction(position);
-        const bool far_enough = __builtin_fabs(position) >= min(options.threshold, width);
+        const bool far_enough = rstd::f64(position).abs().to_primitive() >= min(options.threshold, width);
         const bool dismiss = options.enabled && position != 0 && (fling ? forward : far_enough);
         clear_contact();
         if (dismiss)

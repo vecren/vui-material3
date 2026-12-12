@@ -2,6 +2,7 @@ module;
 #include <rstd/macro.hpp>
 
 module vui.material3;
+import rstd;
 import :components.inputs.slider_presentation;
 import :styles.motion;
 import vui.material3.tokens.foundation;
@@ -78,7 +79,7 @@ auto hovered(const EventRouter &input, UiId node) -> bool {
 
 auto default_label(Scalar value, bool floating) -> String {
     if (floating) {
-        const auto floor = __builtin_floor(value);
+        const auto floor = rstd::f64(value).floor().to_primitive();
         const auto rounded = value - floor >= .5 ? floor + 1 : floor;
         return rstd::format("{:.0}", rounded == 0 ? Scalar {} : rounded);
     }

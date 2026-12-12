@@ -2,6 +2,7 @@ module;
 #include <rstd/macro.hpp>
 
 module vui.material3;
+import rstd;
 import :components.pickers.color_wheel_picker;
 import :components.pickers.color_picker_icons;
 import :components.pickers.color_picker_slider;
@@ -25,7 +26,7 @@ constexpr Scalar outer = .495, inner = .403;
 constexpr Color white { 1, 1, 1, 1 }, black { 0, 0, 0, 1 };
 
 auto unit(Scalar value) -> Scalar { return max(Scalar(0), min(Scalar(1), value)); }
-auto wrap(Scalar value) -> Scalar { return value - __builtin_floor(value); }
+auto wrap(Scalar value) -> Scalar { return value - rstd::f64(value).floor().to_primitive(); }
 auto byte(Scalar value) -> u8 { return u8(static_cast<unsigned char>(unit(value) * 255 + .5)); }
 auto alpha(Argb value) -> Scalar { return alpha_from_argb(value).to_primitive() / 255.0; }
 
@@ -48,7 +49,7 @@ auto hsv_from(Argb color, Hsv previous = {}) -> Hsv {
 }
 
 auto hue_channel(Scalar hue, Scalar offset) -> Scalar {
-    return unit(__builtin_fabs(6 * wrap(hue + offset) - 3) - 1);
+    return unit(rstd::f64(6 * wrap(hue + offset) - 3).abs().to_primitive() - 1);
 }
 
 auto hsv_argb(Hsv hsv, Scalar opacity = 1) -> Argb {
@@ -58,7 +59,9 @@ auto hsv_argb(Hsv hsv, Scalar opacity = 1) -> Argb {
     return argb_from_rgba(channel(0), channel(2.0 / 3), channel(1.0 / 3), byte(opacity));
 }
 
-auto angle_at(Point point) -> Scalar { return wrap(__builtin_atan2(-point.y, point.x) / tau); }
+auto angle_at(Point point) -> Scalar {
+    return wrap(rstd::f64(-point.y).atan2(rstd::f64(point.x)).to_primitive() / tau);
+}
 
 struct TriangleWeights {
     Scalar hue, white, black;
@@ -80,7 +83,7 @@ auto triangle_point(Hsv hsv) -> Point {
 }
 
 auto rotation(Scalar hue) -> Transform {
-    const auto c = __builtin_cos(hue * tau), s = __builtin_sin(hue * tau);
+    const auto c = rstd::f64(hue * tau).cos().to_primitive(), s = rstd::f64(hue * tau).sin().to_primitive();
     return { c, -s, s, c, 0, 0 };
 }
 

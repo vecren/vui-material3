@@ -2,6 +2,7 @@ module;
 #include <rstd/macro.hpp>
 
 module vui.material3;
+import rstd;
 import :components.popups.bottom_sheet;
 import :components.popups.popup_surface;
 import :components.popups.sheet_motion;
@@ -272,7 +273,7 @@ struct BottomDragState {
     }
 
     void coast(Scalar speed) {
-        if (!frame->session || !finite(speed) || __builtin_fabs(speed) < velocity_threshold ||
+        if (!frame->session || !finite(speed) || rstd::f64(speed).abs().to_primitive() < velocity_threshold ||
             (speed < 0 && anchors->scroll <= 0) || (speed > 0 && anchors->scroll >= anchors->overflow))
             return;
         fling_start = frame->session->document().animation_sample_time().unwrap_or(frame->time);
@@ -286,7 +287,7 @@ struct BottomDragState {
         const auto now = context.now_ns();
         const auto sample = fling->sample(now - min(now, fling_start));
         scroll_to(sample.value);
-        if (sample.value <= 0 || sample.value >= anchors->overflow || __builtin_fabs(sample.velocity) < 5) {
+        if (sample.value <= 0 || sample.value >= anchors->overflow || rstd::f64(sample.velocity).abs().to_primitive() < 5) {
             fling = None();
             return Ok(MotionStatus::Idle);
         }
