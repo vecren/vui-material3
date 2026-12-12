@@ -17,6 +17,8 @@ struct VectorIcon {
     auto path(Scalar fill = 0) const -> Result<Path, UiError>;
 };
 
+[[vui::compose]]
+auto symbol(VectorIcon icon, Scalar size) -> Result<compose::Element, UiError>;
 auto symbol(VectorIcon icon, Scalar size, Color color, Scalar fill = 0) -> Result<compose::Element, UiError>;
 auto draw_symbol(Canvas &canvas, VectorIcon icon, Point origin, Scalar size, Color color, Scalar fill = 0)
     -> Result<empty, UiError>;

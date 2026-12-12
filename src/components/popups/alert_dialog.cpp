@@ -2,6 +2,8 @@ module;
 #include <rstd/macro.hpp>
 
 module vui.material3;
+import :styles.surface_context;
+import :styles.text;
 import :components.popups.alert_dialog;
 import :components.popups.dialog_motion;
 import :components.popups.popup_surface;
@@ -182,7 +184,8 @@ auto basic_alert_dialog(BasicAlertDialogArgs slots) -> Element {
 }
 
 auto alert_dialog(AlertDialogArgs slots) -> Element {
-    const auto source = compose::compiler::context()->source();
+    auto &context = *compose::compiler::context();
+    const auto source = context.source();
     const auto &options = slots.options;
     vui::compose::require(!(slots.text && slots.content), "alert dialog text and content are mutually exclusive"_str, source);
     const auto &layout = options.layout;
@@ -200,28 +203,32 @@ auto alert_dialog(AlertDialogArgs slots) -> Element {
                                     theme.typography.get(typography).format(),
                                     IconSize };
     };
+    const auto styled_slot = [](const DialogSlot &slot, ref<str> key, const DialogContentStyle &style) {
+        auto child = slot.compose(compose::Key { key }, style);
+        return detail::provide_text_style(rstd::move(child), style.text, style.color);
+    };
     Vec<Element> children;
-    if (slots.icon)
-        children.push(slot_box(
-            slots.icon->compose(compose::Key { "icon"_str }, foreground(options.icon_color, IconColor, HeadlineFont)),
-            "icon"_str,
-            layout.header_padding));
-    if (slots.title)
-        children.push(slot_box(slots.title->compose(compose::Key { "title"_str },
-                                                    foreground(options.title_color, HeadlineColor, HeadlineFont)),
-                               "title"_str,
-                               layout.header_padding));
+    if (slots.icon) {
+        const auto style = foreground(options.icon_color, IconColor, HeadlineFont);
+        auto icon = slots.icon->compose(compose::Key { "icon"_str }, style);
+        children.push(slot_box(provide({ detail::content_color_binding(style.color) }, rstd::move(icon)),
+                               "icon"_str, layout.header_padding));
+    }
+    if (slots.title) {
+        const auto style = foreground(options.title_color, HeadlineColor, HeadlineFont);
+        children.push(slot_box(styled_slot(*slots.title, "title"_str, style), "title"_str, layout.header_padding));
+    }
     const auto header_count = children.len();
     if (slots.text || slots.content) {
         const auto style = foreground(options.text_color, SupportingTextColor, SupportingTextFont);
         if (slots.text) {
-            auto content = slots.text->compose(compose::Key { "text"_str }, style);
+            auto content = styled_slot(*slots.text, "text"_str, style);
             auto scroll = scroll_view(slot_box(rstd::move(content), "text-content"_str),
                                       { .motion = { .enabled = true }, .viewport_layout = { .fit_width = true, .fit_height = true } });
             children.push(layout.body_padding == Insets {} ? rstd::move(scroll).key(compose::Key { "text"_str })
                                                            : slot_box(rstd::move(scroll), "text"_str, layout.body_padding));
         } else {
-            auto body = slots.content->compose(compose::Key { "body"_str }, style);
+            auto body = styled_slot(*slots.content, "body"_str, style);
             children.push(layout.body_padding == Insets {} ? rstd::move(body)
                                                            : slot_box(rstd::move(body), "body"_str, layout.body_padding));
         }
@@ -234,7 +241,10 @@ auto alert_dialog(AlertDialogArgs slots) -> Element {
     if (slots.auxiliary_action)
         actions.push(slot_box(slots.auxiliary_action->compose(compose::Key { "auxiliary"_str }, source), "auxiliary-action"_str));
     auto action_row = flow_row(rstd::move(actions), { .column_spacing = action_spacing, .row_spacing = action_spacing, .right_to_left = options.right_to_left, .row_alignment = Alignment::End, .reverse_items_in_row = true }, source);
-    children.push(section_inset(rstd::move(action_row), layout.actions_padding).key(compose::Key { "actions"_str }));
+    auto action_content = detail::provide_text_style(rstd::move(action_row),
+                                                     theme.typography.get(ActionLabelTextFont).format(),
+                                                     theme.colors.get(ActionLabelTextColor));
+    children.push(section_inset(rstd::move(action_content), layout.actions_padding).key(compose::Key { "actions"_str }));
     auto content = section_inset(element(DialogElement { AlertContentLayout { header_count,
                                                                               bool(slots.icon) || layout.center_title,
                                                                               options.right_to_left,
@@ -243,11 +253,10 @@ auto alert_dialog(AlertDialogArgs slots) -> Element {
                                          rstd::move(children)),
                                  layout.padding)
                        .style(NodeStyleBuilder {}.width(options.width).horizontal(Alignment::Stretch).build());
-    auto color = options.container_color ? *options.container_color : theme.colors.get(ContainerColor);
-    if (color == theme.colors.surface)
-        color = surface_color_at_elevation(theme.colors, options.tonal_elevation);
+    const auto color = options.container_color ? *options.container_color : theme.colors.get(ContainerColor);
+    const auto colors = detail::resolve_surface(context, theme.colors, color, options.tonal_elevation);
     const auto shape = options.shape ? *options.shape : theme.shapes.get(ContainerShape);
-    auto surface = popup_surface(rstd::move(content), shape, color, options.shadow_elevation);
+    auto surface = popup_surface(colors.provide(rstd::move(content)), shape, colors.background, options.shadow_elevation);
     if (options.width)
         surface = rstd::move(surface).style(NodeStyleBuilder {}.width(*options.width).horizontal(Alignment::Stretch).build());
     return animate_dialog(options.open,

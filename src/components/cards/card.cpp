@@ -2,6 +2,7 @@ module;
 #include <rstd/macro.hpp>
 
 module vui.material3;
+import :styles.surface_context;
 import :components.cards.card;
 import :components.buttons.button_surface;
 import vui.material3.tokens.components;
@@ -117,12 +118,6 @@ auto style_for(const CardOptions &options, const Theme &theme, source_location s
     return style;
 }
 
-auto card_body(CardContent content, const CardStyle &style, bool enabled, Option<bool> checked, source_location source)
-    -> Element {
-    const CardContentScope scope { enabled ? style.colors.content : style.colors.disabled_content, enabled, checked };
-    return content.compose(compose::Key { "card-content"_str }, scope, source);
-}
-
 auto card_face(Element content, Option<ClickAction> clicked, Option<bool> checked, const CardOptions &options,
                const CardStyle &style, const Theme &theme, source_location source) -> Element {
     const auto enabled = options.enabled;
@@ -206,22 +201,28 @@ auto card_style(const Theme &theme, CardVariant variant) -> CardStyle {
 namespace {
 template <class Args>
 auto make_card(Args &args, Option<ClickAction> clicked, Option<bool> checked, const Theme &theme,
-               source_location source) -> Element {
+               CompositionContext &context) -> Element {
+    const auto source = context.source();
     const CardOptions options { args.variant, args.enabled, args.right_to_left, args.dragged,
                                 args.show_checked_icon, args.style };
-    const auto style = style_for(options, theme, source);
-    return card_face(card_body(rstd::move(args.content), style, options.enabled, checked, source),
-                     rstd::move(clicked), checked, options, style, theme, source);
+    auto style = style_for(options, theme, source);
+    auto &container = options.enabled ? style.colors.container : style.colors.disabled_container;
+    const CardContentScope scope { options.enabled ? style.colors.content : style.colors.disabled_content,
+                                   options.enabled, checked };
+    const auto colors = detail::resolve_surface(context, theme.colors, container, 0, Some(Color(scope.color)));
+    container = colors.background;
+    auto body = args.content.compose(compose::Key { "card-content"_str }, scope, source);
+    return card_face(colors.provide(rstd::move(body)), rstd::move(clicked), checked, options, style, theme, source);
 }
 }
 
 auto card(CardArgs args) -> Element {
     return make_card(args, rstd::move(args.on_click).into_option(), None(), current_theme(),
-                     compose::compiler::context()->source());
+                     *compose::compiler::context());
 }
 
 auto toggleable_card(ToggleableCardArgs args) -> Element {
     return make_card(args, Some(toggle_action(args.checked, rstd::move(args.on_change))), Some(bool(args.checked)),
-                     current_theme(), compose::compiler::context()->source());
+                     current_theme(), *compose::compiler::context());
 }
 } // namespace vui::material3

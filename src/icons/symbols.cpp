@@ -3,6 +3,7 @@ module;
 
 module vui.material3;
 import :icons.symbols;
+import :styles.surface;
 import vectext;
 
 using namespace rstd::prelude;
@@ -147,6 +148,10 @@ auto MaterialSymbols::draw(Canvas &canvas, Index codepoint, Point origin, Scalar
     if (color.a > 0)
         draw_layout(canvas, layout, origin, size, color);
     return Ok(empty {});
+}
+
+auto symbol(const MaterialSymbols &font, Index codepoint, Scalar size) -> Result<compose::Element, TextError> {
+    return symbol(font, codepoint, size, current_content_color());
 }
 
 auto symbol(const MaterialSymbols &font, Index codepoint, Scalar size, Color color, Scalar fill)

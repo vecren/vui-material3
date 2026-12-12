@@ -6,6 +6,7 @@ using vui::compose::Element;
 
 namespace vui::material3 {
 auto state_layer_color(Color background, Color content, float opacity) -> Color;
+auto compose_button_slot(const ButtonSlot &slot, ref<str> key, const ButtonContentScope &scope) -> Element;
 auto button_content(ButtonSlots slots, const ButtonContentScope &scope, bool right_to_left) -> Element;
 
 struct ButtonWidthReveal {

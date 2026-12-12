@@ -2,6 +2,7 @@ module;
 #include <rstd/macro.hpp>
 
 module vui.material3;
+import :styles.surface_context;
 import :components.popups.page_dialog;
 import :components.popups.dialog_motion;
 import :components.popups.popup_surface;
@@ -97,7 +98,8 @@ auto slot_box(Element content, ref<str> key) -> Element {
 }
 
 auto page_dialog(PageDialogArgs slots) -> Element {
-    const auto source = compose::compiler::context()->source();
+    auto &context = *compose::compiler::context();
+    const auto source = context.source();
     const auto &options = slots.options;
     const bool centered = options.presentation == PageDialogPresentation::Centered;
     require((centered || options.presentation == PageDialogPresentation::FillContent) &&
@@ -111,6 +113,7 @@ auto page_dialog(PageDialogArgs slots) -> Element {
     const auto shape = options.shape ? *options.shape : centered ? theme.shapes.extra_large
                                                                  : theme.shapes.none;
     const auto color = options.container_color ? *options.container_color : theme.colors.surface;
+    const auto colors = detail::resolve_surface(context, theme.colors, color, 0);
 
     Vec<Element> children;
     const bool has_app_bar = bool(slots.app_bar);
@@ -121,7 +124,7 @@ auto page_dialog(PageDialogArgs slots) -> Element {
         element(PageDialogPane { options.presentation, options.content_insets, options.width, options.height, options.max_width, options.max_height, shape, has_app_bar, options.right_to_left },
                 rstd::move(children),
                 source);
-    auto surface = popup_surface(rstd::move(pane), shape, color, 0, {}, options.right_to_left)
+    auto surface = popup_surface(colors.provide(rstd::move(pane)), shape, colors.background, 0, {}, options.right_to_left)
                        .style(NodeStyleBuilder {}.hit_self(false).build());
     auto panel = with_semantics(
         focus_properties(focus_group(rstd::move(surface)), { .retain_on_pointer_press_inside = true }),

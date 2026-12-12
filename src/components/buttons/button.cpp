@@ -165,9 +165,7 @@ auto resolve_button(const Theme &active_theme, const Args &options, bool leading
 
 auto button_label(const ButtonSlots &slots, const ButtonContentScope &scope) -> Element {
     if (slots.content)
-        return compose::Row { detail::provide_text_style(slots.content->compose(compose::Key { "content"_str }, scope),
-                                                         scope.text_style,
-                                                         scope.color) }
+        return compose::Row { compose_button_slot(*slots.content, "content"_str, scope) }
             .layout(LayoutStyle { .vertical = Alignment::Center })
             .hit_self(false);
 
@@ -175,9 +173,7 @@ auto button_label(const ButtonSlots &slots, const ButtonContentScope &scope) -> 
 }
 
 auto button_icon_frame(const ButtonSlot &slot, const ButtonContentScope &scope) -> Element {
-    return compose::Stack {
-        detail::provide_text_style(slot.compose(compose::Key { "icon"_str }, scope), scope.text_style, scope.color)
-    }
+    return compose::Stack { compose_button_slot(slot, "icon"_str, scope) }
         .layout(LayoutStyle { .width = Some(Scalar(scope.icon_size)),
                               .height = Some(Scalar(scope.icon_size)),
                               .vertical = Alignment::Center })
@@ -373,6 +369,10 @@ auto button_style(const Theme &theme, ButtonVariant variant) -> ButtonStyle {
     }
     }
     return style;
+}
+
+auto compose_button_slot(const ButtonSlot &slot, ref<str> key, const ButtonContentScope &scope) -> Element {
+    return detail::provide_text_style(slot.compose(compose::Key { key }, scope), scope.text_style, scope.color);
 }
 
 auto button_content(ButtonSlots slots, const ButtonContentScope &scope, bool right_to_left) -> Element {

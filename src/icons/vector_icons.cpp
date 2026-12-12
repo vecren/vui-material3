@@ -3,6 +3,7 @@ module;
 
 module vui.material3;
 import :icons.vector_icons;
+import :styles.surface;
 
 using namespace rstd::prelude;
 using namespace rstd::literals;
@@ -84,6 +85,10 @@ auto VectorIcon::path(Scalar fill) const -> Result<Path, UiError> {
         commands.push(PathCommand { from.verb, interpolate(from.end, to.end, progress), interpolate(from.control1, to.control1, progress), interpolate(from.control2, to.control2, progress) });
     }
     return make_path(commands.as_slice());
+}
+
+auto symbol(VectorIcon icon, Scalar size) -> Result<compose::Element, UiError> {
+    return symbol(icon, size, current_content_color());
 }
 
 auto symbol(VectorIcon icon, Scalar size, Color color, Scalar fill) -> Result<Element, UiError> {

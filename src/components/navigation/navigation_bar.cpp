@@ -2,6 +2,7 @@ module;
 #include <rstd/macro.hpp>
 
 module vui.material3;
+import :styles.surface_context;
 import :components.navigation.navigation_bar;
 import :components.buttons.button_surface;
 import vui.material3.tokens.components;
@@ -217,8 +218,8 @@ auto disabled(Color color) -> Color {
     return color.modulate({ disabled_opacity, disabled_opacity, disabled_opacity, disabled_opacity });
 }
 
-auto make_navigation_bar(Vec<Element> items, NavigationBarOptions options, bool short_bar, const Theme &theme, source_location source)
-    -> Element {
+auto make_navigation_bar(Vec<Element> items, NavigationBarOptions options, bool short_bar, const Theme &theme,
+                         CompositionContext &context) -> Element {
     const auto elevation = options.tonal_elevation.unwrap_or(short_bar ? 0 : ContainerElevation);
     const auto height = short_bar ? short_navigation_bar_height(options.insets) : navigation_bar_height(options.insets);
     if (!options.insets.valid() || !finite(options.insets.left + options.insets.right) || !finite(height) ||
@@ -226,19 +227,19 @@ auto make_navigation_bar(Vec<Element> items, NavigationBarOptions options, bool 
         items.len() > usize(~Index {}) || unsigned(options.arrangement) > unsigned(NavigationBarArrangement::Centered))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     const auto color = options.container_color.unwrap_or(theme.colors.get(ContainerColor));
+    const auto colors = detail::resolve_surface(context, theme.colors, color, elevation);
     SemanticsProperties semantics;
     semantics.collection = Some(SemanticsCollection { Some(Index(1)), Some(Index(items.len().to_primitive())), true });
     auto bar =
         element(NavigationBarLayout { options.insets, options.right_to_left, options.arrangement, short_bar },
                 rstd::move(items),
-                source)
+                context.source())
             .style(NodeStyleBuilder {}
-                       .background(color == theme.colors.surface ? surface_color_at_elevation(theme.colors, elevation)
-                                                                 : color)
+                       .background(colors.background)
                        .horizontal(Alignment::Stretch)
                        .hit_self(false)
                        .build());
-    return with_semantics(rstd::move(bar), rstd::move(semantics));
+    return colors.provide(with_semantics(rstd::move(bar), rstd::move(semantics)));
 }
 
 auto navigation_item_semantics(ref<str> label, bool selected) -> SemanticsPatch {
@@ -249,8 +250,7 @@ auto navigation_item_semantics(ref<str> label, bool selected) -> SemanticsPatch 
 auto navigation_bar_height(Insets insets) -> Scalar { return TallContainerHeight + insets.top + insets.bottom; }
 
 auto navigation_bar(NavigationBarArgs args) -> Element {
-    const auto source = compose::compiler::context()->source();
-    return make_navigation_bar(rstd::move(args.items), args.options, false, current_theme(), source);
+    return make_navigation_bar(rstd::move(args.items), args.options, false, current_theme(), *compose::compiler::context());
 }
 
 auto navigation_bar_item(NavigationBarItemArgs args) -> Element {
@@ -272,14 +272,8 @@ auto navigation_bar_item(NavigationBarItemArgs args) -> Element {
                                           format,
                                           ItemIconSize,
                                           label_gap };
-    auto glyph =
-        compose::Stack { icon.compose(compose::Key { "icon"_str }, icon_scope) }.style(NodeStyleBuilder {}
-                                                                                           .width(ItemIconSize)
-                                                                                           .height(ItemIconSize)
-                                                                                           .horizontal(Alignment::Center)
-                                                                                           .vertical(Alignment::Center)
-                                                                                           .hit_test_visible(false)
-                                                                                           .build());
+    auto glyph = compose::Stack { compose_button_slot(icon, "icon"_str, icon_scope) }.style(
+        NodeStyleBuilder(centered).width(ItemIconSize).height(ItemIconSize).build());
     Vec<Element> content;
     content.push(compose::Stack { rstd::move(glyph) }.style(NodeStyleBuilder {}
                                                                 .width(ActiveIndicatorWidth)
@@ -291,7 +285,7 @@ auto navigation_bar_item(NavigationBarItemArgs args) -> Element {
     if (!label.is_empty()) {
         const auto color = options.enabled ? label_color : disabled(colors.get(ItemInactiveLabelTextColor));
         const ButtonContentScope label_scope { color, format, ItemIconSize, label_gap };
-        auto caption = options.label_content ? options.label_content->compose(compose::Key { "label"_str }, label_scope)
+        auto caption = options.label_content ? compose_button_slot(*options.label_content, "label"_str, label_scope)
                                              : compose::text(label).format(format).color(color);
         auto caption_box = compose::Stack { rstd::move(caption) }.style(centered);
         if (!options.always_show_label) {
@@ -325,8 +319,7 @@ auto navigation_bar_item(NavigationBarItemArgs args) -> Element {
 auto short_navigation_bar_height(Insets insets) -> Scalar { return ContainerHeight + insets.top + insets.bottom; }
 
 auto short_navigation_bar(NavigationBarArgs args) -> Element {
-    const auto source = compose::compiler::context()->source();
-    return make_navigation_bar(rstd::move(args.items), args.options, true, current_theme(), source);
+    return make_navigation_bar(rstd::move(args.items), args.options, true, current_theme(), *compose::compiler::context());
 }
 
 auto short_navigation_bar_item(ShortNavigationBarItemArgs args) -> Element {
@@ -350,7 +343,7 @@ auto short_navigation_bar_item(ShortNavigationBarItemArgs args) -> Element {
     const auto gap = horizontal ? ItemActiveIndicatorIconLabelSpace : label_gap;
     const auto centered =
         NodeStyleBuilder {}.horizontal(Alignment::Center).vertical(Alignment::Center).hit_test_visible(false).build();
-    auto glyph = compose::Stack { icon.compose(compose::Key { "icon"_str }, { icon_color, format, ItemIconSize, gap }) }.style(
+    auto glyph = compose::Stack { compose_button_slot(icon, "icon"_str, { icon_color, format, ItemIconSize, gap }) }.style(
         NodeStyleBuilder(centered).width(ItemIconSize).height(ItemIconSize).build());
     const auto indicator_height = start_icon ? HorizontalItem::ActiveIndicatorHeight : ActiveIndicatorHeight;
     if (!horizontal)
@@ -360,7 +353,7 @@ auto short_navigation_bar_item(ShortNavigationBarItemArgs args) -> Element {
     parts.push(rstd::move(glyph));
     if (has_label) {
         const ButtonContentScope label_scope { label_color, format, ItemIconSize, gap };
-        auto caption = options.label_content ? options.label_content->compose(compose::Key { "label"_str }, label_scope)
+        auto caption = options.label_content ? compose_button_slot(*options.label_content, "label"_str, label_scope)
                                              : compose::text(label).format(format).color(label_color);
         parts.push(element(ShortNavigationContentLayout {}, elements({ rstd::move(caption) })).style(centered));
     }

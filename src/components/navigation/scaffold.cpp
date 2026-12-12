@@ -2,6 +2,7 @@ module;
 #include <rstd/macro.hpp>
 
 module vui.material3;
+import :styles.surface_context;
 import :components.navigation.scaffold;
 
 using namespace rstd::prelude;
@@ -140,7 +141,9 @@ auto scaffold(ScaffoldArgs slots) -> Element {
     children.push(section(slots.bottom_bar, "bottom"_str));
     children.push(section(slots.floating_action, "fab"_str));
     children.push(section(slots.snackbar, "snackbar"_str));
-    return element(ScaffoldLayout { options, padding }, rstd::move(children), source)
-        .style(NodeStyleBuilder {}.background(color).hit_self(false).build());
+    const auto colors = detail::resolve_surface(context, theme.colors, color, 0);
+    auto layout = element(ScaffoldLayout { options, padding }, rstd::move(children), source)
+                      .style(NodeStyleBuilder {}.background(colors.background).hit_self(false).build());
+    return colors.provide(rstd::move(layout));
 }
 }

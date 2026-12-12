@@ -1,6 +1,6 @@
 export module vui.material3:components.buttons.button;
 import :icons.vector_icons;
-import :styles.theme;
+export import :styles.surface;
 
 using namespace rstd::prelude;
 using vui::compose::Action;
@@ -132,10 +132,7 @@ struct BusyButtonState {
 };
 
 auto button_style(const Theme &theme, ButtonVariant variant = ButtonVariant::Filled) -> ButtonStyle;
-struct ButtonBorder {
-    Color color;
-    Scalar width;
-};
+using ButtonBorder = BorderStroke;
 auto outlined_button_border(const Theme &theme, bool enabled = true, ButtonSize size = ButtonSize::Small)
     -> ButtonBorder;
 

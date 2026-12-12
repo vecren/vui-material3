@@ -27,6 +27,8 @@ class MaterialSymbols {
         -> Result<empty, TextError>;
 };
 
+[[vui::compose]]
+auto symbol(const MaterialSymbols &font, Index codepoint, Scalar size) -> Result<compose::Element, TextError>;
 auto symbol(const MaterialSymbols &font, Index codepoint, Scalar size, Color color, Scalar fill = 0)
     -> Result<compose::Element, TextError>;
 } // namespace vui::material3

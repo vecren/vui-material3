@@ -2,6 +2,7 @@ module;
 #include <rstd/macro.hpp>
 
 module vui.material3;
+import :styles.surface_context;
 import :components.navigation.navigation_drawer;
 import :components.navigation.navigation_drawer_swipe;
 import :components.popups.platform_back;
@@ -444,7 +445,8 @@ struct AnimateInlineDrawer {
 } // namespace
 
 auto navigation_drawer_sheet(NavigationDrawerSheetArgs args) -> Element {
-    const auto source = compose::compiler::context()->source();
+    auto &context = *compose::compiler::context();
+    const auto source = context.source();
     auto &[children, options] = args;
     auto insets = options.insets;
     insets.left += sheet_padding;
@@ -460,17 +462,16 @@ auto navigation_drawer_sheet(NavigationDrawerSheetArgs args) -> Element {
     const auto modal = options.style == NavigationDrawerSheetStyle::Modal;
     const auto shape = options.shape.unwrap_or(theme.shapes.get(modal ? ContainerShape : ShapeRole::CornerNone));
     const auto role = modal ? ModalContainerColor : StandardContainerColor;
-    auto color = options.container_color.unwrap_or(theme.colors.get(role));
-    if (color == theme.colors.surface)
-        color = surface_color_at_elevation(theme.colors, options.tonal_elevation);
+    const auto color = options.container_color.unwrap_or(theme.colors.get(role));
+    const auto colors = detail::resolve_surface(context, theme.colors, color, options.tonal_elevation);
     auto entries = compose::Column { rstd::move(children) }.style(
         NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build());
     auto scrolling = scroll_view(rstd::move(entries), { .motion = { .enabled = true } })
                          .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).build());
     return element(DrawerLayoutNode { DrawerSheetLayout { insets, shape, width, options.right_to_left } },
-                   elements({ rstd::move(scrolling) }),
+                   elements({ colors.provide(rstd::move(scrolling)) }),
                    source)
-        .style(NodeStyleBuilder {}.background(color).vertical(Alignment::Stretch).build());
+        .style(NodeStyleBuilder {}.background(colors.background).vertical(Alignment::Stretch).build());
 }
 
 auto navigation_drawer_headline(NavigationDrawerHeadlineArgs args) -> Element {
@@ -520,7 +521,7 @@ auto navigation_drawer_item(NavigationDrawerItemArgs args) -> Element {
         format.alignment = TextAlignment::Right;
     const auto label_color = foreground(selected ? ActiveLabelTextColor : InactiveLabelTextColor);
     const ButtonContentScope label_scope { label_color, format, IconSize, slot_gap };
-    auto caption = options.label_content ? options.label_content->compose(compose::Key { "label"_str }, label_scope)
+    auto caption = options.label_content ? compose_button_slot(*options.label_content, "label"_str, label_scope)
                                          : compose::text(label).format(format).color(label_color);
     const auto centered = NodeStyleBuilder {}
                               .horizontal(options.right_to_left ? Alignment::End : Alignment::Start)
@@ -531,7 +532,7 @@ auto navigation_drawer_item(NavigationDrawerItemArgs args) -> Element {
     parts.push(compose::Stack { rstd::move(caption) }.style(centered).key(compose::Key { "label"_str }));
     if (options.icon) {
         const ButtonContentScope scope { foreground(selected ? ActiveIconColor : InactiveIconColor), format, IconSize, slot_gap };
-        parts.push(compose::Stack { options.icon->compose(compose::Key { "icon"_str }, scope) }
+        parts.push(compose::Stack { compose_button_slot(*options.icon, "icon"_str, scope) }
                        .style(NodeStyleBuilder {}
                                   .width(IconSize)
                                   .height(IconSize)
@@ -544,7 +545,7 @@ auto navigation_drawer_item(NavigationDrawerItemArgs args) -> Element {
         auto badge_format = theme.typography.get(LargeBadgeLabelFont).format();
         badge_format.alignment = format.alignment;
         const ButtonContentScope scope { label_color, badge_format, IconSize, slot_gap };
-        parts.push(compose::Stack { options.badge->compose(compose::Key { "badge"_str }, scope) }.style(centered).key(
+        parts.push(compose::Stack { compose_button_slot(*options.badge, "badge"_str, scope) }.style(centered).key(
             compose::Key { "badge"_str }));
     }
     auto face =
