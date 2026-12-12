@@ -79,10 +79,6 @@ auto same_options(const DropdownMenuOptions &left, const DropdownMenuOptions &ri
 }
 } // namespace
 
-auto has_dropdown_menu_host() -> bool {
-    return bool(compose::read(local_menu_host).value.menus);
-}
-
 auto dropdown_menu_host(DropdownMenuHostArgs args) -> Element {
     const auto source = compose::compiler::context()->source();
     auto revision = compose::state<Serial>(0);

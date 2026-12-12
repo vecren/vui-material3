@@ -1,6 +1,5 @@
 export module vui.material3:components.buttons.button_group;
 import :components.buttons.button;
-import :components.buttons.icon_button;
 import vui.material3.tokens.button;
 
 using namespace rstd::prelude;
@@ -15,6 +14,11 @@ struct ButtonGroupItemOptions {
     Scalar compression_limit { tokens::BaselineButtonTokens::TrailingSpace };
     Scalar weight {};
     bool enabled { true };
+
+    auto valid() const -> bool {
+        return finite(preferred_width) && preferred_width >= 0 && finite(compression_limit) && compression_limit >= 0 &&
+               finite(weight) && weight >= 0;
+    }
 };
 
 struct ButtonGroupItemScope {
@@ -54,8 +58,4 @@ auto button_group_item(compose::Key key, ButtonSlots slots, bool checked, Action
 
 [[vui::compose]]
 auto button_group(ButtonGroupArgs args) -> Element;
-}
-
-namespace vui::material3::detail {
-auto overflow_indicator(IconButtonVariant variant, Option<String> label = {}) -> ButtonGroupOverflowSlot;
 }

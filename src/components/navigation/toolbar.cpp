@@ -3,7 +3,7 @@ module;
 
 module vui.material3;
 import :components.navigation.toolbar;
-import :components.buttons.icon_button;
+import :components.navigation.app_bar;
 import :components.popups.dropdown_menu;
 import :components.popups.popup_surface;
 import :styles.surface_context;
@@ -152,39 +152,34 @@ auto toolbar_host(ToolbarHostArgs args) -> Element {
 }
 
 auto toolbar_actions(ToolbarActionsArgs args) -> Element {
-    const auto right_to_left = args.right_to_left;
-    auto indicator = args.overflow_indicator
-                         ? *args.overflow_indicator
-                         : detail::overflow_indicator(IconButtonVariant::Standard, rstd::move(args.overflow_label));
-    Option<ButtonGroupOverflowPresentation> popup;
-    if (has_dropdown_menu_host())
-        popup = Some(ButtonGroupOverflowPresentation {
-            [right_to_left] [[vui::compose]] (Element row, NodeRef anchor, Content entries, ClickAction dismiss, bool open)
-                -> Element {
-                return hosted_dropdown_menu({
-                    .expanded = open,
-                    .anchor = rstd::move(anchor),
-                    .on_dismiss_request = rstd::move(dismiss),
-                    .options = { .offset = { 0, 4 },
-                                 .right_to_left = right_to_left,
-                                 .max_height = Some(Scalar(320)),
-                                 .min_width = Some(Scalar(144)),
-                                 .max_width = Some(Scalar(280)) },
-                    .body = rstd::move(row),
-                    .content = Content { [entries = rstd::move(entries)] [[vui::compose]] {
-                        return dropdown_menu_group({ .items = elements({ entries.compose(compose::Key { "actions"_str }) }) });
-                    } },
-                });
-            } });
-    return button_group({
-        .key = rstd::move(args.key),
-        .items = rstd::move(args.actions),
-        .right_to_left = right_to_left,
-        .gap = Some(Scalar(DockedToolbarTokens::ContainerMinSpacing)),
-        .expanded_ratio = 0,
-        .overflow_indicator = Some(rstd::move(indicator)),
-        .overflow_presentation = rstd::move(popup),
-    });
+    Vec<AppBarItem> items;
+    Vec<detail::ToolbarItemSize> sizes;
+    items.reserve(args.actions.len());
+    sizes.reserve(args.actions.len());
+    for (auto &action : args.actions) {
+        const auto &options = action.options;
+        if (!options.valid())
+            fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        sizes.push({ options.preferred_width, options.weight });
+        items.push({
+            rstd::move(action.key),
+            [content = rstd::move(action.content)] [[vui::compose]] (const AppBarItemScope &scope) {
+                auto source = remember([] { return ButtonInteractionSource {}; });
+                return content.compose(compose::Key { "content"_str }, { source, {}, scope.right_to_left });
+            },
+            [overflow = rstd::move(action.overflow)](const AppBarMenuItemScope &scope) {
+                return overflow.compose(compose::Key { "overflow"_str }, scope.dismiss);
+            },
+        });
+    }
+    return detail::toolbar_row({ .key = rstd::move(args.key),
+                                 .items = rstd::move(items),
+                                 .max_item_count = args.max_item_count,
+                                 .right_to_left = args.right_to_left,
+                                 .overflow_indicator = rstd::move(args.overflow_indicator),
+                                 .overflow_label = rstd::move(args.overflow_label) },
+                               rstd::move(sizes),
+                               DockedToolbarTokens::ContainerMinSpacing);
 }
 
 auto docked_toolbar(ToolbarArgs slots) -> Element {

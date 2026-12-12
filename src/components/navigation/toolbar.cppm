@@ -43,6 +43,7 @@ struct [[pmacro::derive("rstd::Clone")]] ToolbarActionsArgs {
     bool right_to_left { false };
     compose::OptionalContentFor<ClickAction> overflow_indicator;
     Option<String> overflow_label;
+    Index max_item_count { ~Index {} };
 };
 
 [[vui::compose]]

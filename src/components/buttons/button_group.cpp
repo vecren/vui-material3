@@ -3,6 +3,7 @@ module;
 
 module vui.material3;
 import :components.buttons.button_group;
+import :components.buttons.overflow;
 import :components.buttons.button_surface;
 import :components.popups.dropdown_menu;
 import :components.buttons.icon_button;
@@ -29,24 +30,6 @@ struct ItemContent {
     ButtonSlots slots;
 
     auto read() const -> ButtonSlots { return rstd::as<rstd::clone::Clone>(slots).clone(); }
-};
-
-constexpr auto overflow_icon = [](const ButtonContentScope &scope) -> Element {
-    const auto diameter = scope.icon_size / 6;
-    const auto dot = native(LayoutKind::Leaf)
-                         .style(NodeStyleBuilder {}
-                                    .width(diameter)
-                                    .height(diameter)
-                                    .radius(diameter / 2)
-                                    .background(scope.color)
-                                    .hit_test_visible(false)
-                                    .build());
-    return compose::Column { dot, dot, dot }.style(NodeStyleBuilder {}
-                                                       .gap(scope.icon_size / 8)
-                                                       .horizontal(Alignment::Center)
-                                                       .vertical(Alignment::Center)
-                                                       .hit_test_visible(false)
-                                                       .build());
 };
 
 auto item_label_format(const Theme &theme) -> TextFormatValue {
@@ -327,30 +310,6 @@ struct GroupLayout final : LayoutStrategy {
     }
 };
 
-struct GroupItemLayout {
-    auto measure(LayoutMeasureContext &context, LayoutConstraints constraints) -> Result<Size, UiError> {
-        return context.measure_child(usize(), constraints);
-    }
-    auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
-        return context.arrange_child(usize(), { 0, 0, size.width, size.height });
-    }
-};
-
-struct GroupItemElement {
-    auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
-        auto node = previous ? context.edit().existing(*previous) : context.edit().create(LayoutKind::Custom, style);
-        context.style(node, style);
-        context.edit().layout(node, GroupItemLayout {});
-        return Ok(node);
-    }
-};
-
-auto item_node(Element content, const compose::Key &key, bool visible) -> Element {
-    return element(GroupItemElement {}, elements({ rstd::move(content) }))
-        .style(NodeStyleBuilder {}.visible(visible).hit_self(false).build())
-        .key(key);
-}
-
 struct GroupRow {
     using Node = GroupMotion;
     Rc<GroupGeometry> geometry;
@@ -474,12 +433,7 @@ auto group_content(CompositionContext &context, const ButtonGroupArgs &options, 
     }
     const auto spare = max(Scalar(0), available - occupied);
 
-    auto menu_state = vui::compose::require(context.state<bool>(compose::Key { "menu"_str }, false));
-    const auto open = vui::compose::require(context.read(menu_state.value())).value();
-    if (open && !hidden)
-        context.on_commit([menu_state](CommittedContext &) {
-            return menu_state.set(false);
-        });
+    auto [open, reveal, dismiss] = detail::overflow_menu(context, hidden);
     Vec<Element> children;
     for (usize i; i < items.len(); ++i) {
         const auto &item = items[i];
@@ -495,7 +449,7 @@ auto group_content(CompositionContext &context, const ButtonGroupArgs &options, 
         auto child =
             item.content.compose(compose::Key { "content"_str },
                                  { source, options.connected ? Some(group_shapes(i, shape_count)) : None<ButtonShapes>(), options.right_to_left });
-        children.push(item_node(rstd::move(child), item.key, visible));
+        children.push(detail::overflow_item(rstd::move(child), item.key, visible));
         const auto extra = visible && weight > 0 ? spare * (item.options.weight / weight) : 0;
         const auto width = base_width(i) + extra;
         const auto content_floor = max(Scalar(0), natural_width(i) - item.options.compression_limit);
@@ -503,21 +457,15 @@ auto group_content(CompositionContext &context, const ButtonGroupArgs &options, 
         dimensions.items.push(
             { width, visible ? compression : 0, item.options.preferred_width, Some(rstd::move(source)), visible });
     }
-    auto dismiss = ClickAction { [menu_state] {
-        (void)menu_state.set(false);
-    } };
-    auto reveal = ClickAction { [menu_state] {
-        (void)menu_state.set(true);
-    } };
-    auto indicator = options.overflow_indicator ? *options.overflow_indicator
-                                                : detail::overflow_indicator(IconButtonVariant::Filled);
-    auto trigger = indicator.compose(compose::Key { "trigger"_str }, rstd::move(reveal));
+    auto trigger = options.overflow_indicator
+                       ? options.overflow_indicator->compose(compose::Key { "trigger"_str }, rstd::move(reveal))
+                       : detail::overflow_button(IconButtonVariant::Filled, "More actions"_Str, rstd::move(reveal));
     NodeRef anchor;
     if (options.overflow_presentation) {
         anchor = vui::compose::require(context.node(compose::Key { "overflow-anchor"_str }));
         trigger = rstd::move(trigger).reference(anchor);
     }
-    children.push(item_node(rstd::move(trigger), compose::Key { "button-group-overflow"_str }, hidden));
+    children.push(detail::overflow_item(rstd::move(trigger), compose::Key { "button-group-overflow"_str }, hidden));
     dimensions.items.push({ hidden ? indicator_width : natural_width(items.len()), 0, 0, {}, hidden });
     auto strip = native(LayoutKind::Stack, rstd::move(children))
                      .style(NodeStyleBuilder {}.hit_self(false).build())
@@ -528,7 +476,7 @@ auto group_content(CompositionContext &context, const ButtonGroupArgs &options, 
     auto body = with_semantics(rstd::move(strip), rstd::move(semantics)).key(compose::Key { "items"_str });
     if (options.overflow_presentation) {
         Vec<GroupMenuEntry> entries;
-        if (hidden && open)
+        if (open)
             for (usize i = shown; i < items.len(); ++i)
                 entries.push({ compose::Key(items[i].key), items[i].overflow });
         return options.overflow_presentation->compose(
@@ -540,9 +488,9 @@ auto group_content(CompositionContext &context, const ButtonGroupArgs &options, 
                 return overflow_entries(*entries, dismiss);
             } },
             dismiss,
-            hidden && open);
+            open);
     }
-    if (!hidden || !open)
+    if (!open)
         return popup_host(rstd::move(body));
 
     Vec<Element> entries;
@@ -576,15 +524,6 @@ auto group_content(CompositionContext &context, const ButtonGroupArgs &options, 
                 rstd::move(popup_options)) });
 }
 } // namespace
-
-auto detail::overflow_indicator(IconButtonVariant variant, Option<String> label) -> ButtonGroupOverflowSlot {
-    return ButtonGroupOverflowSlot { [variant, label = rstd::move(label)](ClickAction reveal) {
-        return icon_button({ .label = label ? label->clone() : "More actions"_Str,
-                             .on_click = rstd::move(reveal),
-                             .variant = variant,
-                             .content = overflow_icon });
-    } };
-}
 
 auto button_group_item(compose::Key key, ButtonSlots slots, ClickAction clicked, ButtonGroupItemOptions options)
     -> ButtonGroupItem {
@@ -674,9 +613,7 @@ auto button_group(ButtonGroupArgs options) -> Element {
         (options.gap && (!finite(*options.gap) || *options.gap < 0)))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     for (usize i; i < items.len(); ++i) {
-        const auto &item = items[i].options;
-        if (!finite(item.preferred_width) || item.preferred_width < 0 || !finite(item.compression_limit) ||
-            item.compression_limit < 0 || !finite(item.weight) || item.weight < 0)
+        if (!items[i].options.valid())
             vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
         if (items[i].key == compose::Key { "button-group-overflow"_str })
             vui::compose::fail(ComposeError(ComposeStage::Key));

@@ -190,8 +190,6 @@ auto legacy_dropdown_menu_item(LegacyDropdownMenuItemArgs args) -> Element;
 
 namespace vui::material3 {
 [[vui::compose]]
-auto has_dropdown_menu_host() -> bool;
-[[vui::compose]]
 auto legacy_dropdown_menu_content(Vec<Element> items, LegacyDropdownMenuOptions options = {},
                                   source_location source = source_location::current()) -> Element;
 }

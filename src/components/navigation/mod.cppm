@@ -1,5 +1,6 @@
 export module vui.material3:components.navigation;
 export import :components.navigation.adaptive_scaffold;
+export import :components.navigation.app_bar;
 export import :components.navigation.navigation_bar;
 export import :components.navigation.navigation_drawer;
 export import :components.navigation.navigation_rail;

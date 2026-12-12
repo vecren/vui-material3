@@ -25,57 +25,21 @@ auto record(Feedback feedback, ref<str> title) -> material3::ClickAction {
     } };
 }
 
-auto editor_actions(const Theme &theme, const ToolbarScope &colors, Feedback feedback) -> Element {
-    struct ActionSample {
-        ref<str> name;
-        VectorIcon (*icon)();
-    };
-    constexpr ActionSample samples[] { { "Find"_str, symbols::search },
-                                       { "Favorite"_str, symbols::favorite },
-                                       { "Previous"_str, symbols::arrow_back },
-                                       { "Next"_str, symbols::arrow_forward },
-                                       { "Settings"_str, symbols::settings } };
-    Vec<ButtonGroupItem> actions;
-    auto style = icon_button_style(theme);
-    style.content = colors.content;
-    for (const auto &sample : samples) {
-        auto clicked = record(feedback, sample.name);
-        actions.push({ compose::Key { sample.name },
-                       ButtonGroupItemSlot { [sample, clicked, style](const ButtonGroupItemScope &) {
-                           return icon_button({
-                               .label = String::make(sample.name),
-                               .on_click = clicked,
-                               .style = Some(vui::material3::ButtonStyle(style)),
-                               .content = glyph(sample.icon()),
-                           });
-                       } },
-                       ButtonGroupMenuSlot { [sample, clicked](material3::ClickAction close) {
-                           return dropdown_menu_item({
-                               .label = String::make(sample.name),
-                               .on_click = [clicked, close] {
-                                   clicked();
-                                   close();
-                               },
-                           });
-                       } },
-                       { .preferred_width = 48, .compression_limit = 0 } });
-    }
-    return toolbar_actions({ .key = compose::Key { "editor-actions"_str }, .actions = rstd::move(actions) });
+auto tool_action(Feedback feedback, ref<str> title, VectorIcon icon) -> AppBarItem {
+    return app_bar_item(compose::Key { title }, String::make(title), glyph(icon), record(feedback, title));
 }
 
-auto floating_sample(const Theme &theme, bool expanded, bool vertical, Feedback feedback) -> Element {
-    auto item = [theme, feedback](ref<str> title, VectorIcon icon) {
-        return ToolbarContent { [theme, title, icon, feedback](const ToolbarScope &colors) {
-            auto style = icon_button_style(theme);
-            style.content = colors.content;
-            return icon_button({
-                .label = String::make(title),
-                .on_click = record(feedback, title),
-                .style = Some(style),
-                .content = glyph(icon),
-            });
-        } };
-    };
+auto editor_actions(Feedback feedback) -> Element {
+    Vec<AppBarItem> actions;
+    actions.push(tool_action(feedback, "Find"_str, symbols::search()));
+    actions.push(tool_action(feedback, "Favorite"_str, symbols::favorite()));
+    actions.push(tool_action(feedback, "Previous"_str, symbols::arrow_back()));
+    actions.push(tool_action(feedback, "Next"_str, symbols::arrow_forward()));
+    actions.push(tool_action(feedback, "Settings"_str, symbols::settings()));
+    return app_bar_row({ .key = compose::Key { "editor-actions"_str }, .items = rstd::move(actions) });
+}
+
+auto floating_sample(bool expanded, bool vertical, Feedback feedback) -> Element {
     auto create = ToolbarContent { [feedback](const ToolbarScope &colors) {
         return floating_action_button({
             .label = "New layer"_Str,
@@ -89,10 +53,19 @@ auto floating_sample(const Theme &theme, bool expanded, bool vertical, Feedback 
         .options = { .color = vertical ? ToolbarColor::Vibrant : ToolbarColor::Standard,
                      .orientation = vertical ? ToolbarOrientation::Vertical : ToolbarOrientation::Horizontal,
                      .expanded = expanded },
-        .leading = item("Previous layer"_str, symbols::arrow_back()),
-        .trailing = item("Next layer"_str, symbols::arrow_forward()),
         .floating_action = rstd::move(create),
-        .content = item("Find layer"_str, symbols::search()),
+        .content = [feedback, vertical](const ToolbarScope &) {
+            Vec<AppBarItem> actions;
+            actions.push(tool_action(feedback, "Previous layer"_str, symbols::arrow_back()));
+            actions.push(tool_action(feedback, "Find layer"_str, symbols::search()));
+            actions.push(tool_action(feedback, "Next layer"_str, symbols::arrow_forward()));
+            AppBarArgs args { .key = compose::Key { "layer-actions"_str }, .items = rstd::move(actions) };
+            if (vertical) {
+                args.max_item_count = 2;
+                return app_bar_column(rstd::move(args));
+            }
+            return app_bar_row(rstd::move(args));
+        },
     });
 }
 }
@@ -107,8 +80,8 @@ auto toolbars_page(const Theme &theme, Scalar width) -> Element {
     const bool show_actions = expanded.get();
     const bool is_vertical = vertical.get();
     auto dock = docked_toolbar({
-                                   .content = [theme, feedback](const ToolbarScope &colors) {
-                                       return editor_actions(theme, colors, feedback);
+                                   .content = [feedback](const ToolbarScope &) {
+                                       return editor_actions(feedback);
                                    },
                                })
                     .style(NodeStyleBuilder {}.width(min(Scalar(218), width - 32)).hit_self(false).build());
@@ -128,7 +101,7 @@ auto toolbars_page(const Theme &theme, Scalar width) -> Element {
     });
     auto controls =
         flow_row(elements({ rstd::move(expand), rstd::move(orient) }), { .column_spacing = 8, .row_spacing = 8 });
-    auto stage = compose::Stack { floating_sample(theme, show_actions, is_vertical, feedback) }.style(
+    auto stage = compose::Stack { floating_sample(show_actions, is_vertical, feedback) }.style(
         NodeStyleBuilder {}
             .width(width - 32)
             .height(is_vertical ? 250 : 96)
