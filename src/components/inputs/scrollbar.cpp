@@ -175,7 +175,6 @@ struct ScrollbarPresentation {
     }
 
     auto publish(UiDocument &document) -> Result<empty, UiError> {
-        pending = false;
         auto next = appearance();
         if (published == Some(next))
             return Ok(empty {});
@@ -197,14 +196,23 @@ struct ScrollbarPresentation {
     auto queue_publish() -> Result<empty, UiError> {
         if (pending || published == Some(appearance()))
             return Ok(empty {});
-        auto queued = rstd_try(session->document().defer(
-            overlay,
-            lifetime.guard(),
-            receiver.clone(),
-            [](ScrollbarPresentation &state, UiDocument &document) {
-                return state.publish(document);
-            }));
-        (void)queued;
+        auto &document = session->document();
+        const auto mount = rstd_try(document.mount_state(overlay));
+        // A fade can queue paint just before composition removes the scrollbar in the same frame.
+        rstd_try(document.defer([guard = lifetime.guard(), weak = receiver, generation = mount.generation](
+                                    UiDocument &ui) -> Result<empty, UiError> {
+            if (!guard.alive())
+                return Ok(empty {});
+            auto live = weak.upgrade();
+            if (!live)
+                return Ok(empty {});
+            auto &state = *live->get();
+            state.pending = false;
+            const auto current = ui.mount_state(state.overlay);
+            if (current.is_err() || current->generation != generation)
+                return Ok(empty {});
+            return state.publish(ui);
+        }));
         pending = true;
         return Ok(empty {});
     }
@@ -268,6 +276,7 @@ struct ScrollbarPresentation {
         geometry_observer.disconnect();
         motion.binding.disconnect();
         lifetime.disconnect();
+        pending = false;
         session = nullptr;
     }
 };
