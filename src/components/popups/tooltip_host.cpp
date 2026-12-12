@@ -17,7 +17,7 @@ using rstd::rc::Weak;
 
 namespace vui::material3 {
 namespace {
-constexpr Serial keyboard_timeout = 1'500'000'000;
+constexpr Serial long_press_min_visible_ns = 1'500'000'000;
 constexpr Serial frame_interval = 8'333'333;
 constexpr Scalar hidden_scale = .8;
 
@@ -91,6 +91,9 @@ enum class TooltipTrigger { Hover,
 } // namespace
 
 struct TooltipAnchor {
+    enum class Timer { Hover,
+                       Release };
+
     auto attach(BehaviorContext &context, Weak<TooltipAnchor> weak) -> ComposeResult<EffectLease>;
     auto bind_hover(Weak<TooltipAnchor> weak, bool passive) -> ComposeResult<empty>;
     Rc<TooltipOverlay> overlay;
@@ -105,78 +108,90 @@ struct TooltipAnchor {
     Binding availability, geometry, hover_binding;
     bool placed {};
     Option<TooltipTrigger> trigger;
-    Option<Serial> deadline;
-    bool pending_hover {};
+    Option<Timer> timer;
+    Serial deadline {};
 
-    void wake() {
-        if (session)
-            (void)session->motion().request(driver.id);
+    auto showing() const -> bool {
+        return overlay->entry && overlay->entry->owner == owner && !overlay->entry->closing;
+    }
+
+    auto now() const -> Serial { return session->document().animation_sample_time().unwrap_or(Serial(0)); }
+
+    void schedule(Timer next) {
+        timer = Some(next);
+        (void)session->motion().request(driver.id);
     }
 
     void hide(bool immediately = false) {
-        pending_hover = false;
+        timer = None();
         trigger = None();
-        deadline = None();
         overlay.get()->hide(owner, immediately);
     }
 
     void show(TooltipTrigger next) {
+        timer = None();
         if (!options.enabled || !placed)
             return;
-        pending_hover = false;
         trigger = Some(next);
-        deadline = None();
         overlay.get()->show(owner, anchor, role, content, options);
-        if (next == TooltipTrigger::Keyboard && !options.interactive)
-            wake();
     }
 
     void hover(bool inside) {
-        if (!options.enabled)
+        if (!options.enabled || !placed)
             return;
         if (inside) {
-            if (pending_hover || trigger == Some(TooltipTrigger::Hover))
+            if (timer == Some(Timer::Hover) || showing())
                 return;
             if (options.hover_delay_ns == 0) {
                 show(TooltipTrigger::Hover);
                 return;
             }
-            pending_hover = true;
-            deadline = None();
-            wake();
-        } else if ((trigger == Some(TooltipTrigger::Hover) && !options.interactive) || pending_hover) {
+            deadline = after(now(), options.hover_delay_ns);
+            schedule(Timer::Hover);
+        } else if (timer == Some(Timer::Hover) || (trigger == Some(TooltipTrigger::Hover) && !options.interactive)) {
             hide();
         }
     }
 
     void focus_changed(FocusState state) {
         if (!state.has_focus) {
-            const auto showing = overlay->entry && overlay->entry->owner == owner && !overlay->entry->closing;
-            if (trigger == Some(TooltipTrigger::Keyboard) && (!options.interactive || !showing))
+            if (trigger == Some(TooltipTrigger::Keyboard) && (!options.interactive || !showing()))
                 hide();
             return;
         }
-        if (session->input().input_mode() == InputMode::Keyboard && session->input().contacts().is_empty() && !trigger)
+        // Returning from an interactive tooltip restores focus without starting another invocation.
+        if (trigger != Some(TooltipTrigger::Keyboard) && session->input().input_mode() == InputMode::Keyboard &&
+            session->input().contacts().is_empty())
             show(TooltipTrigger::Keyboard);
     }
 
+    void long_press(TooltipHold event) {
+        if (event == TooltipHold::Started) {
+            show(TooltipTrigger::LongPress);
+            deadline = after(now(), long_press_min_visible_ns);
+        } else if (trigger == Some(TooltipTrigger::LongPress)) {
+            if (event == TooltipHold::Cancelled)
+                hide();
+            else if (!options.interactive) {
+                if (now() >= deadline)
+                    hide();
+                else
+                    schedule(Timer::Release);
+            }
+        }
+    }
+
     auto sample(MotionContext &context) -> Result<MotionStatus, MotionError> {
-        const auto hover = pending_hover;
-        if (!hover && (options.interactive || trigger != Some(TooltipTrigger::Keyboard)))
+        if (!timer)
             return Ok(MotionStatus::Idle);
-        const auto now = context.now_ns();
-        if (!deadline)
-            deadline = Some(after(now, hover ? options.hover_delay_ns : keyboard_timeout));
-        if (now < *deadline) {
-            rstd_try(context.request_tick(*deadline));
+        if (context.now_ns() < deadline) {
+            rstd_try(context.request_tick(deadline));
             return Ok(MotionStatus::Running);
         }
-        if (hover) {
-            if (session->input().passively_hovered(target, role))
-                show(TooltipTrigger::Hover);
-            else
-                hide(true);
-        } else
+        const auto due = timer.take().unwrap();
+        if (due == Timer::Hover && session->input().passively_hovered(target, role))
+            show(TooltipTrigger::Hover);
+        else if (due == Timer::Release && trigger == Some(TooltipTrigger::LongPress))
             hide();
         return Ok(MotionStatus::Idle);
     }
@@ -366,13 +381,9 @@ struct ActiveTooltipInput {
             session,
             target,
             role,
-            Action<void(bool)> { [weak = anchor.clone()](bool pressed) {
-                if (auto live = weak.upgrade()) {
-                    if (pressed)
-                        live->get()->show(TooltipTrigger::LongPress);
-                    else if (live->get()->trigger == Some(TooltipTrigger::LongPress))
-                        live->get()->hide();
-                }
+            Action<void(TooltipHold)> { [weak = anchor.clone()](TooltipHold event) {
+                if (auto live = weak.upgrade())
+                    live->get()->long_press(event);
             } }));
         anchor_state->get()->focus_changed(input.focus_state(target));
         return Ok(EffectLease([events = rstd::move(events), focus = rstd::move(focus), long_press = rstd::move(long_press)]() mutable {
@@ -419,18 +430,21 @@ struct TooltipTriggerBinding {
         state.anchor = anchor;
         state.options = options;
         state.content = content;
-        const auto lost_active_trigger = options.passive_hover && state.trigger && state.trigger != Some(TooltipTrigger::Hover);
+        const auto trigger = state.trigger;
+        const auto pending_hover = state.timer == Some(TooltipAnchor::Timer::Hover);
+        const auto lost_active_trigger = options.passive_hover && trigger && trigger != Some(TooltipTrigger::Hover);
         const auto left_hover_region = previous.passive_hover && !options.passive_hover && state.session &&
-                                       (state.pending_hover || state.trigger == Some(TooltipTrigger::Hover)) &&
+                                       (pending_hover || trigger == Some(TooltipTrigger::Hover)) &&
                                        !state.session->input().hovered(state.target);
-        if (!options.enabled || lost_active_trigger || left_hover_region) {
+        const auto lost_focus = previous.interactive && !options.interactive && trigger == Some(TooltipTrigger::Keyboard) &&
+                                !state.session->input().focus_state(state.target).has_focus;
+        if (!options.enabled || lost_active_trigger || left_hover_region || lost_focus) {
             state.hide(true);
             return Ok(empty {});
         }
-        if ((state.pending_hover && previous.hover_delay_ns != options.hover_delay_ns) ||
-            (state.trigger == Some(TooltipTrigger::Keyboard) && previous.interactive && !options.interactive)) {
-            state.deadline = None();
-            state.wake();
+        if (pending_hover && previous.hover_delay_ns != options.hover_delay_ns) {
+            state.timer = None();
+            state.hover(true);
         }
         state.overlay.get()->update(state.owner, content, options);
         if (!previous.enabled && state.session && state.session->input().passively_hovered(state.target, state.role))

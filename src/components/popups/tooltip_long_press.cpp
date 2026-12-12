@@ -10,7 +10,6 @@ using rstd::rc::Weak;
 
 namespace vui::material3 {
 namespace {
-constexpr Serial long_press_delay_ns = 500'000'000;
 constexpr Scalar long_press_slop = 8;
 
 struct TooltipHoldBinding {
@@ -63,25 +62,25 @@ struct TooltipLongPress {
     UiSession &session;
     UiId anchor;
     NodeStateKey position;
-    Action<void(bool)> changed;
+    Action<void(TooltipHold)> changed;
     Weak<TooltipLongPress> receiver;
     MotionRegistration timer;
     ParticipantRegistration participant;
     Binding release;
     Option<Press> press;
 
-    TooltipLongPress(UiSession &session, UiId anchor, NodeStateKey position, Action<void(bool)> changed)
+    TooltipLongPress(UiSession &session, UiId anchor, NodeStateKey position, Action<void(TooltipHold)> changed)
         : session(session), anchor(anchor), position(position), changed(rstd::move(changed)) {}
 
     auto matches(PointerKey key, SequenceId sequence) const -> bool {
         return press && press->pointer == key && press->sequence == sequence;
     }
 
-    void reset() {
+    void reset(TooltipHold reason = TooltipHold::Cancelled) {
         const auto held = press && press->phase == Phase::Held;
         press = None();
         if (held)
-            changed(false);
+            changed(reason);
     }
 
     auto observe(InputContext &context, const InputPacket &packet) -> InputDecision {
@@ -100,8 +99,8 @@ struct TooltipLongPress {
             if (target_has_nearer_hold(document, context.snapshot(), packet.target, anchor))
                 return InputDecision::reject();
             const auto now = document.animation_sample_time().unwrap_or(Serial(0));
-            press = Some(
-                Press { key, input.sequence, input.position, now + rstd::cmp::min(long_press_delay_ns, ~Serial {} - now) });
+            const auto delay = session.input().long_press_timeout_ns();
+            press = Some(Press { key, input.sequence, input.position, now + rstd::cmp::min(delay, ~Serial {} - now) });
             if (session.motion().request(timer.id).is_err()) {
                 reset();
                 return InputDecision::reject();
@@ -138,7 +137,7 @@ struct TooltipLongPress {
             (input.pointer_kind == PointerKind::Touch || input.button == PointerButton::Primary)) {
             context.prevent_default();
             context.stop_propagation();
-            reset();
+            reset(TooltipHold::Released);
         }
     }
 
@@ -169,7 +168,7 @@ struct TooltipLongPress {
             return false;
         }
         press->phase = Phase::Held;
-        changed(true);
+        changed(TooltipHold::Started);
         return true;
     }
 
@@ -214,7 +213,7 @@ struct Impl<vui::MotionDriver, vui::material3::TooltipLongPress> : ImplBase<vui:
 } // namespace rstd
 
 namespace vui::material3 {
-auto bind_tooltip_long_press(UiSession &session, UiId anchor, NodeStateKey position, Action<void(bool)> changed)
+auto bind_tooltip_long_press(UiSession &session, UiId anchor, NodeStateKey position, Action<void(TooltipHold)> changed)
     -> ComposeResult<EffectLease> {
     auto state = rstd::rc::make_rc<TooltipLongPress>(session, anchor, position, rstd::move(changed));
     state.get()->receiver = state.downgrade();
