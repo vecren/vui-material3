@@ -200,7 +200,10 @@ auto snackbar_message(SnackbarMessageArgs args) -> Element {
     if (options.right_to_left)
         format.direction = TextDirection::RightToLeft;
     format.alignment = TextAlignment::Start;
-    const auto message = data.request.message_content ? Some((*data.request.message_content)()) : None<String>();
+    const auto locale = data.request.message_content || data.request.action_label_content
+                            ? Some(compose::current_locale())
+                            : None<compose::LocaleContext>();
+    const auto message = data.request.message_content ? Some((*data.request.message_content)(*locale)) : None<String>();
     const auto text_value = message ? message->as_str() : data.request.message.as_str();
     SnackbarSlots slots { with_semantics(
         compose::text(text_value).format(format).color(color).style(NodeStyleBuilder {}.hit_test_visible(false).build()),
@@ -211,7 +214,7 @@ auto snackbar_message(SnackbarMessageArgs args) -> Element {
         auto label_format = theme.typography.get(ActionLabelTextFont).format();
         label_format.max_lines = 1;
         label_format.overflow = TextOverflow::Ellipsis;
-        auto label = data.request.action_label_content ? (*data.request.action_label_content)()
+        auto label = data.request.action_label_content ? (*data.request.action_label_content)(*locale)
                                                        : data.request.action_label->clone();
         auto action =
             button({

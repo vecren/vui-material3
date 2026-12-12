@@ -664,6 +664,7 @@ auto IndicatorPaint::Node::watch(UiSession &session) -> Result<empty, UiError> {
     return describe(session);
 }
 
+[[vui::compose]]
 auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, const Theme &theme, source_location source)
     -> Element {
     const bool live = options.live_value.id() != state::NodeId {};

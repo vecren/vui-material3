@@ -189,6 +189,7 @@ struct SearchChipFrame {
     }
 };
 
+[[vui::compose]]
 auto clear_button(const Theme &theme, ClickAction clear, source_location source) -> Element {
     const auto icon = theme.colors.get(chip::UnselectedTrailingIconColor);
     auto style = ButtonStyle { .container = { 0, 0, 0, 0 },

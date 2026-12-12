@@ -152,6 +152,7 @@ auto slot_box(Element content, ref<str> key, Insets padding = {}) -> Element {
     return section_inset(compose::Stack { rstd::move(content) }.style(NodeStyleBuilder {}.hit_self(false).build()), padding)
         .key(compose::Key { key });
 }
+[[vui::compose]]
 auto alert_dialog_pane(Element content, const DialogOptions &options, source_location source) -> Element {
     if ((options.width && (!finite(*options.width) || *options.width <= 0)) || !valid_color(options.scrim))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));

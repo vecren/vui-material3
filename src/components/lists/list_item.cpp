@@ -13,10 +13,14 @@ using namespace rstd::literals;
 using namespace vui::compose;
 
 namespace vui::material3 {
+auto ListItemScope::headline() const -> ref<str> { return headline_ ? headline_->as_str() : ""_str; }
+
+auto ListItemScope::text(ref<str> label, source_location source) const -> Element {
+    return compose::text(label, source).color(color).format(text_style.view());
+}
+
 namespace {
 using namespace tokens::ListTokens;
-
-auto faded(Color color, float opacity) -> Color { return color.modulate({ opacity, opacity, opacity, opacity }); }
 
 struct ListItemSurface {
     using Node = ListItemSurface;
@@ -48,23 +52,13 @@ struct ListItemSurface {
     }
 };
 
-auto scope(const Theme &theme, Color color, TypographyRole typography, Index maximum_lines, Scalar icon_size,
-           bool right_to_left) -> ListItemScope {
-    auto format = theme.typography.get(typography).format();
-    if (right_to_left)
-        format.direction = TextDirection::RightToLeft;
-    format.max_lines = maximum_lines;
-    format.overflow = TextOverflow::Ellipsis;
-    return { color, format, icon_size };
-}
-
 auto slot(const OptionalListItemSlot &custom, ref<str> default_text, ref<str> identity, const ListItemScope &style,
           source_location source) -> Option<Element> {
     if (custom)
         return Some(custom->compose(compose::Key { identity }, style, source));
     if (default_text.is_empty())
         return None();
-    return Some(compose::text(default_text, source).color(style.color).format(style.text_style.view()));
+    return Some(style.text(default_text, source));
 }
 
 template <class Args>
@@ -87,20 +81,32 @@ auto make_list_item(Args &args, Option<ClickAction> clicked, SemanticsRole role,
     const auto leading_size = expressive ? ItemLeadingIconExpressiveSize : ItemLeadingIconSize;
     const auto trailing_size = expressive ? ItemTrailingIconExpressiveSize : ItemTrailingIconSize;
     const auto trailing_color = args.trailing ? palette.trailing : palette.trailing_text;
+    rstd::rc::Rc<const String> title;
+    if (!args.headline.is_empty() && (args.content || args.overline_content || args.supporting_content ||
+                                      args.leading || args.trailing || args.footer))
+        title = rstd::rc::make_rc<String>(args.headline.clone()).to_const();
+    const auto scope = [&](Color color, TypographyRole typography, Index maximum_lines, Scalar icon_size) {
+        auto format = theme.typography.get(typography).format();
+        if (rtl)
+            format.direction = TextDirection::RightToLeft;
+        format.max_lines = maximum_lines;
+        format.overflow = TextOverflow::Ellipsis;
+        return ListItemScope { color, format, icon_size, title };
+    };
     auto headline = slot(args.content, args.headline.as_str(), "headline"_str,
-                         scope(theme, palette.headline, ItemLabelTextFont, 1, 0, rtl), source);
+                         scope(palette.headline, ItemLabelTextFont, 1, 0), source);
     auto overline = slot(args.overline_content, args.overline.as_str(), "overline"_str,
-                         scope(theme, palette.overline, ItemOverlineFont, 1, 0, rtl), source);
+                         scope(palette.overline, ItemOverlineFont, 1, 0), source);
     auto supporting = slot(args.supporting_content, args.supporting.as_str(), "supporting"_str,
-                           scope(theme, palette.supporting, ItemSupportingTextFont, 2, 0, rtl), source);
+                           scope(palette.supporting, ItemSupportingTextFont, 2, 0), source);
     auto leading = slot(args.leading, ""_str, "leading"_str,
-                        scope(theme, palette.leading, ItemLabelTextFont, 1, leading_size, rtl), source);
+                        scope(palette.leading, ItemLabelTextFont, 1, leading_size), source);
     auto trailing = slot(args.trailing, args.trailing_text.as_str(), "trailing"_str,
-                         scope(theme, trailing_color, ItemTrailingSupportingTextFont, 1, trailing_size, rtl), source);
+                         scope(trailing_color, ItemTrailingSupportingTextFont, 1, trailing_size), source);
     Option<Element> footer;
     if (args.footer)
         footer = Some(args.footer->compose(compose::Key { "footer"_str },
-                                           scope(theme, palette.supporting, ItemSupportingTextFont, 0, 0, rtl),
+                                           scope(palette.supporting, ItemSupportingTextFont, 0, 0),
                                            source));
     const auto supporting_multiline_height =
         args.supporting_content ? Scalar(30) : Scalar(1.5) * theme.typography.get(ItemSupportingTextFont).line_height;
@@ -175,16 +181,21 @@ auto list_item_colors(const Theme &theme, bool segmented) -> ListItemColors {
     return {
         .normal = { container, colors.get(ItemLabelTextColor), colors.get(ItemOverlineColor), colors.get(ItemSupportingTextColor), colors.get(ItemLeadingIconColor), colors.get(ItemTrailingIconColor), colors.get(ItemTrailingSupportingTextColor) },
         .selected = { colors.get(ItemSelectedContainerColor), colors.get(ItemSelectedLabelTextColor), colors.get(ItemSelectedOverlineColor), colors.get(ItemSelectedSupportingTextColor), colors.get(ItemSelectedLeadingIconColor), colors.get(ItemSelectedTrailingIconColor), colors.get(ItemSelectedTrailingSupportingTextColor) },
-        .disabled = { container, faded(colors.get(ItemDisabledLabelTextColor), ItemDisabledLabelTextOpacity), faded(colors.get(ItemDisabledOverlineColor), ItemDisabledOverlineOpacity), faded(colors.get(ItemDisabledSupportingTextColor), ItemDisabledSupportingTextOpacity), faded(colors.get(ItemDisabledLeadingIconColor), ItemDisabledLeadingIconOpacity), faded(colors.get(ItemDisabledTrailingIconColor), ItemDisabledTrailingIconOpacity), faded(colors.get(ItemDisabledSupportingTextColor), ItemDisabledSupportingTextOpacity) },
+        .disabled = { container,
+                      colors.get(ItemDisabledLabelTextColor).opacity(ItemDisabledLabelTextOpacity),
+                      colors.get(ItemDisabledOverlineColor).opacity(ItemDisabledOverlineOpacity),
+                      colors.get(ItemDisabledSupportingTextColor).opacity(ItemDisabledSupportingTextOpacity),
+                      colors.get(ItemDisabledLeadingIconColor).opacity(ItemDisabledLeadingIconOpacity),
+                      colors.get(ItemDisabledTrailingIconColor).opacity(ItemDisabledTrailingIconOpacity),
+                      colors.get(ItemDisabledSupportingTextColor).opacity(ItemDisabledSupportingTextOpacity) },
         .selected_disabled = Some(ListItemPalette {
-            faded(colors.get(ItemSelectedDisabledContainerColor), ItemSelectedDisabledContainerOpacity),
-            faded(colors.get(ItemSelectedDisabledLabelTextColor), ItemSelectedDisabledLabelTextOpacity),
-            faded(colors.get(ItemSelectedDisabledOverlineColor), ItemSelectedDisabledOverlineOpacity),
-            faded(colors.get(ItemSelectedDisabledSupportingTextColor), ItemSelectedDisabledSupportingTextOpacity),
-            faded(colors.get(ItemSelectedDisabledLeadingIconColor), ItemSelectedDisabledLeadingIconOpacity),
-            faded(colors.get(ItemSelectedDisabledTrailingIconColor), ItemSelectedDisabledTrailingIconOpacity),
-            faded(colors.get(ItemSelectedDisabledTrailingSupportingTextColor),
-                  ItemSelectedDisabledTrailingSupportingTextOpacity),
+            colors.get(ItemSelectedDisabledContainerColor).opacity(ItemSelectedDisabledContainerOpacity),
+            colors.get(ItemSelectedDisabledLabelTextColor).opacity(ItemSelectedDisabledLabelTextOpacity),
+            colors.get(ItemSelectedDisabledOverlineColor).opacity(ItemSelectedDisabledOverlineOpacity),
+            colors.get(ItemSelectedDisabledSupportingTextColor).opacity(ItemSelectedDisabledSupportingTextOpacity),
+            colors.get(ItemSelectedDisabledLeadingIconColor).opacity(ItemSelectedDisabledLeadingIconOpacity),
+            colors.get(ItemSelectedDisabledTrailingIconColor).opacity(ItemSelectedDisabledTrailingIconOpacity),
+            colors.get(ItemSelectedDisabledTrailingSupportingTextColor).opacity(ItemSelectedDisabledTrailingSupportingTextOpacity),
         }),
     };
 }

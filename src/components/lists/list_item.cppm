@@ -18,11 +18,22 @@ enum class ListItemSegment { None,
 enum class ListItemVariant { Expressive,
                              Baseline };
 
-struct ListItemScope {
+class ListItemScope {
+    rstd::rc::Rc<const String> headline_;
+
+  public:
     Color color;
     TextFormatValue text_style;
     Scalar icon_size;
-    auto operator==(const ListItemScope &) const -> bool = default;
+
+    ListItemScope(Color color, TextFormatValue format, Scalar size, rstd::rc::Rc<const String> headline)
+        : headline_(rstd::move(headline)), color(color), text_style(rstd::move(format)), icon_size(size) {}
+    auto headline() const [[clang::lifetimebound]] -> ref<str>;
+    auto text(ref<str> label, source_location source = source_location::current()) const -> Element;
+    auto operator==(const ListItemScope &other) const -> bool {
+        return color == other.color && text_style == other.text_style && icon_size == other.icon_size &&
+               headline() == other.headline();
+    }
 };
 using ListItemSlot = ContentFor<const ListItemScope &>;
 

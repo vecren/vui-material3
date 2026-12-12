@@ -287,6 +287,7 @@ struct LoadingPaint {
     }
 };
 
+[[vui::compose]]
 auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, const Theme &theme, source_location source)
     -> Element {
     const auto size = options.size.unwrap_or(ContainerWidth);
@@ -309,7 +310,7 @@ auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, con
     }
     auto semantics = SemanticsProperties {
         .role = SemanticsRole::ProgressBar,
-        .label = options.label.unwrap_or_else(l10n::loading_indicator_label),
+        .label = options.label ? rstd::move(*options.label) : l10n::loading_indicator_label(),
         .progress = Some(SemanticsProgress { .value = options.progress }),
     };
     auto indicator = native(LayoutKind::Leaf, {}, source)

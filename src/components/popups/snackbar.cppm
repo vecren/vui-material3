@@ -23,12 +23,12 @@ struct [[pmacro::derive("rstd::Clone")]] SnackbarRequest {
     bool with_dismiss_action {}, action_on_new_line {};
     Option<SnackbarDuration> duration;
     // When present, resolves the message in the displayed Snackbar's composition instead of using message.
-    compose::OptionalAction<String()> message_content;
+    compose::OptionalAction<String(const compose::LocaleContext &)> message_content;
     // Overrides the nominal duration before the host applies its accessibility timeout policy.
     Option<Serial> timeout_ns;
     // Receives a working default button, the current ID, and its completion action for custom content.
     compose::OptionalContentFor<Element, SnackbarId, Action<void()>> action_content;
-    compose::OptionalAction<String()> action_label_content;
+    compose::OptionalAction<String(const compose::LocaleContext &)> action_label_content;
 
     auto has_action() const -> bool { return action_label.is_some() || action_label_content.is_some(); }
 };

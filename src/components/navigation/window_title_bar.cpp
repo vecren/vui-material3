@@ -86,6 +86,7 @@ struct CaptionGlyph {
     VectorIcon icon;
 };
 
+[[vui::compose]]
 auto glyph(WindowCaptionAction action) -> CaptionGlyph {
     switch (action) {
     case WindowCaptionAction::Minimize:
