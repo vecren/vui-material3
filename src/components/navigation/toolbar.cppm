@@ -41,6 +41,7 @@ struct [[pmacro::derive("rstd::Clone")]] ToolbarActionsArgs {
     compose::Key key;
     Vec<ButtonGroupItem> actions;
     bool right_to_left { false };
+    compose::OptionalContentFor<ClickAction> overflow_indicator;
 };
 
 [[vui::compose]]

@@ -165,7 +165,9 @@ auto toolbar_actions(ToolbarActionsArgs args) -> Element {
                                  .min_width = Some(Scalar(144)),
                                  .max_width = Some(Scalar(280)) },
                     .body = rstd::move(row),
-                    .content = rstd::move(entries),
+                    .content = Content { [entries = rstd::move(entries)] [[vui::compose]] {
+                        return dropdown_menu_group({ .items = elements({ entries.compose(compose::Key { "actions"_str }) }) });
+                    } },
                 });
             } });
     return button_group({
@@ -174,6 +176,7 @@ auto toolbar_actions(ToolbarActionsArgs args) -> Element {
         .right_to_left = right_to_left,
         .gap = Some(Scalar(DockedToolbarTokens::ContainerMinSpacing)),
         .expanded_ratio = 0,
+        .overflow_indicator = rstd::move(args.overflow_indicator),
         .overflow_presentation = rstd::move(popup),
     });
 }
