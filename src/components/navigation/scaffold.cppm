@@ -12,19 +12,23 @@ enum class FabPosition { Start,
                          EndOverlay };
 
 struct ScaffoldScope {
-    Insets content_padding;
+    // Resolve inside the body during measurement. pad applies and consumes these edges.
+    PaddingValues content_padding;
 
     auto pad(Element body, source_location source = source_location::current()) const -> Element;
     friend auto operator==(const ScaffoldScope &, const ScaffoldScope &) -> bool = default;
 };
 
 struct ScaffoldOptions {
-    // Physical window insets left after any ancestor's layout. Supplied bars handle their own top or bottom insets.
+    // Physical window insets before ancestor consumption. Supplied bars handle their own top or bottom insets.
     Insets content_insets;
     Option<Color> container_color;
     FabPosition fab_position { FabPosition::End };
     bool right_to_left {};
     Scalar floating_margin { 16 };
+    // Additional space obscured by app surfaces beyond the bars and window edges.
+    PaddingValues overlay_padding;
+    friend auto operator==(const ScaffoldOptions &, const ScaffoldOptions &) -> bool = default;
 };
 
 struct [[pmacro::derive("rstd::Clone")]] ScaffoldArgs {
