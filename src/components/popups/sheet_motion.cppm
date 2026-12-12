@@ -38,13 +38,14 @@ struct SheetTransition {
     compose::State<bool> retained;
     bool visible;
     Scalar target;
+    MotionRole motion;
 
-    auto clone() const -> SheetTransition { return { frame.clone(), retained, visible, target }; }
+    auto clone() const -> SheetTransition { return { frame.clone(), retained, visible, target, motion }; }
 };
 
 [[vui::compose]]
 auto sheet_transition(Scalar target, bool enter_from_hidden, compose::ContentFor<const SheetTransition &> render,
-                      source_location source) -> Element;
+                      source_location source, MotionRole hide_motion = MotionRole::FastEffects) -> Element;
 auto with_sheet_motion(Element stage, const SheetTransition &transition, MotionScheme scheme,
                        bool independent_scrim = false) -> Element;
 

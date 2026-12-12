@@ -77,7 +77,7 @@ struct SheetMotionDriver {
     auto attach(BehaviorContext &context, Weak<SheetMotionDriver> receiver) -> ComposeResult<EffectLease>;
     Rc<SheetMotionFrame> frame;
     compose::State<bool> retained;
-    MotionScheme scheme;
+    SpringSpec spec;
     Scalar target;
     bool independent_scrim;
     Scalar published_scrim_opacity {};
@@ -97,7 +97,7 @@ struct SheetMotionDriver {
         motion.time = max(motion.time, context.now_ns());
         bool sheet_running = false, scrim_running = false;
         if (!motion.dragging) {
-            motion.spring.retarget(target, motion.time, target == 0 ? scheme.fast_effects : scheme.default_spatial);
+            motion.spring.retarget(target, motion.time, spec);
             const auto value = max(Scalar(0), motion.spring.sample(motion.time).value);
             rstd_try(motion.publish(value), Err(MotionError::Unavailable));
             sheet_running = motion.spring.running(motion.time);
@@ -153,18 +153,18 @@ struct AnimateSheet {
     using Node = SheetMotionDriver;
     Rc<SheetMotionFrame> frame;
     compose::State<bool> retained;
-    MotionScheme scheme;
+    SpringSpec spec;
     Scalar target;
     bool independent_scrim;
 
     auto create() const -> ComposeResult<Node> {
-        return Ok(Node { frame.clone(), retained, scheme, target, independent_scrim });
+        return Ok(Node { frame.clone(), retained, spec, target, independent_scrim });
     }
 
     auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         auto &motion = *state.frame.get();
         state.independent_scrim = independent_scrim;
-        if (state.target == target && state.scheme == scheme && independent_scrim == bool(motion.scrim_fade))
+        if (state.target == target && state.spec == spec && independent_scrim == bool(motion.scrim_fade))
             return Ok(empty {});
         state.configure_scrim();
         if (motion.scrim.valid())
@@ -175,7 +175,7 @@ struct AnimateSheet {
             motion.back_from = None();
         }
         state.target = target;
-        state.scheme = scheme;
+        state.spec = spec;
         if (motion.session)
             rstd_try(context.session().motion().request(motion.driver),
                      Err(ComposeError(ComposeStage::Effect, Some(UiError::Routing))));
@@ -220,7 +220,7 @@ struct SheetScrim {
 }
 
 auto sheet_transition(Scalar target, bool enter_from_hidden, ContentFor<const SheetTransition &> render,
-                      source_location source) -> Element {
+                      source_location source, MotionRole hide_motion) -> Element {
     const auto retained = compose::state(target > 0);
     const bool shown = retained.get();
     const auto initial = enter_from_hidden ? Scalar(0) : target;
@@ -231,14 +231,16 @@ auto sheet_transition(Scalar target, bool enter_from_hidden, ContentFor<const Sh
         compose::on_commit([retained](CommittedContext &) {
             return retained.set(true);
         });
-    const SheetTransition transition { rstd::move(frame), retained, target > 0 || shown, target };
+    const auto motion = target == 0 ? hide_motion : MotionRole::DefaultSpatial;
+    const SheetTransition transition { rstd::move(frame), retained, target > 0 || shown, target, motion };
     return render.compose(compose::Key { "sheet-stage"_str }, transition, source);
 }
 
 auto with_sheet_motion(Element stage, const SheetTransition &transition, MotionScheme scheme, bool independent_scrim)
     -> Element {
+    const auto spec = scheme.get(transition.motion);
     return rstd::move(stage).behavior(
-        AnimateSheet { transition.frame.clone(), transition.retained, scheme, transition.target, independent_scrim });
+        AnimateSheet { transition.frame.clone(), transition.retained, spec, transition.target, independent_scrim });
 }
 
 auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Action<void(PopupCloseReason)> dismiss,

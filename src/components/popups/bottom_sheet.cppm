@@ -26,6 +26,7 @@ struct BottomSheetOptions {
     bool nested_drag {};
     // Defaults to true for modal sheets and false for persistent sheets. The caller may still set Hidden.
     Option<bool> hide_on_drag;
+    MotionRole hide_motion { MotionRole::FastEffects };
 };
 
 struct [[pmacro::derive("rstd::Clone")]] ModalBottomSheetArgs {

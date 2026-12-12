@@ -33,7 +33,8 @@ auto normalize(BottomSheetValue value, const BottomSheetOptions &options, bool m
     require(finite(options.max_width) && options.max_width > 0 && finite(options.peek_height) &&
                 options.peek_height >= 0 && (!options.container_color || options.container_color->valid()) &&
                 (!options.wide_side_margin || (finite(*options.wide_side_margin) && *options.wide_side_margin >= 0)) &&
-                finite(options.top_margin) && options.top_margin >= 0,
+                finite(options.top_margin) && options.top_margin >= 0 &&
+                unsigned(options.hide_motion) < unsigned(MotionRole::Count),
             "invalid bottom sheet options"_str,
             source);
     return value == PartiallyExpanded && (!options.allow_partial || (!modal && options.peek_height == 0)) ? Expanded
@@ -748,7 +749,7 @@ auto modal_bottom_sheet(ModalBottomSheetArgs args) -> Element {
             } };
             return modal_sheet_overlay(rstd::move(stage), transition, rstd::move(dismiss), modal, source, independent_scrim, Some(rstd::move(next)));
         } },
-        source);
+        source, options.hide_motion);
 }
 
 auto bottom_sheet_scaffold(BottomSheetScaffoldArgs args) -> Element {
@@ -767,6 +768,6 @@ auto bottom_sheet_scaffold(BottomSheetScaffoldArgs args) -> Element {
             auto stage = bottom_stage(Some(Element(body)), value, sheet, change, options, transition, theme, anchors, false, source);
             return with_sheet_motion(rstd::move(stage), transition, theme.motion);
         } },
-        source);
+        source, options.hide_motion);
 }
 }
