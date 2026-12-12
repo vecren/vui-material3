@@ -61,10 +61,9 @@ struct ChipsDemo {
 
 [[vui::compose]]
 auto chips_page(const Theme &theme, Scalar width, State<ChipsDemo> demo) -> Element {
-    const auto snapshot = compose::read(demo.value());
-    const auto &selection = snapshot.value();
+    const auto selection = demo.get();
     auto record = [demo](ref<str> name) {
-        return ClickAction { [demo, name] {
+        return vui::material3::ClickAction { [demo, name] {
             demo.update([name](ChipsDemo next) {
                     next.last_action = name;
                     return next;
@@ -73,7 +72,7 @@ auto chips_page(const Theme &theme, Scalar width, State<ChipsDemo> demo) -> Elem
         } };
     };
     auto toggle = [demo](bool ChipsDemo::*member) {
-        return ClickAction { [demo, member] {
+        return vui::material3::ClickAction { [demo, member] {
             demo.update([member](ChipsDemo next) {
                     next.*member = !(next.*member);
                     return next;
@@ -81,21 +80,44 @@ auto chips_page(const Theme &theme, Scalar width, State<ChipsDemo> demo) -> Elem
                 .unwrap();
         } };
     };
-    auto calendar = assist_chip({ .label = "Open calendar"_Str, .leading = Some(icon(symbols::arrow_forward())) },
-                                ClickAction { [demo] {
-                                    demo.update([](ChipsDemo next) {
-                                            next.last_action = "Calendar opened"_str;
-                                            return next;
-                                        })
-                                        .unwrap();
-                                } });
-    auto reminder = elevated_assist_chip({ .label = "Set reminder"_Str, .leading = Some(icon(symbols::add())) },
-                                         record("Reminder set"_str));
-    auto sync = assist_chip({ .label = "Sync"_Str }, record("Synced"_str), { .enabled = false });
-    auto indoors = filter_chip({ .label = "Indoor"_Str, .leading = Some(icon(symbols::home())) }, selection.indoor, toggle(&ChipsDemo::indoor), { .show_selection_indicator = true });
-    auto outdoors = filter_chip({ .label = "Outdoor"_Str }, selection.outdoor, toggle(&ChipsDemo::outdoor), { .shapes = Some(chip_shapes(theme)), .show_selection_indicator = true });
-    auto availability =
-        elevated_filter_chip({ .label = "Available"_Str }, selection.available, toggle(&ChipsDemo::available), { .shapes = Some(chip_shapes(theme)), .show_selection_indicator = true });
+    auto calendar = assist_chip({
+        .label = "Open calendar"_Str,
+        .on_click = [demo] {
+            demo.update([](ChipsDemo next) {
+                    next.last_action = "Calendar opened"_str;
+                    return next;
+                })
+                .unwrap();
+        },
+        .leading = icon(symbols::arrow_forward()),
+    });
+    auto reminder = elevated_assist_chip({
+        .label = "Set reminder"_Str,
+        .on_click = record("Reminder set"_str),
+        .leading = icon(symbols::add()),
+    });
+    auto sync = assist_chip({ .label = "Sync"_Str, .on_click = record("Synced"_str), .enabled = false });
+    auto indoors = filter_chip({
+        .label = "Indoor"_Str,
+        .selected = selection.indoor,
+        .on_click = toggle(&ChipsDemo::indoor),
+        .show_selection_indicator = true,
+        .leading = icon(symbols::home()),
+    });
+    auto outdoors = filter_chip({
+        .label = "Outdoor"_Str,
+        .selected = selection.outdoor,
+        .on_click = toggle(&ChipsDemo::outdoor),
+        .shapes = Some(chip_shapes(theme)),
+        .show_selection_indicator = true,
+    });
+    auto availability = elevated_filter_chip({
+        .label = "Available"_Str,
+        .selected = selection.available,
+        .on_click = toggle(&ChipsDemo::available),
+        .shapes = Some(chip_shapes(theme)),
+        .show_selection_indicator = true,
+    });
     Vec<Element> recipients;
     for (unsigned i {}; i < sizeof(contacts) / sizeof(contacts[0]); ++i) {
         const auto mask = 1u << i;
@@ -104,7 +126,7 @@ auto chips_page(const Theme &theme, Scalar width, State<ChipsDemo> demo) -> Elem
         const auto entry = contacts[i];
         const auto &colors = theme.colors;
         auto avatar = initials(entry.abbreviation, colors.tertiary_container, colors.on_tertiary_container);
-        auto remove = ChipDismiss { String::make(entry.remove), ClickAction { [demo, mask] {
+        auto remove = ChipDismiss { String::make(entry.remove), vui::material3::ClickAction { [demo, mask] {
                                         demo.update([mask](ChipsDemo next) {
                                                 next.visible_contacts &= ~mask;
                                                 next.selected_contacts &= ~mask;
@@ -112,21 +134,24 @@ auto chips_page(const Theme &theme, Scalar width, State<ChipsDemo> demo) -> Elem
                                             })
                                             .unwrap();
                                     } } };
-        auto contact = input_chip({ .label = String::make(entry.name), .avatar = Some(rstd::move(avatar)) },
-                                  bool(selection.selected_contacts & mask),
-                                  ClickAction { [demo, mask] {
-                                      demo.update([mask](ChipsDemo next) {
-                                              next.selected_contacts ^= mask;
-                                              return next;
-                                          })
-                                          .unwrap();
-                                  } },
-                                  { .shapes = Some(chip_shapes(theme)) },
-                                  Some(rstd::move(remove)));
+        auto contact = input_chip({
+            .label = String::make(entry.name),
+            .selected = bool(selection.selected_contacts & mask),
+            .on_click = [demo, mask] {
+                demo.update([mask](ChipsDemo next) {
+                        next.selected_contacts ^= mask;
+                        return next;
+                    })
+                    .unwrap();
+            },
+            .dismiss = Some(rstd::move(remove)),
+            .shapes = Some(chip_shapes(theme)),
+            .avatar = rstd::move(avatar),
+        });
         recipients.push(rstd::move(contact).key(compose::Key { entry.name }));
     }
-    auto nearby = suggestion_chip({ .label = "Near me"_Str }, record("Near me"_str));
-    auto week = elevated_suggestion_chip({ .label = "This week"_Str }, record("This week"_str));
+    auto nearby = suggestion_chip({ .label = "Near me"_Str, .on_click = record("Near me"_str) });
+    auto week = elevated_suggestion_chip({ .label = "This week"_Str, .on_click = record("This week"_str) });
     auto sections = elements({
         label("Assist"_str, theme, TypographyRole::TitleMedium),
         chip_panel(elements({ rstd::move(calendar), rstd::move(reminder), rstd::move(sync) }), theme, width),

@@ -101,9 +101,9 @@ auto glyph(WindowCaptionAction action) -> CaptionGlyph {
 }
 } // namespace
 
-auto window_title_bar_icon_button(WindowTitleBarAction action, WindowTitleBarIconButtonOptions options,
-                                  source_location source) -> Element {
-    const auto theme = require(current_theme());
+auto window_title_bar_icon_button(WindowTitleBarIconButtonArgs args) -> Element {
+    auto &[action, options] = args;
+    const auto theme = current_theme();
     auto style = button_style(theme, ButtonVariant::Text);
     style.minimum_width = options.container.width;
     style.minimum_interactive_size = options.container.height;
@@ -111,17 +111,21 @@ auto window_title_bar_icon_button(WindowTitleBarAction action, WindowTitleBarIco
     style.content_padding = {};
     style.radius = options.radius;
     style.content = theme.colors.on_surface_variant;
-    return button(rstd::move(action.label), button_icon_slot(action.icon, { .size = Some(Scalar(options.icon_size)) }), rstd::move(action.activate), { .variant = ButtonVariant::Text, .enabled = options.enabled, .style = Some(style), .indication = { .focus = ButtonFocusIndication::InsetRing } }, source);
+    return button({
+        .label = rstd::move(action.label),
+        .on_click = rstd::move(action.activate),
+        .enabled = options.enabled,
+        .variant = ButtonVariant::Text,
+        .style = Some(style),
+        .indication = { .focus = ButtonFocusIndication::InsetRing },
+        .content = button_icon_slot(action.icon, { .size = Some(Scalar(options.icon_size)) }),
+    });
 }
 
-auto window_title_bar(String title, Scalar width, const WindowCaptionControls &controls, source_location source)
-    -> Element {
-    return window_title_bar(rstd::move(title), width, controls, Vec<WindowTitleBarAction> {}, source);
-}
-
-auto window_title_bar(String title, Scalar width, const WindowCaptionControls &controls,
-                      Vec<WindowTitleBarAction> app_actions, source_location source) -> Element {
-    const auto theme = require(current_theme());
+auto window_title_bar(WindowTitleBarArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[title, width, controls, app_actions] = args;
+    const auto theme = current_theme();
     const auto content_width = rstd::cmp::max(Scalar(0), width - 2 * inset);
     const auto items = controls.buttons ? controls.buttons->as_slice() : slice<WindowCaptionButton> {};
     const auto reserved = Scalar(items.len().to_primitive()) * (caption_button_options.container.width + button_gap) +
@@ -134,20 +138,28 @@ auto window_title_bar(String title, Scalar width, const WindowCaptionControls &c
         auto key = compose::Key { action.label.as_str() };
         auto group = compose::group(key);
         auto button =
-            window_title_bar_icon_button({ action.label.clone(), action.icon, action.activate }, app_button_options);
-        buttons.push(tooltip_box(rstd::move(button),
-                                 TooltipContent { [label = action.label.clone()](const TooltipScope &) {
-                                     return plain_tooltip(label.clone());
-                                 } },
-                                 { .placement = TooltipPlacement::Below })
-                         .key(key));
+            window_title_bar_icon_button({
+                .action = { action.label.clone(), action.icon, action.activate },
+                .options = app_button_options,
+            });
+        auto tooltip = tooltip_box({
+            .anchor = rstd::move(button),
+            .options = { .placement = TooltipPlacement::Below },
+            .content = [label = action.label.clone()](const TooltipScope &) {
+                return plain_tooltip({ .label = label.clone() });
+            },
+        });
+        buttons.push(rstd::move(tooltip).key(key));
     }
     for (const auto &control : items) {
         auto [label, key, icon] = glyph(control.action);
         auto options = caption_button_options;
         options.enabled = control.enabled;
-        auto button = window_title_bar_icon_button({ rstd::move(label), icon, control.activate }, options)
-                          .key(compose::Key { key });
+        auto button = window_title_bar_icon_button({
+            .action = { rstd::move(label), icon, control.activate },
+            .options = options,
+        });
+        button = rstd::move(button).key(compose::Key { key });
         if (control.reference)
             button = rstd::move(button).reference(*control.reference);
         buttons.push(rstd::move(button));

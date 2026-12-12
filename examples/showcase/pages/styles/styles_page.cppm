@@ -212,7 +212,8 @@ auto board(const Theme &theme, const ColorScheme &colors, Scalar width) -> Eleme
                              neutral_samples(theme, colors, width, compact) }
         .gap(14);
 }
-auto style_entry(const Theme &theme, ref<str> title, Element art, Scalar width, ClickAction open) -> Element {
+auto style_entry(const Theme &theme, ref<str> title, Element art, Scalar width, vui::material3::ClickAction open)
+    -> Element {
     auto face = compose::Column { rstd::move(art), label(title, theme, TypographyRole::TitleMedium) }.gap(12);
     auto style = button_style(theme);
     style.container = theme.colors.surface_container_lowest;
@@ -220,19 +221,18 @@ auto style_entry(const Theme &theme, ref<str> title, Element art, Scalar width, 
     style.radius = 24;
     style.content_padding = { 16, 16, 16, 16 };
     style.minimum_width = width;
-    return button(ButtonSlots { .label = String::make(title),
-                                .content = Some(ButtonSlot { [face](const ButtonContentScope &) {
-                                    return face;
-                                } }) },
-                  rstd::move(open),
-                  { .style = Some(style) });
+    return button({ .label = String::make(title),
+                    .on_click = rstd::move(open),
+                    .style = Some(style),
+                    .content = [face](const ButtonContentScope &) { return face; } });
 }
 }
 }
 
 export namespace showcase {
-auto styles_page(const Theme &theme, Scalar width, ClickAction open_color, ClickAction open_elevation,
-                 ClickAction open_typography, ClickAction open_shape, ClickAction open_motion) -> Element {
+auto styles_page(const Theme &theme, Scalar width, vui::material3::ClickAction open_color,
+                 vui::material3::ClickAction open_elevation, vui::material3::ClickAction open_typography,
+                 vui::material3::ClickAction open_shape, vui::material3::ClickAction open_motion) -> Element {
     constexpr Scalar spacing = 12;
     const unsigned columns = width >= 700 ? 3 : width >= 540 ? 2
                                                              : 1;
@@ -283,46 +283,46 @@ auto selected_color_scheme(const ColorSettings &settings, bool dark) -> ComposeR
 [[vui::compose]]
 auto color_page(const Theme &theme, Scalar width, const ColorScheme &colors, ColorState state,
                 Borrowed<ColorDemo> owner) -> Element {
-    const auto snapshot = compose::read(state.settings.value());
+    const auto snapshot = compose::snapshot(state.settings.value());
     const auto &settings = snapshot.value();
     Vec<Element> swatches;
     for (usize index {}; index < usize(sizeof(seeds) / sizeof(Seed)); ++index) {
-        auto choice =
-            icon_toggle_button(String::make(seeds[index.to_primitive()].label),
-                               ButtonSlot { [color = seed_color(index)](const ButtonContentScope &) {
-                                   return native(LayoutKind::Leaf)
-                                       .style(NodeStyleBuilder {}
-                                                  .width(22)
-                                                  .height(22)
-                                                  .radius(11)
-                                                  .background(color)
-                                                  .hit_test_visible(false)
-                                                  .build());
-                               } },
-                               index == settings.seed,
-                               Action<void(bool)> { [settings = state.settings, index](bool) {
-                                   settings
-                                       .update([index](ColorSettings next) {
-                                           next.seed = index;
-                                           return next;
-                                       })
-                                       .unwrap();
-                               } },
-                               { .variant = IconButtonVariant::Outlined });
+        auto choice = icon_toggle_button({ .label = String::make(seeds[index.to_primitive()].label),
+                                           .checked = index == settings.seed,
+                                           .on_change =
+                                               [settings = state.settings, index](bool) {
+                                                   settings
+                                                       .update([index](ColorSettings next) {
+                                                           next.seed = index;
+                                                           return next;
+                                                       })
+                                                       .unwrap();
+                                               },
+                                           .variant = IconButtonVariant::Outlined,
+                                           .content =
+                                               [color = seed_color(index)](const ButtonContentScope &) {
+                                                   return native(LayoutKind::Leaf)
+                                                       .style(NodeStyleBuilder {}
+                                                                  .width(22)
+                                                                  .height(22)
+                                                                  .radius(11)
+                                                                  .background(color)
+                                                                  .hit_test_visible(false)
+                                                                  .build());
+                                               } });
         swatches.push(rstd::move(choice).key(compose::Key { Serial(index.to_primitive()) }));
     }
     auto seed_group =
         compose::Column { label("Seed"_str, theme, TypographyRole::TitleSmall), compose::Row { rstd::move(swatches) }.gap(4) }
             .gap(4)
             .key(compose::Key { "seed"_str });
-    auto selector = button(ButtonSlots { .label = String::make(variants[settings.variant.to_primitive()].label),
-                                         .trailing = Some(ButtonSlot { [](const ButtonContentScope &scope) {
-                                             return symbol(symbols::expand_more(), scope.icon_size, scope.color).unwrap();
-                                         } }) },
-                           ClickAction { [menu = state.menu_open] {
-                               menu.set(true).unwrap();
-                           } },
-                           { .variant = ButtonVariant::FilledTonal })
+    auto selector = button({ .label = String::make(variants[settings.variant.to_primitive()].label),
+                             .on_click = [menu = state.menu_open] { menu.set(true).unwrap(); },
+                             .variant = ButtonVariant::FilledTonal,
+                             .trailing =
+                                 [](const ButtonContentScope &scope) {
+                                     return symbol(symbols::expand_more(), scope.icon_size, scope.color).unwrap();
+                                 } })
                         .reference(owner->anchor);
     auto picker =
         compose::Column { label("Scheme"_str, theme, TypographyRole::TitleSmall), rstd::move(selector) }.gap(4).key(
@@ -332,15 +332,20 @@ auto color_page(const Theme &theme, Scalar width, const ColorScheme &colors, Col
                         .gap(20);
     Vec<Element> contrast_buttons;
     for (usize index {}; index < usize(sizeof(contrasts) / sizeof(ContrastChoice)); ++index) {
-        auto choice = toggle_button(String::make(contrasts[index.to_primitive()].label), index == settings.contrast, Action<void(bool)> { [settings = state.settings, index](bool) {
+        auto
+            choice =
+                toggle_button({ .label = String::make(contrasts[index.to_primitive()].label),
+                                .checked = index == settings.contrast,
+                                .on_change =
+                                    [settings = state.settings, index](bool) {
                                         settings
                                             .update([index](ColorSettings next) {
                                                 next.contrast = index;
                                                 return next;
                                             })
                                             .unwrap();
-                                    } },
-                                    { .variant = ButtonVariant::FilledTonal });
+                                    },
+                                .variant = ButtonVariant::FilledTonal });
         contrast_buttons.push(rstd::move(choice).key(compose::Key { Serial(index.to_primitive()) }));
     }
     auto contrast_group = compose::Column { label("Contrast"_str, theme, TypographyRole::TitleSmall),
@@ -348,14 +353,16 @@ auto color_page(const Theme &theme, Scalar width, const ColorScheme &colors, Col
                               .gap(4)
                               .key(compose::Key { "contrast"_str });
     constexpr auto apply_label = "Apply to Showcase"_str;
-    auto apply = switch_control(String::make(apply_label), settings.apply_to_showcase, Action<void(bool)> { [settings = state.settings](bool checked) {
-                                    settings
-                                        .update([checked](ColorSettings next) {
-                                            next.apply_to_showcase = checked;
-                                            return next;
-                                        })
-                                        .unwrap();
-                                } });
+    auto apply = switch_control({ .label = String::make(apply_label),
+                                  .checked = settings.apply_to_showcase,
+                                  .on_change = [settings = state.settings](bool checked) {
+                                      settings
+                                          .update([checked](ColorSettings next) {
+                                              next.apply_to_showcase = checked;
+                                              return next;
+                                          })
+                                          .unwrap();
+                                  } });
     auto theme_group =
         compose::Column { label(apply_label, theme, TypographyRole::TitleSmall), rstd::move(apply) }.gap(4).key(
             compose::Key { "apply-theme"_str });
@@ -367,28 +374,31 @@ auto color_page(const Theme &theme, Scalar width, const ColorScheme &colors, Col
 
 [[vui::compose]]
 auto color_overlay(ColorState state, Borrowed<ColorDemo> owner) -> Element {
-    if (!compose::read(state.menu_open.value()).value())
+    if (!compose::read(state.menu_open.value()))
         return fragment();
-    const auto variant = compose::read(state.settings.value()).value().variant;
+    const auto variant = compose::read(state.settings.value()).variant;
     const auto close =
         Action<void(PopupCloseReason)> { [menu = state.menu_open](PopupCloseReason) {
             menu.set(false).unwrap();
         } };
     Vec<Element> items;
     for (usize index {}; index < usize(sizeof(variants) / sizeof(Variant)); ++index) {
-        auto entry = legacy_dropdown_menu_item({ .label = String::make(variants[index.to_primitive()].label) },
-                                               ClickAction { [state, index] {
-                                                   state.settings
-                                                       .update([index](ColorSettings next) {
-                                                           next.variant = index;
-                                                           return next;
-                                                       })
-                                                       .unwrap();
-                                                   state.menu_open.set(false).unwrap();
-                                               } },
-                                               { .checked = Some(bool(index == variant)) });
+        auto entry =
+            legacy_dropdown_menu_item({ .slots = { .label = String::make(variants[index.to_primitive()].label) },
+                                        .on_click =
+                                            [state, index] {
+                                                state.settings
+                                                    .update([index](ColorSettings next) {
+                                                        next.variant = index;
+                                                        return next;
+                                                    })
+                                                    .unwrap();
+                                                state.menu_open.set(false).unwrap();
+                                            },
+                                        .options = { .checked = Some(bool(index == variant)) } });
         items.push(rstd::move(entry).key(compose::Key { Serial(index.to_primitive()) }));
     }
-    return legacy_dropdown_menu(owner->anchor, rstd::move(items), close);
+    return legacy_dropdown_menu(
+        { .anchor = owner->anchor, .items = rstd::move(items), .on_dismiss_request = close });
 }
 }

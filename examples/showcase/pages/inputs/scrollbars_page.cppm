@@ -54,8 +54,9 @@ auto scrollbar_sample(const Theme &theme, ref<str> title, Scalar width, Scalar h
     auto viewport = scroll_view(rstd::move(content), { .axes = { .horizontal = horizontal, .vertical = !horizontal }, .wheel_mode = ScrollWheelMode::SingleAxis, .motion = { .enabled = true } })
                         .style(NodeStyleBuilder {}.width(viewport_width).height(height).build())
                         .reference(viewport_ref);
-    auto scrollbar = interactive ? interactive_scrollbar(rstd::move(viewport), viewport_ref, options)
-                                 : non_interactive_scrollbar(rstd::move(viewport), viewport_ref, options);
+    vui::material3::ScrollbarArgs args { .viewport = rstd::move(viewport), .scroll = viewport_ref, .options = options };
+    auto scrollbar = interactive ? interactive_scrollbar(rstd::move(args))
+                                 : non_interactive_scrollbar(rstd::move(args));
     auto frame = compose::Stack { rstd::move(scrollbar) }.style(NodeStyleBuilder {}
                                                                     .width(viewport_width)
                                                                     .height(height)

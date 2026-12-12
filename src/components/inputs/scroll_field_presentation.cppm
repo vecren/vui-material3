@@ -11,6 +11,6 @@ auto scroll_field_item_scope(Index index, bool selected, bool enabled, const The
 auto scroll_field_default_item(String label, const ScrollFieldItemScope &scope, const Theme &theme,
                                const ScrollFieldColors &colors, source_location source) -> Element;
 auto scroll_field_presentation(Vec<Element> items, long long first_page, Rc<Scalar> position,
-                               const ScrollFieldOptions &options, ScrollFieldColors colors, ShapeSpec shape,
+                               const ScrollFieldArgs &args, ScrollFieldColors colors, ShapeSpec shape,
                                Color focus_color, source_location source) -> Element;
 }

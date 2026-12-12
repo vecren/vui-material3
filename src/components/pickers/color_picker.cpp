@@ -136,13 +136,19 @@ auto color_button(String label, Argb value, ClickAction click, const Theme &them
     auto face = shape == PickerButtonFace::Recent ? swatch(value, theme.colors.outline_variant, well_diameter, true)
                 : wheel                           ? wheel_button_face(value, theme)
                                                   : native(LayoutKind::Leaf).width(well_diameter).height(well_diameter).hit_test_visible(false).behavior(WellFace { color_from_argb(value) });
-    auto entry = button(rstd::move(face), rstd::move(click), { .variant = ButtonVariant::Text, .style = Some(style), .shapes = Some(ButtonShapes { corners, corners }), .indication = { .focus = ButtonFocusIndication::InsetRing } }, source);
+    auto entry = button({ .label = label.clone(),
+                          .on_click = rstd::move(click),
+                          .variant = ButtonVariant::Text,
+                          .style = Some(style),
+                          .shapes = Some(ButtonShapes { corners, corners }),
+                          .indication = { .focus = ButtonFocusIndication::InsetRing },
+                          .content = [face = rstd::move(face)] { return face; } });
     return rstd::move(entry).modifier(compose::Modifier {}.then(semantics({ .label = Some(rstd::move(label)),
                                                                             .value = Some(hex_color(value)) })));
 }
 
 auto caption(ref<str> value, TypographyRole role, Color color) -> Element {
-    return vui::material3::text(value, { .role = role, .color = Some(color) });
+    return vui::material3::text({ .value = String::make(value), .role = role, .color = Some(color) });
 }
 
 struct PickerChannel {
@@ -163,7 +169,7 @@ auto channel_slider(PickerChannel channel, Argb value, ColorPickerChange changed
     const auto mask = 0xff_u32 << shift;
     const auto current = ((value & mask) >> shift).to_primitive();
     const auto limit = alpha ? Scalar(100) : Scalar(255);
-    const auto theme = require(current_theme());
+    const auto theme = current_theme();
     const auto high = value | mask;
     using color_picker_detail::ColorPickerTrack;
     const auto colors = color_picker_detail::ColorPickerSliderColors {
@@ -199,21 +205,21 @@ enum class PickerMode { Grid,
 auto picker_body(Argb value, ColorPickerChange changed, ColorPickerOptions options, Rc<Vec<Argb>> recent,
                  Scalar width, source_location source) -> Element {
     auto mode = compose::state(PickerMode::Grid);
-    const auto selected = compose::read(mode).value();
-    const auto theme = require(current_theme(), source);
+    const auto selected = compose::read(mode);
+    const auto theme = current_theme();
     constexpr ref<str> labels[] { "Grid"_str, "Spectrum"_str, "RGB"_str };
     Vec<SegmentedButtonItem> modes;
     for (unsigned i {}; i < sizeof(labels) / sizeof(labels[0]); ++i)
         modes.push({ compose::Key { Serial(i) }, String::make(labels[i]), unsigned(selected) == i });
     auto switch_mode = single_choice_segmented_button_row(
-        rstd::move(modes),
-        Action<void(compose::Key)> { [mode](compose::Key key) {
-            for (unsigned i {}; i < 3; ++i)
-                if (key == compose::Key { Serial(i) })
-                    (void)mode.set(PickerMode(i));
-        } },
-        { .show_default_icon = false, .size = Some(ButtonSize::ExtraSmall) },
-        source);
+        { .items = rstd::move(modes),
+          .on_selected =
+              [mode](compose::Key key) {
+                  for (unsigned i {}; i < 3; ++i)
+                      if (key == compose::Key { Serial(i) })
+                          (void)mode.set(PickerMode(i));
+              },
+          .options = { .show_default_icon = false, .size = Some(ButtonSize::ExtraSmall) } });
     switch_mode = rstd::move(switch_mode).style(NodeStyleBuilder {}.width(width).build());
 
     Vec<Element> children;
@@ -341,15 +347,13 @@ const CompositionLocal<StableValue<ColorPickerEnvironment>> local_color_picker_h
 [[vui::compose]]
 auto picker_button(String title, Argb value, ColorPickerChange changed, ColorPickerOptions options,
                    Option<ColorWheelPickerOptions> wheel, source_location source) -> Element {
-    auto host = compose::read(local_color_picker_host).value().value.host.clone();
+    auto host = compose::read(local_color_picker_host).value.host.clone();
     require(bool(host), "color picker button requires color_picker_host"_str, source);
-    const auto theme = require(current_theme(), source);
+    const auto theme = current_theme();
     const auto change = remember_action(rstd::move(changed));
-    auto well = require(remember<Rc<ColorWell>>([change, name = title.clone(), value, options, wheel] {
-                            return make_rc<ColorWell>(ColorWell { change, name.clone(), value, options, wheel });
-                        }).get(),
-                        source)
-                    ->clone();
+    auto well = remember([change, name = title.clone(), value, options, wheel] {
+        return make_rc<ColorWell>(ColorWell { change, name.clone(), value, options, wheel });
+    });
     on_commit([host, well, name = title.clone(), value, options, wheel](CommittedContext &) mutable -> ComposeResult<empty> {
         auto &model = *well.get();
         if (model.value != value || model.title.as_str() != name.as_str() || model.wheel != wheel ||
@@ -377,8 +381,9 @@ auto picker_button(String title, Argb value, ColorPickerChange changed, ColorPic
 }
 }
 
-auto color_picker(Argb value, ColorPickerChange changed, ColorPickerOptions options, Vec<Argb> recents,
-                  source_location source) -> Element {
+auto color_picker(ColorPickerArgs args) -> Element {
+    auto [value, changed, options, recents] = rstd::move(args);
+    const auto source = compose::compiler::context()->source();
     require(finite(options.max_width) && options.max_width > 0, "color picker width is invalid"_str, source);
     auto recent = make_rc<Vec<Argb>>(rstd::move(recents));
     return with_constraints(compose::Key { "color-picker"_str }, [value, changed, options, recent, source](CompositionContext &, LayoutConstraints limits) {
@@ -388,65 +393,78 @@ auto color_picker(Argb value, ColorPickerChange changed, ColorPickerOptions opti
                             source);
 }
 
-auto color_picker_sheet(BottomSheetValue value, String title, Argb color, ColorPickerChange changed,
-                        Action<void(BottomSheetValue)> set_value, ColorPickerOptions options,
-                        Vec<Argb> recents, source_location source) -> Element {
+auto color_picker_sheet(ColorPickerSheetArgs args) -> Element {
+    auto [value, title, color, changed, set_value, options, recents] = rstd::move(args);
+    const auto source = compose::compiler::context()->source();
     auto name = make_rc<String>(rstd::move(title));
     auto recent = make_rc<Vec<Argb>>(rstd::move(recents));
-    auto body = Content { [name, recent, color, changed, set_value, options, source] [[vui::compose]] () -> Element {
-        const auto theme = require(current_theme(), source);
-        auto done = button("Done"_Str, ClickAction { [set_value] {
-                               set_value(BottomSheetValue::Hidden);
-                           } },
-                           { .variant = ButtonVariant::Text },
-                           source);
+    auto body = Content { [name, recent, color, changed, set_value, options, source] [[vui::compose]] ()
+                              -> Element {
+        const auto theme = current_theme();
+        auto done = button({ .label = "Done"_Str,
+                             .on_click = [set_value] { set_value(BottomSheetValue::Hidden); },
+                             .variant = ButtonVariant::Text });
         auto heading = compose::Row {
             caption(name->as_str(), TypographyRole::TitleLarge, theme.colors.on_surface)
                 .style(NodeStyleBuilder {}.vertical(Alignment::Center).build()),
             rstd::move(done),
         }
                            .gap(12);
-        auto picker = color_picker(color, changed, options, recent->clone(), source);
+        auto picker =
+            color_picker({ .value = color, .on_change = changed, .options = options, .recents = recent->clone() });
         return compose::Column { rstd::move(heading), rstd::move(picker) }
             .style(NodeStyleBuilder {}.padding(sheet_padding).horizontal(Alignment::Stretch).hit_self(false).build())
             .gap(8);
     } };
-    return modal_bottom_sheet(value, rstd::move(body), rstd::move(set_value), { .max_width = options.max_width + 2 * sheet_padding, .top_margin = 8, .scroll_content = true }, {}, source);
+    return modal_bottom_sheet({ .value = value,
+                                .on_value_change = rstd::move(set_value),
+                                .options = { .max_width = options.max_width + 2 * sheet_padding,
+                                             .top_margin = 8,
+                                             .scroll_content = true },
+                                .modal = {},
+                                .sheet = rstd::move(body) });
 }
 
-auto color_picker_host(Content body, source_location source) -> Element {
+auto color_picker_host(ColorPickerHostArgs args) -> Element {
+    auto [body] = rstd::move(args);
+    const auto source = compose::compiler::context()->source();
     auto revision = compose::state(Serial(0));
     (void)compose::read(revision);
-    auto host = require(remember<Rc<ColorPickerHost>>([revision] {
-                            return make_rc<ColorPickerHost>(ColorPickerHost { revision });
-                        }).get(),
-                        source)
-                    ->clone();
+    auto host = remember([revision] { return make_rc<ColorPickerHost>(ColorPickerHost { revision }); });
     Vec<Element> overlays;
     if (host->well) {
         const auto generation = host->generation;
         auto group = compose::group(compose::Key { generation });
         const auto &well = *host->well;
         if (!well.wheel) {
-            overlays.push(color_picker_sheet(host->value, well.title.clone(), well.value, well.changed, Action<void(BottomSheetValue)> { [receiver = host.downgrade(), generation](BottomSheetValue value) {
-                                                 if (auto current = receiver.upgrade())
-                                                     current->get()->set_value(generation, value);
-                                             } },
-                                             well.options,
-                                             well.recent.clone(),
-                                             source)
-                              .key(compose::Key { generation }));
+            overlays.push(
+                color_picker_sheet({ .value = host->value,
+                                     .title = well.title.clone(),
+                                     .color = well.value,
+                                     .on_change = well.changed,
+                                     .on_value_change =
+                                         [receiver = host.downgrade(), generation](BottomSheetValue value) {
+                                             if (auto current = receiver.upgrade())
+                                                 current->get()->set_value(generation, value);
+                                         },
+                                     .options = well.options,
+                                     .recents = well.recent.clone() })
+                    .key(compose::Key { generation }));
         } else if (host->value != BottomSheetValue::Hidden) {
-            overlays.push(color_wheel_picker_dialog(well.title.clone(), well.value, ColorPickerChange { [receiver = host.downgrade(), generation](Argb color) {
-                                                        if (auto current = receiver.upgrade())
-                                                            current->get()->confirm(generation, color);
-                                                    } },
-                                                    Action<void()> { [receiver = host.downgrade(), generation] {
-                                                        if (auto current = receiver.upgrade())
-                                                            current->get()->set_value(generation, BottomSheetValue::Hidden);
-                                                    } },
-                                                    *well.wheel,
-                                                    source)
+            overlays.push(color_wheel_picker_dialog(
+                              { .title = well.title.clone(),
+                                .initial = well.value,
+                                .on_confirm =
+                                    [receiver = host.downgrade(), generation](Argb color) {
+                                        if (auto current = receiver.upgrade())
+                                            current->get()->confirm(generation, color);
+                                    },
+                                .on_dismiss_request =
+                                    [receiver = host.downgrade(), generation] {
+                                        if (auto current = receiver.upgrade())
+                                            current->get()->set_value(generation, BottomSheetValue::Hidden);
+                                    },
+                                .options = *well.wheel })
                               .key(compose::Key { generation }));
         }
     }
@@ -457,12 +475,15 @@ auto color_picker_host(Content body, source_location source) -> Element {
                              source);
 }
 
-auto color_well(String title, Argb value, ColorPickerChange changed, ColorPickerOptions options, source_location source) -> Element {
+auto color_well(ColorWellArgs args) -> Element {
+    auto [title, value, changed, options] = rstd::move(args);
+    const auto source = compose::compiler::context()->source();
     return picker_button(rstd::move(title), value, rstd::move(changed), options, {}, source);
 }
 
-auto color_wheel_picker_button(String title, Argb value, ColorPickerChange confirmed, ColorWheelPickerOptions options,
-                               source_location source) -> Element {
+auto color_wheel_picker_button(ColorWheelPickerButtonArgs args) -> Element {
+    auto [title, value, confirmed, options] = rstd::move(args);
+    const auto source = compose::compiler::context()->source();
     return picker_button(rstd::move(title), value, rstd::move(confirmed), {}, Some(options), source);
 }
 }

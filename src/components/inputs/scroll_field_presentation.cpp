@@ -282,7 +282,7 @@ auto scroll_field_default_item(String label, const ScrollFieldItemScope &scope, 
 }
 
 auto scroll_field_presentation(Vec<Element> items, long long first_page, Rc<Scalar> position,
-                               const ScrollFieldOptions &options, ScrollFieldColors colors, ShapeSpec shape,
+                               const ScrollFieldArgs &args, ScrollFieldColors colors, ShapeSpec shape,
                                Color focus_color, source_location source) -> Element {
     Vec<Element> children;
     auto page = Serial(first_page);
@@ -292,13 +292,13 @@ auto scroll_field_presentation(Vec<Element> items, long long first_page, Rc<Scal
                          .key(compose::Key { page++ });
         children.push(with_semantics(rstd::move(child), { .exclude_subtree = true }));
     }
-    const auto style = NodeStyleBuilder {}.enabled(options.enabled).focusable(options.enabled).hit_self(true).build();
-    const auto color = options.enabled ? colors.container : colors.disabled_container;
-    return element(ScrollFieldLayout { first_page, rstd::move(position), options.width, options.height, options.item_height, shape },
+    const auto style = NodeStyleBuilder {}.enabled(args.enabled).focusable(args.enabled).hit_self(true).build();
+    const auto color = args.enabled ? colors.container : colors.disabled_container;
+    return element(ScrollFieldLayout { first_page, rstd::move(position), args.width, args.height, args.item_height, shape },
                    rstd::move(children),
                    source)
         .style(style)
         .behavior(
-            ScrollFieldSurface { { shape, color, focus_color, options.enabled } });
+            ScrollFieldSurface { { shape, color, focus_color, args.enabled } });
 }
 }

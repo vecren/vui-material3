@@ -36,8 +36,8 @@ auto adaptive_workspace(const Theme &theme, Scalar width) -> Element {
     auto current = compose::state(Index {});
     auto active = compose::state(AdaptivePane::Primary);
     auto archive = compose::state(false);
-    const auto selected = compose::read(current.value()).value();
-    const auto showing_archive = compose::read(archive.value()).value();
+    const auto selected = compose::read(current.value());
+    const auto showing_archive = compose::read(archive.value());
     const auto destination = [archive, active](compose::Key key) {
         archive.set(key == compose::Key { "archive"_str }).unwrap();
         active.set(AdaptivePane::Primary).unwrap();
@@ -50,21 +50,22 @@ auto adaptive_workspace(const Theme &theme, Scalar width) -> Element {
     Vec<NavigationDestination> destinations;
     destinations.push({ compose::Key { "notes"_str }, "Notebook"_Str, icon(symbols::home()) });
     destinations.push({ compose::Key { "archive"_str }, "Saved"_Str, icon(symbols::favorite()) });
-    const auto pane = compose::read(active.value()).value();
+    const auto pane = compose::read(active.value());
     auto primary = Content { [theme, showing_archive, selected, current, active] -> Element {
         const auto &colors = theme.colors;
         Vec<Element> entries;
         for (Index i {}; i < sizeof(notes) / sizeof(notes[0]); ++i) {
             if (showing_archive && i != 1)
                 continue;
-            entries.push(selectable_list_item(
-                             { .headline = String::make(notes[i].title) },
-                             selected == i,
-                             ClickAction { [current, active, i] {
-                                 current.set(i).unwrap();
-                                 active.set(AdaptivePane::Secondary).unwrap();
-                             } })
-                             .key(compose::Key { Serial(i) }));
+            auto entry = selectable_list_item({
+                .headline = String::make(notes[i].title),
+                .selected = selected == i,
+                .on_click = [current, active, i] {
+                    current.set(i).unwrap();
+                    active.set(AdaptivePane::Secondary).unwrap();
+                },
+            });
+            entries.push(rstd::move(entry).key(compose::Key { Serial(i) }));
         }
         return compose::Column { label(showing_archive ? "Saved note"_str : "Notebook"_str, theme, TypographyRole::TitleMedium),
                                  compose::Column { rstd::move(entries) }.gap(4) }
@@ -73,10 +74,13 @@ auto adaptive_workspace(const Theme &theme, Scalar width) -> Element {
     } };
     auto secondary = Content { [theme, selected, active] -> Element {
         const auto &note = notes[selected];
-        auto back = button("Back to notebook"_Str, ClickAction { [active] {
-                               active.set(AdaptivePane::Primary).unwrap();
-                           } },
-                           { .variant = ButtonVariant::Text });
+        auto back = button({
+            .label = "Back to notebook"_Str,
+            .on_click = [active] {
+                active.set(AdaptivePane::Primary).unwrap();
+            },
+            .variant = ButtonVariant::Text,
+        });
         return compose::Column { label(note.title, theme, TypographyRole::TitleLarge),
                                  label(note.preview, theme, TypographyRole::BodyMedium),
                                  rstd::move(back) }
@@ -89,23 +93,28 @@ auto adaptive_workspace(const Theme &theme, Scalar width) -> Element {
             .gap(6)
             .style(note_pane_style(theme.colors.surface_container_low, 12));
     } };
-    auto suite = navigation_suite_scaffold(
-                     compose::Key { "workspace-suite"_str },
-                     rstd::move(destinations),
-                     Some(compose::Key { showing_archive ? "archive"_str : "notes"_str }),
-                     Action<void(compose::Key)> { destination },
-                     NavigationSuiteBody { [primary, secondary, extra, pane](const NavigationSuiteScope &) {
-                         return list_detail_pane_scaffold(compose::Key { "workspace-panes"_str },
-                                                          { primary, secondary, Some(Content(extra)) },
-                                                          pane,
-                                                          { .two_pane_threshold = 400,
-                                                            .three_pane_threshold = 560,
-                                                            .list_width = 172,
-                                                            .supporting_width = 120,
-                                                            .minimum_widths = { .primary = 148, .secondary = 208, .extra = 104 } });
-                     } },
-                     { .rail_threshold = 515 })
-                     .style(NodeStyleBuilder {}.width(width - 24).height(350).hit_self(false).build());
+    auto suite = navigation_suite_scaffold({
+        .key = compose::Key { "workspace-suite"_str },
+        .destinations = rstd::move(destinations),
+        .selected = Some(compose::Key { showing_archive ? "archive"_str : "notes"_str }),
+        .on_select = destination,
+        .options = { .rail_threshold = 515 },
+        .content = [primary, secondary, extra, pane](const NavigationSuiteScope &) {
+            return list_detail_pane_scaffold({
+                .key = compose::Key { "workspace-panes"_str },
+                .narrow_pane = pane,
+                .options = { .two_pane_threshold = 400,
+                             .three_pane_threshold = 560,
+                             .list_width = 172,
+                             .supporting_width = 120,
+                             .minimum_widths = { .primary = 148, .secondary = 208, .extra = 104 } },
+                .primary = primary,
+                .secondary = secondary,
+                .extra = extra,
+            });
+        },
+    });
+    suite = rstd::move(suite).style(NodeStyleBuilder {}.width(width - 24).height(350).hit_self(false).build());
     return panel(rstd::move(suite), theme, width, 12);
 }
 }
@@ -115,16 +124,20 @@ export namespace showcase {
 [[vui::compose]]
 auto split_view_page(const Theme &theme, Scalar width) -> Element {
     auto selection = compose::state(Index {});
-    const auto selected = compose::read(selection.value()).value();
+    const auto selected = compose::read(selection.value());
     const auto &colors = theme.colors;
     Vec<Element> items;
     constexpr Index count = sizeof(notes) / sizeof(notes[0]);
     for (Index i {}; i < count; ++i) {
         auto group = compose::group(compose::Key { i });
-        auto item = selectable_list_item({ .headline = String::make(notes[i].title) }, i == selected, ClickAction { [selection, i] {
-                                             selection.set(i).unwrap();
-                                         } },
-                                         { .segment = list_item_segment(i, count) });
+        auto item = selectable_list_item({
+            .headline = String::make(notes[i].title),
+            .selected = i == selected,
+            .on_click = [selection, i] {
+                selection.set(i).unwrap();
+            },
+            .segment = list_item_segment(i, count),
+        });
         items.push(rstd::move(item));
     }
     auto list =
@@ -158,8 +171,15 @@ auto split_view_page(const Theme &theme, Scalar width) -> Element {
         },
         .orientation = across ? SplitOrientation::Horizontal : SplitOrientation::Vertical,
     };
-    auto workspace = vui::material3::split_view(rstd::move(list), rstd::move(detail), { .control = { .layout = layout, .transition = Some(SpringSpec { .stiffness = 250, .damping_ratio = .85 }), .collapse_anchors = { .leading = true, .trailing = true } } })
-                         .style(NodeStyleBuilder {}.width(width - padding * 2).height(across ? 300 : 460).build());
+    auto workspace = vui::material3::split_view({
+        .leading = rstd::move(list),
+        .trailing = rstd::move(detail),
+        .control = { .layout = layout,
+                     .transition = Some(SpringSpec { .stiffness = 250, .damping_ratio = .85 }),
+                     .collapse_anchors = { .leading = true, .trailing = true } },
+    });
+    workspace = rstd::move(workspace).style(
+        NodeStyleBuilder {}.width(width - padding * 2).height(across ? 300 : 460).build());
     return compose::Column {
         label("Collapsible panes"_str, theme, TypographyRole::TitleLarge),
         panel(rstd::move(workspace), theme, width, padding),

@@ -13,16 +13,17 @@ struct ContentTextStyle {
 const compose::CompositionLocal<Option<ContentTextStyle>> content_text_style { None<ContentTextStyle>() };
 }
 
-auto text(ref<str> value, TextOptions options, source_location source) -> Element {
-    const auto local = compose::read(content_text_style);
-    const auto &style = local.value();
-    const auto theme = compose::require(current_theme());
-    const auto inherit = options.role == TypographyRole::Count;
-    const auto typography = theme.typography.get(inherit ? TypographyRole::BodyLarge : options.role);
+auto text(TextArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    const auto style = compose::read(content_text_style);
+    const auto theme = current_theme();
+    const auto inherit = args.role == TypographyRole::Count;
+    const auto typography = theme.typography.get(inherit ? TypographyRole::BodyLarge : args.role);
     const auto format = style && inherit ? style->format.view() : typography.format();
-    const auto color = options.color.unwrap_or(style ? style->color : theme.colors.on_surface);
-    return compose::with_semantics(compose::text(value, source).format(format).color(color).hit_test_visible(false),
-                                   { .role = SemanticsRole::Text, .label = String::make(value) });
+    const auto color = args.color.unwrap_or(style ? style->color : theme.colors.on_surface);
+    auto label = compose::text(args.value.as_str(), source).format(format).color(color).hit_test_visible(false);
+    return compose::with_semantics(rstd::move(label),
+                                   { .role = SemanticsRole::Text, .label = rstd::move(args.value) });
 }
 
 auto detail::provide_text_style(Element content, const TextFormatValue &format, Color color) -> Element {

@@ -664,8 +664,8 @@ auto IndicatorPaint::Node::watch(UiSession &session) -> Result<empty, UiError> {
     return describe(session);
 }
 
-auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, source_location source) -> Element {
-    const auto theme = vui::compose::require(current_theme());
+auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, const Theme &theme, source_location source)
+    -> Element {
     const bool live = options.live_value.id() != state::NodeId {};
     if (live && !options.progress)
         options.progress = Some(Scalar(0));
@@ -728,16 +728,16 @@ auto indicator(ProgressIndicatorOptions options, bool circular, bool wavy, sourc
 }
 }
 
-auto linear_progress_indicator(ProgressIndicatorOptions options, source_location source) -> Element {
-    return indicator(rstd::move(options), false, false, source);
+auto linear_progress_indicator(ProgressIndicatorOptions options) -> Element {
+    return indicator(rstd::move(options), false, false, current_theme(), compose::compiler::context()->source());
 }
-auto circular_progress_indicator(ProgressIndicatorOptions options, source_location source) -> Element {
-    return indicator(rstd::move(options), true, false, source);
+auto circular_progress_indicator(ProgressIndicatorOptions options) -> Element {
+    return indicator(rstd::move(options), true, false, current_theme(), compose::compiler::context()->source());
 }
-auto linear_wavy_progress_indicator(ProgressIndicatorOptions options, source_location source) -> Element {
-    return indicator(rstd::move(options), false, true, source);
+auto linear_wavy_progress_indicator(ProgressIndicatorOptions options) -> Element {
+    return indicator(rstd::move(options), false, true, current_theme(), compose::compiler::context()->source());
 }
-auto circular_wavy_progress_indicator(ProgressIndicatorOptions options, source_location source) -> Element {
-    return indicator(rstd::move(options), true, true, source);
+auto circular_wavy_progress_indicator(ProgressIndicatorOptions options) -> Element {
+    return indicator(rstd::move(options), true, true, current_theme(), compose::compiler::context()->source());
 }
 }

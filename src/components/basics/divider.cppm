@@ -12,10 +12,14 @@ struct DividerOptions {
     // The vertical divider treats start and end as top and bottom.
     Scalar start_inset {}, end_inset {};
     bool right_to_left {};
+    friend auto operator==(const DividerOptions &, const DividerOptions &) -> bool = default;
 };
 
 [[vui::compose]]
-auto horizontal_divider(DividerOptions options = {}, source_location source = source_location::current()) -> Element;
+auto horizontal_divider(DividerOptions options = {}) -> Element;
 [[vui::compose]]
-auto vertical_divider(DividerOptions options = {}, source_location source = source_location::current()) -> Element;
+auto vertical_divider(DividerOptions options = {}) -> Element;
 }
+
+export template <>
+inline constexpr bool vui::compose::compiler::input_stable<vui::material3::DividerOptions> = true;

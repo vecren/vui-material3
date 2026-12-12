@@ -6,6 +6,7 @@ import :components.basics.badge;
 import vui.material3.tokens.components;
 
 using namespace rstd::prelude;
+using namespace rstd::literals;
 using namespace vui::compose;
 
 namespace vui::material3 {
@@ -39,9 +40,8 @@ struct BadgedBoxLayout {
     }
 };
 
-auto badge_content(String label, BadgeOptions options, source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
-    const auto labeled = !label.is_empty();
+auto badge_content(BadgeArgs options, const Theme &theme, source_location source) -> Element {
+    const auto labeled = !options.label.is_empty();
     const auto default_background = theme.colors.get(labeled ? badge_tokens::LargeColor : badge_tokens::Color);
     const auto background = options.container_color.unwrap_or(default_background);
     const auto foreground = options.content_color.unwrap_or(
@@ -59,7 +59,7 @@ auto badge_content(String label, BadgeOptions options, source_location source) -
         format.wrap = TextWrap::None;
         format.max_lines = 1;
         format.overflow = TextOverflow::Ellipsis;
-        auto caption = compose::text(label, source).format(format).color(foreground);
+        auto caption = compose::text(options.label, source).format(format).color(foreground);
         auto padding = native(LayoutKind::Leaf, {}, source).style(NodeStyleBuilder {}.width(4).build());
         mark = compose::Row { { padding, rstd::move(caption), rstd::move(padding) }, source }
                    .style(style.build())
@@ -73,28 +73,27 @@ auto badge_content(String label, BadgeOptions options, source_location source) -
 }
 }
 
-auto badge(BadgeOptions options, source_location source) -> Element {
-    return badge_content({}, rstd::move(options), source);
+auto badge(BadgeArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    require(!args.count || args.label.is_empty(), "badge expects either label or count"_str, source);
+    if (args.count) {
+        const auto count = *args.count;
+        if (args.semantic_label.is_empty())
+            args.semantic_label = rstd::format("{}", count);
+        args.label = args.max_count && count > *args.max_count ? rstd::format("{}+", *args.max_count)
+                                                               : rstd::format("{}", count);
+    } else if (args.semantic_label.is_empty()) {
+        args.semantic_label = args.label.clone();
+    }
+    return badge_content(rstd::move(args), current_theme(), source);
 }
 
-auto badge(String label, BadgeOptions options, source_location source) -> Element {
-    if (options.semantic_label.is_empty())
-        options.semantic_label = label.clone();
-    return badge_content(rstd::move(label), rstd::move(options), source);
-}
-
-auto badge(Index count, BadgeOptions options, source_location source) -> Element {
-    if (options.semantic_label.is_empty())
-        options.semantic_label = rstd::format("{}", count);
-    auto label = options.max_count && count > *options.max_count ? rstd::format("{}+", *options.max_count)
-                                                                 : rstd::format("{}", count);
-    return badge_content(rstd::move(label), rstd::move(options), source);
-}
-
-auto badged_box(Element anchor, Element mark, BadgedBoxOptions options, source_location source) -> Element {
+auto badged_box(BadgedBoxArgs options) -> Element {
+    const auto source = compose::compiler::context()->source();
     const auto at_left = (options.placement == BadgePlacement::TopStart) != options.right_to_left;
-    auto overlay = compose::Stack { { rstd::move(mark) }, source }.style(NodeStyleBuilder {}.hit_test_visible(false).build());
-    return element(BadgedBoxLayout { at_left }, elements({ rstd::move(anchor), rstd::move(overlay) }), source)
+    auto overlay = compose::Stack { { rstd::move(options.badge) }, source }.style(
+        NodeStyleBuilder {}.hit_test_visible(false).build());
+    return element(BadgedBoxLayout { at_left }, elements({ rstd::move(options.anchor), rstd::move(overlay) }), source)
         .style(NodeStyleBuilder {}.hit_self(false).build());
 }
 }

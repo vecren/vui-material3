@@ -86,7 +86,14 @@ auto section(ref<str> title, Element content, const Theme &theme) -> Element {
 
 [[vui::compose]]
 auto example_card(const Theme &theme, ref<str> title, CardVariant variant, Scalar width) -> Element {
-    return card(caption(title, theme, theme.colors.on_surface), { .variant = variant }).style(frame(width, 88));
+    auto item = card({
+        .variant = variant,
+        .content =
+            [title = String::make(title), theme] {
+                return caption(title.as_str(), theme, theme.colors.on_surface);
+            },
+    });
+    return rstd::move(item).style(frame(width, 88));
 }
 
 [[vui::compose]]
@@ -94,38 +101,46 @@ auto listening_card(const Theme &theme, Scalar width) -> Element {
     auto show_total = compose::state(false);
     auto style = card_style(theme, CardVariant::Outlined);
     style.shape = ShapeSpec::rounded(20);
-    return card(CardContent { [theme, show_total] [[vui::compose]] (const CardContentScope &scope) -> Element {
-                    const auto expanded = compose::read(show_total.value()).value();
-                    auto chart = native(LayoutKind::Leaf)
-                                     .style(NodeStyleBuilder {}
-                                                .height(102)
-                                                .horizontal(Alignment::Stretch)
-                                                .background(theme.colors.secondary_container)
-                                                .hit_test_visible(false)
-                                                .build())
-                                     .behavior(
-                                         ListeningChart { theme.colors.outline_variant, theme.colors.secondary, theme.colors.on_secondary_container });
-                    chart = with_semantics(rstd::move(chart),
-                                           { .role = SemanticsRole::Image,
-                                             .label = String::make("Listening minutes by day, Monday to Sunday"_str) });
-                    auto action = button(String::make(expanded ? "Hide total"_str : "Show total"_str),
-                                         ClickAction { [show_total, expanded] {
-                                             (void)show_total.set(!expanded);
-                                         } },
-                                         { .variant = ButtonVariant::Text });
-                    auto words =
-                        elements({ label("Listening time"_str, theme, TypographyRole::TitleLarge, scope.color) });
-                    words.push(expanded
-                                   ? label("5 h 18 min this week"_str, theme, TypographyRole::BodyMedium, scope.color)
-                                   : label("Monday to Sunday"_str, theme, TypographyRole::BodyMedium, scope.color));
-                    words.push(rstd::move(action));
-                    auto summary = compose::Column { rstd::move(words) }.gap(6).style(
-                        NodeStyleBuilder {}.padding(16).hit_self(false).build());
-                    return compose::Column { rstd::move(chart), rstd::move(summary) }.style(
-                        NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build());
-                } },
-                { .variant = CardVariant::Outlined, .style = Some(rstd::move(style)) })
-        .style(NodeStyleBuilder {}.width(width).build());
+    auto item = card({
+        .variant = CardVariant::Outlined,
+        .style = Some(rstd::move(style)),
+        .content = [theme, show_total](const CardContentScope &scope) -> Element {
+            const auto expanded = show_total.get();
+            auto chart = native(LayoutKind::Leaf)
+                             .style(NodeStyleBuilder {}
+                                        .height(102)
+                                        .horizontal(Alignment::Stretch)
+                                        .background(theme.colors.secondary_container)
+                                        .hit_test_visible(false)
+                                        .build())
+                             .behavior(ListeningChart { theme.colors.outline_variant,
+                                                        theme.colors.secondary,
+                                                        theme.colors.on_secondary_container });
+            chart =
+                with_semantics(rstd::move(chart),
+                               { .role = SemanticsRole::Image,
+                                 .label = String::make("Listening minutes by day, Monday to Sunday"_str) });
+            auto action = button({
+                .label = String::make(expanded ? "Hide total"_str : "Show total"_str),
+                .on_click =
+                    [show_total, expanded] {
+                        (void)show_total.set(!expanded);
+                    },
+                .variant = ButtonVariant::Text,
+            });
+            auto words =
+                elements({ label("Listening time"_str, theme, TypographyRole::TitleLarge, scope.color) });
+            words.push(
+                expanded ? label("5 h 18 min this week"_str, theme, TypographyRole::BodyMedium, scope.color)
+                         : label("Monday to Sunday"_str, theme, TypographyRole::BodyMedium, scope.color));
+            words.push(rstd::move(action));
+            auto summary = compose::Column { rstd::move(words) }.gap(6).style(
+                NodeStyleBuilder {}.padding(16).hit_self(false).build());
+            return compose::Column { rstd::move(chart), rstd::move(summary) }.style(
+                NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build());
+        },
+    });
+    return rstd::move(item).style(NodeStyleBuilder {}.width(width).build());
 }
 } // namespace
 } // namespace showcase
@@ -141,38 +156,48 @@ auto cards_page(const Theme &theme, Scalar width) -> Element {
 
     auto result = compose::state("Choose a card"_str);
     auto checked = compose::state(false);
-    const auto selected = compose::read(checked.value()).value();
-    auto clickable =
-        card(CardContent { [theme] [[vui::compose]] (const CardContentScope &scope) -> Element {
-                 return caption("Open collection"_str, theme, scope.color);
-             } },
-             ClickAction { [result] {
-                 (void)result.set("Collection opened"_str);
-             } },
-             { .variant = CardVariant::Elevated })
-            .style(frame(card_width, 88));
-    auto disabled = card(CardContent { [theme] [[vui::compose]] (const CardContentScope &scope) -> Element {
-                             return caption("Archived collection"_str, theme, scope.color);
-                         } },
-                         ClickAction { [result] {
-                             (void)result.set("Archive opened"_str);
-                         } },
-                         { .enabled = false })
-                        .style(frame(card_width, 88));
-    auto toggle =
-        toggleable_card(CardContent { [theme] [[vui::compose]] (const CardContentScope &scope) -> Element {
-                            return caption("Weekly summary"_str, theme, scope.color);
-                        } },
-                        selected,
-                        Action<void(bool)> { [checked, result](bool next) {
-                            (void)checked.set(next);
-                            (void)result.set(next ? "Weekly summary selected"_str : "Weekly summary cleared"_str);
-                        } },
-                        { .variant = CardVariant::Outlined })
-            .style(frame(card_width, 88));
-    auto interactions = group(width, elements({ rstd::move(clickable), rstd::move(disabled), rstd::move(toggle) }));
+    const auto selected = checked.get();
+    auto clickable = card({
+        .on_click =
+            [result] {
+                (void)result.set("Collection opened"_str);
+            },
+        .variant = CardVariant::Elevated,
+        .content = [theme](const CardContentScope &scope) -> Element {
+            return caption("Open collection"_str, theme, scope.color);
+        },
+    });
+    auto disabled = card({
+        .on_click =
+            [result] {
+                (void)result.set("Archive opened"_str);
+            },
+        .enabled = false,
+        .content = [theme](const CardContentScope &scope) -> Element {
+            return caption("Archived collection"_str, theme, scope.color);
+        },
+    });
+    auto toggle = toggleable_card({
+        .checked = selected,
+        .on_change =
+            [checked, result](bool next) {
+                (void)checked.set(next);
+                (void)result.set(next ? "Weekly summary selected"_str
+                                      : "Weekly summary cleared"_str);
+            },
+        .variant = CardVariant::Outlined,
+        .content = [theme](const CardContentScope &scope) -> Element {
+            return caption("Weekly summary"_str, theme, scope.color);
+        },
+    });
+    auto interactions = group(width, elements({
+        rstd::move(clickable).style(frame(card_width, 88)),
+        rstd::move(disabled).style(frame(card_width, 88)),
+        rstd::move(toggle).style(frame(card_width, 88)),
+    }));
     auto interaction_demo =
-        compose::Column { rstd::move(interactions), label(compose::read(result.value()).value(), theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant) }
+        compose::Column { rstd::move(interactions),
+                          label(result.get(), theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant) }
             .gap(10);
 
     auto custom = listening_card(theme, width);

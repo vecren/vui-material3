@@ -177,21 +177,22 @@ struct PullRefresh {
 };
 }
 
-auto pull_to_refresh(Element content, bool refreshing, ClickAction on_refresh, PullToRefreshOptions options,
-                     source_location source) -> Element {
-    require(finite(options.threshold) && options.threshold > 0, "invalid refresh threshold"_str, source);
-    const auto theme = require(current_theme(), source);
+auto pull_to_refresh(PullToRefreshArgs args) -> Element {
+    auto [refreshing, on_refresh, enabled, threshold, indicator_slot, content_slot] = rstd::move(args);
+    const auto source = compose::compiler::context()->source();
+    auto content = content_slot();
+    require(finite(threshold) && threshold > 0, "invalid refresh threshold"_str, source);
+    const auto theme = current_theme();
     auto progress = compose::state(ProgressValue {});
     auto indicator = compose::node();
-    auto glyph =
-        options.indicator
-            ? options.indicator->compose(compose::Key { "refresh-indicator-content"_str },
-                                         PullToRefreshIndicatorScope { progress.value(), refreshing },
-                                         source)
-            : circular_progress_indicator({ .extent = Some(Scalar(20)),
-                                            .thickness = Some(Scalar(2)),
-                                            .live_value = refreshing ? state::Value<ProgressValue>() : progress.value() },
-                                          source);
+    auto glyph = indicator_slot
+                     ? indicator_slot->compose(compose::Key { "refresh-indicator-content"_str },
+                                               PullToRefreshIndicatorScope { progress.value(), refreshing },
+                                               source)
+                     : circular_progress_indicator(
+                           { .extent = Some(Scalar(20)),
+                             .thickness = Some(Scalar(2)),
+                             .live_value = refreshing ? state::Value<ProgressValue>() : progress.value() });
     auto center = compose::Stack { { rstd::move(glyph) }, source }.style(
         NodeStyleBuilder {}.vertical(Alignment::Center).horizontal(Alignment::Center).build());
     auto mark = compose::Stack { { rstd::move(center) }, source }
@@ -206,7 +207,12 @@ auto pull_to_refresh(Element content, bool refreshing, ClickAction on_refresh, P
                     .reference(indicator);
     return element(detail::GestureLayout { true }, elements({ rstd::move(content), rstd::move(mark) }), source)
         .style(NodeStyleBuilder {}.hit_self(false).build())
-        .behavior(
-            PullRefresh { indicator, progress, rstd::move(on_refresh), theme.motion.fast_effects, options.threshold, options.enabled, refreshing });
+        .behavior(PullRefresh { indicator,
+                                progress,
+                                rstd::move(on_refresh),
+                                theme.motion.fast_effects,
+                                threshold,
+                                enabled,
+                                refreshing });
 }
 }

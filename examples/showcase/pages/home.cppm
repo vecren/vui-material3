@@ -282,7 +282,7 @@ struct CardArtwork {
     }
 };
 
-auto component_card(const Theme &theme, Scalar width, Card card, ClickAction open) -> Element {
+auto component_card(const Theme &theme, Scalar width, Card card, vui::material3::ClickAction open) -> Element {
     constexpr Scalar padding = 12;
     constexpr Scalar artwork_height = 126;
     constexpr Scalar caption_height = 42;
@@ -308,10 +308,11 @@ auto component_card(const Theme &theme, Scalar width, Card card, ClickAction ope
     style.radius = 24;
     style.content_padding = { padding, padding, padding, padding };
     style.container_height = artwork_height + gap + caption_height + 2 * padding;
-    auto entry = button(rstd::move(content), rstd::move(open), {
-                                                                   .style = Some(style),
-                                                                   .indication = { .focus = ButtonFocusIndication::InsetRing },
-                                                               });
+    auto entry = button({ .label = String::make(title),
+                          .on_click = rstd::move(open),
+                          .style = Some(style),
+                          .indication = { .focus = ButtonFocusIndication::InsetRing },
+                          .content = [content = rstd::move(content)] { return content; } });
     auto semantics = Button::default_semantics();
     semantics.label = String::make(title);
     semantics.merge_descendants = true;
@@ -360,9 +361,10 @@ auto home(const Theme &theme, Scalar width, Action<void(Page)> open) -> Element 
     Vec<Element> rows;
     Vec<Element> cards;
     for (const auto &entry : entries) {
-        cards.push(component_card(theme, card_width, entry, ClickAction { [open, page = entry.page] {
-                                      open(page);
-                                  } }));
+        cards.push(
+            component_card(theme, card_width, entry, vui::material3::ClickAction { [open, page = entry.page] {
+                               open(page);
+                           } }));
         if (cards.len() == usize(2)) {
             rows.push(compose::Row { rstd::move(cards) }.gap(gap));
             cards = Vec<Element> {};

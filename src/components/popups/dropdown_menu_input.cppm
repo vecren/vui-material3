@@ -6,7 +6,7 @@ using vui::compose::Element;
 
 export namespace vui::material3 {
 struct DropdownMenuInputOptions {
-    Option<ClickAction> hover, navigate;
+    compose::OptionalAction<void()> hover, navigate;
     Key navigation_key {};
     Serial hover_delay_ns {};
 };

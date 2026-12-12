@@ -156,25 +156,31 @@ auto bounds(const InputSnapshot &snapshot, const NodeRef &reference) -> Option<R
 } // namespace showcase
 
 export namespace showcase {
-auto theme_action(bool dark, ClickAction toggle) -> WindowTitleBarAction {
+auto theme_action(bool dark, vui::material3::ClickAction toggle) -> WindowTitleBarAction {
     return { String::make(dark ? "Light mode"_str : "Dark mode"_str),
              dark ? symbols::light_mode() : symbols::dark_mode(),
              rstd::move(toggle) };
 }
 
-auto theme_button(bool dark, ClickAction toggle) -> Element {
+auto theme_button(bool dark, vui::material3::ClickAction toggle) -> Element {
     auto action = theme_action(dark, rstd::move(toggle));
-    return icon_button(rstd::move(action.label), button_icon_slot(action.icon), rstd::move(action.activate));
+    return icon_button({ .label = rstd::move(action.label),
+                         .on_click = rstd::move(action.activate),
+                         .content = button_icon_slot(action.icon) });
 }
 
-auto back_button(ref<str> destination, ClickAction back) -> Element {
-    return icon_button(String::make(destination), button_icon_slot(symbols::arrow_back()), rstd::move(back));
+auto back_button(ref<str> destination, vui::material3::ClickAction back) -> Element {
+    return icon_button({ .label = String::make(destination),
+                         .on_click = rstd::move(back),
+                         .content = button_icon_slot(symbols::arrow_back()) });
 }
 
-auto navigation_menu_button(ref<str> label, bool expanded, ClickAction action) -> Element {
+auto navigation_menu_button(ref<str> label, bool expanded, vui::material3::ClickAction action) -> Element {
     const auto path =
         expanded ? slice<IconPathSegment>::from_array(menu_open_icon) : slice<IconPathSegment>::from_array(menu_icon);
-    return icon_button(String::make(label), button_icon_slot(VectorIcon { path }), rstd::move(action));
+    return icon_button({ .label = String::make(label),
+                         .on_click = rstd::move(action),
+                         .content = button_icon_slot(VectorIcon { path }) });
 }
 
 auto center_navigation_control(Element control, Scalar width) -> Element {
@@ -224,46 +230,46 @@ class WindowBar {
     auto diagnostics_action(State<bool> diagnostics, bool enabled) -> WindowTitleBarAction {
         return { String::make(enabled ? "Hide diagnostics"_str : "Show diagnostics"_str),
                  { slice<IconPathSegment>::from_array(diagnostics_icon) },
-                 ClickAction { [this, diagnostics] {
+                 vui::material3::ClickAction { [this, diagnostics] {
                      const auto next = !vui::state::read(diagnostics.value()).unwrap().value();
                      diagnostics.set(next).unwrap();
                      app_.set_diagnostics_enabled(next);
                  } } };
     }
 
-    auto view(const Theme &theme, Scalar width, Option<TopAppBarSlots> app_bar = {}, Scalar overlap = 0,
+    auto view(const Theme &theme, Scalar width, Option<TopAppBarArgs> app_bar = {}, Scalar overlap = 0,
               Scalar navigation_width = 0, CaptionSlots caption = {}) -> Element {
         if (merged_ != bool(app_bar)) {
             reset_references();
             merged_ = bool(app_bar);
         }
         auto minimize = window_title_bar_icon_button(
-            { "Minimize window"_Str, { slice<IconPathSegment>::from_array(minimize_icon) }, ClickAction { [this] {
-                  (void)app_.window().minimize();
-              } } },
-            window_control_options);
+            { .action = { "Minimize window"_Str,
+                          { slice<IconPathSegment>::from_array(minimize_icon) },
+                          vui::material3::ClickAction { [this] { (void)app_.window().minimize(); } } },
+              .options = window_control_options });
         const bool maximized = maximized_.unwrap_or(false);
         auto maximize_options = window_control_options;
         maximize_options.enabled = maximized_.is_some();
         auto maximize = window_title_bar_icon_button(
-            { String::make(maximized ? "Restore window"_str : "Maximize window"_str),
-              { maximized ? slice<IconPathSegment>::from_array(restore_icon)
-                          : slice<IconPathSegment>::from_array(maximize_icon) },
-              ClickAction { [this] {
-                  (void)app_.window().set_maximized(!app_.window().maximized().unwrap_or(false));
-              } } },
-            maximize_options);
+            { .action = { String::make(maximized ? "Restore window"_str : "Maximize window"_str),
+                          { maximized ? slice<IconPathSegment>::from_array(restore_icon)
+                                      : slice<IconPathSegment>::from_array(maximize_icon) },
+                          vui::material3::ClickAction { [this] {
+                              (void)app_.window().set_maximized(!app_.window().maximized().unwrap_or(false));
+                          } } },
+              .options = maximize_options });
         auto close = window_title_bar_icon_button(
-            { "Close window"_Str, { slice<IconPathSegment>::from_array(close_icon) }, ClickAction { [this] {
-                  app_.request_close();
-              } } },
-            window_control_options);
+            { .action = { "Close window"_Str,
+                          { slice<IconPathSegment>::from_array(close_icon) },
+                          vui::material3::ClickAction { [this] { app_.request_close(); } } },
+              .options = window_control_options });
         auto actions =
             compose::Row { rstd::move(minimize), rstd::move(maximize).reference(maximize_), rstd::move(close) }.gap(3);
         if (app_bar) {
             auto slots = rstd::move(app_bar).unwrap();
             if (slots.navigation) {
-                auto leading = rstd::move(slots.navigation).unwrap();
+                auto leading = *slots.navigation;
                 slots.navigation = Some(ButtonSlot { [control = rstd::move(leading), region = leading_, navigation_width](const ButtonContentScope &scope) {
                     auto button = compose::Stack { control.compose(compose::Key { "caption-leading"_str }, scope) }
                                       .style(NodeStyleBuilder {}.hit_self(false).build())
@@ -280,7 +286,10 @@ class WindowBar {
                 controls.push(Element(actions));
                 return compose::Row { rstd::move(controls) }.gap(3).reference(region);
             } });
-            auto bar = top_app_bar(rstd::move(slots), { .insets = { app_bar_inset, 0, app_bar_inset, 0 }, .collapsed_height = Some(Scalar(height)), .overlap_fraction = overlap });
+            slots.options = { .insets = { app_bar_inset, 0, app_bar_inset, 0 },
+                              .collapsed_height = Some(Scalar(height)),
+                              .overlap_fraction = overlap };
+            auto bar = top_app_bar(rstd::move(slots));
             return compose::Stack { rstd::move(bar) }
                 .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).height(height).hit_self(false).build())
                 .reference(bar_);

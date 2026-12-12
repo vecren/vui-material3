@@ -187,26 +187,33 @@ struct IndicatorsDemo {
 
 [[vui::compose]]
 auto indicators_page(const Theme &theme, Scalar width, State<IndicatorsDemo> demo) -> Element {
-    const auto [progress, animate] = compose::read(demo.value()).value();
+    const auto [progress, animate] = compose::read(demo.value());
     const auto body = width - 2 * panel_padding;
     auto track = slider_style(theme);
     track.length = body - track.thumb_size;
-    auto slider = vui::material3::slider("Sample progress"_Str, progress, ValueAction { [demo](Scalar value) {
-                                             demo.update([value](IndicatorsDemo next) {
-                                                     next.progress = value;
-                                                     return next;
-                                                 })
-                                                 .unwrap();
-                                         } },
-                                         { .style = Some(track) });
-    auto pause = button(animate ? "Pause motion"_Str : "Resume motion"_Str, ClickAction { [demo] {
-                            demo.update([](IndicatorsDemo next) {
-                                    next.animate = !next.animate;
-                                    return next;
-                                })
-                                .unwrap();
-                        } },
-                        { .variant = ButtonVariant::Outlined });
+    auto slider = vui::material3::slider({
+        .label = "Sample progress"_Str,
+        .value = progress,
+        .on_change = [demo](Scalar value) {
+            demo.update([value](IndicatorsDemo next) {
+                    next.progress = value;
+                    return next;
+                })
+                .unwrap();
+        },
+        .style = Some(track),
+    });
+    auto pause = button({
+        .label = animate ? "Pause motion"_Str : "Resume motion"_Str,
+        .on_click = [demo] {
+            demo.update([](IndicatorsDemo next) {
+                    next.animate = !next.animate;
+                    return next;
+                })
+                .unwrap();
+        },
+        .variant = ButtonVariant::Outlined,
+    });
     const auto percent = rstd::format("{}%", unsigned(progress * 100 + .5));
     auto amount = center_in_row(label(percent.as_str(), theme, TypographyRole::TitleLarge));
     auto toggle = compose::Stack { rstd::move(pause) }.style(

@@ -63,49 +63,45 @@ struct SliderThumbScope {
 using SliderTrackContent = compose::ContentFor<const SliderTrackScope &>;
 using SliderThumbContent = compose::ContentFor<const SliderThumbScope &>;
 
-struct [[pmacro::derive("rstd::Clone")]] SliderSlots {
-    Option<SliderTrackContent> track;
-    Option<SliderThumbContent> thumb;
-    Option<SliderTrackIcon> active_start_icon;
-};
+using ValueAction = Action<void(Scalar)>;
+using RangeValueAction = Action<void(SliderRange)>;
 
-struct [[pmacro::derive("rstd::Clone")]] SliderOptions {
+struct [[pmacro::derive("rstd::Clone")]] SliderArgs {
+    String label;
+    Scalar value {};
+    ValueAction on_change;
     vui::SliderOptions input;
     Option<SliderStyle> style;
-    SliderSlots slots;
     Option<NodeRef> reference;
     SliderVariant variant { SliderVariant::Expressive };
     SliderLabelVisibility label_visibility { SliderLabelVisibility::Default };
-    Option<Action<String(Scalar)>> format_value;
+    compose::OptionalAction<String(Scalar)> format_value;
     bool centered {}, enabled { true };
     compose::SliderInteractionCallbacks interaction;
+    Option<SliderTrackIcon> active_start_icon;
+    compose::OptionalContentFor<const SliderTrackScope &> track;
+    compose::OptionalContentFor<const SliderThumbScope &> thumb;
 };
 
-struct [[pmacro::derive("rstd::Clone")]] RangeSliderSlots {
-    Option<SliderTrackContent> track;
-    Option<SliderThumbContent> start_thumb, end_thumb;
-};
-
-struct [[pmacro::derive("rstd::Clone")]] RangeSliderOptions {
+struct [[pmacro::derive("rstd::Clone")]] RangeSliderArgs {
+    String label;
+    SliderRange values;
+    RangeValueAction on_change;
     vui::SliderOptions input;
     Option<SliderStyle> style;
-    RangeSliderSlots slots;
     Option<NodeRef> reference;
+    SliderLabelVisibility label_visibility { SliderLabelVisibility::Default };
+    compose::OptionalAction<String(Scalar)> format_value;
     bool enabled { true };
     compose::SliderInteractionCallbacks interaction;
-    SliderLabelVisibility label_visibility { SliderLabelVisibility::Default };
-    Option<Action<String(Scalar)>> format_value;
+    compose::OptionalContentFor<const SliderTrackScope &> track;
+    compose::OptionalContentFor<const SliderThumbScope &> start_thumb, end_thumb;
 };
-
-using ValueAction = Action<void(Scalar)>;
-using RangeValueAction = Action<void(SliderRange)>;
 
 auto slider_style(const Theme &theme, SliderVariant variant = SliderVariant::Expressive) -> SliderStyle;
 auto slider_style(const Theme &theme, SliderSize size) -> SliderStyle;
 [[vui::compose]]
-auto slider(String label, Scalar value, ValueAction changed, SliderOptions options = {},
-            source_location source = source_location::current()) -> Element;
+auto slider(SliderArgs args) -> compose::Element;
 [[vui::compose]]
-auto range_slider(String label, SliderRange values, RangeValueAction changed, RangeSliderOptions options = {},
-                  source_location source = source_location::current()) -> Element;
+auto range_slider(RangeSliderArgs args) -> compose::Element;
 }

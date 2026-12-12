@@ -254,13 +254,16 @@ struct SwipeDismiss {
 };
 }
 
-auto swipe_to_dismiss(Element content, Element background, Action<void(SwipeDismissDirection)> on_dismiss,
-                      SwipeDismissOptions options, source_location source) -> Element {
+auto swipe_to_dismiss(SwipeToDismissArgs args) -> Element {
+    auto [on_dismiss, options, backdrop_slot, content_slot] = rstd::move(args);
+    const auto source = compose::compiler::context()->source();
+    auto content = content_slot();
+    auto background = backdrop_slot();
     require(finite(options.threshold) && options.threshold > 0 && finite(options.velocity_threshold) &&
                 options.velocity_threshold > 0,
             "invalid swipe threshold"_str,
             source);
-    const auto theme = require(current_theme(), source);
+    const auto theme = current_theme();
     auto surface = compose::node();
     auto foreground = compose::Stack { { rstd::move(content) }, source }.reference(surface);
     auto backdrop = compose::Stack { { rstd::move(background) }, source }.hit_test_visible(false);

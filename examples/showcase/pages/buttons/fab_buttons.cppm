@@ -70,14 +70,18 @@ constexpr SampleSize sizes[] {
 };
 
 [[vui::compose]]
-auto sample_fab(Index at, VectorIcon icon, ClickAction clicked) -> Element {
+auto sample_fab(Index at, VectorIcon icon, vui::material3::ClickAction clicked) -> Element {
     const auto &example = sizes[at];
-    return floating_action_button(
-        { .label = String::make(example.name), .on_click = rstd::move(clicked), .content = graphic(icon) },
-        { fab_option::size = example.size, fab_option::color = example.color });
+    return floating_action_button({
+        .label = String::make(example.name),
+        .on_click = rstd::move(clicked),
+        .size = example.size,
+        .color = example.color,
+        .content = graphic(icon),
+    });
 }
 
-auto sample_panel(const Theme &theme, Scalar width, Scalar padding, ClickAction clicked) -> Element {
+auto sample_panel(const Theme &theme, Scalar width, Scalar padding, vui::material3::ClickAction clicked) -> Element {
     auto small = sample_fab(0, symbols::favorite(), clicked);
     auto regular = sample_fab(1, plus, clicked);
     auto medium = sample_fab(2, symbols::search(), clicked);
@@ -92,53 +96,71 @@ auto sample_panel(const Theme &theme, Scalar width, Scalar padding, ClickAction 
     return panel(rstd::move(examples), theme, width, padding);
 }
 
-auto extended_panel(const Theme &theme, Scalar width, Scalar padding, bool expanded, ClickAction toggle,
-                    ClickAction clicked) -> Element {
-    return panel(compose::Column {
-                     extended_floating_action_button(
-                         { .label = "Search library"_Str, .on_click = clicked },
-                         { fab_option::leading = graphic(symbols::search()), fab_option::expanded = expanded }),
-                     vui::material3::button(expanded ? "Collapse extended FAB"_Str : "Expand extended FAB"_Str,
-                                            rstd::move(toggle),
-                                            { .variant = ButtonVariant::Text }),
-                     extended_floating_action_button(
-                         { .label = "Settings"_Str, .on_click = rstd::move(clicked) },
-                         { fab_option::color = FloatingActionButtonColor::SecondaryContainer, fab_option::size = FloatingActionButtonSize::Medium, fab_option::leading = graphic(symbols::settings()) }),
-                 }
-                     .gap(12),
-                 theme,
-                 width,
-                 padding);
+auto extended_panel(const Theme &theme, Scalar width, Scalar padding, bool expanded, vui::material3::ClickAction toggle,
+                    vui::material3::ClickAction clicked) -> Element {
+    return panel(
+        compose::Column {
+            extended_floating_action_button({
+                .label = "Search library"_Str,
+                .on_click = clicked,
+                .expanded = expanded,
+                .leading = graphic(symbols::search()),
+            }),
+            vui::material3::button({
+                .label = expanded ? "Collapse extended FAB"_Str : "Expand extended FAB"_Str,
+                .on_click = rstd::move(toggle),
+                .variant = ButtonVariant::Text,
+            }),
+            extended_floating_action_button({
+                .label = "Settings"_Str,
+                .on_click = rstd::move(clicked),
+                .size = FloatingActionButtonSize::Medium,
+                .color = FloatingActionButtonColor::SecondaryContainer,
+                .leading = graphic(symbols::settings()),
+            }),
+        }
+            .gap(12),
+        theme,
+        width,
+        padding);
 }
 
 auto menu_panel(const Theme &theme, Scalar width, Scalar padding, bool expanded, Action<void(bool)> changed,
-                ClickAction clicked) -> Element {
+                vui::material3::ClickAction clicked) -> Element {
     auto trigger = toggle_floating_action_button({
         .label = "FAB menu"_Str,
         .checked = expanded,
         .on_change = changed,
-        .content = ToggleFloatingActionButtonSlot { [](const ToggleFloatingActionButtonScope &scope) {
-            const auto icon = scope.checked_progress < .5 ? plus : close;
-            return symbol(icon, scope.content.icon_size, scope.content.color).unwrap();
-        } },
+        .content =
+            [](const ToggleFloatingActionButtonScope &scope) {
+                const auto icon = scope.checked_progress < .5 ? plus : close;
+                return symbol(icon, scope.content.icon_size, scope.content.color).unwrap();
+            },
     });
-    const auto choose = ClickAction { [changed, clicked] {
+    const auto choose = vui::material3::ClickAction { [changed, clicked] {
         clicked();
         changed(false);
     } };
     auto document =
-        floating_action_button_menu_item({ .label = "New document"_Str, .leading = Some(graphic(plus)) }, choose);
-    auto favorites =
-        floating_action_button_menu_item({ .label = "Open favorites"_Str, .leading = Some(graphic(symbols::favorite())) },
-                                         choose,
-                                         { .color = FloatingActionButtonColor::SecondaryContainer });
+        floating_action_button_menu_item({ .label = "New document"_Str, .on_click = choose, .leading = graphic(plus) });
+    auto favorites = floating_action_button_menu_item({
+        .label = "Open favorites"_Str,
+        .on_click = choose,
+        .color = FloatingActionButtonColor::SecondaryContainer,
+        .leading = graphic(symbols::favorite()),
+    });
     Vec<Element> items;
     items.push(rstd::move(document));
     items.push(rstd::move(favorites));
-    auto menu = floating_action_button_menu(rstd::move(trigger), expanded, ClickAction { [changed] {
-                                                changed(false);
-                                            } },
-                                            rstd::move(items));
+    auto menu = floating_action_button_menu({
+        .trigger = rstd::move(trigger),
+        .expanded = expanded,
+        .on_dismiss_request =
+            [changed] {
+                changed(false);
+            },
+        .items = rstd::move(items),
+    });
     auto anchored = compose::Stack { rstd::move(menu) }.style(
         NodeStyleBuilder {}.horizontal(Alignment::End).vertical(Alignment::End).hit_self(false).build());
     auto demo = compose::Stack { rstd::move(anchored) }.style(
@@ -155,10 +177,10 @@ auto fab_buttons_page(const Theme &theme, Scalar width) -> Element {
     auto extension = compose::state(true);
     auto menu = compose::state(false);
     auto counter = compose::state(0u);
-    const auto expanded = compose::read(extension.value()).value();
-    const auto menu_open = compose::read(menu.value()).value();
-    const auto actions = compose::read(counter.value()).value();
-    auto clicked = ClickAction { [counter] {
+    const auto expanded = extension.get();
+    const auto menu_open = menu.get();
+    const auto actions = counter.get();
+    auto clicked = vui::material3::ClickAction { [counter] {
         counter.update([](unsigned value) {
                    return value + 1;
                })
@@ -170,7 +192,7 @@ auto fab_buttons_page(const Theme &theme, Scalar width) -> Element {
         width,
         padding,
         expanded,
-        ClickAction { [extension] {
+        vui::material3::ClickAction { [extension] {
             extension.update([](bool value) {
                          return !value;
                      })

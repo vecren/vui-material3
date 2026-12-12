@@ -144,16 +144,12 @@ struct MenuInput {
     DropdownMenuInputOptions options;
     bool dismiss_keys {};
 
-    auto copy_options() const -> DropdownMenuInputOptions {
-        return { options.hover.clone(), options.navigate.clone(), options.navigation_key, options.hover_delay_ns };
-    }
-
-    auto create() const -> ComposeResult<Node> { return Ok(Node { .options = copy_options(), .dismiss_keys = dismiss_keys }); }
+    auto create() const -> ComposeResult<Node> { return Ok(Node { .options = options, .dismiss_keys = dismiss_keys }); }
 
     auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         if (!options.hover || options.hover_delay_ns != state.options.hover_delay_ns)
             state.cancel();
-        state.options = copy_options();
+        state.options = options;
         state.dismiss_keys = dismiss_keys;
         return Ok(empty {});
     }

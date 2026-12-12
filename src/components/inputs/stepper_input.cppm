@@ -4,7 +4,10 @@ import :styles.theme;
 using namespace rstd::prelude;
 
 export namespace vui::material3 {
-struct [[pmacro::derive("rstd::Clone")]] StepperInputOptions {
+struct [[pmacro::derive("rstd::Clone")]] StepperInputArgs {
+    i64 value;
+    String label;
+    compose::Action<void(i64)> on_change;
     i64 minimum { i64::MIN }, maximum { i64::MAX }, step { 1 };
     Scalar value_width { 64 }, height { 32 };
     bool enabled { true };
@@ -12,6 +15,5 @@ struct [[pmacro::derive("rstd::Clone")]] StepperInputOptions {
 };
 
 [[vui::compose]]
-auto stepper_input(i64 value, String label, compose::Action<void(i64)> on_changed,
-                   StepperInputOptions options = {}, source_location source = source_location::current()) -> Element;
+auto stepper_input(StepperInputArgs args) -> compose::Element;
 }

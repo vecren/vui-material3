@@ -23,8 +23,11 @@ auto switch_row(ref<str> name, Element control, const Theme &theme, Scalar width
 }
 
 auto switch_sample(ref<str> name, bool selected, Action<void(bool)> changed, const Theme &theme, Scalar width,
-                   SwitchOptions options = {}) -> Element {
-    auto control = switch_control(String::make(name), selected, rstd::move(changed), rstd::move(options));
+                   SwitchArgs args = {}) -> Element {
+    args.label = String::make(name);
+    args.checked = selected;
+    args.on_change = rstd::move(changed);
+    auto control = switch_control(rstd::move(args));
     return switch_row(name, rstd::move(control), theme, width).key(compose::Key { name });
 }
 } // namespace
@@ -38,8 +41,7 @@ struct SwitchDemo {
 
 [[vui::compose]]
 auto switches_page(const Theme &theme, Scalar width, State<SwitchDemo> demo) -> Element {
-    const auto snapshot = compose::read(demo.value());
-    const auto &selection = snapshot.value();
+    const auto selection = demo.get();
     auto change = [demo](bool SwitchDemo::*member) {
         return Action<void(bool)> { [demo, member](bool checked) {
             demo.update([member, checked](SwitchDemo next) {
@@ -67,8 +69,19 @@ auto switches_page(const Theme &theme, Scalar width, State<SwitchDemo> demo) -> 
         theme,
         row_width,
         { .thumb_content = selection.notifications ? Some(SwitchThumbContent(check)) : None<SwitchThumbContent>() });
-    auto disabled_on = switch_control("Disabled on"_Str, true, Action<void(bool)> { [](bool) {} }, { .enabled = false, .thumb_content = Some(rstd::move(check)) });
-    auto disabled_off = switch_control("Disabled off"_Str, false, Action<void(bool)> { [](bool) {} }, { .enabled = false });
+    auto disabled_on = switch_control({
+        .label = "Disabled on"_Str,
+        .checked = true,
+        .on_change = [](bool) {},
+        .enabled = false,
+        .thumb_content = rstd::move(check),
+    });
+    auto disabled_off = switch_control({
+        .label = "Disabled off"_Str,
+        .checked = false,
+        .on_change = [](bool) {},
+        .enabled = false,
+    });
     auto colors = switch_colors(theme);
     colors.checked.track = theme.colors.tertiary;
     colors.checked.thumb = theme.colors.on_tertiary;

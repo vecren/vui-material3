@@ -325,20 +325,21 @@ class ShapeDemo {
         -> Element {
         auto style = button_style(theme, ButtonVariant::FilledTonal);
         style.minimum_width = width;
-        auto entry =
-            button(ButtonSlots { .label = String::make(material_shapes()[usize(unsigned(id))].name),
-                                 .trailing = Some(ButtonSlot { [](const ButtonContentScope &scope) {
-                                     return symbol(symbols::expand_more(), scope.icon_size, scope.color).unwrap();
-                                 } }) },
-                   ClickAction { [state, picker] {
-                       state
-                           .update([picker](ShapeState next) {
-                               next.open = Some(ShapePicker(picker));
-                               return next;
-                           })
-                           .unwrap();
-                   } },
-                   { .style = Some(style) });
+        auto entry = button({ .label = String::make(material_shapes()[usize(unsigned(id))].name),
+                              .on_click =
+                                  [state, picker] {
+                                      state
+                                          .update([picker](ShapeState next) {
+                                              next.open = Some(ShapePicker(picker));
+                                              return next;
+                                          })
+                                          .unwrap();
+                                  },
+                              .style = Some(style),
+                              .trailing =
+                                  [](const ButtonContentScope &scope) {
+                                      return symbol(symbols::expand_more(), scope.icon_size, scope.color).unwrap();
+                                  } });
         auto title = label(picker == ShapePicker::From ? "From"_str : "To"_str, theme, TypographyRole::LabelMedium);
         return compose::Column { rstd::move(title),
                                  rstd::move(entry).reference(picker == ShapePicker::From ? from_anchor_ : to_anchor_) }
@@ -362,18 +363,23 @@ class ShapeDemo {
 
         auto track = slider_style(theme);
         track.length = controls_width - track.thumb_size;
-        auto scrub = vui::material3::slider("Morph progress"_Str, pair_->progress(), ValueAction { [playback = pair_.clone(), state](Scalar value) mutable {
-                                                playback.get()->phase = value;
-                                                playback.get()->repaint().unwrap();
-                                                state
-                                                    .update([](ShapeState next) {
-                                                        next.playing = false;
-                                                        return next;
-                                                    })
-                                                    .unwrap();
-                                            } },
-                                            { .style = Some(track), .reference = Some(NodeRef(pair_->slider)) });
-        auto play = button(sample.playing ? "Pause"_Str : "Play"_Str, ClickAction { [state] {
+        auto scrub = vui::material3::slider({ .label = "Morph progress"_Str,
+                                              .value = pair_->progress(),
+                                              .on_change =
+                                                  [playback = pair_.clone(), state](Scalar value) mutable {
+                                                      playback.get()->phase = value;
+                                                      playback.get()->repaint().unwrap();
+                                                      state
+                                                          .update([](ShapeState next) {
+                                                              next.playing = false;
+                                                              return next;
+                                                          })
+                                                          .unwrap();
+                                                  },
+                                              .style = Some(track),
+                                              .reference = Some(NodeRef(pair_->slider)) });
+        auto
+            play = button({ .label = sample.playing ? "Pause"_Str : "Play"_Str, .on_click = [state] {
                                state
                                    .update([](ShapeState next) {
                                        next.playing = !next.playing;
@@ -418,21 +424,25 @@ class ShapeDemo {
         Vec<Element> items;
         for (const auto &entry : material_shapes()) {
             auto item = legacy_dropdown_menu_item(
-                { .label = String::make(entry.name) },
-                ClickAction { [state, from, id = entry.id] {
-                    state
-                        .update([from, id](ShapeState next) {
-                            (from ? next.from : next.to) = id;
-                            next.playing = false;
-                            next.open = None();
-                            return next;
-                        })
-                        .unwrap();
-                } },
-                { .checked = Some((from ? selection.from : selection.to) == entry.id) });
+                { .slots = { .label = String::make(entry.name) },
+                  .on_click =
+                      [state, from, id = entry.id] {
+                          state
+                              .update([from, id](ShapeState next) {
+                                  (from ? next.from : next.to) = id;
+                                  next.playing = false;
+                                  next.open = None();
+                                  return next;
+                              })
+                              .unwrap();
+                      },
+                  .options = { .checked = Some((from ? selection.from : selection.to) == entry.id) } });
             items.push(rstd::move(item).key(compose::Key { Serial(entry.id) }));
         }
-        return legacy_dropdown_menu(from ? from_anchor_ : to_anchor_, rstd::move(items), close, { .max_height = Some(Scalar(336)) });
+        return legacy_dropdown_menu({ .anchor = from ? from_anchor_ : to_anchor_,
+                                      .items = rstd::move(items),
+                                      .on_dismiss_request = close,
+                                      .options = { .max_height = Some(Scalar(336)) } });
     }
 
     auto screen(const Theme &theme, Scalar width, const ShapeState &sample, State<ShapeState> state) -> Element {
@@ -452,13 +462,13 @@ class ShapeDemo {
 
 [[vui::compose]]
 auto shape_page(const Theme &theme, Scalar width, State<ShapeState> state, Borrowed<ShapeDemo> owner) -> Element {
-    const auto snapshot = compose::read(state.value());
+    const auto snapshot = compose::snapshot(state.value());
     return owner->screen(theme, width, snapshot.value(), state);
 }
 
 [[vui::compose]]
 auto shape_overlay(State<ShapeState> state, Borrowed<ShapeDemo> owner) -> Element {
-    const auto snapshot = compose::read(state.value());
+    const auto snapshot = compose::snapshot(state.value());
     return owner->overlay(snapshot.value(), state);
 }
 }

@@ -28,30 +28,34 @@ struct SegmentedButtonDemo {
 namespace showcase {
 namespace {
 auto action_choice(ref<str> name, ref<str> options_label, bool expanded, bool SplitButtonDemo::*member,
-                   State<SplitButtonDemo> state, rstd::initializer_list<SplitButtonArg> options = {},
-                   source_location source = source_location::current()) -> Element {
-    return split_button(
-        {
-            .label = String::make(name),
-            .trailing_label = String::make(options_label),
-            .on_click = ClickAction { [state] {
+                   State<SplitButtonDemo> state, ButtonVariant variant = ButtonVariant::Filled,
+                   ButtonSize size = ButtonSize::Small, bool trailing_enabled = true,
+                   compose::OptionalContentFor<const SplitButtonTrailingScope &> trailing = {}) -> Element {
+    return split_button({
+        .label = String::make(name),
+        .trailing_label = String::make(options_label),
+        .on_click =
+            [state] {
                 state.update([](SplitButtonDemo next) {
                          ++next.clicks;
                          return next;
                      })
                     .unwrap();
-            } },
-            .expanded = expanded,
-            .on_expanded_change = Action<void(bool)> { [state, member](bool value) {
+            },
+        .expanded = expanded,
+        .on_expanded_change =
+            [state, member](bool value) {
                 state.update([member, value](SplitButtonDemo next) {
                          next.*member = value;
                          return next;
                      })
                     .unwrap();
-            } },
-        },
-        options,
-        source);
+            },
+        .variant = variant,
+        .size = size,
+        .trailing_enabled = trailing_enabled,
+        .trailing_content = rstd::move(trailing),
+    });
 }
 
 auto split_section(const Theme &theme, Scalar width, Scalar padding, const SplitButtonDemo &demo,
@@ -61,7 +65,7 @@ auto split_section(const Theme &theme, Scalar width, Scalar padding, const Split
     content.push(rstd::move(export_button));
     if (demo.export_expanded) {
         const auto select_format = [state](bool pdf) {
-            return ClickAction { [state, pdf] {
+            return vui::material3::ClickAction { [state, pdf] {
                 state
                     .update([pdf](SplitButtonDemo next) {
                         next.exported_pdf = pdf;
@@ -71,8 +75,16 @@ auto split_section(const Theme &theme, Scalar width, Scalar padding, const Split
                     .unwrap();
             } };
         };
-        auto pdf = button("Export as PDF"_Str, select_format(true), { .variant = ButtonVariant::Text });
-        auto csv = button("Export as CSV"_Str, select_format(false), { .variant = ButtonVariant::Text });
+        auto pdf = button({
+            .label = "Export as PDF"_Str,
+            .on_click = select_format(true),
+            .variant = ButtonVariant::Text,
+        });
+        auto csv = button({
+            .label = "Export as CSV"_Str,
+            .on_click = select_format(false),
+            .variant = ButtonVariant::Text,
+        });
         content.push(compose::Row { rstd::move(pdf), rstd::move(csv) }.gap(6));
     }
     if (demo.clicks || demo.exported_pdf) {
@@ -84,33 +96,33 @@ auto split_section(const Theme &theme, Scalar width, Scalar padding, const Split
 
 auto split_variants(const Theme &theme, Scalar width, Scalar padding, const SplitButtonDemo &demo,
                     State<SplitButtonDemo> state) -> Element {
-    auto share = action_choice(
-        "Share"_str,
-        "Share options"_str,
-        demo.share_expanded,
-        &SplitButtonDemo::share_expanded,
-        state,
-        { split_button_option::variant = ButtonVariant::FilledTonal, split_button_option::size = ButtonSize::ExtraSmall });
-    auto print = action_choice(
-        "Print"_str,
-        "Print options"_str,
-        demo.print_expanded,
-        &SplitButtonDemo::print_expanded,
-        state,
-        {
-            split_button_option::trailing_content = [](const SplitButtonTrailingScope &scope) {
-                return symbol(symbols::settings(), scope.content.icon_size, scope.content.color).unwrap();
-            },
-            split_button_option::size = ButtonSize::Medium,
-            split_button_option::variant = ButtonVariant::Outlined,
-        });
-    auto build = action_choice(
-        "Build"_str,
-        "Build options"_str,
-        demo.build_expanded,
-        &SplitButtonDemo::build_expanded,
-        state,
-        { split_button_option::variant = ButtonVariant::Elevated, split_button_option::trailing_enabled = false });
+    auto share = action_choice("Share"_str,
+                               "Share options"_str,
+                               demo.share_expanded,
+                               &SplitButtonDemo::share_expanded,
+                               state,
+                               ButtonVariant::FilledTonal,
+                               ButtonSize::ExtraSmall);
+    auto print =
+        action_choice("Print"_str,
+                      "Print options"_str,
+                      demo.print_expanded,
+                      &SplitButtonDemo::print_expanded,
+                      state,
+                      ButtonVariant::Outlined,
+                      ButtonSize::Medium,
+                      true,
+                      [](const SplitButtonTrailingScope &scope) {
+                          return symbol(symbols::settings(), scope.content.icon_size, scope.content.color).unwrap();
+                      });
+    auto build = action_choice("Build"_str,
+                               "Build options"_str,
+                               demo.build_expanded,
+                               &SplitButtonDemo::build_expanded,
+                               state,
+                               ButtonVariant::Elevated,
+                               ButtonSize::Small,
+                               false);
     auto samples = width - padding * 2 >= 486
                        ? compose::Row { center_in_row(rstd::move(share)), center_in_row(rstd::move(print)), center_in_row(rstd::move(build)) }
                              .gap(12)
@@ -123,7 +135,7 @@ auto split_variants(const Theme &theme, Scalar width, Scalar padding, const Spli
 export namespace showcase {
 [[vui::compose]]
 auto split_buttons_page(const Theme &theme, Scalar width, State<SplitButtonDemo> state) -> Element {
-    const auto demo = compose::read(state.value()).value();
+    const auto demo = state.get();
     const Scalar padding = width >= 460 ? 20 : 12;
     auto action = split_section(theme, width, padding, demo, state);
     auto variants = split_variants(theme, width, padding, demo, state);
@@ -136,59 +148,63 @@ auto split_buttons_page(const Theme &theme, Scalar width, State<SplitButtonDemo>
 
 [[vui::compose]]
 auto segmented_buttons_page(const Theme &theme, Scalar width, State<SegmentedButtonDemo> state) -> Element {
-    const auto demo = compose::read(state.value()).value();
+    const auto demo = state.get();
     const Scalar padding = width >= 460 ? 20 : 12;
     const SegmentedButtonItem single[] {
         { compose::Key { 0 }, "Day"_Str, demo.selected == 0 },
         { compose::Key { 1 }, "Week"_Str, demo.selected == 1 },
         { compose::Key { 2 }, "Month"_Str, demo.selected == 2, false },
     };
-    auto single_row = single_choice_segmented_button_row(
-        Vec<SegmentedButtonItem>::from(slice<SegmentedButtonItem>::from_array(single)),
-        Action<void(compose::Key)> { [state](compose::Key key) {
-            for (Index i {}; i < 3; ++i) {
-                if (key == compose::Key { i }) {
-                    state
-                        .update([i](SegmentedButtonDemo next) {
-                            next.selected = i;
-                            return next;
-                        })
-                        .unwrap();
-                    return;
+    auto single_row = single_choice_segmented_button_row({
+        .items = Vec<SegmentedButtonItem>::from(slice<SegmentedButtonItem>::from_array(single)),
+        .on_selected =
+            [state](compose::Key key) {
+                for (Index i {}; i < 3; ++i) {
+                    if (key == compose::Key { i }) {
+                        state
+                            .update([i](SegmentedButtonDemo next) {
+                                next.selected = i;
+                                return next;
+                            })
+                            .unwrap();
+                        return;
+                    }
                 }
-            }
-        } });
+            },
+    });
     const SegmentedButtonItem multi[] {
         { .key = compose::Key { "compact"_str },
           .label = "Compact"_Str,
           .selected = demo.compact,
-          .selected_icon = Some(ButtonSlot { [](const ButtonContentScope &scope) {
+          .selected_icon = [](const ButtonContentScope &scope) {
               return symbol(symbols::home(), scope.icon_size, scope.color).unwrap();
-          } }) },
+          } },
         { .key = compose::Key { "archived"_str },
           .label = "Include archived"_Str,
           .selected = demo.archived,
-          .content = Some(ButtonSlot { [](const ButtonContentScope &scope) {
+          .content = [](const ButtonContentScope &scope) {
               return compose::text("Archived"_str)
                   .format(scope.text_style.view())
                   .color(scope.color)
                   .style(NodeStyleBuilder {}.vertical(Alignment::Center).hit_test_visible(false).build());
-          } }) },
+          } },
     };
-    auto multi_row =
-        multi_choice_segmented_button_row(Vec<SegmentedButtonItem>::from(slice<SegmentedButtonItem>::from_array(multi)),
-                                          Action<void(compose::Key, bool)> { [state](compose::Key key, bool enabled) {
-                                              state
-                                                  .update([key, enabled](SegmentedButtonDemo next) {
-                                                      if (key == compose::Key { "compact"_str })
-                                                          next.compact = enabled;
-                                                      else if (key == compose::Key { "archived"_str })
-                                                          next.archived = enabled;
-                                                      return next;
-                                                  })
-                                                  .unwrap();
-                                          } },
-                                          { .size = Some(ButtonSize::ExtraSmall), .equal_widths = false });
+    auto multi_row = multi_choice_segmented_button_row({
+        .items = Vec<SegmentedButtonItem>::from(slice<SegmentedButtonItem>::from_array(multi)),
+        .on_selection_change =
+            [state](compose::Key key, bool enabled) {
+                state
+                    .update([key, enabled](SegmentedButtonDemo next) {
+                        if (key == compose::Key { "compact"_str })
+                            next.compact = enabled;
+                        else if (key == compose::Key { "archived"_str })
+                            next.archived = enabled;
+                        return next;
+                    })
+                    .unwrap();
+            },
+        .options = { .size = Some(ButtonSize::ExtraSmall), .equal_widths = false },
+    });
     return compose::Column {
         compose::Column { label("Single selection"_str, theme, TypographyRole::TitleLarge),
                           panel(rstd::move(single_row), theme, width, padding) }

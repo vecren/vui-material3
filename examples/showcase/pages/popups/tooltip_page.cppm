@@ -18,14 +18,20 @@ auto sample(ref<str> title, Element content, const Theme &theme, Scalar width) -
 
 [[vui::compose]]
 auto positioned_tooltip(ref<str> title, TooltipPlacement placement, State<ref<str>> feedback) -> Element {
-    auto anchor = button(String::make(title), ClickAction { [feedback, title] {
-                             (void)feedback.set(title);
-                         } },
-                         { .variant = ButtonVariant::Outlined });
-    return tooltip_box(rstd::move(anchor), TooltipContent { [title] [[vui::compose]] (const TooltipScope &) -> Element {
-                           return plain_tooltip(String::make(title));
-                       } },
-                       { .placement = placement });
+    auto anchor = button({
+        .label = String::make(title),
+        .on_click = [feedback, title] {
+            (void)feedback.set(title);
+        },
+        .variant = ButtonVariant::Outlined,
+    });
+    return tooltip_box({
+        .anchor = rstd::move(anchor),
+        .options = { .placement = placement },
+        .content = [title](const TooltipScope &) -> Element {
+            return plain_tooltip({ .label = String::make(title) });
+        },
+    });
 }
 } // namespace
 } // namespace showcase
@@ -35,55 +41,91 @@ export namespace showcase {
 auto tooltip_page(const Theme &theme, Scalar width) -> Element {
     auto favorite = compose::state(false);
     auto feedback = compose::state("Choose a placement"_str);
-    const auto saved = compose::read(favorite.value()).value();
+    const auto saved = favorite.get();
     const auto favorite_label = saved ? "Remove from favorites"_str : "Add to favorites"_str;
     auto favorite_button =
-        icon_button(String::make(favorite_label), ButtonSlot { [saved](const ButtonContentScope &scope) {
-                        return symbol(symbols::favorite(), scope.icon_size, scope.color, saved ? 1 : 0).unwrap();
-                    } },
-                    ClickAction { [favorite, saved] {
-                        (void)favorite.set(!saved);
-                    } });
-    auto plain = tooltip_box(rstd::move(favorite_button),
-                             TooltipContent { [favorite_label] [[vui::compose]] (const TooltipScope &) -> Element {
-                                 return plain_tooltip(String::make(favorite_label));
-                             } })
+        icon_button({
+            .label = String::make(favorite_label),
+            .on_click = [favorite, saved] {
+                (void)favorite.set(!saved);
+            },
+            .content = [saved](const ButtonContentScope &scope) {
+                return symbol(symbols::favorite(), scope.icon_size, scope.color, saved ? 1 : 0).unwrap();
+            },
+        });
+    auto plain = tooltip_box({
+                                 .anchor = rstd::move(favorite_button),
+                                 .content = [favorite_label](const TooltipScope &) -> Element {
+                                     return plain_tooltip({ .label = String::make(favorite_label) });
+                                 },
+                             })
                      .modifier(Modifier {}.background(theme.colors.surface_container_high, 12).padding(8));
-    auto plain_row = compose::Row { rstd::move(plain),
-                                    center_in_row(label("Hover, focus, or touch and hold"_str, theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant)) }
-                         .gap(8);
+    auto plain_row =
+        compose::Row {
+            rstd::move(plain),
+            center_in_row(
+                label("Hover, focus, or touch and hold"_str, theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant))
+        }
+            .gap(8);
     auto unavailable =
-        button("Install update"_Str, ClickAction { [] {} }, { .variant = ButtonVariant::Outlined, .enabled = false });
+        button({
+            .label = "Install update"_Str,
+            .on_click = [] {},
+            .enabled = false,
+            .variant = ButtonVariant::Outlined,
+        });
     auto disabled =
-        tooltip_box(rstd::move(unavailable), TooltipContent { [] [[vui::compose]] (const TooltipScope &) -> Element {
-                        return plain_tooltip("Connect to Wi-Fi to install updates"_Str);
-                    } },
-                    { .passive_hover = true });
+        tooltip_box({
+            .anchor = rstd::move(unavailable),
+            .options = { .passive_hover = true },
+            .content = [](const TooltipScope &) -> Element {
+                return plain_tooltip({ .label = "Connect to Wi-Fi to install updates"_Str });
+            },
+        });
 
     auto details_seen = compose::state(false);
-    auto details = button("Offline files"_Str, ClickAction { [details_seen] {
-                              (void)details_seen.set(true);
-                          } },
-                          { .variant = ButtonVariant::FilledTonal });
-    auto rich = tooltip_box(
-        rstd::move(details),
-        TooltipContent { [theme, details_seen] [[vui::compose]] (const TooltipScope &scope) -> Element {
-            auto action = button("Got it"_Str, ClickAction { [dismiss = scope.dismiss, details_seen] {
-                                     (void)details_seen.set(true);
-                                     dismiss();
-                                 } },
-                                 { .variant = ButtonVariant::Text });
-            return rich_tooltip(
-                { .content = label("Downloads are available offline and count toward your storage limit."_str, theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant),
-                  .title = Some(
-                      label("Storage details"_str, theme, TypographyRole::TitleSmall, theme.colors.on_surface_variant)),
-                  .action = Some(rstd::move(action)) });
-        } },
-        { .placement = TooltipPlacement::Below, .interactive = true });
+    auto details = button({
+        .label = "Offline files"_Str,
+        .on_click = [details_seen] {
+            (void)details_seen.set(true);
+        },
+        .variant = ButtonVariant::FilledTonal,
+    });
+    auto rich = tooltip_box({
+        .anchor = rstd::move(details),
+        .options = { .placement = TooltipPlacement::Below, .interactive = true },
+        .content = [theme, details_seen](const TooltipScope &scope) -> Element {
+            return rich_tooltip({
+                .title =
+                    [theme] {
+                        return label("Storage details"_str, theme, TypographyRole::TitleSmall, theme.colors.on_surface_variant);
+                    },
+                .action =
+                    [dismiss = scope.dismiss, details_seen] {
+                        return button({
+                            .label = "Got it"_Str,
+                            .on_click =
+                                [dismiss, details_seen] {
+                                    (void)details_seen.set(true);
+                                    dismiss();
+                                },
+                            .variant = ButtonVariant::Text,
+                        });
+                    },
+                .content =
+                    [theme] {
+                        return label("Downloads are available offline and count toward your storage limit."_str,
+                                     theme,
+                                     TypographyRole::BodyMedium,
+                                     theme.colors.on_surface_variant);
+                    },
+            });
+        },
+    });
     auto rich_row =
         compose::Row {
             rstd::move(rich),
-            center_in_row(label(compose::read(details_seen.value()).value() ? "Details reviewed"_str : "Storage"_str,
+            center_in_row(label(details_seen.get() ? "Details reviewed"_str : "Storage"_str,
                                 theme,
                                 TypographyRole::BodyMedium,
                                 theme.colors.on_surface_variant))
@@ -97,7 +139,7 @@ auto tooltip_page(const Theme &theme, Scalar width) -> Element {
                            elements({ rstd::move(above), rstd::move(below), rstd::move(end) }))
                         .gap(8);
     auto placement =
-        compose::Column { rstd::move(controls), label(compose::read(feedback.value()).value(), theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant) }
+        compose::Column { rstd::move(controls), label(feedback.get(), theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant) }
             .gap(8);
     return compose::Column { sample("Plain"_str, rstd::move(plain_row), theme, width),
                              sample("Rich"_str, rstd::move(rich_row), theme, width),

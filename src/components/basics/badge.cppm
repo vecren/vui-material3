@@ -5,30 +5,30 @@ using namespace rstd::prelude;
 using vui::compose::Element;
 
 export namespace vui::material3 {
-struct [[pmacro::derive("rstd::Clone")]] BadgeOptions {
+struct [[pmacro::derive("rstd::Clone")]] BadgeArgs {
+    String label;
+    Option<Index> count;
     Option<Color> container_color, content_color;
     // Describe the badge in the context of its anchor, including status for a dot badge.
     String semantic_label;
     Option<Index> max_count { Some(Index(999)) };
+    friend auto operator==(const BadgeArgs &, const BadgeArgs &) -> bool = default;
 };
 
 enum class BadgePlacement { TopEnd,
                             TopStart };
 
-struct BadgedBoxOptions {
+struct BadgedBoxArgs {
+    Element anchor, badge;
     BadgePlacement placement { BadgePlacement::TopEnd };
     bool right_to_left {};
 };
 
 [[vui::compose]]
-auto badge(BadgeOptions options = {}, source_location source = source_location::current()) -> Element;
+auto badge(BadgeArgs args = {}) -> Element;
 [[vui::compose]]
-auto badge(String label, BadgeOptions options = {}, source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto badge(Index count, BadgeOptions options = {}, source_location source = source_location::current()) -> Element;
-
-// The badge is positioned outside the anchor without increasing its layout size.
-[[vui::compose]]
-auto badged_box(Element anchor, Element badge, BadgedBoxOptions options = {},
-                source_location source = source_location::current()) -> Element;
+auto badged_box(BadgedBoxArgs args) -> Element;
 }
+
+export template <>
+inline constexpr bool vui::compose::compiler::input_stable<vui::material3::BadgeArgs> = true;

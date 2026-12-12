@@ -17,12 +17,10 @@ constexpr Scalar padding = 16;
 auto refresh_preview(const Theme &theme, Scalar width) -> Element {
     auto refreshing = compose::state(false);
     auto updates = compose::state(Index(0));
-    const auto loading = compose::read(refreshing.value()).value();
-    const auto refreshed = compose::read(updates.value()).value();
-    auto start = ClickAction { [refreshing] {
-        refreshing.set(true).unwrap();
-    } };
-    auto complete = ClickAction { [refreshing, updates] {
+    const auto loading = compose::read(refreshing.value());
+    const auto refreshed = compose::read(updates.value());
+    auto start = vui::material3::ClickAction { [refreshing] { refreshing.set(true).unwrap(); } };
+    auto complete = vui::material3::ClickAction { [refreshing, updates] {
         refreshing.set(false).unwrap();
         updates.update([](Index previous) {
                    return previous + 1;
@@ -38,9 +36,15 @@ auto refresh_preview(const Theme &theme, Scalar width) -> Element {
     };
     auto list = scroll_view(rstd::move(files), { .motion = { .enabled = true, .synchronous_drag = true }, .viewport_layout = { .fit_width = true } })
                     .style(NodeStyleBuilder {}.width(width - 2 * padding).height(184).build());
-    auto control = pull_to_refresh(rstd::move(list), loading, start);
-    auto action = loading ? button("Finish refresh"_Str, rstd::move(complete), { .variant = ButtonVariant::Text })
-                          : button("Refresh files"_Str, rstd::move(start), { .variant = ButtonVariant::Text });
+    auto control = pull_to_refresh(
+        { .refreshing = loading, .on_refresh = start, .content = [list = rstd::move(list)] { return list; } });
+    auto action =
+        loading
+            ? button({ .label = "Finish refresh"_Str,
+                       .on_click = rstd::move(complete),
+                       .variant = ButtonVariant::Text })
+            : button(
+                  { .label = "Refresh files"_Str, .on_click = rstd::move(start), .variant = ButtonVariant::Text });
     auto status = loading ? "Syncing files"_Str : rstd::format("Refreshes completed: {}", refreshed);
     auto body =
         compose::Column {
@@ -59,26 +63,24 @@ auto refresh_preview(const Theme &theme, Scalar width) -> Element {
 auto dismiss_preview(const Theme &theme, Scalar width) -> Element {
     constexpr ref<str> items[] { "Check the trail map"_str, "Pack a camera"_str, "Download directions"_str };
     auto removed = compose::state(unsigned {});
-    const auto hidden = compose::read(removed.value()).value();
+    const auto hidden = compose::read(removed.value());
     Vec<Element> rows;
     for (Index index {}; index < sizeof(items) / sizeof(*items); ++index) {
         const auto mask = 1u << index;
         if (hidden & mask)
             continue;
         auto group = compose::group(compose::Key { index });
-        auto remove =
-            ClickAction { [removed, mask] {
-                removed.update([mask](unsigned value) {
-                           return value | mask;
-                       })
-                    .unwrap();
-            } };
-        auto trailing = ListItemSlot { [remove, name = items[index]] [[vui::compose]] (const ListItemScope &) -> Element {
-            return icon_button(rstd::format("Remove {}", name), ButtonSlot { [](const ButtonContentScope &scope) {
-                                   return symbol(symbols::close(), scope.icon_size, scope.color).unwrap();
-                               } },
-                               remove);
+        auto remove = vui::material3::ClickAction { [removed, mask] {
+            removed.update([mask](unsigned value) { return value | mask; }).unwrap();
         } };
+        auto trailing =
+            ListItemSlot { [remove, name = items[index]] [[vui::compose]] (const ListItemScope &) -> Element {
+                return icon_button({ .label = rstd::format("Remove {}", name),
+                                     .on_click = remove,
+                                     .content = [](const ButtonContentScope &scope) {
+                                         return symbol(symbols::close(), scope.icon_size, scope.color).unwrap();
+                                     } });
+            } };
         auto item = list_item({ .headline = String::make(items[index]), .trailing = Some(rstd::move(trailing)) });
         auto command = label("Remove"_str, theme, TypographyRole::LabelLarge, theme.colors.on_error_container);
         auto right = compose::Stack { rstd::move(command) }.style(
@@ -89,18 +91,18 @@ auto dismiss_preview(const Theme &theme, Scalar width) -> Element {
                                                                        .padding(8)
                                                                        .background(theme.colors.error_container)
                                                                        .build());
-        rows.push(swipe_to_dismiss(rstd::move(item), rstd::move(backdrop), Action<void(SwipeDismissDirection)> { [remove](SwipeDismissDirection) {
-                                       remove();
-                                   } },
-                                   { .start_to_end = false })
+        rows.push(swipe_to_dismiss({ .on_dismiss = [remove](SwipeDismissDirection) { remove(); },
+                                     .options = { .start_to_end = false },
+                                     .background = [backdrop = rstd::move(backdrop)] { return backdrop; },
+                                     .content = [item = rstd::move(item)] { return item; } })
                       .key(compose::Key { index }));
     }
     if (rows.is_empty())
         rows.push(label("All tasks cleared"_str, theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant));
-    rows.push(button("Restore tasks"_Str, ClickAction { [removed] {
-                         removed.set(0).unwrap();
-                     } },
-                     { .variant = ButtonVariant::Text, .enabled = hidden != 0 }));
+    rows.push(button({ .label = "Restore tasks"_Str,
+                       .on_click = [removed] { removed.set(0).unwrap(); },
+                       .enabled = hidden != 0,
+                       .variant = ButtonVariant::Text }));
     return compose::Column { label("Swipe to dismiss"_str, theme, TypographyRole::TitleMedium),
                              panel(compose::Column { rstd::move(rows) }.gap(4), theme, width, padding) }
         .gap(8);

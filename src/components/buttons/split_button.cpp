@@ -4,7 +4,6 @@ module;
 module vui.material3;
 import :components.buttons.split_button;
 import :components.buttons.button_surface;
-import :components.options;
 import :icons.vector_icons;
 import vui.material3.tokens.components;
 import vui.material3.tokens.foundation;
@@ -18,8 +17,6 @@ using rstd::cmp::min;
 namespace vui::material3 {
 namespace {
 using namespace tokens;
-
-struct NamedSplitButtonTag {};
 
 struct SplitMetrics {
     Scalar height, spacing, inner_corner, hovered_corner, pressed_corner;
@@ -153,8 +150,9 @@ auto split_shapes(const SplitMetrics &metrics) -> SplitButtonShapes {
 
 } // namespace
 
-auto split_button_layout(Element leading, Element trailing, Scalar spacing, bool right_to_left, source_location source)
-    -> Element {
+auto split_button_layout(SplitButtonLayoutArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[leading, trailing, spacing, right_to_left] = args;
     if (!finite(spacing) || spacing < 0)
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     Vec<Element> children;
@@ -164,15 +162,16 @@ auto split_button_layout(Element leading, Element trailing, Scalar spacing, bool
         .style(NodeStyleBuilder {}.min_height(48).hit_self(false).build());
 }
 
-auto split_button(SplitButtonSlots slots, ClickAction on_click, bool expanded, Action<void(bool)> on_expanded_change,
-                  SplitButtonOptions options, source_location source) -> Element {
+auto split_button(SplitButtonArgs options) -> Element {
+    const auto source = compose::compiler::context()->source();
+    const bool expanded = options.expanded;
     if (unsigned(options.size) > unsigned(ButtonSize::ExtraLarge) ||
         unsigned(options.variant) > unsigned(ButtonVariant::Elevated) || options.variant == ButtonVariant::Text)
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    const auto theme = vui::compose::require(current_theme());
+    const auto theme = current_theme();
     const auto &split = split_metrics[unsigned(options.size)];
-    const auto metrics = button_metrics(theme, options.size, bool(slots.leading.leading), bool(slots.leading.trailing));
+    const auto metrics = button_metrics(theme, options.size, bool(options.leading_icon), bool(options.leading_end_icon));
     const auto defaults = button_style(theme, options.variant);
     auto leading_style = defaults;
     leading_style.container_height = split.height;
@@ -194,14 +193,26 @@ auto split_button(SplitButtonSlots slots, ClickAction on_click, bool expanded, A
         rstd::swap(trailing_style.content_padding.left, trailing_style.content_padding.right);
 
     const auto shapes = options.shapes.unwrap_or(split_shapes(split));
-    auto leading = button(rstd::move(slots.leading), rstd::move(on_click), { .variant = options.variant, .enabled = options.leading_enabled, .style = Some(leading_style), .size = Some(options.size), .shapes = Some(ButtonShapes(shapes.leading)), .interaction_source = rstd::move(options.leading_interaction_source), .indication = options.indication, .right_to_left = options.right_to_left }, source);
+    auto leading = button({ .label = rstd::move(options.label),
+                            .on_click = rstd::move(options.on_click),
+                            .enabled = options.leading_enabled,
+                            .variant = options.variant,
+                            .style = Some(leading_style),
+                            .size = Some(options.size),
+                            .shapes = Some(ButtonShapes(shapes.leading)),
+                            .interaction_source = rstd::move(options.leading_interaction_source),
+                            .indication = options.indication,
+                            .right_to_left = options.right_to_left,
+                            .leading = rstd::move(options.leading_icon),
+                            .trailing = rstd::move(options.leading_end_icon),
+                            .content = rstd::move(options.leading_content) });
 
     const auto color = options.trailing_enabled ? trailing_style.content : trailing_style.disabled_content;
     auto label_format = metrics.typography.format();
     if (options.right_to_left)
         label_format.direction = TextDirection::RightToLeft;
     const SplitButtonTrailingScope scope { { color, label_format, split.trailing_icon, metrics.icon_spacing }, expanded };
-    auto icon = slots.trailing ? slots.trailing->compose(compose::Key { "icon"_str }, scope)
+    auto icon = options.trailing_content ? options.trailing_content->compose(compose::Key { "icon"_str }, scope)
                                : symbol(VectorIcon { expanded ? slice<IconPathSegment>::from_array(expanded_icon)
                                                               : slice<IconPathSegment>::from_array(collapsed_icon) },
                                         scope.content.icon_size,
@@ -210,7 +221,7 @@ auto split_button(SplitButtonSlots slots, ClickAction on_click, bool expanded, A
     const auto trailing_shapes =
         expanded ? ButtonShapes { shapes.trailing_expanded, shapes.trailing.pressed } : shapes.trailing;
     auto trailing =
-        button_surface(rstd::move(icon), ClickAction { [on_expanded_change, expanded] {
+        button_surface(rstd::move(icon), ClickAction { [on_expanded_change = rstd::move(options.on_expanded_change), expanded] {
                            on_expanded_change(!expanded);
                        } },
                        trailing_style,
@@ -219,83 +230,14 @@ auto split_button(SplitButtonSlots slots, ClickAction on_click, bool expanded, A
                        { .enabled = options.trailing_enabled, .interaction_source = rstd::move(options.trailing_interaction_source), .indication = options.indication, .right_to_left = options.right_to_left },
                        source);
     trailing = rstd::move(trailing).modifier(compose::Modifier {}.then(semantics({
-        .label = Some(rstd::move(slots.trailing_label)),
-        .checked = Some(expanded),
+        .label = Some(rstd::move(options.trailing_label)),
+        .checked = Some(bool(expanded)),
     })));
 
-    return split_button_layout(rstd::move(leading).key(compose::Key { "leading"_str }),
-                               rstd::move(trailing).key(compose::Key { "trailing"_str }),
-                               split.spacing,
-                               options.right_to_left,
-                               source);
-}
-
-auto split_button(SplitButtonRequired required, rstd::initializer_list<SplitButtonArg> arguments, source_location source)
-    -> Element {
-    SplitButtonSlots slots { { rstd::move(required.label) }, rstd::move(required.trailing_label) };
-    SplitButtonOptions options;
-    compose::Modifier modifier;
-    unsigned seen {};
-    for (const auto &argument : arguments) {
-        const auto tag = argument.tag();
-        detail::check_named_option(seen, unsigned(tag), "Duplicate SplitButton option"_str, source);
-        switch (tag) {
-        case SplitButtonArg::Tag::Variant:
-            options.variant = argument.as_Variant().value;
-            break;
-        case SplitButtonArg::Tag::Size:
-            options.size = argument.as_Size().value;
-            break;
-        case SplitButtonArg::Tag::LeadingEnabled:
-            options.leading_enabled = argument.as_LeadingEnabled().value;
-            break;
-        case SplitButtonArg::Tag::TrailingEnabled:
-            options.trailing_enabled = argument.as_TrailingEnabled().value;
-            break;
-        case SplitButtonArg::Tag::LeadingIcon:
-            slots.leading.leading = Some(ButtonSlot(argument.as_LeadingIcon().value));
-            break;
-        case SplitButtonArg::Tag::LeadingEndIcon:
-            slots.leading.trailing = Some(ButtonSlot(argument.as_LeadingEndIcon().value));
-            break;
-        case SplitButtonArg::Tag::LeadingContent:
-            slots.leading.content = Some(ButtonSlot(argument.as_LeadingContent().value));
-            break;
-        case SplitButtonArg::Tag::TrailingContent:
-            slots.trailing = Some(SplitButtonTrailingSlot(argument.as_TrailingContent().value));
-            break;
-        case SplitButtonArg::Tag::LeadingStyle:
-            options.leading_style = Some(ButtonStyle(argument.as_LeadingStyle().value));
-            break;
-        case SplitButtonArg::Tag::TrailingStyle:
-            options.trailing_style = Some(ButtonStyle(argument.as_TrailingStyle().value));
-            break;
-        case SplitButtonArg::Tag::Shapes:
-            options.shapes = Some(SplitButtonShapes(argument.as_Shapes().value));
-            break;
-        case SplitButtonArg::Tag::LeadingInteractionSource:
-            options.leading_interaction_source = Some(ButtonInteractionSource(argument.as_LeadingInteractionSource().value));
-            break;
-        case SplitButtonArg::Tag::TrailingInteractionSource:
-            options.trailing_interaction_source = Some(ButtonInteractionSource(argument.as_TrailingInteractionSource().value));
-            break;
-        case SplitButtonArg::Tag::Indication:
-            options.indication = argument.as_Indication().value;
-            break;
-        case SplitButtonArg::Tag::RightToLeft:
-            options.right_to_left = argument.as_RightToLeft().value;
-            break;
-        case SplitButtonArg::Tag::Modifier:
-            modifier = argument.as_Modifier().value;
-            break;
-        }
-    }
-    return component<NamedSplitButtonTag>(
-               detail::named_call_identity(source),
-               [slots = rstd::move(slots), options = rstd::move(options), clicked = rstd::move(required.on_click), expanded = required.expanded, changed = rstd::move(required.on_expanded_change), source](CompositionContext &) {
-                   return split_button(rstd::as<rstd::clone::Clone>(slots).clone(), clicked, expanded, changed, rstd::as<rstd::clone::Clone>(options).clone(), source);
-               },
-               source)
-        .modifier(modifier);
+    return split_button_layout({ .leading = rstd::move(leading).key(compose::Key { "leading"_str }),
+                                 .trailing = rstd::move(trailing).key(compose::Key { "trailing"_str }),
+                                 .spacing = split.spacing,
+                                 .right_to_left = options.right_to_left })
+        .modifier(options.modifier);
 }
 } // namespace vui::material3

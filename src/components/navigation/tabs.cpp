@@ -387,8 +387,10 @@ auto tab_item(const TabItem &item, Index index, bool selected, bool rtl, Color a
 }
 
 [[vui::compose]]
-auto tab_row(Index selected, Vec<TabItem> items, TabRowOptions options, bool primary, bool scrollable,
-             source_location source) -> Element {
+auto tab_row(TabRowArgs args, bool primary, bool scrollable, source_location source) -> Element {
+    const auto selected = args.selected_index;
+    const auto &items = args.items;
+    auto &options = args.options;
     const auto valid_color = [](const Option<Color> &color) {
         return !color || color->valid();
     };
@@ -396,7 +398,7 @@ auto tab_row(Index selected, Vec<TabItem> items, TabRowOptions options, bool pri
         options.min_tab_width < 0 || !valid_color(options.container_color) || !valid_color(options.active_color) ||
         !valid_color(options.inactive_color) || !valid_color(options.indicator_color) || items.len() > usize(~Index {}))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)), source);
-    const auto theme = vui::compose::require(current_theme());
+    const auto theme = current_theme();
     const auto colors = theme.colors;
     const auto background =
         options.container_color.unwrap_or(colors.get(primary ? Primary::ContainerColor : Secondary::ContainerColor));
@@ -435,10 +437,9 @@ auto tab_row(Index selected, Vec<TabItem> items, TabRowOptions options, bool pri
     }
     children.push(rstd::move(indicator).style(rstd::move(indicator_style).build()).key(compose::Key { "indicator"_str }));
 
-    auto remembered = compose::remember<Rc<TabStripState>>([] {
+    auto animation = compose::remember([] {
         return rstd::rc::make_rc<TabStripState>();
     });
-    auto animation = vui::compose::require(remembered.get())->clone();
     auto scroll_node = compose::node();
     if (options.scroll_reference)
         scroll_node = *options.scroll_reference;
@@ -475,18 +476,20 @@ auto tab_row(Index selected, Vec<TabItem> items, TabRowOptions options, bool pri
 }
 }
 
-auto primary_tab_row(Index selected, Vec<TabItem> items, TabRowOptions options, source_location source) -> Element {
-    return tab_row(selected, rstd::move(items), rstd::move(options), true, false, source);
+auto primary_tab_row(TabRowArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return tab_row(rstd::move(args), true, false, source);
 }
-auto secondary_tab_row(Index selected, Vec<TabItem> items, TabRowOptions options, source_location source) -> Element {
-    return tab_row(selected, rstd::move(items), rstd::move(options), false, false, source);
+auto secondary_tab_row(TabRowArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return tab_row(rstd::move(args), false, false, source);
 }
-auto primary_scrollable_tab_row(Index selected, Vec<TabItem> items, TabRowOptions options, source_location source)
-    -> Element {
-    return tab_row(selected, rstd::move(items), rstd::move(options), true, true, source);
+auto primary_scrollable_tab_row(TabRowArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return tab_row(rstd::move(args), true, true, source);
 }
-auto secondary_scrollable_tab_row(Index selected, Vec<TabItem> items, TabRowOptions options, source_location source)
-    -> Element {
-    return tab_row(selected, rstd::move(items), rstd::move(options), false, true, source);
+auto secondary_scrollable_tab_row(TabRowArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return tab_row(rstd::move(args), false, true, source);
 }
 }

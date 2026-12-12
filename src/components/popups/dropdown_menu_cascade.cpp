@@ -59,7 +59,7 @@ auto cascade_level(bool expanded, NodeRef anchor, Vec<DropdownMenuCascadeItem> i
                    Action<void(PopupCloseReason)> dismiss, DropdownMenuOptions options, Serial hover_delay,
                    bool focus_first, Option<ClickAction> back, source_location source) -> Element {
     const auto open = compose::state(OpenSubmenu {});
-    const auto selected = compose::read(open.value()).value();
+    const auto selected = open.get();
     const auto rtl = options.right_to_left;
     const auto forward_key = rtl ? vui::Key::Left : vui::Key::Right;
     const auto back_key = rtl ? vui::Key::Right : vui::Key::Left;
@@ -69,7 +69,7 @@ auto cascade_level(bool expanded, NodeRef anchor, Vec<DropdownMenuCascadeItem> i
         const auto is_submenu = !entry.children.is_empty();
         // The popup retires its row references at the end of its exit animation.
         const auto target =
-            compose::remember<CascadeTarget>(compose::Key { entry.key }, EffectKeys { compose::Key { Serial(expanded) } }, [] {
+            compose::remember_ref<CascadeTarget>(compose::Key { entry.key }, EffectKeys { compose::Key { Serial(expanded) } }, [] {
                 return CascadeTarget {};
             });
         const auto *links = require(target.get());
@@ -87,15 +87,36 @@ auto cascade_level(bool expanded, NodeRef anchor, Vec<DropdownMenuCascadeItem> i
         const auto key = entry.key;
         const auto enabled = item_options.enabled;
         if (is_submenu && !entry.slots.trailing)
-            entry.slots.trailing = Some(submenu_arrow(rtl));
+            entry.slots.trailing = submenu_arrow(rtl);
         auto enter = ClickAction { [open, key] {
             (void)open.set({ Some(Serial(key)), true });
         } };
         auto choose = is_submenu       ? ClickAction(enter)
                       : entry.selected ? ClickAction(*entry.selected)
                                        : ClickAction { [] {} };
-        auto row = dropdown_menu_item(rstd::move(entry.slots), rstd::move(choose), rstd::move(item_options), source)
-                       .key(compose::Key { key });
+        auto row = dropdown_menu_item({
+            .label = rstd::move(entry.slots.label),
+            .on_click = rstd::move(choose),
+            .enabled = item_options.enabled,
+            .right_to_left = item_options.right_to_left,
+            .checked = item_options.checked,
+            .selected = item_options.selected,
+            .position = item_options.position,
+            .shape = item_options.shape,
+            .selected_shape = item_options.selected_shape,
+            .colors = item_options.colors,
+            .reference = rstd::move(item_options.reference),
+            .focus_requester = rstd::move(item_options.focus_requester),
+            .item_height = item_options.item_height,
+            .highlighted = item_options.highlighted,
+            .supporting_text = rstd::move(entry.slots.supporting_text),
+            .trailing_text = rstd::move(entry.slots.trailing_text),
+            .leading = rstd::move(entry.slots.leading),
+            .trailing = rstd::move(entry.slots.trailing),
+            .selected_leading = rstd::move(entry.slots.selected_leading),
+            .content = rstd::move(entry.slots.content),
+        });
+        row = rstd::move(row).key(compose::Key { key });
         if (enabled) {
             auto hover = ClickAction { [open, key, is_submenu] {
                 (void)open.update([key, is_submenu](const OpenSubmenu &previous) {
@@ -106,7 +127,11 @@ auto cascade_level(bool expanded, NodeRef anchor, Vec<DropdownMenuCascadeItem> i
                     return OpenSubmenu { Some(Serial(key)), false };
                 });
             } };
-            row = dropdown_menu_input(rstd::move(row), { .hover = Some(rstd::move(hover)), .navigate = is_submenu ? Some(rstd::move(enter)) : None(), .navigation_key = forward_key, .hover_delay_ns = hover_delay });
+            row = dropdown_menu_input(rstd::move(row),
+                                      { .hover = rstd::move(hover),
+                                        .navigate = is_submenu ? Some(rstd::move(enter)) : None(),
+                                        .navigation_key = forward_key,
+                                        .hover_delay_ns = hover_delay });
         }
         rows.push(rstd::move(row));
 
@@ -132,22 +157,32 @@ auto cascade_level(bool expanded, NodeRef anchor, Vec<DropdownMenuCascadeItem> i
             return open.set({});
         });
 
-    auto group = dropdown_menu_group(rstd::move(rows), {}, source);
+    auto group = dropdown_menu_group({ .items = rstd::move(rows) });
     if (back)
         group = dropdown_menu_back(rstd::move(group), rstd::move(*back), back_key);
-    return dropdown_menu_with_overlays(expanded, rstd::move(anchor), Content { [group] {
-                                           return group;
-                                       } },
-                                       rstd::move(overlays),
-                                       rstd::move(dismiss),
-                                       rstd::move(options),
-                                       source);
+    return dropdown_menu({
+        .expanded = expanded,
+        .anchor = rstd::move(anchor),
+        .on_dismiss_request = rstd::move(dismiss),
+        .options = rstd::move(options),
+        .overlays = rstd::move(overlays),
+        .content = [group] {
+            return group;
+        },
+    });
 }
 }
 
-auto cascading_dropdown_menu(bool expanded, NodeRef anchor, Vec<DropdownMenuCascadeItem> items,
-                             Action<void(PopupCloseReason)> on_dismiss_request, DropdownMenuCascadeOptions options,
-                             source_location source) -> Element {
-    return cascade_level(expanded, rstd::move(anchor), rstd::move(items), rstd::move(on_dismiss_request), rstd::move(options.menu), options.hover_delay_ns, false, {}, source);
+auto cascading_dropdown_menu(CascadingDropdownMenuArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return cascade_level(args.expanded,
+                         rstd::move(args.anchor),
+                         rstd::move(args.items),
+                         rstd::move(args.on_dismiss_request),
+                         rstd::move(args.options.menu),
+                         args.options.hover_delay_ns,
+                         false,
+                         {},
+                         source);
 }
 }

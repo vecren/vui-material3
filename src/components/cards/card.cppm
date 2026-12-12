@@ -14,15 +14,18 @@ enum class CardVariant { Filled,
 
 struct CardColors {
     Color container, content, disabled_container, disabled_content;
+    friend auto operator==(const CardColors &, const CardColors &) -> bool = default;
 };
 
 struct CardElevation {
     Scalar resting {}, pressed {}, focused {}, hovered {}, dragged {}, disabled {};
+    friend auto operator==(const CardElevation &, const CardElevation &) -> bool = default;
 };
 
 struct CardBorder {
     Color color, disabled_color;
     Scalar width { 1 };
+    friend auto operator==(const CardBorder &, const CardBorder &) -> bool = default;
 };
 
 struct CardStyle {
@@ -30,12 +33,7 @@ struct CardStyle {
     ShapeSpec shape;
     CardElevation elevation;
     Option<CardBorder> border;
-};
-
-struct CardOptions {
-    CardVariant variant { CardVariant::Filled };
-    bool enabled { true }, right_to_left {}, dragged {}, show_checked_icon { true };
-    Option<CardStyle> style;
+    friend auto operator==(const CardStyle &, const CardStyle &) -> bool = default;
 };
 
 struct CardContentScope {
@@ -48,21 +46,34 @@ using CardContent = ContentFor<const CardContentScope &>;
 
 auto card_style(const Theme &theme, CardVariant variant = CardVariant::Filled) -> CardStyle;
 
+struct CardArgs {
+    compose::OptionalAction<void()> on_click;
+    bool enabled { true };
+    CardVariant variant { CardVariant::Filled };
+    bool right_to_left {}, dragged {}, show_checked_icon { true };
+    Option<CardStyle> style;
+    CardContent content;
+    friend auto operator==(const CardArgs &, const CardArgs &) -> bool = default;
+};
+
+struct ToggleableCardArgs {
+    bool checked;
+    Action<void(bool)> on_change;
+    bool enabled { true };
+    CardVariant variant { CardVariant::Filled };
+    bool right_to_left {}, dragged {}, show_checked_icon { true };
+    Option<CardStyle> style;
+    CardContent content;
+    friend auto operator==(const ToggleableCardArgs &, const ToggleableCardArgs &) -> bool = default;
+};
+
 [[vui::compose]]
-auto card(Element content, CardOptions options = {}, source_location source = source_location::current()) -> Element;
+auto card(CardArgs args) -> Element;
 [[vui::compose]]
-auto card(CardContent content, CardOptions options = {}, source_location source = source_location::current())
-    -> Element;
-[[vui::compose]]
-auto card(Element content, ClickAction clicked, CardOptions options = {},
-          source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto card(CardContent content, ClickAction clicked, CardOptions options = {},
-          source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto toggleable_card(Element content, bool checked, Action<void(bool)> changed, CardOptions options = {},
-                     source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto toggleable_card(CardContent content, bool checked, Action<void(bool)> changed, CardOptions options = {},
-                     source_location source = source_location::current()) -> Element;
+auto toggleable_card(ToggleableCardArgs args) -> Element;
 }
+
+export template <>
+inline constexpr bool vui::compose::compiler::input_stable<vui::material3::CardArgs> = true;
+export template <>
+inline constexpr bool vui::compose::compiler::input_stable<vui::material3::ToggleableCardArgs> = true;

@@ -170,9 +170,10 @@ auto dismiss_button(Element graphic, ChipDismiss dismiss, const Theme &theme, Co
     style.content_padding = {};
     const auto shape = theme.shapes.get(ChipsTokens::SelectedShape);
     auto button =
-        button_surface(rstd::move(graphic), rstd::move(dismiss.clicked), style, { shape, shape }, theme.motion, { .enabled = enabled, .indication = { .focus = ButtonFocusIndication::InsetRing } }, source);
-    return rstd::move(button).modifier(compose::Modifier {}.then(
-        semantics({ .label = Some(String::make(dismiss.label)) })));
+        button_surface(rstd::move(graphic), rstd::move(dismiss.on_click), style, { shape, shape }, theme.motion,
+                       { .enabled = enabled, .indication = { .focus = ButtonFocusIndication::InsetRing } }, source);
+    return rstd::move(button).modifier(
+        compose::Modifier {}.then(semantics({ .label = Some(rstd::move(dismiss.label)) })));
 }
 
 auto valid(const ChipStateColors &value) -> bool {
@@ -180,16 +181,20 @@ auto valid(const ChipStateColors &value) -> bool {
            value.outline.valid();
 }
 
-auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction clicked, ChipOptions options,
-               Option<ChipDismiss> dismiss, source_location source) -> Element {
-    const auto theme = vui::compose::require(current_theme());
+template <class Args>
+auto make_chip(ChipVariant variant, Args &options, bool selected, Option<ChipDismiss> dismiss, const Theme &theme,
+               source_location source) -> Element {
     const bool input_chip = variant == ChipVariant::Input;
-    const bool filter_chip = variant == ChipVariant::Filter || variant == ChipVariant::ElevatedFilter;
-    const bool selection_layout = filter_chip && options.show_selection_indicator;
+    bool selection_layout {};
+    if constexpr (rstd::mtp::same_as<Args, FilterChipArgs>)
+        selection_layout = options.show_selection_indicator;
     const bool check = selection_layout && selected;
-    const bool avatar = input_chip && slots.avatar;
-    const auto leading = check || avatar || slots.leading.is_some();
-    const auto trailing = slots.trailing.is_some() || dismiss.is_some();
+    const ChipSlot *avatar {};
+    if constexpr (rstd::mtp::same_as<Args, InputChipArgs>)
+        if (options.avatar)
+            avatar = &*options.avatar;
+    const auto leading = check || avatar || options.leading.is_some();
+    const auto trailing = options.trailing.is_some() || dismiss.is_some();
     const auto fixed_shape = theme.shapes.get(ChipsTokens::PressedShape);
     const auto shapes = options.shapes.unwrap_or(ChipShapes { fixed_shape, fixed_shape, fixed_shape });
     auto colors = options.colors.unwrap_or(chip_colors(theme, variant));
@@ -210,7 +215,7 @@ auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction 
         padding.right = trailing ? 8 : 16;
         leading_gap = leading ? 8 : 0;
         trailing_gap = trailing ? 8 : 0;
-    } else if (filter_chip && !compact) {
+    } else if (!compact && (variant == ChipVariant::Filter || variant == ChipVariant::ElevatedFilter)) {
         padding.right = 10;
         leading_gap = leading ? 6 : 8;
         trailing_gap = trailing ? 4 : 6;
@@ -221,7 +226,9 @@ auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction 
         trailing_gap = !selection_layout || trailing ? *options.spacing : 0;
     }
     auto lift = options.elevation.unwrap_or(elevation(variant, selected));
-    for (const auto value : { padding.left, padding.right, padding.top, padding.bottom, leading_gap, trailing_gap, lift.normal, lift.pressed, lift.focused, lift.hovered, lift.disabled, options.minimum_interactive_size.unwrap_or(0), options.spacing.unwrap_or(0) })
+    for (const auto value : { padding.left, padding.right, padding.top, padding.bottom, leading_gap, trailing_gap,
+                              lift.normal, lift.pressed, lift.focused, lift.hovered, lift.disabled,
+                              options.minimum_interactive_size.unwrap_or(0), options.spacing.unwrap_or(0) })
         if (!finite(value) || value < 0)
             vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     if (!valid(on) || !valid(off))
@@ -234,27 +241,29 @@ auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction 
     format.max_lines = 1;
     format.overflow = TextOverflow::Ellipsis;
     // RTL changes the slot positions independently of the label's text direction.
-    const ChipContentScope label_scope { active.label, format, ChipsTokens::LeadingIconSize, selected, options.enabled };
-    const ChipContentScope trailing_scope { active.trailing, format, ChipsTokens::TrailingIconSize, selected, options.enabled };
+    const ChipContentScope label_scope { active.label, format, ChipsTokens::LeadingIconSize, selected,
+                                         options.enabled };
+    const ChipContentScope trailing_scope { active.trailing, format, ChipsTokens::TrailingIconSize, selected,
+                                            options.enabled };
     const auto leading_size = avatar ? ChipsTokens::AvatarSize : ChipsTokens::LeadingIconSize;
     const ChipContentScope leading_scope { active.leading, format, leading_size, selected, options.enabled };
     auto start = check     ? selection_indicator(leading_scope)
-                 : leading ? chip_icon(avatar ? *slots.avatar : *slots.leading,
-                                       compose::Key { avatar ? "avatar"_str : "icon"_str },
-                                       leading_scope,
-                                       avatar)
+                 : leading ? chip_icon(avatar ? *avatar : *options.leading,
+                                       compose::Key { avatar ? "avatar"_str : "icon"_str }, leading_scope, bool(avatar))
                            : empty_slot();
-    auto label = slots.content ? compose::Stack { slots.content->compose(compose::Key { "content"_str }, label_scope) }.style(
-                                     NodeStyleBuilder {}.hit_self(false).build())
-                               : compose::text(slots.label)
-                                     .format(format)
-                                     .color(active.label)
-                                     .style(NodeStyleBuilder {}.hit_test_visible(false).build());
-    auto end = slots.trailing ? chip_icon(*slots.trailing, compose::Key { "icon"_str }, trailing_scope)
-               : dismiss      ? close_mark(active.trailing)
-                              : empty_slot();
+    auto label = options.content
+                     ? compose::Stack { options.content->compose(compose::Key { "content"_str }, label_scope) }.style(
+                           NodeStyleBuilder {}.hit_self(false).build())
+                     : compose::text(options.label)
+                           .format(format)
+                           .color(active.label)
+                           .style(NodeStyleBuilder {}.hit_test_visible(false).build());
+    auto end = options.trailing ? chip_icon(*options.trailing, compose::Key { "icon"_str }, trailing_scope)
+               : dismiss        ? close_mark(active.trailing)
+                                : empty_slot();
     if (dismiss)
-        end = dismiss_button(rstd::move(end), rstd::move(dismiss).unwrap(), theme, active.trailing, options.enabled, source);
+        end = dismiss_button(rstd::move(end), rstd::move(dismiss).unwrap(), theme, active.trailing, options.enabled,
+                             source);
     auto content =
         element(ChipRow { leading_gap, trailing_gap, options.right_to_left },
                 elements({ rstd::move(start).key(compose::Key { "leading"_str }),
@@ -278,12 +287,18 @@ auto make_chip(ChipVariant variant, ChipSlots slots, bool selected, ClickAction 
     if (options.minimum_interactive_size)
         style.minimum_interactive_size = *options.minimum_interactive_size;
     style.container_height = ChipsTokens::Height;
-    SemanticsPatch description { .label = Some(String::make(slots.label)) };
+    SemanticsPatch description { .label = Some(rstd::move(options.label)) };
     if (selectable(variant)) {
         description.role = Some(SemanticsRole::Checkbox);
         description.checked = Some(bool(selected));
     }
-    auto chip = button_surface(rstd::move(content), rstd::move(clicked), style, { selected ? shapes.selected : shapes.normal, shapes.pressed }, theme.motion, { .enabled = options.enabled, .interaction_source = rstd::move(options.interaction_source), .indication = { .focus = ButtonFocusIndication::InsetRing }, .right_to_left = options.right_to_left }, source, true, {}, {}, Alignment::Stretch);
+    auto chip = button_surface(rstd::move(content), rstd::move(options.on_click), style,
+                               { selected ? shapes.selected : shapes.normal, shapes.pressed }, theme.motion,
+                               { .enabled = options.enabled,
+                                 .interaction_source = rstd::move(options.interaction_source),
+                                 .indication = { .focus = ButtonFocusIndication::InsetRing },
+                                 .right_to_left = options.right_to_left },
+                               source, true, {}, {}, Alignment::Stretch);
     return rstd::move(chip).modifier(compose::Modifier {}.then(semantics(rstd::move(description))));
 }
 } // namespace
@@ -325,36 +340,39 @@ auto chip_shapes(const Theme &theme) -> ChipShapes {
     return { theme.shapes.get(ChipsTokens::UnselectedShape), theme.shapes.get(ChipsTokens::SelectedShape), theme.shapes.get(ChipsTokens::PressedShape) };
 }
 
-auto assist_chip(ChipSlots slots, ClickAction clicked, ChipOptions options, source_location source) -> Element {
-    return make_chip(ChipVariant::Assist, rstd::move(slots), false, rstd::move(clicked), rstd::move(options), {}, source);
+auto assist_chip(ChipArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return make_chip(ChipVariant::Assist, args, false, {}, current_theme(), source);
 }
 
-auto elevated_assist_chip(ChipSlots slots, ClickAction clicked, ChipOptions options, source_location source)
-    -> Element {
-    return make_chip(ChipVariant::ElevatedAssist, rstd::move(slots), false, rstd::move(clicked), rstd::move(options), {}, source);
+auto elevated_assist_chip(ChipArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return make_chip(ChipVariant::ElevatedAssist, args, false, {}, current_theme(), source);
 }
 
-auto filter_chip(ChipSlots slots, bool selected, ClickAction clicked, ChipOptions options, source_location source)
-    -> Element {
-    return make_chip(ChipVariant::Filter, rstd::move(slots), selected, rstd::move(clicked), rstd::move(options), {}, source);
+auto filter_chip(FilterChipArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return make_chip(ChipVariant::Filter, args, args.selected, {}, current_theme(), source);
 }
 
-auto elevated_filter_chip(ChipSlots slots, bool selected, ClickAction clicked, ChipOptions options,
-                          source_location source) -> Element {
-    return make_chip(ChipVariant::ElevatedFilter, rstd::move(slots), selected, rstd::move(clicked), rstd::move(options), {}, source);
+auto elevated_filter_chip(FilterChipArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return make_chip(ChipVariant::ElevatedFilter, args, args.selected, {}, current_theme(), source);
 }
 
-auto input_chip(ChipSlots slots, bool selected, ClickAction clicked, ChipOptions options, Option<ChipDismiss> dismiss,
-                source_location source) -> Element {
-    return make_chip(ChipVariant::Input, rstd::move(slots), selected, rstd::move(clicked), rstd::move(options), rstd::move(dismiss), source);
+auto input_chip(InputChipArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return make_chip(ChipVariant::Input, args, args.selected, rstd::move(args.dismiss), current_theme(), source);
 }
 
-auto suggestion_chip(ChipSlots slots, ClickAction clicked, ChipOptions options, source_location source) -> Element {
-    return make_chip(ChipVariant::Suggestion, rstd::move(slots), false, rstd::move(clicked), rstd::move(options), {}, source);
+auto suggestion_chip(ChipArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return make_chip(ChipVariant::Suggestion, args, false, {}, current_theme(), source);
 }
 
-auto elevated_suggestion_chip(ChipSlots slots, ClickAction clicked, ChipOptions options, source_location source)
-    -> Element {
-    return make_chip(ChipVariant::ElevatedSuggestion, rstd::move(slots), false, rstd::move(clicked), rstd::move(options), {}, source);
+auto elevated_suggestion_chip(ChipArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return make_chip(ChipVariant::ElevatedSuggestion, args, false, {}, current_theme(), source);
 }
+
 } // namespace vui::material3

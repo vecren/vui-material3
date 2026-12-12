@@ -36,17 +36,23 @@ struct TooltipStyle {
     bool right_to_left {};
 };
 
-struct [[pmacro::derive("rstd::Clone")]] RichTooltipSlots {
-    Element content;
-    Option<Element> title, action;
+struct [[pmacro::derive("rstd::Clone")]] PlainTooltipArgs {
+    String label;
+    TooltipStyle style;
 };
 
 [[vui::compose]]
-auto plain_tooltip(String label, TooltipStyle style = {}, source_location source = source_location::current())
-    -> Element;
+auto plain_tooltip(PlainTooltipArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] RichTooltipArgs {
+    TooltipStyle style;
+    compose::OptionalContent title;
+    compose::OptionalContent action;
+    compose::Content content;
+};
+
 [[vui::compose]]
-auto rich_tooltip(RichTooltipSlots slots, TooltipStyle style = {}, source_location source = source_location::current())
-    -> Element;
+auto rich_tooltip(RichTooltipArgs args) -> Element;
 }
 
 namespace vui::material3 {

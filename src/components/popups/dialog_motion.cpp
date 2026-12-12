@@ -141,7 +141,7 @@ auto animate_dialog(bool open, bool scale_panel, Element panel, Vec<Element> ove
                     Action<ComposeResult<empty>(PopupCloseReason)> dismiss, compose::PopupOptions options,
                     source_location source) -> Element {
     const auto retained = compose::state(open);
-    const auto shown = compose::read(retained.value()).value();
+    const auto shown = retained.get();
     if (!open && !shown)
         return {};
     if (open && !shown)

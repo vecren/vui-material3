@@ -5,7 +5,6 @@ module vui.material3;
 import :components.buttons.button;
 import :components.buttons.button_surface;
 import :components.indicators.progress_indicator;
-import :components.options;
 import :styles.theme;
 import :styles.text;
 import vui.material3.tokens.button;
@@ -115,19 +114,12 @@ struct ResolvedButton {
     ButtonContentScope content_scope;
 };
 
-auto resolve_button(const ButtonOptions &options, bool leading = false, bool trailing = false)
+template <class Args>
+auto resolve_button(const Theme &active_theme, const Args &options, bool leading, bool trailing)
     -> ComposeResult<ResolvedButton> {
     const auto size = options.size ? *options.size : ButtonSize::Small;
     if (unsigned(size) > unsigned(ButtonSize::ExtraLarge))
         return Err(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    auto theme = current_theme();
-    const auto has_theme = theme.is_ok();
-    if (!has_theme) {
-        auto error = theme.unwrap_err();
-        if (!options.style || error.stage != ComposeStage::Evaluation)
-            return Err(rstd::move(error));
-    }
-    const auto &active_theme = has_theme ? *theme : default_button_theme();
     const auto metrics = button_metrics(active_theme, size, leading, trailing, options.precision_pointer);
     ButtonStyle style;
     const bool default_style = options.style.is_none();
@@ -229,12 +221,8 @@ auto busy_indicator_options(Option<Scalar> progress, ButtonSize size, Color colo
              .animate = progress.is_none() };
 }
 
-auto busy_indicator(Option<Scalar> progress, ButtonSize size, Color color, source_location source) -> Element {
-    auto indicator = current_theme().is_ok()
-                         ? circular_progress_indicator(busy_indicator_options(progress, size, color), source)
-                         : with_theme(default_button_theme(), Content { [progress, size, color, source] {
-                                          return circular_progress_indicator(busy_indicator_options(progress, size, color), source);
-                                      } });
+auto busy_indicator(Option<Scalar> progress, ButtonSize size, Color color) -> Element {
+    auto indicator = circular_progress_indicator(busy_indicator_options(progress, size, color));
     return with_semantics(rstd::move(indicator), { .exclude_subtree = true });
 }
 } // namespace
@@ -387,28 +375,10 @@ auto button_style(const Theme &theme, ButtonVariant variant) -> ButtonStyle {
     return style;
 }
 
-auto button(Element content, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
-    auto resolved = vui::compose::require(resolve_button(options));
-    auto surface = button_surface(rstd::move(content), rstd::move(clicked), rstd::move(resolved.surface), options, source);
-    return rstd::move(surface).modifier(options.modifier);
-}
-
-auto button(ButtonContent content, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
-    auto resolved = vui::compose::require(resolve_button(options));
-    const auto &scope = resolved.content_scope;
-    auto face = detail::provide_text_style(content.compose(compose::Key { "content"_str }, scope.color), scope.text_style, scope.color);
-    auto surface = button_surface(rstd::move(face), rstd::move(clicked), rstd::move(resolved.surface), options, source);
-    return rstd::move(surface).modifier(options.modifier);
-}
-
-auto button(String label, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
-    return button(ButtonSlots { rstd::move(label) }, rstd::move(clicked), rstd::move(options), source);
-}
-
 auto button_content(ButtonSlots slots, const ButtonContentScope &scope, bool right_to_left) -> Element {
     auto label = button_label(slots, scope);
     Vec<Element> children;
-    auto append_icon = [&](const Option<ButtonSlot> &slot, ref<str> role) {
+    auto append_icon = [&](const OptionalButtonSlot &slot, ref<str> role) {
         if (slot)
             children.push(button_icon_frame(*slot, scope).key(compose::Key { role }));
     };
@@ -427,15 +397,17 @@ auto button_content(ButtonSlots slots, const ButtonContentScope &scope, bool rig
 }
 
 namespace {
-struct NamedButtonTag {};
-
-template <class Click>
-auto slot_button(ButtonSlots slots, Click clicked, ButtonOptions options, source_location source,
-                 const BusyButtonState *busy = nullptr) -> Element {
+template <class Args>
+auto slot_button(Args &args, const Theme &theme, source_location source, const BusyButtonState *busy = nullptr) -> Element {
+    require(!args.label.as_str().is_empty(), "button needs a label"_str, source);
+    ButtonSlots slots { rstd::move(args.label),
+                        rstd::move(args.leading),
+                        rstd::move(args.trailing),
+                        rstd::move(args.content) };
     const bool showing_progress = busy && busy->busy;
-    auto resolved = vui::compose::require(resolve_button(options, slots.leading.is_some(), slots.trailing.is_some()));
+    auto resolved = vui::compose::require(resolve_button(theme, args, slots.leading.is_some(), slots.trailing.is_some()));
     SemanticsPatch description { .label = Some(String::make(slots.label)) };
-    auto content = button_content(rstd::move(slots), resolved.content_scope, options.right_to_left);
+    auto content = button_content(rstd::move(slots), resolved.content_scope, args.right_to_left);
     if (busy) {
         content = compose::Stack { rstd::move(content) }.style(
             NodeStyleBuilder {}.opacity(showing_progress ? 0 : 1).hit_self(false).hit_test_visible(!showing_progress).build());
@@ -445,87 +417,29 @@ auto slot_button(ButtonSlots slots, Click clicked, ButtonOptions options, source
             description.progress = Some(SemanticsProgress { .value = busy->progress });
         }
     }
-    auto surface = button_surface(rstd::move(content), rstd::move(clicked), rstd::move(resolved.surface), options, source, Alignment::Center, !showing_progress);
+    auto surface = button_surface(
+        rstd::move(content), rstd::move(args.on_click), rstd::move(resolved.surface),
+        { .enabled = args.enabled,
+          .interaction_source = rstd::move(args.interaction_source),
+          .indication = args.indication,
+          .right_to_left = args.right_to_left },
+        source, Alignment::Center, !showing_progress);
     auto face = rstd::move(surface).modifier(compose::Modifier {}.then(semantics(rstd::move(description))));
     if (!busy)
-        return rstd::move(face).modifier(options.modifier);
+        return rstd::move(face).modifier(args.modifier);
 
     auto children = elements({ rstd::move(face).key(compose::Key { "button"_str }) });
     if (showing_progress)
-        children.push(busy_indicator(busy->progress, options.size.unwrap_or(ButtonSize::Small), resolved.content_scope.color, source).key(compose::Key { "progress"_str }));
-    return element(BusyButtonLayout {}, rstd::move(children), source).hit_self(false).modifier(options.modifier);
+        children.push(busy_indicator(busy->progress, args.size.unwrap_or(ButtonSize::Small), resolved.content_scope.color).key(compose::Key { "progress"_str }));
+    return element(BusyButtonLayout {}, rstd::move(children), source).hit_self(false).modifier(args.modifier);
 }
 } // namespace
 
-auto button(ButtonRequired required, rstd::initializer_list<ButtonArg> arguments, source_location source) -> Element {
-    auto slots = ButtonSlots { .label = rstd::move(required.label) };
-    ButtonOptions options;
-    unsigned seen {};
-    for (const auto &argument : arguments) {
-        const auto tag = argument.tag();
-        detail::check_named_option(seen, unsigned(tag), "Duplicate Button option"_str, source);
-        switch (tag) {
-        case ButtonArg::Tag::Enabled:
-            options.enabled = argument.as_Enabled().value;
-            break;
-        case ButtonArg::Tag::Variant:
-            options.variant = argument.as_Variant().value;
-            break;
-        case ButtonArg::Tag::Size:
-            options.size = Some<ButtonSize>(argument.as_Size().value);
-            break;
-        case ButtonArg::Tag::Leading:
-            slots.leading = Some(ButtonSlot(argument.as_Leading().value));
-            break;
-        case ButtonArg::Tag::Trailing:
-            slots.trailing = Some(ButtonSlot(argument.as_Trailing().value));
-            break;
-        case ButtonArg::Tag::Content:
-            slots.content = Some(ButtonSlot(argument.as_Content().value));
-            break;
-        case ButtonArg::Tag::Modifier:
-            options.modifier = argument.as_Modifier().value;
-            break;
-        }
-    }
-
-    return component<NamedButtonTag>(
-        detail::named_call_identity(source),
-        [slots = rstd::move(slots), clicked = rstd::move(required.on_click), options = rstd::move(options), source](CompositionContext &) {
-            return slot_button(rstd::as<rstd::clone::Clone>(slots).clone(), clicked, rstd::as<rstd::clone::Clone>(options).clone(), source);
-        },
-        source);
+auto button(ButtonArgs args) -> Element {
+    return slot_button(args, current_theme(), compose::compiler::context()->source());
 }
 
-auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options, source_location source) -> Element {
-    return slot_button(rstd::move(slots), rstd::move(clicked), rstd::move(options), source);
-}
-
-auto button(String label, ButtonSlot content, ClickAction clicked, ButtonOptions options, source_location source)
-    -> Element {
-    return button(ButtonSlots { .label = rstd::move(label), .content = Some(rstd::move(content)) }, rstd::move(clicked), rstd::move(options), source);
-}
-
-auto button(String label, ClickResultAction clicked, ButtonOptions options, source_location source) -> Element {
-    return button(ButtonSlots { rstd::move(label) }, rstd::move(clicked), rstd::move(options), source);
-}
-
-auto button(ButtonSlots slots, ClickResultAction clicked, ButtonOptions options, source_location source) -> Element {
-    return slot_button(rstd::move(slots), rstd::move(clicked), rstd::move(options), source);
-}
-
-auto button(String label, ButtonSlot content, ClickResultAction clicked, ButtonOptions options, source_location source)
-    -> Element {
-    return button(ButtonSlots { .label = rstd::move(label), .content = Some(rstd::move(content)) }, rstd::move(clicked), rstd::move(options), source);
-}
-
-auto busy_button(String label, ClickAction clicked, BusyButtonState state, ButtonOptions options,
-                 source_location source) -> Element {
-    return busy_button(ButtonSlots { rstd::move(label) }, rstd::move(clicked), state, rstd::move(options), source);
-}
-
-auto busy_button(ButtonSlots slots, ClickAction clicked, BusyButtonState state, ButtonOptions options,
-                 source_location source) -> Element {
-    return slot_button(rstd::move(slots), rstd::move(clicked), rstd::move(options), source, &state);
+auto busy_button(BusyButtonArgs args) -> Element {
+    return slot_button(args, current_theme(), compose::compiler::context()->source(), &args.state);
 }
 } // namespace vui::material3

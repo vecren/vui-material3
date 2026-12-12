@@ -366,12 +366,13 @@ auto stage(Vec<Element> children, bool has_body, bool right, const SideSheetOpti
 }
 }
 
-auto modal_side_sheet(bool open, Content sheet, ClickAction on_dismiss_request, SideSheetOptions options,
-                      const SheetModalOptions &modal, source_location source) -> Element {
+auto modal_side_sheet(ModalSideSheetArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[open, on_dismiss_request, options, modal, sheet] = args;
     validate(options, source);
     auto render = ContentFor<const SheetTransition &> {
         [open, sheet, on_dismiss_request, options, modal = rstd::as<rstd::clone::Clone>(modal).clone(), source] [[vui::compose]] (const SheetTransition &transition) -> Element {
-            const auto theme = require(current_theme(), source);
+            const auto theme = current_theme();
             const bool right = right_edge(options.edge, options.right_to_left);
             Vec<Element> children;
             if (transition.visible)
@@ -390,12 +391,13 @@ auto modal_side_sheet(bool open, Content sheet, ClickAction on_dismiss_request, 
     return sheet_transition(open ? 1 : 0, true, rstd::move(render), source);
 }
 
-auto standard_side_sheet(Element body, bool open, Content sheet, ClickAction on_close_request, SideSheetOptions options,
-                         source_location source) -> Element {
+auto standard_side_sheet(StandardSideSheetArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[open, on_close_request, options, sheet, body] = args;
     validate(options, source);
     auto render =
         ContentFor<const SheetTransition &> { [body, open, sheet, on_close_request, options, source] [[vui::compose]] (const SheetTransition &transition) -> Element {
-            const auto theme = require(current_theme(), source);
+            const auto theme = current_theme();
             const bool right = right_edge(options.edge, options.right_to_left);
             auto children = elements(
                 { compose::Stack { { body }, source }.style(fill_style().build()).key(compose::Key { "side-sheet-body"_str }) });

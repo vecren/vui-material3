@@ -11,23 +11,11 @@ enum class FabPosition { Start,
                          End,
                          EndOverlay };
 
-struct ScaffoldBodyScope {
-    Insets padding;
+struct ScaffoldScope {
+    Insets content_padding;
 
     auto pad(Element body, source_location source = source_location::current()) const -> Element;
-    friend auto operator==(const ScaffoldBodyScope &, const ScaffoldBodyScope &) -> bool = default;
-};
-
-struct ScaffoldSlots {
-    ContentFor<const ScaffoldBodyScope &> body;
-    Option<Element> top_bar, bottom_bar, floating_action, snackbar;
-
-    auto clone() const -> ScaffoldSlots {
-        const auto copy = [](const Option<Element> &child) {
-            return child ? Some(Element(*child)) : None<Element>();
-        };
-        return { body, copy(top_bar), copy(bottom_bar), copy(floating_action), copy(snackbar) };
-    }
+    friend auto operator==(const ScaffoldScope &, const ScaffoldScope &) -> bool = default;
 };
 
 struct ScaffoldOptions {
@@ -39,13 +27,15 @@ struct ScaffoldOptions {
     Scalar floating_margin { 16 };
 };
 
-[[vui::compose]]
-auto scaffold(ScaffoldSlots slots, ScaffoldOptions options = {}, source_location source = source_location::current())
-    -> Element;
-}
-
-export template <>
-struct rstd::Impl<rstd::clone::Clone, vui::material3::ScaffoldSlots>
-    : rstd::DefaultInImpl<rstd::clone::Clone, vui::material3::ScaffoldSlots> {
-    auto clone() const -> vui::material3::ScaffoldSlots { return self().clone(); }
+struct [[pmacro::derive("rstd::Clone")]] ScaffoldArgs {
+    ScaffoldOptions options;
+    compose::OptionalContent top_bar;
+    compose::OptionalContent bottom_bar;
+    compose::OptionalContent floating_action;
+    compose::OptionalContent snackbar;
+    ContentFor<const ScaffoldScope &> content;
 };
+
+[[vui::compose]]
+auto scaffold(ScaffoldArgs args) -> Element;
+}

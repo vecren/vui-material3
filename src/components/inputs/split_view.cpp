@@ -171,31 +171,30 @@ struct PresentSplitHandle {
 };
 }
 
-auto split_view(Element leading, Element trailing, SplitViewOptions options, NodeRef view, source_location source)
-    -> Element {
+auto split_view(SplitViewArgs options) -> Element {
+    const auto source = compose::compiler::context()->source();
     auto theme = current_theme();
-    if (!theme)
-        fail(theme.unwrap_err());
     if (!finite(options.handle_opacity) || options.handle_opacity < 0 || options.handle_opacity > 1)
         fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     if (!options.handle)
-        return compose::split_view(rstd::move(leading), rstd::move(trailing), {}, options.control, source)
-            .reference(view);
+        return compose::split_view(rstd::move(options.leading), rstd::move(options.trailing), {}, options.control,
+                                   source)
+            .reference(options.view);
     options.control.divider_cursors = { Some(CursorShape::Grab), Some(CursorShape::Grabbing) };
     NodeRef handle;
-    auto visual = native(LayoutKind::Leaf, {}, source)
-                      .style(NodeStyle { .layout = LayoutStyleBuilder {}
-                                                       .horizontal(Alignment::Stretch)
-                                                       .vertical(Alignment::Stretch)
-                                                       .build(),
-                                         .opacity = options.handle_opacity,
-                                         .hit_test_visible = false,
-                                         .hit_self = false })
-                      .reference(handle);
-    return compose::split_view(rstd::move(leading), rstd::move(trailing), Some(rstd::move(visual)), options.control, source)
-        .reference(view)
-        .behavior(
-            PresentSplitHandle { handle,
-                                 { theme->colors.outline, theme->colors.on_surface, theme->colors.inverse_on_surface, theme->shapes.full, theme->shapes.medium } });
+    auto visual =
+        native(LayoutKind::Leaf, {}, source)
+            .style(NodeStyle {
+                .layout = LayoutStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).build(),
+                .opacity = options.handle_opacity,
+                .hit_test_visible = false,
+                .hit_self = false })
+            .reference(handle);
+    return compose::split_view(rstd::move(options.leading), rstd::move(options.trailing), Some(rstd::move(visual)),
+                               options.control, source)
+        .reference(options.view)
+        .behavior(PresentSplitHandle { handle,
+                                       { theme.colors.outline, theme.colors.on_surface, theme.colors.inverse_on_surface,
+                                         theme.shapes.full, theme.shapes.medium } });
 }
 }

@@ -68,7 +68,7 @@ auto draw_channel_track(ModifierDrawContext &context, const ChannelTrackPaint &t
 
 auto picker_slider(String label, Scalar value, ValueAction changed, vui::SliderOptions input,
                    Scalar width, ColorPickerSliderColors colors, source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
+    const auto theme = current_theme();
     auto style = slider_style(theme);
     style.thickness = 16;
     style.thumb_size = 8;
@@ -88,6 +88,12 @@ auto picker_slider(String label, Scalar value, ValueAction changed, vui::SliderO
             .hit_test_visible(false)
             .modifier(Modifier {}.then(draw_with_cache(builder, draw_channel_track)));
     } };
-    return slider(rstd::move(label), value, rstd::move(changed), { .input = input, .style = Some(style), .slots = { .track = Some(rstd::move(track)) }, .label_visibility = SliderLabelVisibility::Never }, source);
+    return slider({ .label = rstd::move(label),
+                    .value = value,
+                    .on_change = rstd::move(changed),
+                    .input = input,
+                    .style = Some(style),
+                    .label_visibility = SliderLabelVisibility::Never,
+                    .track = Some(rstd::move(track)) });
 }
 }

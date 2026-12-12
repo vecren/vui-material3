@@ -30,13 +30,14 @@ struct [[pmacro::derive("rstd::Clone")]] PageDialogOptions {
     bool open { true };
 };
 
-struct [[pmacro::derive("rstd::Clone")]] PageDialogSlots {
-    Element content;
-    Option<Element> app_bar;
+// Mount in a window_popup_host overlay for a window-wide scrim and modal input scope.
+struct [[pmacro::derive("rstd::Clone")]] PageDialogArgs {
+    Action<void(PopupCloseReason)> on_dismiss_request;
+    PageDialogOptions options;
+    compose::OptionalContent app_bar;
+    compose::Content content;
 };
 
-// Mount in a window_popup_host overlay for a window-wide scrim and modal input scope.
 [[vui::compose]]
-auto page_dialog(PageDialogSlots slots, Action<void(PopupCloseReason)> on_dismiss_request,
-                 const PageDialogOptions &options = {}, source_location source = source_location::current()) -> Element;
+auto page_dialog(PageDialogArgs args) -> Element;
 }

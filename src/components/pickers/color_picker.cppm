@@ -15,20 +15,44 @@ struct ColorPickerOptions {
 };
 
 // Values are straight sRGB ARGB, including when alpha is zero.
-[[vui::compose]]
-auto color_picker(Argb value, ColorPickerChange changed, ColorPickerOptions options = {}, Vec<Argb> recents = {},
-                  source_location source = source_location::current()) -> Element;
+struct [[pmacro::derive("rstd::Clone")]] ColorPickerArgs {
+    Argb value;
+    ColorPickerChange on_change;
+    ColorPickerOptions options;
+    Vec<Argb> recents;
+};
 
 [[vui::compose]]
-auto color_picker_sheet(BottomSheetValue value, String title, Argb color, ColorPickerChange changed,
-                        Action<void(BottomSheetValue)> set_value, ColorPickerOptions options = {},
-                        Vec<Argb> recents = {}, source_location source = source_location::current()) -> Element;
+auto color_picker(ColorPickerArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] ColorPickerSheetArgs {
+    BottomSheetValue value;
+    String title;
+    Argb color;
+    ColorPickerChange on_change;
+    Action<void(BottomSheetValue)> on_value_change;
+    ColorPickerOptions options;
+    Vec<Argb> recents;
+};
+
+[[vui::compose]]
+auto color_picker_sheet(ColorPickerSheetArgs args) -> Element;
 
 // Mount outside scrolling content. The host presents overlays for its descendant picker buttons.
-[[vui::compose]]
-auto color_picker_host(compose::Content body, source_location source = source_location::current()) -> Element;
+struct ColorPickerHostArgs {
+    compose::Content content;
+};
 
 [[vui::compose]]
-auto color_well(String title, Argb value, ColorPickerChange changed, ColorPickerOptions options = {},
-                source_location source = source_location::current()) -> Element;
+auto color_picker_host(ColorPickerHostArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] ColorWellArgs {
+    String title;
+    Argb value;
+    ColorPickerChange on_change;
+    ColorPickerOptions options;
+};
+
+[[vui::compose]]
+auto color_well(ColorWellArgs args) -> Element;
 }

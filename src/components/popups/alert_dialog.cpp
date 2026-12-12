@@ -5,7 +5,6 @@ module vui.material3;
 import :components.popups.alert_dialog;
 import :components.popups.dialog_motion;
 import :components.popups.popup_surface;
-import :components.options;
 import :l10n.messages;
 import vui.material3.tokens.components;
 
@@ -18,7 +17,6 @@ using rstd::cmp::min;
 namespace vui::material3 {
 namespace {
 using namespace tokens::DialogTokens;
-struct NamedAlertDialog {};
 
 constexpr Scalar min_width = 280, max_width = 560, window_inset = 16;
 constexpr Scalar action_spacing = 8;
@@ -174,80 +172,18 @@ auto alert_popup_options(const DialogOptions &options) -> compose::PopupOptions 
 }
 } // namespace
 
-auto basic_alert_dialog(Element content, Action<void(PopupCloseReason)> on_dismiss_request,
-                        const DialogOptions &options, source_location source) -> Element {
-    return basic_alert_dialog(rstd::move(content),
-                              Action<ComposeResult<empty>(PopupCloseReason)> { [dismiss = rstd::move(on_dismiss_request)](PopupCloseReason reason) -> ComposeResult<empty> {
-                                  dismiss(reason);
-                                  return Ok(empty {});
-                              } },
-                              options,
-                              source);
-}
-
-auto basic_alert_dialog(Element content, Action<ComposeResult<empty>(PopupCloseReason)> on_dismiss_request,
-                        const DialogOptions &options, source_location source) -> Element {
+auto basic_alert_dialog(BasicAlertDialogArgs slots) -> Element {
+    const auto source = compose::compiler::context()->source();
+    const auto &options = slots.options;
+    auto content = slots.content.compose(compose::Key { "body"_str }, source);
+    auto on_dismiss_request = rstd::move(slots.on_dismiss_request);
     return animate_dialog(options.open, true, alert_dialog_pane(rstd::move(content), options, source), {}, rstd::move(on_dismiss_request), alert_popup_options(options), source);
 }
 
-auto alert_dialog(AlertDialogRequired required, rstd::initializer_list<AlertDialogArg> arguments,
-                  source_location source) -> Element {
-    AlertDialogSlots slots { .confirm = rstd::move(required.confirm) };
-    DialogOptions options;
-    unsigned seen {};
-    for (const auto &argument : arguments) {
-        const auto tag = argument.tag();
-        detail::check_named_option(seen, unsigned(tag), "Duplicate AlertDialog option"_str, source);
-        switch (tag) {
-        case AlertDialogArg::Tag::Dismiss:
-            slots.dismiss = Some(Element(argument.as_Dismiss().value));
-            break;
-        case AlertDialogArg::Tag::Icon:
-            slots.icon = Some(DialogSlot(argument.as_Icon().value));
-            break;
-        case AlertDialogArg::Tag::Title:
-            slots.title = Some(DialogSlot(argument.as_Title().value));
-            break;
-        case AlertDialogArg::Tag::Text:
-            slots.text = Some(DialogSlot(argument.as_Text().value));
-            break;
-        case AlertDialogArg::Tag::Body:
-            slots.body = Some(DialogSlot(argument.as_Body().value));
-            break;
-        case AlertDialogArg::Tag::AuxiliaryAction:
-            slots.auxiliary_action = Some(Element(argument.as_AuxiliaryAction().value));
-            break;
-        case AlertDialogArg::Tag::Overlays:
-            slots.overlays = argument.as_Overlays().value.clone();
-            break;
-        case AlertDialogArg::Tag::Width:
-            options.width = Some(Scalar(argument.as_Width().value));
-            break;
-        case AlertDialogArg::Tag::InitialFocus:
-            options.initial_focus = Some(NodeRef(argument.as_InitialFocus().value));
-            break;
-        case AlertDialogArg::Tag::FitWidth:
-            options.fit_width = argument.as_FitWidth().value;
-            break;
-        case AlertDialogArg::Tag::RightToLeft:
-            options.right_to_left = argument.as_RightToLeft().value;
-            break;
-        case AlertDialogArg::Tag::Open:
-            options.open = argument.as_Open().value;
-            break;
-        }
-    }
-    return component<NamedAlertDialog>(
-        detail::named_call_identity(source),
-        [slots = rstd::move(slots), options = rstd::move(options), dismiss = rstd::move(required.on_dismiss_request), source](CompositionContext &) {
-            return alert_dialog(rstd::as<rstd::clone::Clone>(slots).clone(), dismiss, options, source);
-        },
-        source);
-}
-
-auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dismiss_request,
-                  const DialogOptions &options, source_location source) -> Element {
-    vui::compose::require(!(slots.text && slots.body), "alert dialog text and body are mutually exclusive"_str, source);
+auto alert_dialog(AlertDialogArgs slots) -> Element {
+    const auto source = compose::compiler::context()->source();
+    const auto &options = slots.options;
+    vui::compose::require(!(slots.text && slots.content), "alert dialog text and content are mutually exclusive"_str, source);
     const auto &layout = options.layout;
     if (!finite(options.tonal_elevation) || options.tonal_elevation < 0 || !valid_color(options.container_color) ||
         !finite(options.shadow_elevation) || options.shadow_elevation < 0 ||
@@ -257,7 +193,7 @@ auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dism
         !valid_color(options.icon_color) || !valid_color(options.title_color) || !valid_color(options.text_color))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    const auto theme = vui::compose::require(current_theme());
+    const auto theme = current_theme();
     const auto foreground = [&](Option<Color> color, ColorRole default_color, TypographyRole typography) {
         return DialogContentStyle { color.unwrap_or(theme.colors.get(default_color)),
                                     theme.typography.get(typography).format(),
@@ -275,7 +211,7 @@ auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dism
                                "title"_str,
                                layout.header_padding));
     const auto header_count = children.len();
-    if (slots.text || slots.body) {
+    if (slots.text || slots.content) {
         const auto style = foreground(options.text_color, SupportingTextColor, SupportingTextFont);
         if (slots.text) {
             auto content = slots.text->compose(compose::Key { "text"_str }, style);
@@ -284,18 +220,18 @@ auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dism
             children.push(layout.body_padding == Insets {} ? rstd::move(scroll).key(compose::Key { "text"_str })
                                                            : slot_box(rstd::move(scroll), "text"_str, layout.body_padding));
         } else {
-            auto body = slots.body->compose(compose::Key { "body"_str }, style);
+            auto body = slots.content->compose(compose::Key { "body"_str }, style);
             children.push(layout.body_padding == Insets {} ? rstd::move(body)
                                                            : slot_box(rstd::move(body), "body"_str, layout.body_padding));
         }
     }
 
     Vec<Element> actions;
-    actions.push(slot_box(rstd::move(slots.confirm), "confirm"_str));
-    if (slots.dismiss)
-        actions.push(slot_box(rstd::move(*slots.dismiss), "dismiss"_str));
+    actions.push(slot_box(slots.confirm_button.compose(compose::Key { "confirm"_str }, source), "confirm"_str));
+    if (slots.dismiss_button)
+        actions.push(slot_box(slots.dismiss_button->compose(compose::Key { "dismiss"_str }, source), "dismiss"_str));
     if (slots.auxiliary_action)
-        actions.push(slot_box(rstd::move(*slots.auxiliary_action), "auxiliary-action"_str));
+        actions.push(slot_box(slots.auxiliary_action->compose(compose::Key { "auxiliary"_str }, source), "auxiliary-action"_str));
     auto action_row = flow_row(rstd::move(actions), { .column_spacing = action_spacing, .row_spacing = action_spacing, .right_to_left = options.right_to_left, .row_alignment = Alignment::End, .reverse_items_in_row = true }, source);
     children.push(section_inset(rstd::move(action_row), layout.actions_padding).key(compose::Key { "actions"_str }));
     auto content = section_inset(element(DialogElement { AlertContentLayout { header_count,
@@ -313,12 +249,12 @@ auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dism
     auto surface = popup_surface(rstd::move(content), shape, color, options.shadow_elevation);
     if (options.width)
         surface = rstd::move(surface).style(NodeStyleBuilder {}.width(*options.width).horizontal(Alignment::Stretch).build());
-    auto dismiss = Action<ComposeResult<empty>(PopupCloseReason)> {
-        [callback = rstd::move(on_dismiss_request)](PopupCloseReason reason) -> ComposeResult<empty> {
-            callback(reason);
-            return Ok(empty {});
-        }
-    };
-    return animate_dialog(options.open, true, alert_dialog_pane(rstd::move(surface), options, source), rstd::move(slots.overlays), rstd::move(dismiss), alert_popup_options(options), source);
+    return animate_dialog(options.open,
+                          true,
+                          alert_dialog_pane(rstd::move(surface), options, source),
+                          rstd::move(slots.overlays),
+                          rstd::move(slots.on_dismiss_request),
+                          alert_popup_options(options),
+                          source);
 }
 } // namespace vui::material3

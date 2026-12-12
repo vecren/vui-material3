@@ -28,12 +28,25 @@ struct BottomSheetOptions {
     Option<bool> hide_on_drag;
 };
 
+struct [[pmacro::derive("rstd::Clone")]] ModalBottomSheetArgs {
+    BottomSheetValue value {};
+    Action<void(BottomSheetValue)> on_value_change;
+    BottomSheetOptions options;
+    SheetModalOptions modal;
+    Content sheet;
+};
+
 [[vui::compose]]
-auto modal_bottom_sheet(BottomSheetValue value, Content sheet, Action<void(BottomSheetValue)> on_value_change,
-                        BottomSheetOptions options = {}, const SheetModalOptions &modal = {},
-                        source_location source = source_location::current()) -> Element;
+auto modal_bottom_sheet(ModalBottomSheetArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] BottomSheetScaffoldArgs {
+    BottomSheetValue value {};
+    Action<void(BottomSheetValue)> on_value_change;
+    BottomSheetOptions options;
+    Content sheet;
+    Element body;
+};
+
 [[vui::compose]]
-auto bottom_sheet_scaffold(Element body, BottomSheetValue value, Content sheet,
-                           Action<void(BottomSheetValue)> on_value_change, BottomSheetOptions options = {},
-                           source_location source = source_location::current()) -> Element;
+auto bottom_sheet_scaffold(BottomSheetScaffoldArgs args) -> Element;
 }

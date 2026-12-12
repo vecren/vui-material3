@@ -47,8 +47,15 @@ struct CarouselData {
     Option<CarouselRequest> request;
     Weak<CarouselRuntime> owner;
 
+    static auto initial_status(state::Graph &graph) -> state::Cell<CarouselStatus> {
+        auto batch = state::ObservationBatch::begin(graph.view()).unwrap();
+        auto signal = batch.cell(CarouselStatus {}).unwrap();
+        batch.publish();
+        return signal;
+    }
+
     explicit CarouselData(Index item)
-        : status_signal(graph.cell(CarouselStatus {}).unwrap()), request(Some(CarouselRequest { item })) {}
+        : status_signal(initial_status(graph)), request(Some(CarouselRequest { item })) {}
 
     auto publish(CarouselStatus next) -> Result<empty, UiError> {
         if (status == next)
@@ -494,8 +501,9 @@ auto CarouselState::animate_scroll_to_item(Index index) const -> Result<empty, U
     return request_item(data_.clone(), index, true);
 }
 
-auto carousel(CarouselState state, Index item_count, CarouselItem item, CarouselOptions options,
-              Option<CarouselItemKey> key, source_location source) -> Element {
+auto carousel(CarouselArgs args) -> Element {
+    auto [state, item_count, options, key, item] = rstd::move(args);
+    const auto source = compose::compiler::context()->source();
     const auto nonnegative = [](Scalar value) {
         return finite(value) && value >= 0;
     };
@@ -507,14 +515,10 @@ auto carousel(CarouselState state, Index item_count, CarouselItem item, Carousel
             "invalid carousel dimensions"_str,
             source);
     const auto data = CarouselAccess::share(state);
-    auto remembered = compose::remember<Rc<CarouselRuntime>>(EffectKeys { compose::Key { Serial(data->identity) } },
-                                                             [data] {
-                                                                 return make_rc<CarouselRuntime>(data);
-                                                             });
-    auto runtime = require(remembered.get(), source)->clone();
+    auto runtime = compose::remember({ Serial(data->identity) }, [data] { return make_rc<CarouselRuntime>(data); });
     auto window_state = compose::state(CarouselWindow {});
-    const auto window = compose::read(window_state.value()).value();
-    const auto theme = require(current_theme(), source);
+    const auto window = compose::read(window_state.value());
+    const auto theme = current_theme();
     const auto shape = options.shape.unwrap_or(theme.shapes.extra_large);
     const auto vertical = options.orientation == CarouselOrientation::Vertical;
     Vec<Element> children;

@@ -720,19 +720,19 @@ auto bottom_progress(BottomSheetValue value) -> Scalar { return value == Hidden 
                                                                                                         : 1; }
 }
 
-auto modal_bottom_sheet(BottomSheetValue value, Content sheet, Action<void(BottomSheetValue)> on_value_change,
-                        BottomSheetOptions options, const SheetModalOptions &modal, source_location source) -> Element {
+auto modal_bottom_sheet(ModalBottomSheetArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[value, on_value_change, options, modal, sheet] = args;
     value = normalize(value, options, true, source);
     return sheet_transition(
         bottom_progress(value),
         true,
         ContentFor<const SheetTransition &> { [value, sheet = rstd::move(sheet), change = rstd::move(on_value_change), options, modal = rstd::as<rstd::clone::Clone>(modal).clone(), source] [[vui::compose]] (const SheetTransition &transition) -> Element {
-            const auto theme = require(current_theme(), source);
+            const auto theme = current_theme();
             const auto anchors =
-                require(remember<Rc<BottomAnchors>>([] {
-                            return make_rc<BottomAnchors>();
-                        }).get())
-                    ->clone();
+                remember([] {
+                    return make_rc<BottomAnchors>();
+                });
             auto stage = bottom_stage(None(), value, sheet, change, options, transition, theme, anchors, true, source);
             auto dismiss =
                 Action<void(PopupCloseReason)> { [value, anchors = anchors.clone(), change](PopupCloseReason reason) {
@@ -750,20 +750,19 @@ auto modal_bottom_sheet(BottomSheetValue value, Content sheet, Action<void(Botto
         source);
 }
 
-auto bottom_sheet_scaffold(Element body, BottomSheetValue value, Content sheet,
-                           Action<void(BottomSheetValue)> on_value_change, BottomSheetOptions options,
-                           source_location source) -> Element {
+auto bottom_sheet_scaffold(BottomSheetScaffoldArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[value, on_value_change, options, sheet, body] = args;
     value = normalize(value, options, false, source);
     return sheet_transition(
         bottom_progress(value),
         false,
         ContentFor<const SheetTransition &> { [body = rstd::move(body), value, sheet = rstd::move(sheet), change = rstd::move(on_value_change), options, source] [[vui::compose]] (const SheetTransition &transition) -> Element {
-            const auto theme = require(current_theme(), source);
+            const auto theme = current_theme();
             const auto anchors =
-                require(remember<Rc<BottomAnchors>>([] {
-                            return make_rc<BottomAnchors>();
-                        }).get())
-                    ->clone();
+                remember([] {
+                    return make_rc<BottomAnchors>();
+                });
             auto stage = bottom_stage(Some(Element(body)), value, sheet, change, options, transition, theme, anchors, false, source);
             return with_sheet_motion(rstd::move(stage), transition, theme.motion);
         } },

@@ -11,7 +11,7 @@ struct [[pmacro::derive("rstd::Clone")]] SegmentedButtonItem {
     compose::Key key;
     String label;
     bool selected {}, enabled { true };
-    Option<ButtonSlot> selected_icon, unselected_icon, content;
+    OptionalButtonSlot selected_icon, unselected_icon, content;
     Option<ButtonShape> shape;
     Option<ButtonInteractionSource> interaction_source;
 };
@@ -26,13 +26,20 @@ struct SegmentedButtonOptions {
     bool equal_widths { true };
 };
 
+struct [[pmacro::derive("rstd::Clone")]] SingleChoiceSegmentedButtonRowArgs {
+    Vec<SegmentedButtonItem> items;
+    Action<void(compose::Key)> on_selected;
+    SegmentedButtonOptions options;
+};
+
+struct [[pmacro::derive("rstd::Clone")]] MultiChoiceSegmentedButtonRowArgs {
+    Vec<SegmentedButtonItem> items;
+    Action<void(compose::Key, bool)> on_selection_change;
+    SegmentedButtonOptions options;
+};
+
 [[vui::compose]]
-auto single_choice_segmented_button_row(Vec<SegmentedButtonItem> items, Action<void(compose::Key)> on_selected,
-                                        SegmentedButtonOptions options = {},
-                                        source_location source = source_location::current()) -> Element;
+auto single_choice_segmented_button_row(SingleChoiceSegmentedButtonRowArgs args) -> Element;
 [[vui::compose]]
-auto multi_choice_segmented_button_row(Vec<SegmentedButtonItem> items,
-                                       Action<void(compose::Key, bool)> on_selection_change,
-                                       SegmentedButtonOptions options = {},
-                                       source_location source = source_location::current()) -> Element;
+auto multi_choice_segmented_button_row(MultiChoiceSegmentedButtonRowArgs args) -> Element;
 } // namespace vui::material3

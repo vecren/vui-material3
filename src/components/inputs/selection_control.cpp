@@ -275,9 +275,9 @@ auto check_appearance(const CheckboxColors &colors, bool enabled, CheckboxState 
     return {};
 }
 
-auto make_checkbox(ref<str> label, CheckboxState state, Option<ClickAction> clicked, CheckboxOptions options,
-                   source_location location) -> Element {
-    const auto theme = vui::compose::require(current_theme());
+template <class Options>
+auto make_checkbox(ref<str> label, CheckboxState state, Option<ClickAction> clicked, Options &options,
+                   const Theme &theme, source_location location) -> Element {
     const auto colors = options.colors.unwrap_or(checkbox_colors(theme, options.error));
     const auto face = check_appearance(colors, options.enabled, state);
     if (unsigned(state) > unsigned(CheckboxState::Indeterminate) || !face.box.valid() || !face.outline.valid() ||
@@ -296,9 +296,8 @@ auto make_checkbox(ref<str> label, CheckboxState state, Option<ClickAction> clic
                              location);
 }
 
-auto make_radio(ref<str> label, bool selected, Option<ClickAction> clicked, RadioButtonOptions options,
-                source_location location) -> Element {
-    const auto theme = vui::compose::require(current_theme());
+auto make_radio(ref<str> label, bool selected, Option<ClickAction> clicked, RadioButtonArgs &options,
+                const Theme &theme, source_location location) -> Element {
     const auto colors = options.colors.unwrap_or(radio_button_colors(theme));
     const auto face = options.enabled ? (selected ? colors.selected : colors.unselected)
                                       : (selected ? colors.disabled_selected : colors.disabled_unselected);
@@ -337,26 +336,18 @@ auto checkbox_colors(const Theme &theme, bool error) -> CheckboxColors {
     return { { transparent, outline, transparent }, selected, selected, { transparent, disabled_outline, transparent }, disabled_selected, disabled_selected };
 }
 
-auto checkbox(String label, bool checked, Action<void(bool)> on_change, CheckboxOptions options, source_location source)
-    -> Element {
-    return make_checkbox(label, checked ? CheckboxState::Checked : CheckboxState::Unchecked, Some(ClickAction { [checked, on_change = rstd::move(on_change)] {
-                             on_change(!checked);
-                         } }),
-                         rstd::move(options),
-                         source);
+auto checkbox(CheckboxArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    Option<ClickAction> click;
+    if (args.on_change)
+        click = Some(ClickAction { [checked = args.checked, change = *args.on_change] { change(!checked); } });
+    return make_checkbox(args.label, args.checked ? CheckboxState::Checked : CheckboxState::Unchecked,
+                         rstd::move(click), args, current_theme(), source);
 }
 
-auto checkbox(bool checked, CheckboxOptions options, source_location source) -> Element {
-    return tri_state_checkbox(checked ? CheckboxState::Checked : CheckboxState::Unchecked, rstd::move(options), source);
-}
-
-auto tri_state_checkbox(String label, CheckboxState state, ClickAction clicked, CheckboxOptions options,
-                        source_location source) -> Element {
-    return make_checkbox(label, state, Some(rstd::move(clicked)), rstd::move(options), source);
-}
-
-auto tri_state_checkbox(CheckboxState state, CheckboxOptions options, source_location source) -> Element {
-    return make_checkbox(""_str, state, {}, rstd::move(options), source);
+auto tri_state_checkbox(TriStateCheckboxArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return make_checkbox(args.label, args.state, rstd::move(args.on_click).into_option(), args, current_theme(), source);
 }
 
 auto radio_button_colors(const Theme &theme) -> RadioButtonColors {
@@ -369,16 +360,13 @@ auto radio_button_colors(const Theme &theme) -> RadioButtonColors {
     };
 }
 
-auto radio_button(String label, bool selected, ClickAction clicked, RadioButtonOptions options, source_location source)
-    -> Element {
-    return make_radio(label, selected, Some(rstd::move(clicked)), rstd::move(options), source);
+auto radio_button(RadioButtonArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return make_radio(args.label, args.selected, rstd::move(args.on_click).into_option(), args, current_theme(), source);
 }
 
-auto radio_button(bool selected, RadioButtonOptions options, source_location source) -> Element {
-    return make_radio(""_str, selected, {}, rstd::move(options), source);
-}
-
-auto radio_group(Element content, Index count, bool horizontal) -> Element {
+auto radio_group(RadioGroupArgs args) -> Element {
+    auto &[count, horizontal, content] = args;
     return with_semantics(rstd::move(content),
                           { .collection = Some(SemanticsCollection { Some(horizontal ? Index(1) : count),
                                                                      Some(horizontal ? count : Index(1)),

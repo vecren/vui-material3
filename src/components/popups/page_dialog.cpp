@@ -96,8 +96,9 @@ auto slot_box(Element content, ref<str> key) -> Element {
 }
 }
 
-auto page_dialog(PageDialogSlots slots, Action<void(PopupCloseReason)> on_dismiss_request,
-                 const PageDialogOptions &options, source_location source) -> Element {
+auto page_dialog(PageDialogArgs slots) -> Element {
+    const auto source = compose::compiler::context()->source();
+    const auto &options = slots.options;
     const bool centered = options.presentation == PageDialogPresentation::Centered;
     require((centered || options.presentation == PageDialogPresentation::FillContent) &&
                 valid_insets(options.window_insets) && valid_insets(options.content_insets) &&
@@ -106,7 +107,7 @@ auto page_dialog(PageDialogSlots slots, Action<void(PopupCloseReason)> on_dismis
                 (!options.container_color || options.container_color->valid()),
             "invalid page dialog options"_str,
             source);
-    const auto theme = require(current_theme());
+    const auto theme = current_theme();
     const auto shape = options.shape ? *options.shape : centered ? theme.shapes.extra_large
                                                                  : theme.shapes.none;
     const auto color = options.container_color ? *options.container_color : theme.colors.surface;
@@ -114,8 +115,8 @@ auto page_dialog(PageDialogSlots slots, Action<void(PopupCloseReason)> on_dismis
     Vec<Element> children;
     const bool has_app_bar = bool(slots.app_bar);
     if (has_app_bar)
-        children.push(slot_box(rstd::move(*slots.app_bar), "app-bar"_str));
-    children.push(slot_box(rstd::move(slots.content), "body"_str));
+        children.push(slot_box(slots.app_bar->compose(compose::Key { "app-bar"_str }, source), "app-bar"_str));
+    children.push(slot_box(slots.content.compose(compose::Key { "content"_str }, source), "body"_str));
     auto pane =
         element(PageDialogPane { options.presentation, options.content_insets, options.width, options.height, options.max_width, options.max_height, shape, has_app_bar, options.right_to_left },
                 rstd::move(children),
@@ -139,11 +140,16 @@ auto page_dialog(PageDialogSlots slots, Action<void(PopupCloseReason)> on_dismis
                                    ? theme.colors.get(ContainerColor).modulate({ opacity, opacity, opacity, opacity })
                                    : Color { 0, 0, 0, 0 };
     popup_options.backdrop = options.scrim ? *options.scrim : default_scrim;
-    return animate_dialog(options.open, centered, rstd::move(panel), {}, [on_dismiss_request](PopupCloseReason reason) -> ComposeResult<empty> {
-        on_dismiss_request(reason);
-        return Ok(empty {});
-    },
-                          rstd::move(popup_options),
-                          source);
+    return animate_dialog(
+        options.open,
+        centered,
+        rstd::move(panel),
+        {},
+        [on_dismiss_request = rstd::move(slots.on_dismiss_request)](PopupCloseReason reason) -> ComposeResult<empty> {
+            on_dismiss_request(reason);
+            return Ok(empty {});
+        },
+        rstd::move(popup_options),
+        source);
 }
 } // namespace vui::material3

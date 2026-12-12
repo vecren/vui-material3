@@ -66,8 +66,7 @@ struct DividerSurface {
     }
 };
 
-auto divider(DividerOptions options, bool vertical, source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
+auto divider(DividerOptions options, bool vertical, const Theme &theme, source_location source) -> Element {
     const auto color = options.color.unwrap_or(theme.colors.get(tokens::DividerTokens::Color));
     require(color.valid() && finite(options.thickness) && options.thickness >= 0 && finite(options.start_inset) &&
                 options.start_inset >= 0 && finite(options.end_inset) && options.end_inset >= 0,
@@ -86,11 +85,11 @@ auto divider(DividerOptions options, bool vertical, source_location source) -> E
 }
 }
 
-auto horizontal_divider(DividerOptions options, source_location source) -> Element {
-    return divider(options, false, source);
+auto horizontal_divider(DividerOptions options) -> Element {
+    return divider(options, false, current_theme(), compose::compiler::context()->source());
 }
 
-auto vertical_divider(DividerOptions options, source_location source) -> Element {
-    return divider(options, true, source);
+auto vertical_divider(DividerOptions options) -> Element {
+    return divider(options, true, current_theme(), compose::compiler::context()->source());
 }
 }

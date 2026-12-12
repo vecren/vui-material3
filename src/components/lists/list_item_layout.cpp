@@ -216,7 +216,7 @@ struct TrailingFillLayout {
 }
 
 auto list_item_layout(Element headline, Option<Element> overline, Option<Element> supporting, Option<Element> leading,
-                      Option<Element> trailing, Option<Element> footer, const ListItemOptions &options,
+                      Option<Element> trailing, Option<Element> footer, const ListItemLayoutOptions &options,
                       Scalar supporting_multiline_height, source_location source) -> Element {
     ListItemLayout layout { options.padding,
                             options.vertical_alignment,

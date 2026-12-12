@@ -14,7 +14,7 @@ enum class NavigationSuiteType { Bar,
                                  Rail,
                                  Hidden };
 
-struct NavigationDestination {
+struct [[pmacro::derive("rstd::Clone")]] NavigationDestination {
     compose::Key id;
     String label;
     ButtonSlot icon;
@@ -30,29 +30,26 @@ struct NavigationSuiteOptions {
 
 struct NavigationSuiteScope {
     NavigationSuiteType type;
-    ScaffoldBodyScope body;
+    ScaffoldScope body;
     friend auto operator==(const NavigationSuiteScope &, const NavigationSuiteScope &) -> bool = default;
 };
 using NavigationSuiteBody = compose::ContentFor<const NavigationSuiteScope &>;
 
+struct [[pmacro::derive("rstd::Clone")]] NavigationSuiteScaffoldArgs {
+    compose::Key key;
+    Vec<NavigationDestination> destinations;
+    Option<compose::Key> selected;
+    Action<void(compose::Key)> on_select;
+    NavigationSuiteOptions options;
+    NavigationSuiteBody content;
+};
+
 [[vui::compose]]
-auto navigation_suite_scaffold(compose::Key key, Vec<NavigationDestination> destinations, Option<compose::Key> selected,
-                               Action<void(compose::Key)> on_select, NavigationSuiteBody body,
-                               NavigationSuiteOptions options = {}, source_location source = source_location::current())
-    -> Element;
+auto navigation_suite_scaffold(NavigationSuiteScaffoldArgs args) -> Element;
 
 enum class AdaptivePane { Primary,
                           Secondary,
                           Extra };
-
-struct AdaptivePaneSlots {
-    Content primary, secondary;
-    Option<Content> extra;
-
-    auto clone() const -> AdaptivePaneSlots {
-        return { primary, secondary, extra ? Some(Content(*extra)) : None<Content>() };
-    }
-};
 
 struct AdaptivePaneMinimumWidths {
     Scalar primary {}, secondary {}, extra {};
@@ -66,27 +63,18 @@ struct AdaptivePaneOptions {
     AdaptivePaneMinimumWidths minimum_widths;
 };
 
+struct [[pmacro::derive("rstd::Clone")]] AdaptivePaneArgs {
+    compose::Key key;
+    AdaptivePane narrow_pane {};
+    AdaptivePaneOptions options;
+    Content primary;
+    Content secondary;
+    compose::OptionalContent extra;
+};
+
 [[vui::compose]]
-auto list_detail_pane_scaffold(compose::Key key, AdaptivePaneSlots slots, AdaptivePane narrow_pane,
-                               AdaptivePaneOptions options = {}, source_location source = source_location::current())
-    -> Element;
+auto list_detail_pane_scaffold(AdaptivePaneArgs args) -> Element;
+
 [[vui::compose]]
-auto supporting_pane_scaffold(compose::Key key, AdaptivePaneSlots slots, AdaptivePane narrow_pane,
-                              AdaptivePaneOptions options = {}, source_location source = source_location::current())
-    -> Element;
+auto supporting_pane_scaffold(AdaptivePaneArgs args) -> Element;
 }
-
-export template <>
-struct rstd::Impl<rstd::clone::Clone, vui::material3::AdaptivePaneSlots>
-    : rstd::DefaultInImpl<rstd::clone::Clone, vui::material3::AdaptivePaneSlots> {
-    auto clone() const -> vui::material3::AdaptivePaneSlots { return self().clone(); }
-};
-
-export template <>
-struct rstd::Impl<rstd::clone::Clone, vui::material3::NavigationDestination>
-    : rstd::DefaultInImpl<rstd::clone::Clone, vui::material3::NavigationDestination> {
-    auto clone() const -> vui::material3::NavigationDestination {
-        const auto &value = self();
-        return { value.id, value.label.clone(), value.icon, value.enabled };
-    }
-};

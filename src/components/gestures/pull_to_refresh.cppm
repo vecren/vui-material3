@@ -14,14 +14,16 @@ struct PullToRefreshIndicatorScope {
 
 using PullToRefreshIndicator = ContentFor<const PullToRefreshIndicatorScope &>;
 
-struct [[pmacro::derive("rstd::Clone")]] PullToRefreshOptions {
+// A descendant ScrollView hands off unconsumed drag at its start edge.
+struct PullToRefreshArgs {
+    bool refreshing;
+    ClickAction on_refresh;
     bool enabled { true };
     Scalar threshold { 80 };
-    Option<PullToRefreshIndicator> indicator;
+    compose::OptionalContentFor<const PullToRefreshIndicatorScope &> indicator;
+    compose::Content content;
 };
 
-// A descendant ScrollView hands off unconsumed drag at its start edge.
 [[vui::compose]]
-auto pull_to_refresh(Element content, bool refreshing, ClickAction on_refresh, PullToRefreshOptions options = {},
-                     source_location source = source_location::current()) -> Element;
+auto pull_to_refresh(PullToRefreshArgs args) -> Element;
 }

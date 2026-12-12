@@ -20,34 +20,6 @@ struct ComboBoxOptions {
     TextFieldSize size { TextFieldSize::Small };
 };
 
-struct [[pmacro::derive("rstd::Clone")]] EditableComboBoxOptions {
-    ComboBoxOptions combo;
-    String placeholder, toggle_label;
-    TextFieldVariant variant { TextFieldVariant::Outlined };
-    Option<compose::TextFieldSubmitAction> submitted;
-};
-
-using ComboBoxHostContent = compose::ContentFor<compose::Element, Vec<compose::Element>>;
-
-// Place the host outside scrolling content and within the modal pane containing the fields.
-[[vui::compose]]
-auto combo_box_host(compose::Content body, source_location source = source_location::current()) -> compose::Element;
-// Use the body's modal owner to mount the menu layers in its popup coordinates.
-[[vui::compose]]
-auto combo_box_host(compose::Content body, ComboBoxHostContent host,
-                    source_location source = source_location::current()) -> compose::Element;
-
-// Selection is controlled by the caller; keys must be unique within the list.
-[[vui::compose]]
-auto combo_box(String label, Vec<ComboBoxItem> items, Option<compose::Key> selected,
-               compose::Action<void(compose::Key)> on_selected, ComboBoxOptions options = {},
-               source_location source = source_location::current()) -> compose::Element;
-
-// The caller owns the query, suggestions and selected key, and replaces the editor value on selection if desired.
-[[vui::compose]]
-auto editable_combo_box(const TextEdit &editor, String label, Vec<ComboBoxItem> items, Option<compose::Key> selected,
-                        compose::Action<void(compose::Key)> on_selected, EditableComboBoxOptions options = {},
-                        source_location source = source_location::current()) -> compose::Element;
 }
 
 export template <>
@@ -58,3 +30,49 @@ struct rstd::Impl<rstd::clone::Clone, vui::material3::ComboBoxItem>
         return { vui::compose::Key(item.key), item.text.clone(), item.enabled, item.tooltip.clone() };
     }
 };
+
+export namespace vui::material3 {
+using ComboBoxHostContent = compose::ContentFor<compose::Element, Vec<compose::Element>>;
+
+struct ComboBoxHostArgs {
+    compose::Content content;
+    compose::OptionalContentFor<compose::Element, Vec<compose::Element>> host;
+    friend auto operator==(const ComboBoxHostArgs &, const ComboBoxHostArgs &) -> bool = default;
+};
+
+struct [[pmacro::derive("rstd::Clone")]] ComboBoxArgs {
+    String label;
+    Vec<ComboBoxItem> items;
+    Option<compose::Key> selected;
+    compose::Action<void(compose::Key)> on_selected;
+    bool enabled { true }, right_to_left {};
+    Option<Scalar> max_popup_width, max_popup_height;
+    bool show_label { true };
+    TextFieldSize size { TextFieldSize::Small };
+};
+
+struct [[pmacro::derive("rstd::Clone")]] EditableComboBoxArgs {
+    TextEdit editor;
+    String label;
+    Vec<ComboBoxItem> items;
+    Option<compose::Key> selected;
+    compose::Action<void(compose::Key)> on_selected;
+    ComboBoxOptions combo;
+    String placeholder, toggle_label;
+    TextFieldVariant variant { TextFieldVariant::Outlined };
+    compose::OptionalAction<void(const TextEditState &)> on_submit;
+};
+
+// Keep the host outside scrolling content, in the modal pane that owns the fields.
+[[vui::compose]]
+auto combo_box_host(ComboBoxHostArgs args) -> compose::Element;
+
+// The caller controls selection and supplies unique keys.
+[[vui::compose]]
+auto combo_box(ComboBoxArgs args) -> compose::Element;
+[[vui::compose]]
+auto editable_combo_box(EditableComboBoxArgs args) -> compose::Element;
+}
+
+export template <>
+inline constexpr bool vui::compose::compiler::input_stable<vui::material3::ComboBoxHostArgs> = true;

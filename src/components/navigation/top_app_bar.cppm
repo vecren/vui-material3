@@ -15,15 +15,6 @@ enum class TopAppBarVariant { Small,
 enum class TopAppBarAlignment { Start,
                                 Center };
 
-struct [[pmacro::derive("rstd::Clone")]] TopAppBarSlots {
-    String title {}, subtitle {};
-    Option<ButtonSlot> navigation, actions;
-    // Custom titles and subtitles can be composed in both rows of a collapsible bar.
-    Option<ButtonSlot> title_content, subtitle_content;
-    // The search slot supplies its own activation and focus behavior.
-    Option<ButtonSlot> search_content;
-};
-
 struct TopAppBarOptions {
     TopAppBarVariant variant { TopAppBarVariant::Small };
     TopAppBarAlignment alignment { TopAppBarAlignment::Start };
@@ -42,9 +33,19 @@ auto top_app_bar_collapsed_height(TopAppBarOptions options = {}) -> Scalar;
 auto top_app_bar_expanded_height(TopAppBarOptions options = {}, bool has_subtitle = false) -> Scalar;
 auto top_app_bar_container_color(const ColorScheme &scheme, Scalar scroll_fraction, Option<Color> flat = {},
                                  Option<Color> scrolled = {}) -> Color;
-auto top_app_bar_actions(compose::Key key, Vec<ButtonGroupItem> actions, bool right_to_left = false,
-                         source_location source = source_location::current()) -> ButtonSlot;
+auto top_app_bar_actions(compose::Key key, Vec<ButtonGroupItem> actions, bool right_to_left = false) -> ButtonSlot;
+
+struct [[pmacro::derive("rstd::Clone")]] TopAppBarArgs {
+    String title;
+    String subtitle;
+    TopAppBarOptions options;
+    OptionalButtonSlot navigation;
+    OptionalButtonSlot actions;
+    OptionalButtonSlot title_content;
+    OptionalButtonSlot subtitle_content;
+    OptionalButtonSlot search_content;
+};
+
 [[vui::compose]]
-auto top_app_bar(TopAppBarSlots slots, TopAppBarOptions options = {},
-                 source_location source = source_location::current()) -> Element;
+auto top_app_bar(TopAppBarArgs args) -> Element;
 }

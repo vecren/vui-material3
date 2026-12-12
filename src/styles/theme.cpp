@@ -21,13 +21,9 @@ auto expressive_theme() -> Theme {
     return { .colors = expressive_light_color_scheme(), .motion = MotionScheme::expressive() };
 }
 
-auto current_theme() -> ComposeResult<Theme> try {
-    return Ok(Theme(read(local_theme).value().value));
-} catch (ComposeError &error) {
-    return Err(move(error));
-}
+auto current_theme() -> Theme { return read(local_theme).value; }
 
-auto with_theme(Theme theme, compose::Content content) -> Element {
-    return provide({ local_theme.provides(StableValue { theme }) }, move(content));
+auto with_theme(ThemeArgs args) -> Element {
+    return provide({ local_theme.provides(StableValue { move(args.theme) }) }, move(args.content));
 }
 }

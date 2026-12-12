@@ -20,18 +20,6 @@ struct ToolbarScope {
 };
 using ToolbarContent = ContentFor<const ToolbarScope &>;
 
-struct ToolbarSlots {
-    ToolbarContent content;
-    Option<ToolbarContent> leading, trailing, floating_action;
-
-    auto clone() const -> ToolbarSlots {
-        const auto copy = [](const Option<ToolbarContent> &slot) {
-            return slot ? Some(ToolbarContent(*slot)) : None<ToolbarContent>();
-        };
-        return { content, copy(leading), copy(trailing), copy(floating_action) };
-    }
-};
-
 struct ToolbarOptions {
     ToolbarColor color { ToolbarColor::Standard };
     ToolbarOrientation orientation { ToolbarOrientation::Horizontal };
@@ -42,26 +30,44 @@ struct ToolbarOptions {
 };
 
 // Place around the window or modal body to keep toolbar menus outside clipped rows.
-[[vui::compose]]
-auto toolbar_host(compose::Content body, source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto toolbar_actions(compose::Key key, Vec<ButtonGroupItem> actions, bool right_to_left = false,
-                     source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto docked_toolbar(ToolbarSlots slots, ToolbarOptions options = {},
-                    source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto floating_toolbar(ToolbarSlots slots, ToolbarOptions options = {},
-                      source_location source = source_location::current()) -> Element;
-
-[[vui::compose]]
-auto with_floating_toolbar_scroll(Element content, compose::NodeRef scrolling, TopAppBarScrollState scroll,
-                                  compose::Action<void(bool)> expanded, Scalar collapse_distance = 64,
-                                  source_location source = source_location::current()) -> Element;
-}
-
-export template <>
-struct rstd::Impl<rstd::clone::Clone, vui::material3::ToolbarSlots>
-    : rstd::DefaultInImpl<rstd::clone::Clone, vui::material3::ToolbarSlots> {
-    auto clone() const -> vui::material3::ToolbarSlots { return self().clone(); }
+struct [[pmacro::derive("rstd::Clone")]] ToolbarHostArgs {
+    compose::Content content;
 };
+
+[[vui::compose]]
+auto toolbar_host(ToolbarHostArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] ToolbarActionsArgs {
+    compose::Key key;
+    Vec<ButtonGroupItem> actions;
+    bool right_to_left { false };
+};
+
+[[vui::compose]]
+auto toolbar_actions(ToolbarActionsArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] ToolbarArgs {
+    ToolbarOptions options;
+    compose::OptionalContentFor<const ToolbarScope &> leading;
+    compose::OptionalContentFor<const ToolbarScope &> trailing;
+    compose::OptionalContentFor<const ToolbarScope &> floating_action;
+    ToolbarContent content;
+};
+
+[[vui::compose]]
+auto docked_toolbar(ToolbarArgs args) -> Element;
+
+[[vui::compose]]
+auto floating_toolbar(ToolbarArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] FloatingToolbarScrollArgs {
+    compose::NodeRef scrolling;
+    TopAppBarScrollState scroll;
+    compose::Action<void(bool)> on_expanded_change;
+    Scalar collapse_distance { 64 };
+    Element content;
+};
+
+[[vui::compose]]
+auto with_floating_toolbar_scroll(FloatingToolbarScrollArgs args) -> Element;
+}

@@ -28,9 +28,14 @@ struct [[pmacro::derive("rstd::Clone")]] DropdownMenuCascadeOptions {
 };
 
 // Keys are local to each menu. The caller controls root dismissal and leaf actions.
+struct [[pmacro::derive("rstd::Clone")]] CascadingDropdownMenuArgs {
+    bool expanded {};
+    NodeRef anchor;
+    Vec<DropdownMenuCascadeItem> items;
+    compose::Action<void(PopupCloseReason)> on_dismiss_request;
+    DropdownMenuCascadeOptions options;
+};
+
 [[vui::compose]]
-auto cascading_dropdown_menu(bool expanded, NodeRef anchor, Vec<DropdownMenuCascadeItem> items,
-                             compose::Action<void(PopupCloseReason)> on_dismiss_request,
-                             DropdownMenuCascadeOptions options = {},
-                             source_location source = source_location::current()) -> Element;
+auto cascading_dropdown_menu(CascadingDropdownMenuArgs args) -> Element;
 }

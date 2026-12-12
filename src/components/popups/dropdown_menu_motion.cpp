@@ -158,7 +158,7 @@ struct AnimateMenu {
 auto animate_dropdown_menu(bool expanded, Element menu, Vec<Element> overlays, compose::PopupOptions options,
                            Action<void(PopupCloseReason)> on_dismiss_request, source_location source) -> Element {
     auto retained = compose::state(false);
-    const auto shown = compose::read(retained.value()).value();
+    const auto shown = retained.get();
     if (!expanded && !shown) {
         if (options.presentation == compose::PopupPresentation::Overlay)
             return {};
@@ -171,12 +171,11 @@ auto animate_dropdown_menu(bool expanded, Element menu, Vec<Element> overlays, c
             return retained.set(true);
         });
 
-    auto theme = vui::compose::require(current_theme());
+    auto theme = current_theme();
     auto visual = compose::node();
-    auto placement = compose::remember<Rc<Point>>([] {
+    auto pivot = compose::remember([] {
         return make_rc<Point>();
     });
-    auto pivot = vui::compose::require(placement.get())->clone();
     auto placed = options;
     placed.placement->position = Action<Point(Rect, Rect, Size)> {
         [position = options.placement->position, pivot = pivot.clone()](Rect bounds, Rect area, Size size) mutable {

@@ -222,7 +222,7 @@ struct SpringRails {
 [[vui::compose]]
 auto spring_panel(const Theme &theme, Scalar width, const Rc<MotionPreview> &preview) -> Element {
     auto target = compose::state(false);
-    const auto at_end = compose::read(target.value()).value();
+    const auto at_end = compose::read(target.value());
     constexpr Scalar pad = 16, track_height = 108, label_column = 88;
     const auto available = width - pad * 2;
     auto rails =
@@ -237,12 +237,12 @@ auto spring_panel(const Theme &theme, Scalar width, const Rc<MotionPreview> &pre
     };
     auto titles = compose::Column { track_label("Standard"_str), track_label("Expressive"_str) }.style(
         NodeStyleBuilder {}.width(label_column).hit_self(false).build());
-    auto move = button(at_end ? "Reverse springs"_Str : "Move springs"_Str,
-                       ClickAction { [preview = preview.clone(), target]() mutable {
-                           const auto end = !preview->spring_end;
-                           target.set(end).unwrap();
-                           preview.get()->move_springs(end);
-                       } });
+    auto move = button({ .label = at_end ? "Reverse springs"_Str : "Move springs"_Str,
+                         .on_click = [preview = preview.clone(), target]() mutable {
+                             const auto end = !preview->spring_end;
+                             target.set(end).unwrap();
+                             preview.get()->move_springs(end);
+                         } });
     return panel(compose::Column { compose::Row { rstd::move(titles), rstd::move(rails) }, rstd::move(move) }.gap(4), theme, width, pad);
 }
 
@@ -288,27 +288,28 @@ auto motion_choice(const Rc<MotionPreview> &preview, slice<SegmentedButtonItem> 
         if (item.selected)
             selected = Some(compose::Key(item.key));
     return single_choice_segmented_button_row(
-        Vec<SegmentedButtonItem>::from(items),
-        Action<void(compose::Key)> {
-            [preview = preview.clone(), first, selection, selected = rstd::move(selected)](compose::Key key) mutable {
-                if (selected && key == *selected)
-                    return;
-                for (Index i {}; i < 3; ++i) {
-                    if (key == compose::Key { i }) {
-                        const auto kind = MotionTransition(unsigned(first) + i);
-                        selection.set(kind).unwrap();
-                        preview.get()->select(kind);
-                        return;
-                    }
-                }
-            } },
-        { .show_default_icon = false });
+        { .items = Vec<SegmentedButtonItem>::from(items),
+          .on_selected =
+              [preview = preview.clone(), first, selection, selected = rstd::move(selected)](
+                  compose::Key key) mutable {
+                  if (selected && key == *selected)
+                      return;
+                  for (Index i {}; i < 3; ++i) {
+                      if (key == compose::Key { i }) {
+                          const auto kind = MotionTransition(unsigned(first) + i);
+                          selection.set(kind).unwrap();
+                          preview.get()->select(kind);
+                          return;
+                      }
+                  }
+              },
+          .options = { .show_default_icon = false } });
 }
 
 [[vui::compose]]
 auto transitions_panel(const Theme &theme, Scalar width, Rc<MotionPreview> preview) -> Element {
     auto selection = compose::state(MotionTransition::Fade);
-    const auto kind = compose::read(selection.value()).value();
+    const auto kind = compose::read(selection.value());
     constexpr Scalar pad = 16;
     const auto available = width - pad * 2;
     preview.get()->card_width = min(Scalar(304), available - 64);
@@ -343,19 +344,16 @@ auto transitions_panel(const Theme &theme, Scalar width, Rc<MotionPreview> previ
             .clip({ true, { 0, 0, available, stage_height }, 16 })
             .hit_test_visible(false)
             .build());
-    auto play =
-        button("Swap content"_Str, ClickAction { [preview = preview.clone()]() mutable {
-                   preview.get()->swap();
-               } });
+    auto play = button({ .label = "Swap content"_Str,
+                         .on_click = [preview = preview.clone()]() mutable { preview.get()->swap(); } });
     auto style = slider_style(theme);
     style.length = available - style.thumb_size;
     auto scrub = vui::material3::slider(
-        "Transition progress"_Str,
-        preview->progress,
-        ValueAction { [preview = preview.clone()](Scalar value) mutable {
-            preview.get()->scrub(value);
-        } },
-        { .style = Some(style), .reference = Some(NodeRef(preview->slider)) });
+        { .label = "Transition progress"_Str,
+          .value = preview->progress,
+          .on_change = [preview = preview.clone()](Scalar value) mutable { preview.get()->scrub(value); },
+          .style = Some(style),
+          .reference = Some(NodeRef(preview->slider)) });
     Vec<Element> selectors;
     selectors.push(rstd::move(choices).key(compose::Key { "transition-kind"_str }));
     if (shared) {
@@ -409,9 +407,7 @@ auto motion_page(const Theme &theme, Scalar width, Borrowed<MotionDemo> demo) ->
     auto preview = demo->preview_.clone();
     auto springs = spring_panel(theme, width, preview);
     auto transitions = transitions_panel(theme, width, preview.clone());
-    auto wake = ClickAction { [preview = preview.clone()]() mutable {
-        preview.get()->wake();
-    } };
+    auto wake = vui::material3::ClickAction { [preview = preview.clone()]() mutable { preview.get()->wake(); } };
     auto timing = timing::panel_content(theme, width, preview->timing, rstd::move(wake));
     return compose::Column {
         compose::Column { label("Easing and duration"_str, theme, TypographyRole::TitleLarge), rstd::move(timing) }.gap(

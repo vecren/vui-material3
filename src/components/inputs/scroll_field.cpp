@@ -178,8 +178,10 @@ auto ScrollFieldState::create(Index count, Index initial) -> Result<ScrollFieldS
     if (count == 0)
         return Err(UiError::InvalidValue);
     auto data = make_rc<ScrollFieldData>(count, min(initial, count - 1));
-    data.get()->status_signal = Some(rstd_try(data.get()->graph.cell(data->status), Err(state_error(_e))));
-    data.get()->center_signal = Some(rstd_try(data.get()->graph.cell(data->center), Err(state_error(_e))));
+    auto batch = rstd_try(state::ObservationBatch::begin(data.get()->graph.view()), Err(state_error(_e)));
+    data.get()->status_signal = Some(rstd_try(batch.cell(data->status), Err(state_error(_e))));
+    data.get()->center_signal = Some(rstd_try(batch.cell(data->center), Err(state_error(_e))));
+    batch.publish();
     return Ok(ScrollFieldState(rstd::move(data)));
 }
 
@@ -439,49 +441,51 @@ struct RunScrollField {
 };
 }
 
-auto scroll_field(ScrollFieldState state, String label, ScrollFieldOptions options, ScrollFieldSlots slots,
-                  source_location source) -> Element {
-    require(finite(options.width) && options.width > 0 && finite(options.height) && options.height > 0 &&
-                finite(options.item_height) && options.item_height > 0 &&
-                options.height / options.item_height <= 2 * Scalar(max_slots_each_side - 2),
-            "invalid scroll field dimensions"_str,
-            source);
-    const auto theme = require(current_theme(), source);
-    const auto colors = options.colors.unwrap_or(scroll_field_colors(theme));
-    const auto shape = options.shape.unwrap_or(theme.shapes.large);
+auto scroll_field(ScrollFieldArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    const auto &state = args.state;
+    require(finite(args.width) && args.width > 0 && finite(args.height) && args.height > 0 &&
+                finite(args.item_height) && args.item_height > 0 &&
+                args.height / args.item_height <= 2 * Scalar(max_slots_each_side - 2),
+            "invalid scroll field dimensions"_str, source);
+    const auto theme = current_theme();
+    const auto colors = args.colors.unwrap_or(scroll_field_colors(theme));
+    const auto shape = args.shape.unwrap_or(theme.shapes.large);
     const auto data = ScrollFieldAccess::share(state);
-    const auto center = compose::read(data->center_signal->value()).value();
-    const auto status = compose::read(state.status_value()).value();
-    const auto radius = ScrollFieldPage(f64(options.height / (2 * options.item_height)).ceil().to_primitive()) + 2;
+    const auto center = compose::read(data->center_signal->value());
+    const auto status = compose::read(state.status_value());
+    const auto radius = ScrollFieldPage(f64(args.height / (2 * args.item_height)).ceil().to_primitive()) + 2;
     const auto first = center - radius;
     Vec<Element> items;
     for (auto page = first; page <= center + radius; ++page) {
         const auto index = logical_option(page, state.item_count());
-        const auto scope = scroll_field_item_scope(index, page == center, options.enabled, theme, colors);
+        const auto scope = scroll_field_item_scope(index, page == center, args.enabled, theme, colors);
         auto key = compose::Key { Serial(page) };
-        auto item = slots.item ? slots.item->compose(key, scope, source)
-                               : scroll_field_default_item(default_label(index), scope, theme, colors, source);
+        auto item = args.item ? args.item->compose(key, scope, source)
+                              : scroll_field_default_item(default_label(index), scope, theme, colors, source);
         items.push(rstd::move(item).key(rstd::move(key)));
     }
 
-    auto wheel = scroll_field_presentation(rstd::move(items), first, data->position.clone(), options, colors, shape, theme.colors.secondary, source);
+    auto wheel = scroll_field_presentation(rstd::move(items), first, data->position.clone(), args, colors, shape,
+                                           theme.colors.secondary, source);
     auto semantics = SemanticsProperties { .role = SemanticsRole::Slider,
-                                           .label = rstd::move(label),
-                                           .value = slots.describe ? (*slots.describe)(status.target_option)
-                                                                   : rstd::format("{}", status.target_option),
+                                           .label = rstd::move(args.label),
+                                           .value = args.describe ? (*args.describe)(status.target_option)
+                                                                  : rstd::format("{}", status.target_option),
                                            .merge_descendants = true };
     if (state.item_count() > 1)
         semantics.progress =
             Some(SemanticsProgress { 0, Scalar(state.item_count() - 1), Some(Scalar(status.target_option)) });
-    if (options.enabled) {
+    if (args.enabled) {
         semantics.actions = semantics_action_mask(SemanticsAction::Focus);
         if (state.item_count() > 1)
             semantics.actions |=
                 semantics_action_mask(SemanticsAction::Increment) | semantics_action_mask(SemanticsAction::Decrement);
     }
-    return with_semantics(rstd::move(wheel)
-                              .key(compose::Key { data->identity })
-                              .behavior(RunScrollField { data.clone(), options.item_height, theme.motion.fast_spatial, options.enabled }),
-                          rstd::move(semantics));
+    return with_semantics(
+        rstd::move(wheel)
+            .key(compose::Key { data->identity })
+            .behavior(RunScrollField { data.clone(), args.item_height, theme.motion.fast_spatial, args.enabled }),
+        rstd::move(semantics));
 }
 }

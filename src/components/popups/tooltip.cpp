@@ -7,6 +7,7 @@ import :components.popups.popup_surface;
 import vui.material3.tokens.components;
 
 using namespace rstd::prelude;
+using namespace rstd::literals;
 using namespace vui::compose;
 using rstd::cmp::max;
 using rstd::cmp::min;
@@ -145,8 +146,10 @@ auto tooltip_position(Rect anchor, Rect available, Size content, TooltipOptions 
     return { min(max(x, available.x), max_x), min(max(y, available.y), max_y) };
 }
 
-auto plain_tooltip(String label, TooltipStyle style, source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
+auto plain_tooltip(PlainTooltipArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[label, style] = args;
+    const auto theme = current_theme();
     const auto text_color = style.content_color.unwrap_or(theme.colors.get(Plain::SupportingTextColor));
     if (!text_color.valid())
         fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)), source);
@@ -156,8 +159,10 @@ auto plain_tooltip(String label, TooltipStyle style, source_location source) -> 
     return surface(rstd::move(content), theme, style, Plain::ContainerShape, Plain::ContainerColor, plain_max_width, 0, source);
 }
 
-auto rich_tooltip(RichTooltipSlots slots, TooltipStyle style, source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
+auto rich_tooltip(RichTooltipArgs slots) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &style = slots.style;
+    const auto theme = current_theme();
     const auto content_color = style.content_color.unwrap_or(theme.colors.get(Rich::SupportingTextColor));
     const auto title_color = style.title_color.unwrap_or(theme.colors.get(Rich::SubheadColor));
     if (!content_color.valid() || !title_color.valid())
@@ -167,11 +172,22 @@ auto rich_tooltip(RichTooltipSlots slots, TooltipStyle style, source_location so
     const auto has_action = slots.action.is_some();
     Vec<Element> children;
     if (has_title)
-        children.push(tooltip_text(slots.title.unwrap(), theme.typography, Rich::SubheadFont, title_color, rtl));
-    children.push(
-        tooltip_text(rstd::move(slots.content), theme.typography, Rich::SupportingTextFont, content_color, rtl));
+        children.push(tooltip_text(slots.title->compose(compose::Key { "title"_str }, source),
+                                   theme.typography,
+                                   Rich::SubheadFont,
+                                   title_color,
+                                   rtl));
+    children.push(tooltip_text(slots.content.compose(compose::Key { "content"_str }, source),
+                               theme.typography,
+                               Rich::SupportingTextFont,
+                               content_color,
+                               rtl));
     if (has_action)
-        children.push(tooltip_text(slots.action.unwrap(), theme.typography, Rich::ActionLabelTextFont, theme.colors.get(Rich::ActionLabelTextColor), rtl));
+        children.push(tooltip_text(slots.action->compose(compose::Key { "action"_str }, source),
+                                   theme.typography,
+                                   Rich::ActionLabelTextFont,
+                                   theme.colors.get(Rich::ActionLabelTextColor),
+                                   rtl));
     auto content =
         element(TooltipLayout { rich_horizontal_padding, rtl, has_title, has_action }, rstd::move(children), source)
             .style(NodeStyleBuilder {}.hit_self(false).build());

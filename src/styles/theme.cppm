@@ -20,7 +20,18 @@ struct Theme {
 auto light_theme() -> Theme;
 auto dark_theme() -> Theme;
 auto expressive_theme() -> Theme;
-auto current_theme() -> ComposeResult<Theme>;
 [[vui::compose]]
-auto with_theme(Theme theme, compose::Content content) -> Element;
+auto current_theme() -> Theme;
+
+struct ThemeArgs {
+    Theme theme;
+    compose::Content content;
+    auto operator==(const ThemeArgs &) const -> bool = default;
+};
+
+[[vui::compose]]
+auto with_theme(ThemeArgs args) -> Element;
 }
+
+export template <>
+inline constexpr bool vui::compose::compiler::input_stable<vui::material3::ThemeArgs> = true;

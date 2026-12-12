@@ -142,6 +142,11 @@ auto slot(Element content, ref<str> key) -> Element {
     return compose::Stack { rstd::move(content) }.style(NodeStyleBuilder {}.hit_self(false).build()).key(compose::Key { key });
 }
 
+struct SnackbarSlots {
+    Element content;
+    Option<Element> action, dismiss;
+};
+
 auto snackbar_face(SnackbarSlots slots, const SnackbarOptions &options, const Theme &theme, source_location source)
     -> Element {
     const auto color = options.container_color ? *options.container_color : theme.colors.get(ContainerColor);
@@ -169,13 +174,21 @@ auto snackbar_face(SnackbarSlots slots, const SnackbarOptions &options, const Th
 }
 } // namespace
 
-auto snackbar(SnackbarSlots slots, SnackbarOptions options, source_location source) -> Element {
-    const auto theme = vui::compose::require(current_theme());
-    return snackbar_face(rstd::move(slots), options, theme, source);
+auto snackbar(SnackbarArgs slots) -> Element {
+    const auto source = compose::compiler::context()->source();
+    SnackbarSlots children { slots.content.compose(compose::Key { "message"_str }, source) };
+    if (slots.action)
+        children.action = Some(slots.action->compose(compose::Key { "action"_str }, source));
+    if (slots.dismiss)
+        children.dismiss = Some(slots.dismiss->compose(compose::Key { "dismiss"_str }, source));
+    const auto theme = current_theme();
+    return snackbar_face(rstd::move(children), slots.options, theme, source);
 }
 
-auto snackbar(const SnackbarData &data, SnackbarOptions options, source_location source) -> Element {
-    const auto theme = vui::compose::require(current_theme());
+auto snackbar_message(SnackbarMessageArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[data, options] = args;
+    const auto theme = current_theme();
     const auto color = options.content_color.unwrap_or(theme.colors.get(SupportingTextColor));
     const auto action_color = options.action_color.unwrap_or(theme.colors.get(ActionLabelTextColor));
     const auto dismiss_color = options.dismiss_color.unwrap_or(theme.colors.get(IconColor));
@@ -201,7 +214,14 @@ auto snackbar(const SnackbarData &data, SnackbarOptions options, source_location
         auto label = data.request.action_label_content ? (*data.request.action_label_content)()
                                                        : data.request.action_label->clone();
         auto action =
-            button(rstd::move(label), data.perform_action, { .variant = ButtonVariant::Text, .style = Some(style), .label_format = Some(TextFormatValue(label_format)), .right_to_left = options.right_to_left });
+            button({
+                .label = rstd::move(label),
+                .on_click = data.perform_action,
+                .variant = ButtonVariant::Text,
+                .style = Some(style),
+                .label_format = Some(TextFormatValue(label_format)),
+                .right_to_left = options.right_to_left,
+            });
         slots.action =
             Some(data.request.action_content
                      ? data.request.action_content->compose(compose::Key { "snackbar-action"_str }, rstd::move(action), data.id, data.perform_action, source)
@@ -210,23 +230,26 @@ auto snackbar(const SnackbarData &data, SnackbarOptions options, source_location
     if (data.request.with_dismiss_action) {
         auto style = icon_button_style(theme);
         style.content = dismiss_color;
-        auto close = icon_button(
-            l10n::snackbar_dismiss_label(),
-            ButtonSlot { [](const ButtonContentScope &scope) {
+        auto close = icon_button({
+            .label = l10n::snackbar_dismiss_label(),
+            .on_click = data.dismiss,
+            .style = Some(style),
+            .right_to_left = options.right_to_left,
+            .content = [](const ButtonContentScope &scope) {
                 return vui::compose::require(
                     symbol(VectorIcon { slice<IconPathSegment>::from_array(close_icon) }, IconSize, scope.color),
                     [](UiError error) {
                         return ComposeError(ComposeStage::Evaluation, Some(error));
                     });
-            } },
-            data.dismiss,
-            { .style = Some(style), .right_to_left = options.right_to_left });
-        auto described = tooltip_box(
-            rstd::move(close),
-            TooltipContent { [rtl = options.right_to_left] [[vui::compose]] (const TooltipScope &) -> Element {
-                return plain_tooltip(l10n::snackbar_dismiss_label(), { .right_to_left = rtl });
-            } },
-            { .right_to_left = options.right_to_left });
+            },
+        });
+        auto described = tooltip_box({
+            .anchor = rstd::move(close),
+            .options = { .right_to_left = options.right_to_left },
+            .content = [rtl = options.right_to_left](const TooltipScope &) -> Element {
+                return plain_tooltip({ .label = l10n::snackbar_dismiss_label(), .style = { .right_to_left = rtl } });
+            },
+        });
         slots.dismiss = Some(rstd::move(described));
     }
     options.action_on_new_line |= data.request.action_on_new_line;

@@ -287,8 +287,8 @@ struct LoadingPaint {
     }
 };
 
-auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, source_location source) -> Element {
-    auto theme = vui::compose::require(current_theme());
+auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, const Theme &theme, source_location source)
+    -> Element {
     const auto size = options.size.unwrap_or(ContainerWidth);
     const auto color =
         options.color.unwrap_or(theme.colors.get(contained ? ContainedActiveColor : ActiveIndicatorColor));
@@ -322,11 +322,11 @@ auto loading_indicator_impl(LoadingIndicatorOptions options, bool contained, sou
 }
 }
 
-auto loading_indicator(LoadingIndicatorOptions options, source_location source) -> Element {
-    return loading_indicator_impl(rstd::move(options), false, source);
+auto loading_indicator(LoadingIndicatorOptions options) -> Element {
+    return loading_indicator_impl(rstd::move(options), false, current_theme(), compose::compiler::context()->source());
 }
 
-auto contained_loading_indicator(LoadingIndicatorOptions options, source_location source) -> Element {
-    return loading_indicator_impl(rstd::move(options), true, source);
+auto contained_loading_indicator(LoadingIndicatorOptions options) -> Element {
+    return loading_indicator_impl(rstd::move(options), true, current_theme(), compose::compiler::context()->source());
 }
 }

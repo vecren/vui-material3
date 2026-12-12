@@ -44,16 +44,13 @@ auto variants_group(const Theme &theme, Scalar width, bool across, bool enabled,
     Vec<Element> examples;
     const auto cell_width = across ? (width - 4 * 8) / 5 : width;
     for (const auto &variant : variants) {
-        examples.push(center_in_row(button(
-                                        {
-                                            .label = String::make(variant.label),
-                                            .on_click = sample_action(on_sample, variant.label),
-                                        },
-                                        {
-                                            option::enabled = enabled,
-                                            button_option::variant = variant.variant,
-                                        }),
-                                    Some(Scalar(cell_width))));
+        auto sample = button({
+            .label = String::make(variant.label),
+            .on_click = sample_action(on_sample, variant.label),
+            .enabled = enabled,
+            .variant = variant.variant,
+        });
+        examples.push(center_in_row(rstd::move(sample), Some(Scalar(cell_width))));
     }
     auto items = across ? compose::Row { rstd::move(examples) }.gap(8) : compose::Column { rstd::move(examples) }.gap(5);
     return compose::Column {
@@ -81,11 +78,13 @@ struct SizeSample {
 };
 
 auto size_sample(const Theme &theme, SizeSample sample, OnSample on_sample) -> Element {
-    auto item = button(String::make(sample.label), sample_action(on_sample, sample.label), {
-                                                                                               .variant = ButtonVariant::FilledTonal,
-                                                                                               .size = Some(sample.size),
-                                                                                               .shapes = Some(button_metrics(theme, sample.size).shapes),
-                                                                                           });
+    auto item = button({
+        .label = String::make(sample.label),
+        .on_click = sample_action(on_sample, sample.label),
+        .variant = ButtonVariant::FilledTonal,
+        .size = Some(sample.size),
+        .shapes = Some(button_metrics(theme, sample.size).shapes),
+    });
     return center_in_row(rstd::move(item));
 }
 
@@ -133,62 +132,66 @@ auto slots_panel(const Theme &theme, Scalar width, Scalar padding, OnSample on_s
     auto active = compose::state(false);
     auto search = compose::state(0u);
     auto next = compose::state(0u);
-    const auto accent_label = compose::read(active).value() ? "Accent on"_str : "Accent"_str;
-    const auto searches = compose::read(search).value(), advances = compose::read(next).value();
+    const auto accent_label = active.get() ? "Accent on"_str : "Accent"_str;
+    const auto searches = search.get(), advances = next.get();
     const auto frame = compose::Modifier {}.then(SlotFrame { theme.colors.outline_variant }).padding(5);
     auto items = elements({
-        button(
-            {
-                .label = searches ? format("Search ({})", searches) : "Search"_Str,
-                .on_click = [on_sample, search] {
+        button({
+            .label = searches ? format("Search ({})", searches) : "Search"_Str,
+            .on_click =
+                [on_sample, search] {
                     on_sample("Search"_str);
                     return search.update([](unsigned clicks) {
                         return clicks + 1;
                     });
                 },
-            },
-            {
-                button_option::modifier = frame,
-                button_option::leading = button_icon_slot(symbols::search()),
-            }),
+            .modifier = frame,
+            .leading = button_icon_slot(symbols::search()),
+        }),
         button({
-                   .label = advances ? format("Continue ({})", advances) : "Continue"_Str,
-                   .on_click = [on_sample, next] {
-                       on_sample("Continue"_str);
-                       return next.update([](unsigned clicks) {
-                           return clicks + 1;
-                       });
-                   },
-               },
-               {
-                   button_option::variant = ButtonVariant::Outlined,
-                   button_option::trailing = button_icon_slot(symbols::arrow_forward()),
-                   button_option::modifier = frame,
-               }),
+            .label = advances ? format("Continue ({})", advances) : "Continue"_Str,
+            .on_click =
+                [on_sample, next] {
+                    on_sample("Continue"_str);
+                    return next.update([](unsigned clicks) {
+                        return clicks + 1;
+                    });
+                },
+            .variant = ButtonVariant::Outlined,
+            .modifier = frame,
+            .trailing = button_icon_slot(symbols::arrow_forward()),
+        }),
         button({
-                   .label = String::make(accent_label),
-                   .on_click = [on_sample, active] {
-                       on_sample("Accent"_str);
-                       return active.update([](bool value) {
-                           return !value;
-                       });
-                   },
-               },
-               {
-                   button_option::content = [accent_label, accent = theme.colors.tertiary](const ButtonContentScope &scope) {
-                       return compose::Row {
-                           native(LayoutKind::Leaf)
-                               .style(NodeStyleBuilder {}.width(12).height(12).radius(6).background(accent).hit_test_visible(false).build()),
-                           scope.text(accent_label),
-                       }
-                           .gap(scope.icon_spacing)
-                           .linear_layout({ .cross_axis_alignment = Some(Alignment::Center) });
-                   },
-                   button_option::variant = ButtonVariant::FilledTonal,
-               }),
+            .label = String::make(accent_label),
+            .on_click =
+                [on_sample, active] {
+                    on_sample("Accent"_str);
+                    return active.update([](bool value) {
+                        return !value;
+                    });
+                },
+            .variant = ButtonVariant::FilledTonal,
+            .content =
+                [accent_label, accent = theme.colors.tertiary](const ButtonContentScope &scope) {
+                    return compose::Row {
+                        native(LayoutKind::Leaf)
+                            .style(NodeStyleBuilder {}
+                                       .width(12)
+                                       .height(12)
+                                       .radius(6)
+                                       .background(accent)
+                                       .hit_test_visible(false)
+                                       .build()),
+                        scope.text(accent_label),
+                    }
+                        .gap(scope.icon_spacing)
+                        .linear_layout({ .cross_axis_alignment = Some(Alignment::Center) });
+                },
+        }),
     });
     const auto across = width - padding * 2 >= 450;
-    return panel(across ? compose::Row { rstd::move(items) }.gap(12) : compose::Column { rstd::move(items) }.gap(6), theme, width, padding);
+    auto content = across ? compose::Row { rstd::move(items) }.gap(12) : compose::Column { rstd::move(items) }.gap(6);
+    return panel(rstd::move(content), theme, width, padding);
 }
 
 struct SaveProgress {
@@ -248,14 +251,10 @@ enum class SyncStatus { Ready,
 [[vui::compose]]
 auto busy_button_examples(const Theme &theme, Scalar width) -> Element {
     auto progress = compose::state(SaveProgress {});
-    const auto save = compose::read(progress.value()).value();
-    auto playback =
-        compose::remember<Rc<SavePlayback>>([progress] {
-            return make_rc<SavePlayback>(SavePlayback { progress });
-        })
-            .get()
-            .unwrap()
-            ->clone();
+    const auto save = progress.get();
+    auto playback = compose::remember([progress] {
+        return make_rc<SavePlayback>(SavePlayback { progress });
+    });
     compose::effect({}, [playback](CommittedContext &context) mutable -> ComposeResult<EffectLease> {
         auto registration = rstd_try(context.session().motion().bind(playback.downgrade()),
                                      Err(ComposeError(ComposeStage::Effect, Some(UiError::Limit))));
@@ -267,13 +266,17 @@ auto busy_button_examples(const Theme &theme, Scalar width) -> Element {
         }));
     });
     auto sync = compose::state(SyncStatus::Ready);
-    const auto sync_status = compose::read(sync.value()).value();
+    const auto sync_status = sync.get();
     const bool syncing = sync_status == SyncStatus::Syncing;
 
-    auto save_button = busy_button("Save changes"_Str, ClickAction { [playback]() mutable {
-                                       playback.get()->start();
-                                   } },
-                                   { save.busy, Some(Scalar(save.percent) / 100) });
+    auto save_button = busy_button({
+        .label = "Save changes"_Str,
+        .on_click =
+            [playback]() mutable {
+                playback.get()->start();
+            },
+        .state = { save.busy, Some(Scalar(save.percent) / 100) },
+    });
     const auto save_label = save.busy             ? format("Saving {}%", save.percent)
                             : save.percent == 100 ? "Changes saved"_Str
                                                   : "Ready to save"_Str;
@@ -284,11 +287,15 @@ auto busy_button_examples(const Theme &theme, Scalar width) -> Element {
         }
             .gap(6);
 
-    auto sync_button = busy_button("Sync project"_Str, ClickAction { [sync] {
-                                       sync.set(SyncStatus::Syncing).unwrap();
-                                   } },
-                                   { .busy = syncing },
-                                   { .variant = ButtonVariant::FilledTonal });
+    auto sync_button = busy_button({
+        .label = "Sync project"_Str,
+        .on_click =
+            [sync] {
+                sync.set(SyncStatus::Syncing).unwrap();
+            },
+        .state = { .busy = syncing },
+        .variant = ButtonVariant::FilledTonal,
+    });
     const auto sync_label = syncing                             ? "Waiting for sync"_str
                             : sync_status == SyncStatus::Synced ? "Project synced"_str
                                                                 : "Ready to sync"_str;
@@ -296,17 +303,15 @@ auto busy_button_examples(const Theme &theme, Scalar width) -> Element {
         compose::Column {
             compose::Row {
                 rstd::move(sync_button),
-                button(
-                    {
-                        .label = "Finish sync"_Str,
-                        .on_click = [sync] {
+                button({
+                    .label = "Finish sync"_Str,
+                    .on_click =
+                        [sync] {
                             return sync.set(SyncStatus::Synced);
                         },
-                    },
-                    {
-                        button_option::variant = ButtonVariant::Text,
-                        option::enabled = syncing,
-                    }),
+                    .enabled = syncing,
+                    .variant = ButtonVariant::Text,
+                }),
             }
                 .gap(4),
             label(sync_label, theme, TypographyRole::LabelMedium, theme.colors.on_surface_variant),
@@ -322,7 +327,7 @@ auto busy_button_examples(const Theme &theme, Scalar width) -> Element {
 }
 
 auto button_page(const Theme &theme, Scalar width, unsigned clicks, ref<str> last_click, IconModes mode,
-                 OnSample on_sample, ClickAction favorite, ClickAction swap_icon) -> Element {
+                 OnSample on_sample, vui::material3::ClickAction favorite, vui::material3::ClickAction swap_icon) -> Element {
     const Scalar padding = width >= 460 ? 20 : 12;
     auto variants = variants_panel(theme, width, padding, on_sample);
     auto sizes = sizes_panel(theme, width, padding, on_sample);
@@ -357,7 +362,7 @@ struct ButtonDemo {
 
 [[vui::compose]]
 auto buttons_page(const Theme &theme, Scalar width, State<ButtonDemo> state) -> Element {
-    const auto demo = compose::read(state.value()).value();
+    const auto demo = state.get();
     auto sample_clicked = OnSample { [state](ref<str> name) {
         state
             .update([name](ButtonDemo next) {
@@ -368,7 +373,7 @@ auto buttons_page(const Theme &theme, Scalar width, State<ButtonDemo> state) -> 
             .unwrap();
     } };
     const auto toggle_motion = [state](bool IconModes::*member) {
-        return ClickAction { [state, member] {
+        return vui::material3::ClickAction { [state, member] {
             state
                 .update([member](ButtonDemo next) {
                     auto &checked = next.icon_modes.*member;
@@ -378,7 +383,8 @@ auto buttons_page(const Theme &theme, Scalar width, State<ButtonDemo> state) -> 
                 .unwrap();
         } };
     };
-    auto standard = button_page(theme, width, demo.clicks, demo.last_click, demo.icon_modes, rstd::move(sample_clicked), toggle_motion(&IconModes::favorite), toggle_motion(&IconModes::alternate));
+    auto standard = button_page(theme, width, demo.clicks, demo.last_click, demo.icon_modes, rstd::move(sample_clicked),
+                                toggle_motion(&IconModes::favorite), toggle_motion(&IconModes::alternate));
     auto busy = busy_button_examples(theme, width);
     const auto toggle_choice = [state](unsigned IconToggleButtonsState::*member) {
         return Action<void(Index, bool)> { [state, member](Index item, bool checked) {
@@ -392,7 +398,7 @@ auto buttons_page(const Theme &theme, Scalar width, State<ButtonDemo> state) -> 
                 .unwrap();
         } };
     };
-    auto icon_clicked = ClickAction { [state] {
+    auto icon_clicked = vui::material3::ClickAction { [state] {
         state
             .update([](ButtonDemo next) {
                 ++next.icon_clicks;
@@ -400,7 +406,9 @@ auto buttons_page(const Theme &theme, Scalar width, State<ButtonDemo> state) -> 
             })
             .unwrap();
     } };
-    auto icons = icon_toggle_button_examples(theme, width, demo.icon_buttons, toggle_choice(&IconToggleButtonsState::icon_checked), toggle_choice(&IconToggleButtonsState::checked), rstd::move(icon_clicked));
+    auto icons = icon_toggle_button_examples(theme, width, demo.icon_buttons,
+                                             toggle_choice(&IconToggleButtonsState::icon_checked),
+                                             toggle_choice(&IconToggleButtonsState::checked), rstd::move(icon_clicked));
     auto group_clicked = OnSample { [state](ref<str> name) {
         state
             .update([name](ButtonDemo next) {

@@ -551,14 +551,14 @@ auto tooltip_popup(const Rc<TooltipOverlay> &overlay, const TooltipEntry &entry,
 }
 } // namespace
 
-auto tooltip_host(Content body, source_location source) -> Element {
+auto tooltip_host(TooltipHostArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
     auto revision = compose::state<Serial>(0);
-    (void)compose::read(revision.value());
+    (void)revision.get();
     auto overlay =
-        require(remember<Rc<TooltipOverlay>>([revision] {
-                    return rstd::rc::make_rc<TooltipOverlay>(revision);
-                }).get())
-            ->clone();
+        remember([revision] {
+            return rstd::rc::make_rc<TooltipOverlay>(revision);
+        });
     NodeRef panel;
     Vec<Element> layers;
     if (overlay->entry) {
@@ -568,20 +568,22 @@ auto tooltip_host(Content body, source_location source) -> Element {
                 live->get()->close_activation(activation);
         } } };
         auto bubble = entry.content.compose(compose::Key { entry.activation }, scope, source);
-        layers.push(tooltip_popup(overlay, entry, rstd::move(bubble), panel, require(current_theme()).motion, source));
+        layers.push(tooltip_popup(overlay, entry, rstd::move(bubble), panel, current_theme().motion, source));
     }
     return window_popup_host(provide({ local_tooltip_host.provides(StableValue { TooltipEnvironment { overlay.clone() } }) },
-                                     rstd::move(body),
+                                     rstd::move(args.content),
                                      source),
                              rstd::move(layers),
                              source)
         .behavior(TooltipKeys { overlay, panel });
 }
 
-auto tooltip_box(Element anchor, TooltipContent content, TooltipOptions options, source_location source) -> Element {
+auto tooltip_box(TooltipBoxArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[anchor, options, content] = args;
     if (!finite(options.gap) || options.gap < 0 || unsigned(options.placement) > unsigned(TooltipPlacement::End))
         fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)), source);
-    auto overlay = compose::read(local_tooltip_host).value().value.overlay.clone();
+    auto overlay = compose::read(local_tooltip_host).value.overlay.clone();
     if (!overlay)
         return anchor;
     auto reference = compose::node();

@@ -7,13 +7,14 @@ using vui::compose::NodeRef;
 export namespace vui::material3 {
 inline constexpr Scalar SplitDividerExtent = 24;
 
-struct SplitViewOptions {
+struct SplitViewArgs {
+    Element leading, trailing;
     compose::SplitViewOptions control { .layout = { { .divider = SplitDividerExtent } } };
     bool handle { true };
     Scalar handle_opacity { 1 };
+    NodeRef view;
 };
 
 [[vui::compose]]
-auto split_view(Element leading, Element trailing, SplitViewOptions options = {}, NodeRef view = {},
-                source_location source = source_location::current()) -> Element;
+auto split_view(SplitViewArgs args) -> compose::Element;
 }

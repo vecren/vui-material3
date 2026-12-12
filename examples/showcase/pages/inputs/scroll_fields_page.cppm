@@ -55,49 +55,69 @@ auto time_separator(const Theme &theme) -> Element {
 
 [[vui::compose]]
 auto numbers_example(const Theme &theme, Scalar width) -> Element {
-    auto remembered = compose::remember<ScrollFieldState>([] {
+    auto state = compose::remember([] {
         return ScrollFieldState::create(1001).unwrap();
     });
-    auto state = *remembered.get().unwrap();
-    auto wheel =
-        scroll_field(state, "Number between 1000 and 2000"_Str, { .width = field_width(width, 192, 1) }, { .item = Some(ScrollFieldItem { [](const ScrollFieldItemScope &scope) {
-                                                                                                               return formatted_item(number_value(scope.index), scope);
-                                                                                                           } }),
-                                                                                                           .describe = Some(Action<String(Index)> { [](Index index) {
-                                                                                                               return number_value(index);
-                                                                                                           } }) });
-    auto set_middle =
-        button("Set to 1500"_Str, ClickAction { [state]() mutable {
-                   state.scroll_to_option(500).unwrap();
-               } },
-               { .variant = ButtonVariant::Text });
+    auto wheel = scroll_field({
+        .state = state,
+        .label = "Number between 1000 and 2000"_Str,
+        .width = field_width(width, 192, 1),
+        .describe = [](Index index) {
+            return number_value(index);
+        },
+        .item = [](const ScrollFieldItemScope &scope) {
+            return formatted_item(number_value(scope.index), scope);
+        },
+    });
+    auto set_middle = button({
+        .label = "Set to 1500"_Str,
+        .on_click = [state]() mutable {
+            state.scroll_to_option(500).unwrap();
+        },
+        .variant = ButtonVariant::Text,
+    });
     return section("Number"_str, elements({ tray(rstd::move(wheel), theme), rstd::move(set_middle) }), width, theme);
 }
 
 [[vui::compose]]
 auto disabled_example(const Theme &theme, Scalar width) -> Element {
-    auto remembered = compose::remember<ScrollFieldState>([] {
+    auto remembered = compose::remember([] {
         return ScrollFieldState::create(60, 30).unwrap();
     });
-    auto wheel = scroll_field(*remembered.get().unwrap(), "Disabled value"_Str, { .width = field_width(width, 100, 1), .enabled = false });
+    auto wheel = scroll_field({
+        .state = remembered,
+        .label = "Disabled value"_Str,
+        .width = field_width(width, 100, 1),
+        .enabled = false,
+    });
     return section("Disabled"_str, elements({ tray(rstd::move(wheel), theme) }), width, theme);
 }
 
 [[vui::compose]]
 auto time_example(const Theme &theme, Scalar width) -> Element {
     const auto wheel_width = field_width(width, 100, 2, separator_width + field_gap);
-    auto hours = compose::remember<ScrollFieldState>([] {
+    auto hours = compose::remember([] {
         return ScrollFieldState::create(24, 12).unwrap();
     });
-    auto minutes = compose::remember<ScrollFieldState>([] {
+    auto minutes = compose::remember([] {
         return ScrollFieldState::create(60, 30).unwrap();
     });
-    auto hour = scroll_field(*hours.get().unwrap(), "Hours"_Str, { .width = wheel_width }, { .describe = Some(Action<String(Index)> { [](Index index) {
-                                                                                                 return index == 1 ? "1 hour"_Str : rstd::format("{} hours", index);
-                                                                                             } }) });
-    auto minute = scroll_field(*minutes.get().unwrap(), "Minutes"_Str, { .width = wheel_width }, { .describe = Some(Action<String(Index)> { [](Index index) {
-                                                                                                       return index == 1 ? "1 minute"_Str : rstd::format("{} minutes", index);
-                                                                                                   } }) });
+    auto hour = scroll_field({
+        .state = hours,
+        .label = "Hours"_Str,
+        .width = wheel_width,
+        .describe = [](Index index) {
+            return index == 1 ? "1 hour"_Str : rstd::format("{} hours", index);
+        },
+    });
+    auto minute = scroll_field({
+        .state = minutes,
+        .label = "Minutes"_Str,
+        .width = wheel_width,
+        .describe = [](Index index) {
+            return index == 1 ? "1 minute"_Str : rstd::format("{} minutes", index);
+        },
+    });
     auto wheels = compose::Row { rstd::move(hour), time_separator(theme), rstd::move(minute) }.gap(field_gap);
     return section("Time"_str, elements({ tray(rstd::move(wheels), theme) }), width, theme);
 }
@@ -105,25 +125,34 @@ auto time_example(const Theme &theme, Scalar width) -> Element {
 [[vui::compose]]
 auto quantity_example(const Theme &theme, Scalar width) -> Element {
     const auto wheel_width = field_width(width, 120, 2);
-    auto amount = compose::remember<ScrollFieldState>([] {
+    auto amount = compose::remember([] {
         return ScrollFieldState::create(100, 26).unwrap();
     });
-    auto units = compose::remember<ScrollFieldState>([] {
+    auto units = compose::remember([] {
         return ScrollFieldState::create(2).unwrap();
     });
-    auto value =
-        scroll_field(*amount.get().unwrap(), "Amount"_Str, { .width = wheel_width }, { .item = Some(ScrollFieldItem { [](const ScrollFieldItemScope &scope) {
-                                                                                           return formatted_item(amount_value(scope.index), scope);
-                                                                                       } }),
-                                                                                       .describe = Some(Action<String(Index)> { [](Index index) {
-                                                                                           return amount_value(index);
-                                                                                       } }) });
-    auto unit = scroll_field(*units.get().unwrap(), "Unit"_Str, { .width = wheel_width }, { .item = Some(ScrollFieldItem { [](const ScrollFieldItemScope &scope) {
-                                                                                                return formatted_item(scope.index == 0 ? "L"_Str : "oz"_Str, scope);
-                                                                                            } }),
-                                                                                            .describe = Some(Action<String(Index)> { [](Index index) {
-                                                                                                return index == 0 ? "Liters"_Str : "Fluid ounces"_Str;
-                                                                                            } }) });
+    auto value = scroll_field({
+        .state = amount,
+        .label = "Amount"_Str,
+        .width = wheel_width,
+        .describe = [](Index index) {
+            return amount_value(index);
+        },
+        .item = [](const ScrollFieldItemScope &scope) {
+            return formatted_item(amount_value(scope.index), scope);
+        },
+    });
+    auto unit = scroll_field({
+        .state = units,
+        .label = "Unit"_Str,
+        .width = wheel_width,
+        .describe = [](Index index) {
+            return index == 0 ? "Liters"_Str : "Fluid ounces"_Str;
+        },
+        .item = [](const ScrollFieldItemScope &scope) {
+            return formatted_item(scope.index == 0 ? "L"_Str : "oz"_Str, scope);
+        },
+    });
     auto wheels = compose::Row { rstd::move(value), rstd::move(unit) }.gap(field_gap);
     return section("Amount and unit"_str, elements({ tray(rstd::move(wheels), theme) }), width, theme);
 }

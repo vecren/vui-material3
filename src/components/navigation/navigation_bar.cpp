@@ -7,6 +7,7 @@ import :components.buttons.button_surface;
 import vui.material3.tokens.components;
 
 using namespace rstd::prelude;
+using namespace rstd::literals;
 using namespace vui::compose;
 using namespace vui::material3::tokens::NavigationBarTokens;
 using namespace vui::material3::tokens::NavigationBarVerticalItemTokens;
@@ -216,7 +217,7 @@ auto disabled(Color color) -> Color {
     return color.modulate({ disabled_opacity, disabled_opacity, disabled_opacity, disabled_opacity });
 }
 
-auto make_navigation_bar(Vec<Element> items, NavigationBarOptions options, bool short_bar, source_location source)
+auto make_navigation_bar(Vec<Element> items, NavigationBarOptions options, bool short_bar, const Theme &theme, source_location source)
     -> Element {
     const auto elevation = options.tonal_elevation.unwrap_or(short_bar ? 0 : ContainerElevation);
     const auto height = short_bar ? short_navigation_bar_height(options.insets) : navigation_bar_height(options.insets);
@@ -224,7 +225,6 @@ auto make_navigation_bar(Vec<Element> items, NavigationBarOptions options, bool 
         !finite(elevation) || elevation < 0 || (options.container_color && !options.container_color->valid()) ||
         items.len() > usize(~Index {}) || unsigned(options.arrangement) > unsigned(NavigationBarArrangement::Centered))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    const auto theme = vui::compose::require(current_theme());
     const auto color = options.container_color.unwrap_or(theme.colors.get(ContainerColor));
     SemanticsProperties semantics;
     semantics.collection = Some(SemanticsCollection { Some(Index(1)), Some(Index(items.len().to_primitive())), true });
@@ -248,16 +248,18 @@ auto navigation_item_semantics(ref<str> label, bool selected) -> SemanticsPatch 
 
 auto navigation_bar_height(Insets insets) -> Scalar { return TallContainerHeight + insets.top + insets.bottom; }
 
-auto navigation_bar(Vec<Element> items, NavigationBarOptions options, source_location source) -> Element {
-    return make_navigation_bar(rstd::move(items), options, false, source);
+auto navigation_bar(NavigationBarArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return make_navigation_bar(rstd::move(args.items), args.options, false, current_theme(), source);
 }
 
-auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
-                         NavigationBarItemOptions options, source_location source) -> Element {
+auto navigation_bar_item(NavigationBarItemArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[label, selected, activated, options, icon] = args;
     const auto indicator_width = options.indicator_width.unwrap_or(ActiveIndicatorWidth);
     if (!finite(indicator_width) || indicator_width <= 0)
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    const auto theme = vui::compose::require(current_theme());
+    const auto theme = current_theme();
     const auto &colors = theme.colors;
     const auto icon_color = colors.get(selected ? ItemActiveIconColor : ItemInactiveIconColor);
     const auto label_color = colors.get(selected ? ItemActiveLabelTextColor : ItemInactiveLabelTextColor);
@@ -322,15 +324,17 @@ auto navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickActi
 
 auto short_navigation_bar_height(Insets insets) -> Scalar { return ContainerHeight + insets.top + insets.bottom; }
 
-auto short_navigation_bar(Vec<Element> items, NavigationBarOptions options, source_location source) -> Element {
-    return make_navigation_bar(rstd::move(items), options, true, source);
+auto short_navigation_bar(NavigationBarArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return make_navigation_bar(rstd::move(args.items), args.options, true, current_theme(), source);
 }
 
-auto short_navigation_bar_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
-                               ShortNavigationBarItemOptions options, source_location source) -> Element {
+auto short_navigation_bar_item(ShortNavigationBarItemArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[label, selected, activated, options, icon] = args;
     if (unsigned(options.icon_position) > unsigned(NavigationItemIconPosition::Start))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    const auto theme = vui::compose::require(current_theme());
+    const auto theme = current_theme();
     const auto &colors = theme.colors;
     const bool has_label = !label.is_empty() || options.label_content.is_some();
     const bool start_icon = options.icon_position == NavigationItemIconPosition::Start;

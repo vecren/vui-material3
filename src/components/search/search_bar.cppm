@@ -17,53 +17,43 @@ struct SearchSlotScope {
 };
 using SearchSlot = ContentFor<const SearchSlotScope &>;
 
-struct SearchSlots {
+struct [[pmacro::derive("rstd::Clone")]] SearchBarArgs {
+    TextEdit query;
+    NodeRef anchor;
+    ClickAction on_open;
     String placeholder, semantic_label;
-    Option<SearchSlot> leading, trailing;
-
-    auto clone() const -> SearchSlots {
-        return { placeholder.clone(), semantic_label.clone(), leading ? Some(SearchSlot(*leading)) : None<SearchSlot>(), trailing ? Some(SearchSlot(*trailing)) : None<SearchSlot>() };
-    }
-};
-
-struct SearchBarOptions {
     bool enabled { true }, right_to_left {};
     Option<Color> container_color;
     Option<bool> expanded;
+    compose::OptionalContentFor<const SearchSlotScope &> leading, trailing;
+};
+
+struct [[pmacro::derive("rstd::Clone")]] EditableSearchBarArgs {
+    TextEdit query;
+    compose::Action<void(ref<str>)> on_submit;
+    String placeholder, semantic_label;
+    bool enabled { true }, right_to_left {};
+    Option<Color> container_color;
+    compose::OptionalContentFor<const SearchSlotScope &> leading, trailing;
+};
+
+struct [[pmacro::derive("rstd::Clone")]] SearchAppBarArgs {
+    TextEdit query;
+    NodeRef anchor;
+    bool expanded {};
+    ClickAction on_open;
+    String placeholder, semantic_label;
+    bool enabled { true };
+    TopAppBarOptions bar;
+    compose::OptionalContentFor<const SearchSlotScope &> leading, trailing;
+    compose::OptionalContentFor<const ButtonContentScope &> navigation, actions;
 };
 
 [[vui::compose]]
-auto search_bar(const TextEdit &query, const NodeRef &anchor, ClickAction open, SearchSlots slots = {},
-                SearchBarOptions options = {}, source_location source = source_location::current()) -> Element;
-
+auto search_bar(SearchBarArgs args) -> compose::Element;
 [[vui::compose]]
-auto search_bar(const TextEdit &query, compose::Action<void(ref<str>)> submit, SearchSlots slots = {},
-                SearchBarOptions options = {}, source_location source = source_location::current()) -> Element;
-
-struct SearchAppBarSlots {
-    SearchSlots input;
-    Option<ButtonSlot> navigation, actions;
-
-    auto clone() const -> SearchAppBarSlots {
-        return { input.clone(), navigation ? Some(ButtonSlot(*navigation)) : None<ButtonSlot>(), actions ? Some(ButtonSlot(*actions)) : None<ButtonSlot>() };
-    }
-};
-
+auto editable_search_bar(EditableSearchBarArgs args) -> compose::Element;
 // Use the same query and anchor in SearchView. The caller owns the expansion state.
 [[vui::compose]]
-auto app_bar_with_search(const TextEdit &query, const NodeRef &anchor, bool expanded, ClickAction open,
-                         SearchAppBarSlots slots = {}, TopAppBarOptions bar = {}, SearchBarOptions options = {},
-                         source_location source = source_location::current()) -> Element;
+auto app_bar_with_search(SearchAppBarArgs args) -> compose::Element;
 }
-
-export template <>
-struct rstd::Impl<rstd::clone::Clone, vui::material3::SearchSlots>
-    : rstd::DefaultInImpl<rstd::clone::Clone, vui::material3::SearchSlots> {
-    auto clone() const -> vui::material3::SearchSlots { return this->self().clone(); }
-};
-
-export template <>
-struct rstd::Impl<rstd::clone::Clone, vui::material3::SearchAppBarSlots>
-    : rstd::DefaultInImpl<rstd::clone::Clone, vui::material3::SearchAppBarSlots> {
-    auto clone() const -> vui::material3::SearchAppBarSlots { return this->self().clone(); }
-};

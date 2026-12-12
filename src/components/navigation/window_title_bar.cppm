@@ -22,16 +22,22 @@ struct WindowTitleBarIconButtonOptions {
     bool enabled { true };
 };
 
-[[vui::compose]]
-auto window_title_bar_icon_button(WindowTitleBarAction action, WindowTitleBarIconButtonOptions options = {},
-                                  source_location source = source_location::current()) -> compose::Element;
+struct [[pmacro::derive("rstd::Clone")]] WindowTitleBarIconButtonArgs {
+    WindowTitleBarAction action;
+    WindowTitleBarIconButtonOptions options;
+};
 
 [[vui::compose]]
-auto window_title_bar(String title, Scalar width, const compose::WindowCaptionControls &controls,
-                      Vec<WindowTitleBarAction> actions, source_location source = source_location::current())
-    -> compose::Element;
+auto window_title_bar_icon_button(WindowTitleBarIconButtonArgs args) -> compose::Element;
+
+struct [[pmacro::derive("rstd::Clone")]] WindowTitleBarArgs {
+    String title;
+    Scalar width {};
+    compose::WindowCaptionControls controls;
+    Vec<WindowTitleBarAction> actions;
+};
 
 [[vui::compose]]
-auto window_title_bar(String title, Scalar width, const compose::WindowCaptionControls &controls,
-                      source_location source = source_location::current()) -> compose::Element;
+auto window_title_bar(WindowTitleBarArgs args) -> compose::Element;
+
 } // namespace vui::material3

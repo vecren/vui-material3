@@ -6,7 +6,6 @@ import :components.search.search_view;
 import :components.search.search_header;
 import :components.search.search_input;
 import :components.buttons.icon_button;
-import :components.options;
 import :components.popups.sheet_motion;
 import vui.material3.tokens.components;
 
@@ -22,7 +21,6 @@ namespace {
 namespace Bar = tokens::SearchBarTokens;
 namespace View = tokens::SearchViewTokens;
 
-struct NamedSearchViewTag {};
 
 constexpr Scalar minimum_docked_height = 240;
 constexpr Scalar maximum_docked_height_ratio = Scalar(2) / 3;
@@ -180,14 +178,15 @@ struct Impl<vui::DrawModifier, vui::material3::SearchSurface> : ImplBase<vui::ma
 namespace vui::material3 {
 namespace {
 [[vui::compose]]
-auto search_action(SearchGlyph glyph, String label, Color color, ClickAction action, bool rtl, source_location source)
-    -> Element {
-    auto icon = ButtonSlot {
-        [glyph, color, rtl](const ButtonContentScope &) {
+auto search_action(SearchGlyph glyph, String label, Color color, ClickAction action, bool rtl) -> Element {
+    return icon_button({
+        .label = rstd::move(label),
+        .on_click = rstd::move(action),
+        .right_to_left = rtl,
+        .content = [glyph, color, rtl](const ButtonContentScope &) {
             return search_symbol(glyph, Bar::IconSize, color, rtl);
-        }
-    };
-    return icon_button(rstd::move(label), rstd::move(icon), action, { .right_to_left = rtl }, source);
+        },
+    });
 }
 
 auto search_trailing(Option<Element> clear, Option<Element> custom, bool rtl, source_location source)
@@ -206,142 +205,99 @@ auto search_trailing(Option<Element> clear, Option<Element> custom, bool rtl, so
 }
 } // namespace
 
-auto search_view(SearchViewRequired required, rstd::initializer_list<SearchViewArg> arguments, source_location source)
-    -> Element {
-    SearchSlots slots;
-    SearchViewOptions options;
-    compose::Modifier modifier;
-    unsigned seen {};
-    for (const auto &argument : arguments) {
-        const auto tag = argument.tag();
-        detail::check_named_option(seen, unsigned(tag), "Duplicate SearchView option"_str, source);
-        switch (tag) {
-        case SearchViewArg::Tag::Mode:
-            options.mode = argument.as_Mode().value;
-            break;
-        case SearchViewArg::Tag::ShowClear:
-            options.show_clear = argument.as_ShowClear().value;
-            break;
-        case SearchViewArg::Tag::Placeholder:
-            slots.placeholder = argument.as_Placeholder().value.clone();
-            break;
-        case SearchViewArg::Tag::SemanticLabel:
-            slots.semantic_label = argument.as_SemanticLabel().value.clone();
-            break;
-        case SearchViewArg::Tag::Leading:
-            slots.leading = Some(SearchSlot(argument.as_Leading().value));
-            break;
-        case SearchViewArg::Tag::Trailing:
-            slots.trailing = Some(SearchSlot(argument.as_Trailing().value));
-            break;
-        case SearchViewArg::Tag::RightToLeft:
-            options.right_to_left = argument.as_RightToLeft().value;
-            break;
-        case SearchViewArg::Tag::Modifier:
-            modifier = argument.as_Modifier().value;
-            break;
-        }
-    }
-    return component<NamedSearchViewTag>(
-               detail::named_call_identity(source),
-               [expanded = required.expanded, anchor = rstd::move(required.anchor), query = required.query.clone(), content = rstd::move(required.content), dismiss = rstd::move(required.on_dismiss), submit = rstd::move(required.on_submit), slots = rstd::move(slots), options, source](CompositionContext &) {
-                   return search_view(expanded, anchor, query, content, dismiss, submit, slots.clone(), options, source);
-               },
-               source)
-        .modifier(modifier);
-}
-
-auto search_view(bool expanded, const NodeRef &anchor, const TextEdit &query, Content content, ClickAction dismiss,
-                 Action<void(ref<str>)> submit, SearchSlots slots, SearchViewOptions options, source_location source)
-    -> Element {
-    require(query.options().single_line && unsigned(options.mode) <= unsigned(SearchViewMode::Docked),
-            "search view requires a single-line query and valid mode"_str,
-            source);
-    const auto geometry =
-        require(remember<Rc<SearchBounds>>([] {
-                    return rstd::rc::make_rc<SearchBounds>();
-                }).get(),
-                source)
-            ->clone();
-    const auto focus = *require(remember_focus_requester().get(),
-                                source);
-    return sheet_transition(
-        expanded ? 1 : 0,
-        true,
-        ContentFor<const SheetTransition &> { [anchor, geometry, focus, query = query.clone(), content, dismiss, submit, slots = rstd::move(slots), options, source] [[vui::compose]] (const SheetTransition &transition) -> Element {
+auto search_view(SearchViewArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    require(args.query.options().single_line && unsigned(args.mode) <= unsigned(SearchViewMode::Docked),
+            "search view requires a single-line query and valid mode"_str, source);
+    auto modifier = rstd::move(args.modifier);
+    const bool expanded = args.expanded;
+    const auto geometry = remember([] {
+        return rstd::rc::make_rc<SearchBounds>();
+    });
+    const auto focus = *require(remember_focus_requester().get(), source);
+    auto render = ContentFor<const SheetTransition &> {
+        [geometry, focus, args = rstd::move(args), source](const SheetTransition &transition) -> Element {
+            const auto &query = args.query;
+            const auto &dismiss = args.on_dismiss_request;
             if (!transition.visible)
                 return compose::Stack { {}, source }.style(stretch().hit_self(false).build());
 
             const auto editor = compose::node();
-            const auto theme = require(current_theme(), source);
+            const auto theme = current_theme();
             const bool open = transition.target > 0;
-            const bool full = options.mode == SearchViewMode::FullScreen;
-            const auto rtl = options.right_to_left;
-            const auto changed = compose::read(query.value()).value();
-            const auto placeholder = slots.placeholder.is_empty() ? "Search"_str : slots.placeholder.as_str();
+            const bool full = args.mode == SearchViewMode::FullScreen;
+            const auto rtl = args.right_to_left;
+            const auto changed = compose::read(query.value());
+            const auto placeholder = args.placeholder.is_empty() ? "Search"_str : args.placeholder.as_str();
             const auto format = theme.typography.get(View::HeaderInputTextFont).format();
             const auto primary = theme.colors.primary;
             auto field =
-                search_editor(
-                    query,
-                    { .appearance = { .format = format,
-                                      .text = theme.colors.get(View::HeaderInputTextColor),
-                                      .placeholder = theme.colors.get(View::HeaderSupportingTextColor),
-                                      .selection = primary.modulate({ .4f, .4f, .4f, .4f }),
-                                      .caret = primary,
-                                      .composition = primary,
-                                      .caret_width = 2,
-                                      .caret_blink_rate = 1 },
-                      .placeholder = String::make(placeholder),
-                      .semantic_label = slots.semantic_label.is_empty() ? "Search"_Str : slots.semantic_label.clone(),
-                      .propagate_escape = true,
-                      .submitted = Some(Action<void(const TextEditState &)> {
-                          [submit](const TextEditState &value) {
-                              submit(value.text.text());
-                          } }) },
-                    focus,
-                    true,
-                    rtl,
-                    source)
+                search_editor(query,
+                              { .appearance = { .format = format,
+                                                .text = theme.colors.get(View::HeaderInputTextColor),
+                                                .placeholder = theme.colors.get(View::HeaderSupportingTextColor),
+                                                .selection = primary.modulate({ .4f, .4f, .4f, .4f }),
+                                                .caret = primary,
+                                                .composition = primary,
+                                                .caret_width = 2,
+                                                .caret_blink_rate = 1 },
+                                .placeholder = String::make(placeholder),
+                                .semantic_label =
+                                    args.semantic_label.is_empty() ? "Search"_Str : args.semantic_label.clone(),
+                                .propagate_escape = true,
+                                .submitted = Some(Action<void(const TextEditState &)> {
+                                    [submit = args.on_submit](const TextEditState &value) {
+                                        submit(value.text.text());
+                                    } }) },
+                              focus, true, rtl, source)
                     .reference(editor);
             const auto leading_color = theme.colors.get(View::HeaderLeadingIconColor);
             const auto trailing_color = theme.colors.get(View::HeaderTrailingIconColor);
-            auto leading = slots.leading ? slots.leading->compose(compose::Key { "search-leading"_str },
-                                                                  { leading_color, Bar::IconSize, open },
-                                                                  source)
-                                         : search_action(SearchGlyph::Back, "Close search"_Str, leading_color, dismiss, rtl, source);
+            auto leading =
+                args.leading ? args.leading->compose(compose::Key { "search-leading"_str },
+                                                     { leading_color, Bar::IconSize, open }, source)
+                             : search_action(SearchGlyph::Back, "Close search"_Str, leading_color, dismiss, rtl);
 
             Option<Element> clear;
-            if (options.show_clear && !changed.display.text()->is_empty()) {
-                clear = Some(search_action(SearchGlyph::Clear, "Clear search"_Str, trailing_color, clear_search_query(query, focus), rtl, source));
+            if (args.show_clear && !changed.display.text()->is_empty()) {
+                clear = Some(search_action(SearchGlyph::Clear, "Clear search"_Str, trailing_color,
+                                           clear_search_query(query, focus), rtl));
             }
             Option<Element> trailing;
-            if (slots.trailing)
-                trailing = Some(slots.trailing->compose(compose::Key { "search-trailing"_str },
-                                                        { trailing_color, Bar::IconSize, open },
-                                                        source));
-            const auto header_height = full ? View::FullScreenHeaderContainerHeight : View::DockedHeaderContainerHeight;
-            auto header = search_header(rstd::move(field), Some(rstd::move(leading)), search_trailing(rstd::move(clear), rstd::move(trailing), rtl, source), header_height, rtl, source);
-            auto line =
-                native(LayoutKind::Leaf)
-                    .style(stretch().background(theme.colors.get(View::DividerColor)).hit_test_visible(false).build());
-            auto results = compose::Stack { { content.compose(compose::Key { "search-results"_str }, source) }, source }.style(
-                stretch().hit_self(false).build());
-            auto pane = element(SearchLayoutNode { SearchPane { geometry.clone(), transition.frame.clone(), header_height } },
-                                elements({ rstd::move(header), rstd::move(line), rstd::move(results) }),
-                                source)
+            if (args.trailing)
+                trailing = Some(args.trailing->compose(compose::Key { "search-trailing"_str },
+                                                       { trailing_color, Bar::IconSize, open }, source));
+            const auto header_height =
+                full ? View::FullScreenHeaderContainerHeight : View::DockedHeaderContainerHeight;
+            auto header = search_header(rstd::move(field), Some(rstd::move(leading)),
+                                        search_trailing(rstd::move(clear), rstd::move(trailing), rtl, source),
+                                        header_height, rtl, source);
+            auto line = native(LayoutKind::Leaf)
+                            .style(stretch()
+                                       .background(theme.colors.get(View::DividerColor))
+                                       .hit_test_visible(false)
+                                       .build());
+            auto results =
+                compose::Stack { { args.content.compose(compose::Key { "search-results"_str }, source) },
+                                 source }
+                    .style(stretch().hit_self(false).build());
+            auto pane = element(SearchLayoutNode { SearchPane { geometry.clone(), transition.frame.clone(),
+                                                                header_height } },
+                                elements({ rstd::move(header), rstd::move(line), rstd::move(results) }), source)
                             .style(stretch().enabled(open).hit_test_visible(open).build());
-            pane = with_semantics(rstd::move(pane),
-                                  { .role = SemanticsRole::Dialog, .label = "Search"_Str, .exclude_subtree = !open });
+            pane = with_semantics(
+                rstd::move(pane),
+                { .role = SemanticsRole::Dialog, .label = "Search"_Str, .exclude_subtree = !open });
             pane = focus_properties(rstd::move(pane), { .retain_on_pointer_press_inside = true });
 
-            const auto shape = theme.shapes.get(full ? View::FullScreenContainerShape : View::DockedContainerShape);
-            auto stage = element(SearchLayoutNode { SearchStage { geometry.clone(), transition.frame.clone(), options.mode, shape, rtl } },
-                                 elements({ rstd::move(pane) }),
-                                 source)
+            const auto shape =
+                theme.shapes.get(full ? View::FullScreenContainerShape : View::DockedContainerShape);
+            auto stage = element(SearchLayoutNode { SearchStage { geometry.clone(), transition.frame.clone(),
+                                                                  args.mode, shape, rtl } },
+                                 elements({ rstd::move(pane) }), source)
                              .style(stretch().hit_self(false).build())
-                             .behavior(
-                                 SearchSurface { geometry.clone(), theme.colors.get(View::ContainerColor), full ? Scalar(0) : View::ContainerElevation });
+                             .behavior(SearchSurface { geometry.clone(), theme.colors.get(View::ContainerColor),
+                                                       full ? Scalar(0) : View::ContainerElevation });
             stage = with_sheet_motion(rstd::move(stage), transition, theme.motion);
             compose::PopupOptions popup_options;
             popup_options.backdrop = transparent;
@@ -349,21 +305,21 @@ auto search_view(bool expanded, const NodeRef &anchor, const TextEdit &query, Co
             if (open)
                 popup_options.initial_focus = Some(NodeRef(editor));
             popup_options.placement = Some(PopupPlacement {
-                anchor,
-                Action<Point(Rect, Rect, Size)> {
-                    [bounds = geometry.clone()](Rect anchor_bounds, Rect area, Size) mutable {
-                        bounds.get()->anchor = Some(Rect { anchor_bounds.x - area.x, anchor_bounds.y - area.y, anchor_bounds.width, anchor_bounds.height });
-                        return Point { area.x, area.y };
-                    } } });
+                args.anchor, Action<Point(Rect, Rect, Size)> { [bounds = geometry.clone()](
+                                                                   Rect anchor_bounds, Rect area, Size) mutable {
+                    bounds.get()->anchor = Some(Rect { anchor_bounds.x - area.x, anchor_bounds.y - area.y,
+                                                       anchor_bounds.width, anchor_bounds.height });
+                    return Point { area.x, area.y };
+                } } });
             return popup(
                 rstd::move(stage),
                 [open, dismiss](PopupCloseReason) {
                     if (open)
                         dismiss();
                 },
-                rstd::move(popup_options),
-                source);
-        } },
-        source);
+                rstd::move(popup_options), source);
+        }
+    };
+    return sheet_transition(expanded ? 1 : 0, true, rstd::move(render), source).modifier(modifier);
 }
 } // namespace vui::material3

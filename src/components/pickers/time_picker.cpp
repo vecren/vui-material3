@@ -72,7 +72,16 @@ auto face_button(ref<str> caption, String label, ClickAction action, const Theme
     if (selected && !period)
         style.outline = theme.colors.primary;
     auto control =
-        button(String::make(caption), rstd::move(action), { .variant = ButtonVariant::Text, .enabled = enabled, .style = Some(style), .size = Some(ButtonSize::ExtraSmall), .label_format = Some(TextFormatValue(theme.typography.get(period ? TypographyRole::LabelLarge : TypographyRole::DisplayLargeEmphasized).format())) })
+        button(
+            { .label = String::make(caption),
+              .on_click = rstd::move(action),
+              .enabled = enabled,
+              .variant = ButtonVariant::Text,
+              .style = Some(style),
+              .size = Some(ButtonSize::ExtraSmall),
+              .label_format = Some(TextFormatValue(
+                  theme.typography.get(period ? TypographyRole::LabelLarge : TypographyRole::DisplayLargeEmphasized)
+                      .format())) })
             .layout(LayoutStyle { .width = Some(width), .height = Some(height) });
     return rstd::move(control).modifier(compose::Modifier {}.then(semantics({ .label = Some(rstd::move(label)),
                                                                               .selected = Some(selected) })));
@@ -268,12 +277,13 @@ auto mark(unsigned value, bool active, Point center, const Dial &dial, const The
                                             : dial_tokens::ClockDialUnselectedLabelTextColor);
     auto caption =
         dial.minutes || (dial.use_24_hour && value == 0) ? rstd::format("{:02}", value) : rstd::format("{}", value);
-    auto item =
-        button(rstd::move(caption), ClickAction { [pick, value] {
-                   pick(value, true);
-               } },
-               { .variant = variant, .enabled = enabled, .style = Some(style), .size = Some(ButtonSize::ExtraSmall) })
-            .layout(LayoutStyle { .width = Some(Scalar(dimension)), .height = Some(Scalar(dimension)) });
+    auto item = button({ .label = rstd::move(caption),
+                         .on_click = [pick, value] { pick(value, true); },
+                         .enabled = enabled,
+                         .variant = variant,
+                         .style = Some(style),
+                         .size = Some(ButtonSize::ExtraSmall) })
+                    .layout(LayoutStyle { .width = Some(Scalar(dimension)), .height = Some(Scalar(dimension)) });
     auto description = semantics({ .label = Some(dial.minutes ? rstd::format("{} minutes", value)
                                                               : rstd::format("{} hours", value)),
                                    .selected = Some(active) });
@@ -364,7 +374,7 @@ auto entry(ref<str> label, const TextEdit &edit, const Theme &theme, bool enable
            compose::TextFieldEditedAction changed, Scalar width, Scalar height,
            Option<compose::FocusRequester> focus = {}, bool autofocus = false) -> Element {
     auto focused = compose::state(false);
-    const auto has_focus = compose::read(focused.value()).value();
+    const auto has_focus = compose::read(focused.value());
     auto format = theme.typography.get(TypographyRole::DisplayLargeEmphasized).format();
     format.wrap = TextWrap::None;
     format.alignment = TextAlignment::Center;
@@ -464,12 +474,13 @@ auto format_picker_time(CivilTime value, bool use_24_hour) -> String {
     return rstd::format("{}:{:02} {}", hour_label(value, false), value.minute(), value.hour() < u8(12) ? "AM"_str : "PM"_str);
 }
 
-auto time_picker(CivilTime value, TimeSelectionAction changed, TimePickerOptions options, source_location source)
-    -> Element {
+auto time_dial(TimeDialArgs args) -> Element {
+    auto [value, changed, options] = rstd::move(args);
+    const auto source = compose::compiler::context()->source();
     compose::require(finite(options.width) && options.width >= 196, "invalid time picker size"_str, source);
     auto mode = compose::state(false);
-    const bool minutes = compose::read(mode.value()).value();
-    const auto theme = compose::require(current_theme(), source);
+    const bool minutes = compose::read(mode.value());
+    const auto theme = current_theme();
     const auto hour = unsigned(value.hour().to_primitive());
     const auto minute = unsigned(value.minute().to_primitive());
     const bool afternoon = hour >= 12;
@@ -515,25 +526,26 @@ auto time_picker(CivilTime value, TimeSelectionAction changed, TimePickerOptions
     return compose::Row { rstd::move(numbers), rstd::move(face) }.gap(dial_gap);
 }
 
-auto time_input(CivilTime initial, TimeInputAction changed, TimePickerOptions options, source_location source)
-    -> Element {
+auto time_input(TimeInputArgs args) -> Element {
+    auto [initial, changed, options] = rstd::move(args);
+    const auto source = compose::compiler::context()->source();
     compose::require(finite(options.width) && options.width >= 196, "invalid time picker size"_str, source);
     auto group = compose::group(compose::Key { Serial(options.use_24_hour) });
-    auto hours = compose::remember<TextEdit>([initial, options] {
+    auto hours = compose::remember_ref<TextEdit>([initial, options] {
         const auto text = rstd::format("{:02}", hour_label(initial, options.use_24_hour));
         return TextEdit::create(text.as_str(), { .max_graphemes = 2, .input_filter = digits_only }).unwrap();
     });
-    auto minutes = compose::remember<TextEdit>([initial] {
+    auto minutes = compose::remember_ref<TextEdit>([initial] {
         const auto text = rstd::format("{:02}", initial.minute());
         return TextEdit::create(text.as_str(), { .max_graphemes = 2, .input_filter = digits_only }).unwrap();
     });
     auto &h = *compose::require(hours.get(), source);
     auto &m = *compose::require(minutes.get(), source);
     auto pm = compose::state(initial.hour() >= u8(12));
-    const auto afternoon = compose::read(pm.value()).value();
-    const auto theme = compose::require(current_theme(), source);
-    const auto shown_hour = read_number(compose::read(h.value()).value().text.text());
-    const auto shown_minute = read_number(compose::read(m.value()).value().text.text());
+    const auto afternoon = compose::read(pm.value());
+    const auto theme = current_theme();
+    const auto shown_hour = read_number(compose::read(h.value()).text.text());
+    const auto shown_minute = read_number(compose::read(m.value()).text.text());
     const auto publish = Action<void(bool)> { [h = h.clone(), m = m.clone(), options, changed](bool pm) {
         const auto hour = h.state();
         const auto minute = m.state();
@@ -579,27 +591,21 @@ auto time_input(CivilTime initial, TimeInputAction changed, TimePickerOptions op
     return compose::Row { rstd::move(fields) };
 }
 
-auto time_scroll(CivilTime value, TimeSelectionAction changed, TimePickerOptions options, source_location source)
-    -> Element {
+auto time_scroll(TimeScrollArgs args) -> Element {
+    auto [value, changed, options] = rstd::move(args);
+    const auto source = compose::compiler::context()->source();
     compose::require(finite(options.width) && options.width >= 196, "invalid time picker size"_str, source);
     auto group = compose::group(compose::Key { Serial(options.use_24_hour) });
-    auto hours = compose::remember<ScrollFieldState>([value, options] {
+    const auto hour_field = compose::remember([value, options] {
         return ScrollFieldState::create(options.use_24_hour ? 24 : 12, hour_option(value, options.use_24_hour))
             .unwrap();
     });
-    auto minutes = compose::remember<ScrollFieldState>(
-        [value] {
-            return ScrollFieldState::create(60, Index(value.minute().to_primitive())).unwrap();
-        });
-    auto remembered = compose::remember<Rc<TimeScrollSync>>(
-        [value] {
-            return rstd::rc::make_rc<TimeScrollSync>(TimeScrollSync { value, value });
-        });
-    auto sync = *compose::require(remembered.get(), source);
-    const auto hour_field = *compose::require(hours.get(), source);
-    const auto minute_field = *compose::require(minutes.get(), source);
-    const auto hour_status = compose::read(hour_field.status_value()).value();
-    const auto minute_status = compose::read(minute_field.status_value()).value();
+    const auto minute_field = compose::remember(
+        [value] { return ScrollFieldState::create(60, Index(value.minute().to_primitive())).unwrap(); });
+    auto sync =
+        compose::remember([value] { return rstd::rc::make_rc<TimeScrollSync>(TimeScrollSync { value, value }); });
+    const auto hour_status = compose::read(hour_field.status_value());
+    const auto minute_status = compose::read(minute_field.status_value());
     const auto afternoon = value.hour() >= u8(12);
     const auto is_24_hour = options.use_24_hour;
     compose::on_commit([=](compose::CommittedContext &) mutable -> compose::ComposeResult<empty> {
@@ -624,32 +630,33 @@ auto time_scroll(CivilTime value, TimeSelectionAction changed, TimePickerOptions
         }
         return Ok(empty {});
     });
-    const auto theme = compose::require(current_theme(), source);
+    const auto theme = current_theme();
     const auto height = options.inline_layout ? inline_wheel_height : time_field_height;
-    const ScrollFieldOptions appearance { .width = field_width(options.width, !is_24_hour, time_field_width),
-                                          .height = height,
-                                          .item_height =
-                                              options.inline_layout ? inline_wheel_item_height : wheel_item_height,
-                                          .enabled = options.enabled };
-    auto hour = scroll_field(
-        hour_field,
-        "Hours"_Str,
-        appearance,
-        { .item = Some(ScrollFieldItem { [is_24_hour](const ScrollFieldItemScope &scope) {
-              const auto caption = rstd::format("{:02}", is_24_hour ? scope.index : scope.index + 1);
-              return compose::text(caption.as_str()).format(scope.format.view()).color(scope.color);
-          } }),
-          .describe =
-              Some(Action<String(Index)> { [is_24_hour](Index index) {
-                  return clock_label(index, false, is_24_hour);
-              } }) });
-    auto minute = scroll_field(
-        minute_field,
-        "Minutes"_Str,
-        appearance,
-        { .describe = Some(Action<String(Index)> { [](Index index) {
-              return clock_label(index, true, false);
-          } }) });
+    const auto width = field_width(options.width, !is_24_hour, time_field_width);
+    const auto item_height = options.inline_layout ? inline_wheel_item_height : wheel_item_height;
+    auto hour = scroll_field({
+        .state = hour_field,
+        .label = "Hours"_Str,
+        .width = width,
+        .height = height,
+        .item_height = item_height,
+        .enabled = options.enabled,
+        .describe = [is_24_hour](Index index) { return clock_label(index, false, is_24_hour); },
+        .item =
+            [is_24_hour](const ScrollFieldItemScope &scope) {
+                const auto caption = rstd::format("{:02}", is_24_hour ? scope.index : scope.index + 1);
+                return compose::text(caption.as_str()).format(scope.format.view()).color(scope.color);
+            },
+    });
+    auto minute = scroll_field({
+        .state = minute_field,
+        .label = "Minutes"_Str,
+        .width = width,
+        .height = height,
+        .item_height = item_height,
+        .enabled = options.enabled,
+        .describe = [](Index index) { return clock_label(index, true, false); },
+    });
     auto fields = compose::elements({ rstd::move(hour), separator(theme, height), rstd::move(minute) });
     if (!is_24_hour)
         append_period(
@@ -667,14 +674,9 @@ auto time_scroll(CivilTime value, TimeSelectionAction changed, TimePickerOptions
     return compose::Row { rstd::move(fields) };
 }
 
-auto TimePickerState::read(CallSite site) const -> vui::state::ValueSnapshot<TimePickerValue> {
-    return compose::read(state_, site);
-}
-
-auto remember_time_picker_state(CivilTime initial, TimePickerMode initial_mode,
-                                CallSite site) -> TimePickerState {
+auto remember_time_picker_state(CivilTime initial, TimePickerMode initial_mode) -> TimePickerState {
     const auto picker = initial_mode == TimePickerMode::Scroll ? TimePickerMode::Scroll : TimePickerMode::Dial;
-    return TimePickerState(compose::state(TimePickerValue { initial, initial_mode, picker }, site));
+    return TimePickerState(compose::state(TimePickerValue { initial, initial_mode, picker }));
 }
 
 auto TimePickerState::current() const -> ComposeResult<TimePickerValue> {
@@ -709,25 +711,25 @@ auto TimePickerState::reset_input_valid() const -> ComposeResult<empty> {
     });
 }
 
-auto time_picker(TimePickerState state, TimePickerOptions options, source_location source) -> Element {
-    const auto current = state.read();
-    if (current->mode == TimePickerMode::Input) {
+auto time_picker(TimePickerArgs args) -> Element {
+    auto [state, options] = rstd::move(args);
+    const auto current = compose::read(state.value());
+    if (current.mode == TimePickerMode::Input) {
         compose::effect({ compose::Key { Serial(options.use_24_hour) } }, [state]() -> ComposeResult<compose::EffectLease> {
             rstd_try(state.reset_input_valid());
             return Ok(compose::EffectLease {});
         });
-        return time_input(current->time, TimeInputAction { [state](Option<CivilTime> value) {
-                              (void)state.edit(value);
-                          } },
-                          options,
-                          source);
+        return time_input(
+            { .initial = current.time,
+              .on_change = TimeInputAction { [state](Option<CivilTime> value) { (void)state.edit(value); } },
+              .options = options });
     }
     auto changed = TimeSelectionAction { [state](CivilTime value) {
         (void)state.edit(Some(value));
     } };
-    if (current->mode == TimePickerMode::Scroll)
-        return time_scroll(current->time, rstd::move(changed), options, source);
-    return time_picker(current->time, rstd::move(changed), options, source);
+    if (current.mode == TimePickerMode::Scroll)
+        return time_scroll({ .value = current.time, .on_change = rstd::move(changed), .options = options });
+    return time_dial({ .value = current.time, .on_change = rstd::move(changed), .options = options });
 }
 
 namespace {
@@ -799,22 +801,22 @@ using TimeConfirmAction = Action<ComposeResult<empty>(CivilTime)>;
 [[vui::compose]]
 auto time_dialog_content(TimePickerState state, TimeConfirmAction on_confirm, ClickResultAction on_dismiss,
                          TimePickerOptions options, LayoutConstraints limits, Scalar preferred_width) -> Element {
-    const auto theme = compose::require(current_theme());
-    const auto current = state.read();
+    const auto theme = current_theme();
+    const auto current = compose::read(state.value());
     const auto width = limits.max_width.unwrap_or(preferred_width);
     const auto horizontal =
-        current->mode == TimePickerMode::Dial && options.layout == TimePickerLayout::Horizontal && width >= 464;
+        current.mode == TimePickerMode::Dial && options.layout == TimePickerLayout::Horizontal && width >= 464;
     const Scalar padding = horizontal ? 24 : 12;
     const auto body_width = max(Scalar(0), width - 2 * padding);
     options.width = max(Scalar(196), body_width);
     options.layout = horizontal ? TimePickerLayout::Horizontal : TimePickerLayout::Vertical;
-    options.focus_input = current->mode == TimePickerMode::Input;
+    options.focus_input = current.mode == TimePickerMode::Input;
 
-    auto editor =
-        compose::scroll_view(time_picker(state, options),
-                             { .motion = { .enabled = true },
-                               .viewport_layout = { .fit_width = true, .fit_height = true, .clip_when_fits = false } })
-            .width(body_width);
+    auto editor = compose::scroll_view(
+                      time_picker({ .state = state, .options = options }),
+                      { .motion = { .enabled = true },
+                        .viewport_layout = { .fit_width = true, .fit_height = true, .clip_when_fits = false } })
+                      .width(body_width);
     if (limits.max_height)
         editor = rstd::move(editor).max_height(max(Scalar(0), *limits.max_height - 48 - 2 * padding - 12));
 
@@ -824,10 +826,13 @@ auto time_dialog_content(TimePickerState state, TimeConfirmAction on_confirm, Cl
     } };
     auto actions =
         compose::Row {
-            time_picker_mode_toggle(state, options.enabled),
+            time_picker_mode_toggle({ .state = state, .enabled = options.enabled }),
             compose::Stack {}.weight(1).hit_self(false),
-            button("Cancel"_Str, on_dismiss, { .variant = ButtonVariant::Text }),
-            button("OK"_Str, rstd::move(confirm), { .variant = ButtonVariant::Text, .enabled = options.enabled && current->input_valid }),
+            button({ .label = "Cancel"_Str, .on_click = on_dismiss, .variant = ButtonVariant::Text }),
+            button({ .label = "OK"_Str,
+                     .on_click = rstd::move(confirm),
+                     .enabled = options.enabled && current.input_valid,
+                     .variant = ButtonVariant::Text }),
         }
             .gap(8);
     return compose::Column { rstd::move(editor), rstd::move(actions) }.style(
@@ -841,39 +846,36 @@ auto time_dialog_content(TimePickerState state, TimeConfirmAction on_confirm, Cl
 }
 }
 
-auto time_picker_mode_toggle(TimePickerState state, bool enabled, source_location source) -> Element {
-    const auto current = state.read();
-    const bool input = current->mode == TimePickerMode::Input;
-    const auto next = input ? current->picker_mode : TimePickerMode::Input;
+auto time_picker_mode_toggle(TimePickerModeToggleArgs args) -> Element {
+    auto [state, enabled] = rstd::move(args);
+    const auto current = compose::read(state.value());
+    const bool input = current.mode == TimePickerMode::Input;
+    const auto next = input ? current.picker_mode : TimePickerMode::Input;
     const auto label = !input                           ? "Type time"_str
                        : next == TimePickerMode::Scroll ? "Use scroll picker"_str
                                                         : "Use time picker"_str;
     const auto icon = VectorIcon { input ? slice<IconPathSegment>::from_array(clock_icon)
                                          : slice<IconPathSegment>::from_array(keyboard_icon) };
-    return icon_button(String::make(label), button_icon_slot(icon), ClickResultAction { [state, next] {
-                           return state.set_mode(next);
-                       } },
-                       { .enabled = enabled },
-                       source);
+    return icon_button({ .label = String::make(label),
+                         .on_click = [state, next] { return state.set_mode(next); },
+                         .enabled = enabled,
+                         .content = button_icon_slot(icon) });
 }
 
-auto time_picker_dialog(TimePickerState state, TimeConfirmAction on_confirm, ClickResultAction on_dismiss,
-                        TimePickerOptions options, source_location source) -> Element {
-    const auto current = state.read();
+auto time_picker_dialog(TimePickerDialogArgs args) -> Element {
+    auto [state, on_confirm, on_dismiss, options] = rstd::move(args);
+    const auto source = compose::compiler::context()->source();
+    const auto current = compose::read(state.value());
     const Scalar width =
-        current->mode == TimePickerMode::Dial && options.layout == TimePickerLayout::Horizontal ? 572 : 304;
+        current.mode == TimePickerMode::Dial && options.layout == TimePickerLayout::Horizontal ? 572 : 304;
     auto content = compose::with_constraints(
         compose::Key { "time-dialog"_str },
         [state, on_confirm, on_dismiss, options, width](compose::CompositionContext &, LayoutConstraints limits) {
             return time_dialog_content(state, on_confirm, on_dismiss, options, limits, width);
         },
         source);
-    return basic_alert_dialog(
-        rstd::move(content),
-        Action<ComposeResult<empty>(PopupCloseReason)> { [on_dismiss](PopupCloseReason) {
-            return on_dismiss();
-        } },
-        { .width = Some(Scalar(width)) },
-        source);
+    return basic_alert_dialog({ .on_dismiss_request = [on_dismiss](PopupCloseReason) { return on_dismiss(); },
+                                .options = { .width = Some(Scalar(width)) },
+                                .content = [content = rstd::move(content)] { return content; } });
 }
 }

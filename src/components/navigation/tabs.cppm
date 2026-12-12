@@ -14,7 +14,7 @@ struct [[pmacro::derive("rstd::Clone")]] TabItem {
     ClickAction activated;
     bool enabled { true };
     TabIconPosition icon_position { TabIconPosition::Top };
-    Option<ButtonSlot> icon, content;
+    OptionalButtonSlot icon, content;
     bool show_label { true };
 };
 
@@ -26,24 +26,29 @@ using TabIndicatorSlot = compose::ContentFor<const TabIndicatorScope &>;
 
 struct [[pmacro::derive("rstd::Clone")]] TabRowOptions {
     Option<Color> container_color, active_color, inactive_color, indicator_color;
-    Option<TabIndicatorSlot> indicator;
-    Option<compose::Content> divider;
+    compose::OptionalContentFor<const TabIndicatorScope &> indicator;
+    compose::OptionalContent divider;
     Option<compose::NodeRef> scroll_reference;
     Option<bool> indicator_full_width;
     Scalar edge_padding { 52 }, min_tab_width { 90 };
     bool right_to_left {};
 };
 
+struct [[pmacro::derive("rstd::Clone")]] TabRowArgs {
+    Index selected_index {};
+    Vec<TabItem> items;
+    TabRowOptions options;
+};
+
 [[vui::compose]]
-auto primary_tab_row(Index selected_index, Vec<TabItem> items, TabRowOptions options = {},
-                     source_location source = source_location::current()) -> Element;
+auto primary_tab_row(TabRowArgs args) -> Element;
+
 [[vui::compose]]
-auto secondary_tab_row(Index selected_index, Vec<TabItem> items, TabRowOptions options = {},
-                       source_location source = source_location::current()) -> Element;
+auto secondary_tab_row(TabRowArgs args) -> Element;
+
 [[vui::compose]]
-auto primary_scrollable_tab_row(Index selected_index, Vec<TabItem> items, TabRowOptions options = {},
-                                source_location source = source_location::current()) -> Element;
+auto primary_scrollable_tab_row(TabRowArgs args) -> Element;
+
 [[vui::compose]]
-auto secondary_scrollable_tab_row(Index selected_index, Vec<TabItem> items, TabRowOptions options = {},
-                                  source_location source = source_location::current()) -> Element;
+auto secondary_scrollable_tab_row(TabRowArgs args) -> Element;
 }

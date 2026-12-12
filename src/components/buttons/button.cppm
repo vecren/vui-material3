@@ -1,8 +1,4 @@
-module;
-#include <rstd/enum.hpp>
-
 export module vui.material3:components.buttons.button;
-import :components.options;
 import :icons.vector_icons;
 import :styles.theme;
 
@@ -92,6 +88,9 @@ class ButtonInteractionSource {
     auto same_instance(const ButtonInteractionSource &other) const -> bool {
         return events_.get() == other.events_.get();
     }
+    friend auto operator==(const ButtonInteractionSource &a, const ButtonInteractionSource &b) -> bool {
+        return a.same_instance(b);
+    }
     template <class F>
     auto subscribe(UiDocument &document, F callback) const -> Result<Binding, SignalError> {
         auto events = events_;
@@ -100,22 +99,8 @@ class ButtonInteractionSource {
     auto emit(UiDocument &document, const ButtonInteraction &interaction) const -> Result<empty, SignalError>;
 };
 
-struct [[pmacro::derive("rstd::Clone")]] ButtonOptions {
-    ButtonVariant variant { ButtonVariant::Filled };
-    bool enabled { true };
-    Option<ButtonStyle> style;
-    Option<ButtonSize> size;
-    Option<ButtonShapes> shapes;
-    Option<TextFormatValue> label_format;
-    Option<ButtonInteractionSource> interaction_source;
-    ButtonIndication indication;
-    bool precision_pointer {}, right_to_left {};
-    compose::Modifier modifier;
-};
-
 using ClickAction = Action<void()>;
 using ClickResultAction = Action<ComposeResult<empty>()>;
-using ButtonContent = ContentFor<Color>;
 struct ButtonIconOptions {
     Option<Scalar> size;
     Option<Color> color;
@@ -128,41 +113,22 @@ struct ButtonContentScope {
 
     auto text(ref<str> label, source_location source = source_location::current()) const -> Element;
     auto icon(VectorIcon icon, ButtonIconOptions options = {}) const -> Element;
+    auto operator==(const ButtonContentScope &) const -> bool = default;
 };
 using ButtonSlot = ContentFor<const ButtonContentScope &>;
+using OptionalButtonSlot = compose::OptionalContentFor<const ButtonContentScope &>;
 auto button_icon_slot(VectorIcon icon, ButtonIconOptions options = {}) -> ButtonSlot;
 
 struct [[pmacro::derive("rstd::Clone")]] ButtonSlots {
     String label;
-    Option<ButtonSlot> leading, trailing, content;
+    OptionalButtonSlot leading, trailing, content;
 };
-
-struct ButtonRequired {
-    String label;
-    ClickResultAction on_click;
-};
-
-class ButtonArg {
-    RSTD_ENUM(ButtonArg,
-              (Enabled, (bool value;)),
-              (Variant, (ButtonVariant value;)),
-              (Size, (ButtonSize value;)),
-              (Leading, (ButtonSlot value;)),
-              (Trailing, (ButtonSlot value;)),
-              (Content, (ButtonSlot value;)),
-              (Modifier, (compose::Modifier value;)))
-
-    ButtonArg(option::EnabledArg option) : ButtonArg(Enabled(option.value)) {}
-    ButtonArg(option::ModifierArg option) : ButtonArg(Modifier(rstd::move(option.value))) {}
-};
-
-auto button(ButtonRequired required, rstd::initializer_list<ButtonArg> options = {},
-            source_location source = source_location::current()) -> Element;
 
 struct BusyButtonState {
     bool busy {};
     // An empty value while busy displays indeterminate progress; otherwise the value is normalized to [0, 1].
     Option<Scalar> progress;
+    friend auto operator==(const BusyButtonState &, const BusyButtonState &) -> bool = default;
 };
 
 auto button_style(const Theme &theme, ButtonVariant variant = ButtonVariant::Filled) -> ButtonStyle;
@@ -172,77 +138,53 @@ struct ButtonBorder {
 };
 auto outlined_button_border(const Theme &theme, bool enabled = true, ButtonSize size = ButtonSize::Small)
     -> ButtonBorder;
-[[vui::compose]]
-auto button(Element content, ClickAction clicked, ButtonOptions options = {},
-            source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto button(ButtonContent content, ClickAction clicked, ButtonOptions options = {},
-            source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto button(String label, ClickAction clicked, ButtonOptions options = {},
-            source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto button(ButtonSlots slots, ClickAction clicked, ButtonOptions options = {},
-            source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto button(String label, ButtonSlot content, ClickAction clicked, ButtonOptions options = {},
-            source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto button(String label, ClickResultAction clicked, ButtonOptions options = {},
-            source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto button(ButtonSlots slots, ClickResultAction clicked, ButtonOptions options = {},
-            source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto button(String label, ButtonSlot content, ClickResultAction clicked, ButtonOptions options = {},
-            source_location source = source_location::current()) -> Element;
 
-[[vui::compose]]
-auto busy_button(String label, ClickAction clicked, BusyButtonState state = {}, ButtonOptions options = {},
-                 source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto busy_button(ButtonSlots slots, ClickAction clicked, BusyButtonState state = {}, ButtonOptions options = {},
-                 source_location source = source_location::current()) -> Element;
+struct [[pmacro::derive("rstd::Clone")]] ButtonArgs {
+    String label;
+    ClickResultAction on_click;
+    bool enabled { true };
+    ButtonVariant variant { ButtonVariant::Filled };
+    Option<ButtonStyle> style;
+    Option<ButtonSize> size;
+    Option<ButtonShapes> shapes;
+    Option<TextFormatValue> label_format;
+    Option<ButtonInteractionSource> interaction_source;
+    ButtonIndication indication;
+    bool precision_pointer {}, right_to_left {};
+    compose::Modifier modifier;
+    OptionalButtonSlot leading, trailing, content;
 
-namespace detail {
-template <class F>
-concept ButtonSlotBody = requires(F &content, const ButtonContentScope &scope) {
-    { content(scope) } -> rstd::mtp::convertible_to<Element>;
-} || requires(F &content, compose::CompositionContext &context, const ButtonContentScope &scope) {
-    { content(context, scope) } -> rstd::mtp::convertible_to<Element>;
+    friend auto operator==(const ButtonArgs &, const ButtonArgs &) -> bool = default;
 };
 
-}
+struct [[pmacro::derive("rstd::Clone")]] BusyButtonArgs {
+    String label;
+    ClickResultAction on_click;
+    BusyButtonState state;
+    bool enabled { true };
+    ButtonVariant variant { ButtonVariant::Filled };
+    Option<ButtonStyle> style;
+    Option<ButtonSize> size;
+    Option<ButtonShapes> shapes;
+    Option<TextFormatValue> label_format;
+    Option<ButtonInteractionSource> interaction_source;
+    ButtonIndication indication;
+    bool precision_pointer {}, right_to_left {};
+    compose::Modifier modifier;
+    OptionalButtonSlot leading, trailing, content;
 
-namespace button_option {
-struct VariantKeyword {
-    constexpr auto operator=(ButtonVariant value) const -> ButtonArg { return ButtonArg::Variant(value); }
+    friend auto operator==(const BusyButtonArgs &, const BusyButtonArgs &) -> bool = default;
 };
 
-struct SizeKeyword {
-    constexpr auto operator=(ButtonSize value) const -> ButtonArg { return ButtonArg::Size(value); }
-};
-inline constexpr VariantKeyword variant {};
-inline constexpr SizeKeyword size {};
-inline constexpr auto modifier = option::modifier;
-inline constexpr detail::SlotKeyword<ButtonArg, const ButtonContentScope &> leading { ButtonArg::Leading<ButtonSlot> };
-inline constexpr detail::SlotKeyword<ButtonArg, const ButtonContentScope &> trailing { ButtonArg::Trailing<ButtonSlot> };
-inline constexpr detail::SlotKeyword<ButtonArg, const ButtonContentScope &> content { ButtonArg::Content<ButtonSlot> };
+[[vui::compose]]
+auto button(ButtonArgs args) -> Element;
+[[vui::compose]]
+auto busy_button(BusyButtonArgs args) -> Element;
 }
 
-template <detail::ButtonSlotBody F>
-auto button(String label,
-            [[clang::annotate("vui.compose.content.v2"), clang::annotate("vui.compose.deferred.v2")]] F content,
-            ClickAction clicked, ButtonOptions options = {}, source_location source = source_location::current())
-    -> Element {
-    return button(rstd::move(label), ButtonSlot { rstd::move(content) }, rstd::move(clicked), rstd::move(options), source);
-}
-
-template <detail::ButtonSlotBody F>
-auto button(String label,
-            [[clang::annotate("vui.compose.content.v2"), clang::annotate("vui.compose.deferred.v2")]] F content,
-            ClickResultAction clicked, ButtonOptions options = {}, source_location source = source_location::current())
-    -> Element {
-    return button(rstd::move(label), ButtonSlot { rstd::move(content) }, rstd::move(clicked), rstd::move(options), source);
-}
-}
+export template <>
+inline constexpr bool vui::compose::compiler::input_stable<vui::material3::ButtonContentScope> = true;
+export template <>
+inline constexpr bool vui::compose::compiler::input_stable<vui::material3::ButtonArgs> = true;
+export template <>
+inline constexpr bool vui::compose::compiler::input_stable<vui::material3::BusyButtonArgs> = true;

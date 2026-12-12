@@ -403,12 +403,15 @@ auto slider_style(const Theme &theme, SliderSize size) -> SliderStyle {
     return style;
 }
 
-auto slider(String label, Scalar value, ValueAction changed, SliderOptions options, source_location source) -> Element {
-    const auto theme = vui::compose::require(current_theme());
-    const auto style = disabled_style(options.style.unwrap_or(slider_style(theme, options.variant)), theme, options.enabled, options.variant);
+auto slider(SliderArgs options) -> Element {
+    const auto source = compose::compiler::context()->source();
+    const auto value = options.value;
+    const auto theme = current_theme();
+    const auto style = disabled_style(options.style.unwrap_or(slider_style(theme, options.variant)), theme,
+                                      options.enabled, options.variant);
     if (!valid_style(style))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    auto &icon = options.slots.active_start_icon;
+    auto &icon = options.active_start_icon;
     if (icon &&
         (!finite(icon->size) || !finite(icon->padding) || icon->size <= 0 || icon->padding < 0 || !icon->color.valid()))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
@@ -416,47 +419,54 @@ auto slider(String label, Scalar value, ValueAction changed, SliderOptions optio
     const bool vertical = options.input.axis == SliderAxis::Vertical;
     const auto mode = options.centered ? TrackMode::Centered : TrackMode::Standard;
     auto track =
-        options.slots.track
+        options.track
             ? slider_part(
-                  *options.slots.track,
+                  *options.track,
                   { style, options.input, { options.input.minimum, value }, false, options.centered, options.enabled })
             : track_element(
-                  { reference, style, options.input, mode, false, options.slots.thumb.is_some(), rstd::move(icon) });
-    auto thumb = options.slots.thumb ? slider_part(*options.slots.thumb, { style, options.input, value, options.enabled })
-                                     : thumb_element({ reference, style, options.variant, vertical, false, options.enabled, RangeSliderThumb::End });
-    auto control =
-        compose::slider(rstd::move(track), rstd::move(thumb), value, rstd::move(changed), options.input, label, rstd::move(options.interaction), source)
-            .style(NodeStyleBuilder {}
-                       .min_height(vertical ? 0 : style.minimum_interactive_size)
-                       .min_width(vertical ? style.minimum_interactive_size : 0)
-                       .enabled(options.enabled)
-                       .build())
-            .reference(NodeRef(reference));
+                  { reference, style, options.input, mode, false, options.thumb.is_some(), rstd::move(icon) });
+    auto thumb = options.thumb ? slider_part(*options.thumb, { style, options.input, value, options.enabled })
+                               : thumb_element({ reference, style, options.variant, vertical, false, options.enabled,
+                                                 RangeSliderThumb::End });
+    auto control = compose::slider(rstd::move(track), rstd::move(thumb), value, rstd::move(options.on_change),
+                                   options.input, options.label, rstd::move(options.interaction), source)
+                       .style(NodeStyleBuilder {}
+                                  .min_height(vertical ? 0 : style.minimum_interactive_size)
+                                  .min_width(vertical ? style.minimum_interactive_size : 0)
+                                  .enabled(options.enabled)
+                                  .build())
+                       .reference(NodeRef(reference));
     if (options.variant == SliderVariant::Legacy || options.label_visibility == SliderLabelVisibility::Automatic ||
         options.label_visibility == SliderLabelVisibility::Always ||
         options.label_visibility == SliderLabelVisibility::Floating)
         return slider_presentation(rstd::move(control), theme, options, style);
-    return rstd::move(control);
+    return control;
 }
 
-auto range_slider(String label, SliderRange values, RangeValueAction changed, RangeSliderOptions options,
-                  source_location source) -> Element {
-    const auto theme = vui::compose::require(current_theme());
+auto range_slider(RangeSliderArgs options) -> Element {
+    const auto source = compose::compiler::context()->source();
+    const auto values = options.values;
+    const auto theme = current_theme();
     const auto style = disabled_style(options.style.unwrap_or(slider_style(theme)), theme, options.enabled);
     if (!valid_style(style))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     auto reference = options.reference.unwrap_or(NodeRef {});
     const bool vertical = options.input.axis == SliderAxis::Vertical;
-    auto track = options.slots.track
-                     ? slider_part(*options.slots.track, { style, options.input, values, true, false, options.enabled })
-                     : track_element({ reference, style, options.input, TrackMode::Range, options.slots.start_thumb.is_some(), options.slots.end_thumb.is_some() });
-    auto start = options.slots.start_thumb
-                     ? slider_part(*options.slots.start_thumb, { style, options.input, values.start, options.enabled })
-                     : thumb_element({ reference, style, SliderVariant::Expressive, vertical, true, options.enabled, RangeSliderThumb::Start });
-    auto end = options.slots.end_thumb
-                   ? slider_part(*options.slots.end_thumb, { style, options.input, values.end, options.enabled })
-                   : thumb_element({ reference, style, SliderVariant::Expressive, vertical, true, options.enabled, RangeSliderThumb::End });
-    auto control = compose::range_slider(rstd::move(track), rstd::move(start), rstd::move(end), values, rstd::move(changed), options.input, label, rstd::move(options.interaction), source)
+    auto track = options.track
+                     ? slider_part(*options.track, { style, options.input, values, true, false, options.enabled })
+                     : track_element({ reference, style, options.input, TrackMode::Range, options.start_thumb.is_some(),
+                                       options.end_thumb.is_some() });
+    auto start = options.start_thumb
+                     ? slider_part(*options.start_thumb, { style, options.input, values.start, options.enabled })
+                     : thumb_element({ reference, style, SliderVariant::Expressive, vertical, true, options.enabled,
+                                       RangeSliderThumb::Start });
+    auto end = options.end_thumb
+                   ? slider_part(*options.end_thumb, { style, options.input, values.end, options.enabled })
+                   : thumb_element({ reference, style, SliderVariant::Expressive, vertical, true, options.enabled,
+                                     RangeSliderThumb::End });
+    auto control = compose::range_slider(rstd::move(track), rstd::move(start), rstd::move(end), values,
+                                         rstd::move(options.on_change), options.input, options.label,
+                                         rstd::move(options.interaction), source)
                        .style(NodeStyleBuilder {}
                                   .min_height(vertical ? 0 : style.minimum_interactive_size)
                                   .min_width(vertical ? style.minimum_interactive_size : 0)

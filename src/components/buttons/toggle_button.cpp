@@ -77,22 +77,20 @@ auto toggle_button_style(const Theme &theme, ButtonVariant variant, bool checked
     return toggle_style(theme, variant, checked, button_metrics(theme, size, false, false, precision_pointer));
 }
 
-auto toggle_button(ButtonSlots slots, bool checked, Action<void(bool)> on_change, ToggleButtonOptions options,
-                   source_location source) -> Element {
+auto toggle_button(ToggleButtonArgs options) -> Element {
+    const auto source = compose::compiler::context()->source();
+    const auto checked = options.checked;
+    auto on_change = rstd::move(options.on_change);
+    ButtonSlots slots { rstd::move(options.label),
+                        rstd::move(options.leading),
+                        rstd::move(options.trailing),
+                        rstd::move(options.content) };
     if (unsigned(options.variant) > unsigned(ButtonVariant::Elevated) || options.variant == ButtonVariant::Text ||
         unsigned(options.size) > unsigned(ButtonSize::ExtraLarge))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     const auto &override_style = checked && options.checked_style ? options.checked_style : options.style;
-    auto theme = current_theme();
-    const auto has_theme = theme.is_ok();
-    if (!has_theme) {
-        auto error = theme.unwrap_err();
-        if (!override_style || error.stage != ComposeStage::Evaluation)
-            vui::compose::fail(rstd::move(error));
-    }
-    static const auto default_theme = light_theme();
-    const auto &active = has_theme ? *theme : default_theme;
+    const auto active = current_theme();
     const auto metrics = button_metrics(active, options.size, slots.leading.is_some(), slots.trailing.is_some(), options.precision_pointer);
     auto style = override_style ? *override_style : toggle_style(active, options.variant, checked, metrics);
     const auto shapes = options.shapes ? *options.shapes : toggle_button_shapes(active, options.size);
@@ -105,7 +103,7 @@ auto toggle_button(ButtonSlots slots, bool checked, Action<void(bool)> on_change
     const ButtonContentScope scope { options.enabled ? style.content : style.disabled_content, rstd::move(format), metrics.icon_size, metrics.icon_spacing };
     SemanticsPatch description { .role = Some(SemanticsRole::Checkbox),
                                  .label = Some(String::make(slots.label)),
-                                 .checked = Some(checked) };
+                                 .checked = Some(bool(checked)) };
     auto element = button_surface(button_content(rstd::move(slots), scope, options.right_to_left),
                                   ClickAction { [checked, on_change = rstd::move(on_change)] {
                                       on_change(!checked);
@@ -119,10 +117,5 @@ auto toggle_button(ButtonSlots slots, bool checked, Action<void(bool)> on_change
                                     .right_to_left = options.right_to_left },
                                   source);
     return rstd::move(element).modifier(compose::Modifier {}.then(semantics(rstd::move(description))));
-}
-
-auto toggle_button(String label, bool checked, Action<void(bool)> on_change, ToggleButtonOptions options,
-                   source_location source) -> Element {
-    return toggle_button(ButtonSlots { rstd::move(label) }, checked, rstd::move(on_change), rstd::move(options), source);
 }
 } // namespace vui::material3

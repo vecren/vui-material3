@@ -28,10 +28,14 @@ struct ScrollbarOptions {
 auto non_interactive_scrollbar_style(const Theme &theme) -> ScrollbarStyle;
 auto interactive_scrollbar_style(const Theme &theme) -> ScrollbarStyle;
 
+struct ScrollbarArgs {
+    Element viewport;
+    NodeRef scroll;
+    ScrollbarOptions options;
+};
+
 [[vui::compose]]
-auto non_interactive_scrollbar(Element viewport, NodeRef scroll, ScrollbarOptions options = {},
-                               source_location source = source_location::current()) -> Element;
+auto non_interactive_scrollbar(ScrollbarArgs args) -> compose::Element;
 [[vui::compose]]
-auto interactive_scrollbar(Element viewport, NodeRef scroll, ScrollbarOptions options = {},
-                           source_location source = source_location::current()) -> Element;
+auto interactive_scrollbar(ScrollbarArgs args) -> compose::Element;
 }

@@ -222,16 +222,16 @@ struct SheetScrim {
 auto sheet_transition(Scalar target, bool enter_from_hidden, ContentFor<const SheetTransition &> render,
                       source_location source) -> Element {
     const auto retained = compose::state(target > 0);
-    const bool shown = compose::read(retained.value()).value();
+    const bool shown = retained.get();
     const auto initial = enter_from_hidden ? Scalar(0) : target;
-    auto remembered = compose::remember<Rc<SheetMotionFrame>>([initial] {
+    auto frame = compose::remember([initial] {
         return rstd::rc::make_rc<SheetMotionFrame>(SheetMotionFrame { initial, SpringTransition(initial) });
     });
     if (target > 0 && !shown)
         compose::on_commit([retained](CommittedContext &) {
             return retained.set(true);
         });
-    const SheetTransition transition { require(remembered.get())->clone(), retained, target > 0 || shown, target };
+    const SheetTransition transition { rstd::move(frame), retained, target > 0 || shown, target };
     return render.compose(compose::Key { "sheet-stage"_str }, transition, source);
 }
 
@@ -249,7 +249,7 @@ auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Actio
         NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build();
     if (!transition.visible)
         return compose::Stack { {}, source }.style(fill);
-    const auto theme = require(current_theme());
+    const auto theme = current_theme();
     const bool open = transition.target > 0;
     auto pane_focus = compose::node();
     auto pane = with_sheet_motion(rstd::move(stage), transition, theme.motion, independent_scrim).reference(pane_focus);

@@ -470,15 +470,17 @@ auto interactive_scrollbar_style(const Theme &theme) -> ScrollbarStyle {
              2 };
 }
 
-auto non_interactive_scrollbar(Element viewport, NodeRef scroll, ScrollbarOptions options, source_location source)
-    -> Element {
-    const auto style = options.style ? *options.style : non_interactive_scrollbar_style(require(current_theme()));
+auto non_interactive_scrollbar(ScrollbarArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[viewport, scroll, options] = args;
+    const auto style = options.style ? *options.style : non_interactive_scrollbar_style(current_theme());
     return scrollbar_overlay(rstd::move(viewport), rstd::move(scroll), options, style, false, source);
 }
 
-auto interactive_scrollbar(Element viewport, NodeRef scroll, ScrollbarOptions options, source_location source)
-    -> Element {
-    const auto style = options.style ? *options.style : interactive_scrollbar_style(require(current_theme()));
+auto interactive_scrollbar(ScrollbarArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[viewport, scroll, options] = args;
+    const auto style = options.style ? *options.style : interactive_scrollbar_style(current_theme());
     return scrollbar_overlay(rstd::move(viewport), rstd::move(scroll), options, style, true, source);
 }
 } // namespace vui::material3

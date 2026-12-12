@@ -23,11 +23,25 @@ struct SideSheetOptions {
     Option<ShapeSpec> shape;
 };
 
+struct [[pmacro::derive("rstd::Clone")]] ModalSideSheetArgs {
+    bool open {};
+    ClickAction on_dismiss_request;
+    SideSheetOptions options;
+    SheetModalOptions modal;
+    Content sheet;
+};
+
 [[vui::compose]]
-auto modal_side_sheet(bool open, Content sheet, ClickAction on_dismiss_request, SideSheetOptions options = {},
-                      const SheetModalOptions &modal = {}, source_location source = source_location::current())
-    -> Element;
+auto modal_side_sheet(ModalSideSheetArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] StandardSideSheetArgs {
+    bool open {};
+    ClickAction on_close_request;
+    SideSheetOptions options;
+    Content sheet;
+    Element body;
+};
+
 [[vui::compose]]
-auto standard_side_sheet(Element body, bool open, Content sheet, ClickAction on_close_request,
-                         SideSheetOptions options = {}, source_location source = source_location::current()) -> Element;
+auto standard_side_sheet(StandardSideSheetArgs args) -> Element;
 }

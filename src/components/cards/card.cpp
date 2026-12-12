@@ -104,9 +104,15 @@ struct CardDecoration {
     }
 };
 
-auto style_for(CardOptions options, const Theme &theme, source_location source) -> CardStyle {
+struct CardOptions {
+    CardVariant variant { CardVariant::Filled };
+    bool enabled { true }, right_to_left {}, dragged {}, show_checked_icon { true };
+    Option<CardStyle> style;
+};
+
+auto style_for(const CardOptions &options, const Theme &theme, source_location source) -> CardStyle {
     require(unsigned(options.variant) <= unsigned(CardVariant::Outlined), "card variant is invalid"_str, source);
-    const auto style = options.style.unwrap_or(card_style(theme, options.variant));
+    const auto style = options.style ? *options.style : card_style(theme, options.variant);
     require(valid_style(style, options.right_to_left), "card style is invalid"_str, source);
     return style;
 }
@@ -197,45 +203,25 @@ auto card_style(const Theme &theme, CardVariant variant) -> CardStyle {
     }
 }
 
-auto card(Element content, CardOptions options, source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
-    return card_face(rstd::move(content), None(), None(), options, style_for(options, theme, source), theme, source);
-}
-
-auto card(CardContent content, CardOptions options, source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
+namespace {
+template <class Args>
+auto make_card(Args &args, Option<ClickAction> clicked, Option<bool> checked, const Theme &theme,
+               source_location source) -> Element {
+    const CardOptions options { args.variant, args.enabled, args.right_to_left, args.dragged,
+                                args.show_checked_icon, args.style };
     const auto style = style_for(options, theme, source);
-    return card_face(card_body(rstd::move(content), style, options.enabled, None(), source), None(), None(), options, style, theme, source);
+    return card_face(card_body(rstd::move(args.content), style, options.enabled, checked, source),
+                     rstd::move(clicked), checked, options, style, theme, source);
+}
 }
 
-auto card(Element content, ClickAction clicked, CardOptions options, source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
-    return card_face(rstd::move(content), Some(rstd::move(clicked)), None(), options, style_for(options, theme, source), theme, source);
+auto card(CardArgs args) -> Element {
+    return make_card(args, rstd::move(args.on_click).into_option(), None(), current_theme(),
+                     compose::compiler::context()->source());
 }
 
-auto card(CardContent content, ClickAction clicked, CardOptions options, source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
-    const auto style = style_for(options, theme, source);
-    return card_face(card_body(rstd::move(content), style, options.enabled, None(), source), Some(rstd::move(clicked)), None(), options, style, theme, source);
-}
-
-auto toggleable_card(Element content, bool checked, Action<void(bool)> changed, CardOptions options,
-                     source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
-    return card_face(rstd::move(content), Some(toggle_action(checked, rstd::move(changed))), Some(bool(checked)), options, style_for(options, theme, source), theme, source);
-}
-
-auto toggleable_card(CardContent content, bool checked, Action<void(bool)> changed, CardOptions options,
-                     source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
-    const auto style = style_for(options, theme, source);
-    const auto selected = Some(bool(checked));
-    return card_face(card_body(rstd::move(content), style, options.enabled, selected, source),
-                     Some(toggle_action(checked, rstd::move(changed))),
-                     selected,
-                     options,
-                     style,
-                     theme,
-                     source);
+auto toggleable_card(ToggleableCardArgs args) -> Element {
+    return make_card(args, Some(toggle_action(args.checked, rstd::move(args.on_change))), Some(bool(args.checked)),
+                     current_theme(), compose::compiler::context()->source());
 }
 } // namespace vui::material3

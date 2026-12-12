@@ -1,9 +1,5 @@
-module;
-#include <rstd/enum.hpp>
-
 export module vui.material3:components.popups.dropdown_menu;
 import :components.buttons.button;
-import :components.options;
 import :components.popups.dropdown_menu_motion;
 
 using namespace rstd::prelude;
@@ -58,9 +54,9 @@ struct DropdownMenuGroupOptions {
 
 struct [[pmacro::derive("rstd::Clone")]] DropdownMenuItemSlots {
     String label;
-    Option<ButtonSlot> leading, trailing, content;
+    OptionalButtonSlot leading, trailing, content;
     Option<String> supporting_text, trailing_text;
-    Option<ButtonSlot> selected_leading;
+    OptionalButtonSlot selected_leading;
 };
 
 struct [[pmacro::derive("rstd::Clone")]] DropdownMenuItemOptions {
@@ -75,51 +71,6 @@ struct [[pmacro::derive("rstd::Clone")]] DropdownMenuItemOptions {
     Option<Scalar> item_height;
     bool highlighted {};
 };
-
-struct DropdownMenuItemRequired {
-    String label;
-    ClickAction on_click;
-};
-
-class DropdownMenuItemArg {
-    RSTD_ENUM(DropdownMenuItemArg,
-              (Leading, (ButtonSlot value;)), (Trailing, (ButtonSlot value;)), (Content, (ButtonSlot value;)),
-              (SelectedLeading, (ButtonSlot value;)), (SupportingText, (String value;)),
-              (TrailingText, (String value;)), (Checked, (bool value;)), (Selected, (bool value;)),
-              (Position, (MenuPosition value;)), (Colors, (MenuColorStyle value;)),
-              (Enabled, (bool value;)), (RightToLeft, (bool value;)))
-
-    DropdownMenuItemArg(option::EnabledArg option) : DropdownMenuItemArg(Enabled(option.value)) {}
-    DropdownMenuItemArg(option::RightToLeftArg option) : DropdownMenuItemArg(RightToLeft(option.value)) {}
-};
-
-namespace dropdown_menu_item_option {
-inline constexpr detail::SlotKeyword<DropdownMenuItemArg, const ButtonContentScope &> leading {
-    DropdownMenuItemArg::Leading<ButtonSlot>
-};
-inline constexpr detail::SlotKeyword<DropdownMenuItemArg, const ButtonContentScope &> trailing {
-    DropdownMenuItemArg::Trailing<ButtonSlot>
-};
-inline constexpr detail::SlotKeyword<DropdownMenuItemArg, const ButtonContentScope &> content {
-    DropdownMenuItemArg::Content<ButtonSlot>
-};
-inline constexpr detail::SlotKeyword<DropdownMenuItemArg, const ButtonContentScope &> selected_leading {
-    DropdownMenuItemArg::SelectedLeading<ButtonSlot>
-};
-inline constexpr detail::ValueKeyword<DropdownMenuItemArg, String> supporting_text {
-    DropdownMenuItemArg::SupportingText<String>
-};
-inline constexpr detail::ValueKeyword<DropdownMenuItemArg, String> trailing_text {
-    DropdownMenuItemArg::TrailingText<String>
-};
-inline constexpr detail::ValueKeyword<DropdownMenuItemArg, bool> checked { DropdownMenuItemArg::Checked<bool> };
-inline constexpr detail::ValueKeyword<DropdownMenuItemArg, bool> selected { DropdownMenuItemArg::Selected<bool> };
-inline constexpr detail::ValueKeyword<DropdownMenuItemArg, MenuPosition> position { DropdownMenuItemArg::Position<MenuPosition> };
-inline constexpr detail::ValueKeyword<DropdownMenuItemArg, MenuColorStyle> colors { DropdownMenuItemArg::Colors<MenuColorStyle> };
-}
-
-auto dropdown_menu_item(DropdownMenuItemRequired required, rstd::initializer_list<DropdownMenuItemArg> arguments = {},
-                        source_location source = source_location::current()) -> Element;
 
 struct LegacyDropdownMenuOptions {
     Point offset;
@@ -138,51 +89,109 @@ struct LegacyDropdownMenuItemOptions {
     Option<bool> checked;
 };
 
-// Keep the element in its popup host while expanded is false so the exit animation can finish.
-[[vui::compose]]
-auto dropdown_menu(bool expanded, NodeRef anchor, Vec<Element> groups,
-                   Action<void(PopupCloseReason)> on_dismiss_request, DropdownMenuOptions options = {},
-                   source_location source = source_location::current()) -> Element;
 // Groups may be emitted as a fragment and are composed while the menu is present.
-[[vui::compose]]
-auto dropdown_menu(bool expanded, NodeRef anchor, compose::Content groups,
-                   Action<void(PopupCloseReason)> on_dismiss_request, DropdownMenuOptions options = {},
-                   source_location source = source_location::current()) -> Element;
-// Resolve hosted menus against an ancestor that spans the presentation area.
-[[vui::compose]]
-auto dropdown_menu_host(compose::Content body, source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto hosted_dropdown_menu(Element body, bool expanded, NodeRef anchor, compose::Content groups,
-                          ClickAction dismiss, DropdownMenuOptions options = {},
-                          source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto dropdown_menu_with_overlays(bool expanded, NodeRef anchor, compose::Content groups, Vec<Element> overlays,
-                                 Action<void(PopupCloseReason)> on_dismiss_request, DropdownMenuOptions options = {},
-                                 source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto dropdown_menu_group(Vec<Element> items, DropdownMenuGroupOptions options = {},
-                         source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto dropdown_menu_item(DropdownMenuItemSlots slots, ClickAction clicked, DropdownMenuItemOptions options = {},
-                        source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto dropdown_menu_group_label(String label, MenuColorStyle colors = MenuColorStyle::Standard,
-                               bool right_to_left = false, source_location source = source_location::current())
-    -> Element;
-[[vui::compose]]
-auto dropdown_menu_divider(source_location source = source_location::current()) -> Element;
+struct [[pmacro::derive("rstd::Clone")]] DropdownMenuArgs {
+    bool expanded {};
+    NodeRef anchor;
+    Action<void(PopupCloseReason)> on_dismiss_request;
+    DropdownMenuOptions options;
+    Vec<Element> overlays;
+    compose::Content content;
+};
 
 [[vui::compose]]
-auto legacy_dropdown_menu(NodeRef anchor, Vec<Element> items, Action<void(PopupCloseReason)> on_dismiss_request,
-                          LegacyDropdownMenuOptions options = {}, source_location source = source_location::current())
-    -> Element;
+auto dropdown_menu(DropdownMenuArgs args) -> Element;
+
+// Resolve hosted menus against an ancestor that spans the presentation area.
+struct [[pmacro::derive("rstd::Clone")]] DropdownMenuHostArgs {
+    compose::Content content;
+};
+
 [[vui::compose]]
-auto legacy_dropdown_menu_item(ButtonSlots slots, ClickAction clicked, LegacyDropdownMenuItemOptions options = {},
-                               source_location source = source_location::current()) -> Element;
+auto dropdown_menu_host(DropdownMenuHostArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] HostedDropdownMenuArgs {
+    bool expanded {};
+    NodeRef anchor;
+    ClickAction on_dismiss_request;
+    DropdownMenuOptions options;
+    Element body;
+    compose::Content content;
+};
+
+[[vui::compose]]
+auto hosted_dropdown_menu(HostedDropdownMenuArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] DropdownMenuGroupArgs {
+    Vec<Element> items;
+    DropdownMenuGroupOptions options;
+};
+
+[[vui::compose]]
+auto dropdown_menu_group(DropdownMenuGroupArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] DropdownMenuItemArgs {
+    String label;
+    ClickAction on_click;
+    bool enabled { true };
+    bool right_to_left {};
+    Option<bool> checked;
+    Option<bool> selected;
+    MenuPosition position;
+    Option<ShapeSpec> shape;
+    Option<ShapeSpec> selected_shape;
+    MenuColorStyle colors { MenuColorStyle::Standard };
+    Option<NodeRef> reference;
+    Option<compose::FocusRequester> focus_requester;
+    Option<Scalar> item_height;
+    bool highlighted {};
+    Option<String> supporting_text;
+    Option<String> trailing_text;
+    OptionalButtonSlot leading;
+    OptionalButtonSlot trailing;
+    OptionalButtonSlot selected_leading;
+    OptionalButtonSlot content;
+};
+
+[[vui::compose]]
+auto dropdown_menu_item(DropdownMenuItemArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] DropdownMenuGroupLabelArgs {
+    String label;
+    MenuColorStyle colors { MenuColorStyle::Standard };
+    bool right_to_left { false };
+};
+
+[[vui::compose]]
+auto dropdown_menu_group_label(DropdownMenuGroupLabelArgs args) -> Element;
+
+[[vui::compose]]
+auto dropdown_menu_divider() -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] LegacyDropdownMenuArgs {
+    NodeRef anchor;
+    Vec<Element> items;
+    Action<void(PopupCloseReason)> on_dismiss_request;
+    LegacyDropdownMenuOptions options;
+};
+
+[[vui::compose]]
+auto legacy_dropdown_menu(LegacyDropdownMenuArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] LegacyDropdownMenuItemArgs {
+    ButtonSlots slots;
+    ClickAction on_click;
+    LegacyDropdownMenuItemOptions options;
+};
+
+[[vui::compose]]
+auto legacy_dropdown_menu_item(LegacyDropdownMenuItemArgs args) -> Element;
 }
 
 namespace vui::material3 {
+[[vui::compose]]
 auto has_dropdown_menu_host() -> bool;
+[[vui::compose]]
 auto legacy_dropdown_menu_content(Vec<Element> items, LegacyDropdownMenuOptions options = {},
                                   source_location source = source_location::current()) -> Element;
 }

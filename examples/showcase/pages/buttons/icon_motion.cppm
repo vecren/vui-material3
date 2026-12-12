@@ -139,27 +139,28 @@ auto animated_icon(VectorIcon first, Option<VectorIcon> second, Color color, Spr
 } // namespace showcase
 
 export namespace showcase {
-auto icons_panel(const Theme &theme, Scalar width, Scalar padding, IconModes mode, ClickAction toggle_favorite,
-                 ClickAction switch_icon) -> Element {
+auto icons_panel(const Theme &theme, Scalar width, Scalar padding, IconModes mode, vui::material3::ClickAction toggle_favorite,
+                 vui::material3::ClickAction switch_icon) -> Element {
     const auto spring = theme.motion.default_effects;
-    auto favorite = vui::material3::button(
-        ButtonSlots {
-            .label = "Favorite"_Str,
-            .leading = Some(ButtonSlot { [spring, filled = mode.favorite](const ButtonContentScope &scope) {
+    auto favorite = vui::material3::button({
+        .label = "Favorite"_Str,
+        .on_click = rstd::move(toggle_favorite),
+        .size = Some(ButtonSize::Medium),
+        .leading =
+            [spring, filled = mode.favorite](const ButtonContentScope &scope) {
                 return animated_icon(symbols::favorite(), None(), scope.color, spring, filled);
-            } }),
-        },
-        rstd::move(toggle_favorite),
-        { .size = Some(ButtonSize::Medium) });
-    auto swap = vui::material3::button(
-        ButtonSlots {
-            .label = "Switch icon"_Str,
-            .leading = Some(ButtonSlot { [spring, alternate = mode.alternate](const ButtonContentScope &scope) {
+            },
+    });
+    auto swap = vui::material3::button({
+        .label = "Switch icon"_Str,
+        .on_click = rstd::move(switch_icon),
+        .variant = ButtonVariant::FilledTonal,
+        .size = Some(ButtonSize::Medium),
+        .leading =
+            [spring, alternate = mode.alternate](const ButtonContentScope &scope) {
                 return animated_icon(symbols::home(), Some(symbols::settings()), scope.color, spring, alternate);
-            } }),
-        },
-        rstd::move(switch_icon),
-        { .variant = ButtonVariant::FilledTonal, .size = Some(ButtonSize::Medium) });
+            },
+    });
     auto content = width - padding * 2 >= 350 ? compose::Row { rstd::move(favorite), rstd::move(swap) }.gap(12)
                                               : compose::Column { rstd::move(favorite), rstd::move(swap) }.gap(8);
     return panel(rstd::move(content), theme, width, padding);

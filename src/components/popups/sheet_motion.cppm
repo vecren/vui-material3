@@ -47,6 +47,7 @@ auto sheet_transition(Scalar target, bool enter_from_hidden, compose::ContentFor
                       source_location source) -> Element;
 auto with_sheet_motion(Element stage, const SheetTransition &transition, MotionScheme scheme,
                        bool independent_scrim = false) -> Element;
+
 [[vui::compose]]
 auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Action<void(PopupCloseReason)> dismiss,
                          const SheetModalOptions &options, source_location source, bool independent_scrim = false,

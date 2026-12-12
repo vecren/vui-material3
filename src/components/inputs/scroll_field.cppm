@@ -42,13 +42,6 @@ struct ScrollFieldColors {
     Color container, content, selected_content, disabled_container, disabled_content, disabled_selected_content;
 };
 
-struct ScrollFieldOptions {
-    Scalar width { 100 }, height { 120 }, item_height { 52 };
-    bool enabled { true };
-    Option<ScrollFieldColors> colors;
-    Option<ShapeSpec> shape;
-};
-
 struct ScrollFieldItemScope {
     Index index;
     bool selected, enabled;
@@ -57,14 +50,19 @@ struct ScrollFieldItemScope {
 };
 using ScrollFieldItem = ContentFor<const ScrollFieldItemScope &>;
 
-struct [[pmacro::derive("rstd::Clone")]] ScrollFieldSlots {
-    Option<ScrollFieldItem> item;
-    Option<Action<String(Index)>> describe;
+struct [[pmacro::derive("rstd::Clone")]] ScrollFieldArgs {
+    ScrollFieldState state;
+    String label;
+    Scalar width { 100 }, height { 120 }, item_height { 52 };
+    bool enabled { true };
+    Option<ScrollFieldColors> colors;
+    Option<ShapeSpec> shape;
+    compose::OptionalAction<String(Index)> describe;
+    compose::OptionalContentFor<const ScrollFieldItemScope &> item;
 };
 
 auto scroll_field_colors(const Theme &theme) -> ScrollFieldColors;
 
 [[vui::compose]]
-auto scroll_field(ScrollFieldState state, String label, ScrollFieldOptions options = {}, ScrollFieldSlots slots = {},
-                  source_location source = source_location::current()) -> Element;
+auto scroll_field(ScrollFieldArgs args) -> compose::Element;
 }

@@ -37,10 +37,6 @@ auto sized_style(const Theme &theme, Scalar width, SliderSize size) -> SliderSty
     style.length = width - 2 * inset - style.thumb_size;
     return style;
 }
-
-auto sample_slider(ref<str> name, Scalar value, ValueAction changed, vui::material3::SliderOptions options) -> Element {
-    return vui::material3::slider(String::make(name), value, rstd::move(changed), rstd::move(options));
-}
 }
 }
 
@@ -55,8 +51,7 @@ struct SlidersDemo {
 
 [[vui::compose]]
 auto sliders_page(const Theme &theme, Scalar width, State<SlidersDemo> demo) -> Element {
-    const auto snapshot = compose::read(demo.value());
-    const auto &values = snapshot.value();
+    const auto values = demo.get();
     auto change = [demo](Scalar SlidersDemo::*member) {
         return ValueAction { [demo, member](Scalar value) {
             demo.update([member, value](SlidersDemo next) {
@@ -69,22 +64,36 @@ auto sliders_page(const Theme &theme, Scalar width, State<SlidersDemo> demo) -> 
     const auto wide = width >= 618;
     const auto cell = wide ? (width - 2 * spacing) / 3 : width;
     const auto expressive = sample_style(theme, cell);
-    auto standard_slider = sample_slider("Standard slider"_str, values.standard, change(&SlidersDemo::standard), { .style = Some(SliderStyle(expressive)) });
-    auto centered_slider = sample_slider("Centered slider"_str, values.centered, change(&SlidersDemo::centered), {
-                                                                                                                     .input = { .minimum = -1 },
-                                                                                                                     .style = Some(SliderStyle(expressive)),
-                                                                                                                     .centered = true,
-                                                                                                                 });
-    auto range = vui::material3::range_slider("Range slider"_Str, values.interval, Action<void(SliderRange)> { [demo](SliderRange value) {
-                                                  demo.update([value](SlidersDemo next) {
-                                                          next.interval = value;
-                                                          return next;
-                                                      })
-                                                      .unwrap();
-                                              } },
-                                              { .style = Some(SliderStyle(expressive)), .label_visibility = SliderLabelVisibility::Floating, .format_value = Some(Action<String(Scalar)> { [](Scalar value) {
-                                                                                                                                                 return rstd::format("{:.0}%", value * 100);
-                                                                                                                                             } }) });
+    auto standard_slider = vui::material3::slider({
+        .label = "Standard slider"_Str,
+        .value = values.standard,
+        .on_change = change(&SlidersDemo::standard),
+        .style = Some(SliderStyle(expressive)),
+    });
+    auto centered_slider = vui::material3::slider({
+        .label = "Centered slider"_Str,
+        .value = values.centered,
+        .on_change = change(&SlidersDemo::centered),
+        .input = { .minimum = -1 },
+        .style = Some(SliderStyle(expressive)),
+        .centered = true,
+    });
+    auto range = vui::material3::range_slider({
+        .label = "Range slider"_Str,
+        .values = values.interval,
+        .on_change = [demo](SliderRange value) {
+            demo.update([value](SlidersDemo next) {
+                    next.interval = value;
+                    return next;
+                })
+                .unwrap();
+        },
+        .style = Some(SliderStyle(expressive)),
+        .label_visibility = SliderLabelVisibility::Floating,
+        .format_value = [](Scalar value) {
+            return rstd::format("{:.0}%", value * 100);
+        },
+    });
     auto variants = native(wide ? LayoutKind::Row : LayoutKind::Column,
                            elements({
                                slider_sample(theme, "Standard"_str, cell, rstd::move(standard_slider)),
@@ -92,20 +101,31 @@ auto sliders_page(const Theme &theme, Scalar width, State<SlidersDemo> demo) -> 
                                slider_sample(theme, "Range"_str, cell, rstd::move(range)),
                            }))
                         .gap(spacing);
-    auto stepped = sample_slider("Discrete slider"_str, values.discrete, change(&SlidersDemo::discrete), {
-                                                                                                             .input = { .step = .2 },
-                                                                                                             .style = Some(sample_style(theme, width)),
-                                                                                                         });
+    auto stepped = vui::material3::slider({
+        .label = "Discrete slider"_Str,
+        .value = values.discrete,
+        .on_change = change(&SlidersDemo::discrete),
+        .input = { .step = .2 },
+        .style = Some(sample_style(theme, width)),
+    });
 
     const bool paired = width >= 500;
     const auto legacy_width = paired ? (width - spacing) / 2 : width;
     auto oriented = sized_style(theme, legacy_width, SliderSize::Medium);
-    auto across = sample_slider("Horizontal slider"_str, values.horizontal, change(&SlidersDemo::horizontal), { .style = Some(SliderStyle(oriented)) });
+    auto across = vui::material3::slider({
+        .label = "Horizontal slider"_Str,
+        .value = values.horizontal,
+        .on_change = change(&SlidersDemo::horizontal),
+        .style = Some(SliderStyle(oriented)),
+    });
     oriented.length = 176;
-    auto upright = sample_slider("Vertical slider"_str, values.vertical, change(&SlidersDemo::vertical), {
-                                                                                                             .input = { .axis = SliderAxis::Vertical, .reversed = true },
-                                                                                                             .style = Some(oriented),
-                                                                                                         });
+    auto upright = vui::material3::slider({
+        .label = "Vertical slider"_Str,
+        .value = values.vertical,
+        .on_change = change(&SlidersDemo::vertical),
+        .input = { .axis = SliderAxis::Vertical, .reversed = true },
+        .style = Some(oriented),
+    });
     auto orientations = panel(
         compose::Column {
             label("Horizontal"_str, theme, TypographyRole::TitleMedium),
@@ -140,7 +160,12 @@ auto sliders_page(const Theme &theme, Scalar width, State<SlidersDemo> demo) -> 
                 })
                 .unwrap();
         } };
-        auto control = sample_slider(sample.accessible_name, values.sizes[i], rstd::move(changed), { .style = Some(sized_style(theme, legacy_width, sample.size)) });
+        auto control = vui::material3::slider({
+            .label = String::make(sample.accessible_name),
+            .value = values.sizes[i],
+            .on_change = rstd::move(changed),
+            .style = Some(sized_style(theme, legacy_width, sample.size)),
+        });
         size_controls.push(
             compose::Column { label(sample.label, theme, TypographyRole::LabelLarge), rstd::move(control) }.gap(4));
     }
@@ -151,30 +176,34 @@ auto sliders_page(const Theme &theme, Scalar width, State<SlidersDemo> demo) -> 
 
     auto icon_style = sized_style(theme, cell, SliderSize::Medium);
     icon_style.stop_size = 0;
-    auto with_icon = sample_slider(
-        "Volume slider"_str,
-        values.volume,
-        change(&SlidersDemo::volume),
-        {
-            .style = Some(icon_style),
-            .slots = { .active_start_icon = Some(SliderTrackIcon { symbols::volume_up(), theme.colors.on_primary, 20 }) },
-        });
+    auto with_icon = vui::material3::slider({
+        .label = "Volume slider"_Str,
+        .value = values.volume,
+        .on_change = change(&SlidersDemo::volume),
+        .style = Some(icon_style),
+        .active_start_icon = Some(SliderTrackIcon { symbols::volume_up(), theme.colors.on_primary, 20 }),
+    });
     auto ticks_style = sample_style(theme, cell);
     ticks_style.inactive_ticks = false;
     ticks_style.stop_size = 0;
-    auto with_ticks = sample_slider("Active tick slider"_str, values.filled_ticks, change(&SlidersDemo::filled_ticks), {
-                                                                                                                           .input = { .step = .1 },
-                                                                                                                           .style = Some(ticks_style),
-                                                                                                                       });
+    auto with_ticks = vui::material3::slider({
+        .label = "Active tick slider"_Str,
+        .value = values.filled_ticks,
+        .on_change = change(&SlidersDemo::filled_ticks),
+        .input = { .step = .1 },
+        .style = Some(ticks_style),
+    });
     auto indicator_style = sample_style(theme, cell);
     indicator_style.stop_size = 0;
     indicator_style.tick_size = 0;
-    auto with_indicator =
-        sample_slider("Expressive slider with value indicator"_str, values.indicator, change(&SlidersDemo::indicator), {
-                                                                                                                           .input = { .maximum = 100, .step = 1 },
-                                                                                                                           .style = Some(indicator_style),
-                                                                                                                           .label_visibility = SliderLabelVisibility::Always,
-                                                                                                                       });
+    auto with_indicator = vui::material3::slider({
+        .label = "Expressive slider with value indicator"_Str,
+        .value = values.indicator,
+        .on_change = change(&SlidersDemo::indicator),
+        .input = { .maximum = 100, .step = 1 },
+        .style = Some(indicator_style),
+        .label_visibility = SliderLabelVisibility::Always,
+    });
     auto details = native(wide ? LayoutKind::Row : LayoutKind::Column,
                           elements({
                               slider_sample(theme, "Track icon"_str, cell, rstd::move(with_icon), wide ? 52 : 8),
@@ -184,18 +213,23 @@ auto sliders_page(const Theme &theme, Scalar width, State<SlidersDemo> demo) -> 
                        .gap(spacing);
 
     const auto legacy_style = sample_style(theme, legacy_width, SliderVariant::Legacy);
-    auto round_slider = sample_slider("Legacy slider"_str, values.legacy, change(&SlidersDemo::legacy), {
-                                                                                                            .input = { .maximum = 100, .keyboard_step = 1 },
-                                                                                                            .style = Some(SliderStyle(legacy_style)),
-                                                                                                            .variant = SliderVariant::Legacy,
-                                                                                                        });
-    auto value_slider =
-        sample_slider("Legacy slider with visible value"_str, values.labeled, change(&SlidersDemo::labeled), {
-                                                                                                                 .input = { .maximum = 100, .step = 10 },
-                                                                                                                 .style = Some(SliderStyle(legacy_style)),
-                                                                                                                 .variant = SliderVariant::Legacy,
-                                                                                                                 .label_visibility = SliderLabelVisibility::Always,
-                                                                                                             });
+    auto round_slider = vui::material3::slider({
+        .label = "Legacy slider"_Str,
+        .value = values.legacy,
+        .on_change = change(&SlidersDemo::legacy),
+        .input = { .maximum = 100, .keyboard_step = 1 },
+        .style = Some(SliderStyle(legacy_style)),
+        .variant = SliderVariant::Legacy,
+    });
+    auto value_slider = vui::material3::slider({
+        .label = "Legacy slider with visible value"_Str,
+        .value = values.labeled,
+        .on_change = change(&SlidersDemo::labeled),
+        .input = { .maximum = 100, .step = 10 },
+        .style = Some(SliderStyle(legacy_style)),
+        .variant = SliderVariant::Legacy,
+        .label_visibility = SliderLabelVisibility::Always,
+    });
     auto round = native(paired ? LayoutKind::Row : LayoutKind::Column,
                         elements({
                             slider_sample(theme, "Continuous"_str, legacy_width, rstd::move(round_slider), 28),

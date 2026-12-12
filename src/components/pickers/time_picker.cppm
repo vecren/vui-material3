@@ -4,7 +4,6 @@ import rstd;
 
 using namespace rstd::prelude;
 using vui::compose::Action;
-using vui::compose::CallSite;
 using vui::compose::ComposeResult;
 using vui::compose::Element;
 
@@ -27,18 +26,33 @@ struct TimePickerOptions {
 auto parse_picker_time(ref<str> hour, ref<str> minute, bool use_24_hour, bool afternoon) -> Option<CivilTime>;
 auto format_picker_time(CivilTime value, bool use_24_hour) -> String;
 
+struct TimeDialArgs {
+    CivilTime value;
+    TimeSelectionAction on_change;
+    TimePickerOptions options;
+};
+
 [[vui::compose]]
-auto time_picker(CivilTime value, TimeSelectionAction changed, TimePickerOptions options = {},
-                 source_location source = source_location::current()) -> Element;
+auto time_dial(TimeDialArgs args) -> Element;
 
 // The input keeps the user's draft until unmounted. It emits no value while either field is invalid.
-[[vui::compose]]
-auto time_input(CivilTime initial, TimeInputAction changed, TimePickerOptions options = {},
-                source_location source = source_location::current()) -> Element;
+struct TimeInputArgs {
+    CivilTime initial;
+    TimeInputAction on_change;
+    TimePickerOptions options;
+};
 
 [[vui::compose]]
-auto time_scroll(CivilTime value, TimeSelectionAction changed, TimePickerOptions options = {},
-                 source_location source = source_location::current()) -> Element;
+auto time_input(TimeInputArgs args) -> Element;
+
+struct TimeScrollArgs {
+    CivilTime value;
+    TimeSelectionAction on_change;
+    TimePickerOptions options;
+};
+
+[[vui::compose]]
+auto time_scroll(TimeScrollArgs args) -> Element;
 
 enum class TimePickerMode { Dial,
                             Scroll,
@@ -55,34 +69,45 @@ class TimePickerState {
     compose::State<TimePickerValue> state_;
     explicit TimePickerState(compose::State<TimePickerValue> state) : state_(state) {}
 
-    friend auto remember_time_picker_state(CivilTime, TimePickerMode, CallSite) -> TimePickerState;
-    friend auto time_picker(TimePickerState, TimePickerOptions, source_location) -> Element;
+    friend auto remember_time_picker_state(CivilTime, TimePickerMode) -> TimePickerState;
+    friend auto time_picker(struct TimePickerArgs) -> Element;
 
     auto edit(Option<CivilTime> value) const -> ComposeResult<empty>;
     auto reset_input_valid() const -> ComposeResult<empty>;
 
   public:
-    [[clang::annotate("vui.compose.hook.v2")]]
-    auto read(CallSite site = {}) const -> vui::state::ValueSnapshot<TimePickerValue>;
+    auto value() const -> vui::state::Value<TimePickerValue> { return state_.value(); }
 
     auto current() const -> ComposeResult<TimePickerValue>;
     auto set_mode(TimePickerMode mode) const -> ComposeResult<empty>;
 };
 
-[[clang::annotate("vui.compose.hook.v2")]]
-auto remember_time_picker_state(CivilTime initial, TimePickerMode initial_mode = TimePickerMode::Dial,
-                                CallSite site = {}) -> TimePickerState;
+[[vui::compose]]
+auto remember_time_picker_state(CivilTime initial, TimePickerMode initial_mode = TimePickerMode::Dial) -> TimePickerState;
+
+struct TimePickerArgs {
+    TimePickerState state;
+    TimePickerOptions options;
+};
 
 [[vui::compose]]
-auto time_picker(TimePickerState state, TimePickerOptions options = {},
-                 source_location source = source_location::current()) -> Element;
+auto time_picker(TimePickerArgs args) -> Element;
+
+struct TimePickerModeToggleArgs {
+    TimePickerState state;
+    bool enabled { true };
+};
 
 [[vui::compose]]
-auto time_picker_mode_toggle(TimePickerState state, bool enabled = true,
-                             source_location source = source_location::current()) -> Element;
+auto time_picker_mode_toggle(TimePickerModeToggleArgs args) -> Element;
+
+struct TimePickerDialogArgs {
+    TimePickerState state;
+    Action<ComposeResult<empty>(CivilTime)> on_confirm;
+    Action<ComposeResult<empty>()> on_dismiss_request;
+    TimePickerOptions options;
+};
 
 [[vui::compose]]
-auto time_picker_dialog(TimePickerState state, Action<ComposeResult<empty>(CivilTime)> on_confirm,
-                        Action<ComposeResult<empty>()> on_dismiss, TimePickerOptions options = {},
-                        source_location source = source_location::current()) -> Element;
+auto time_picker_dialog(TimePickerDialogArgs args) -> Element;
 }

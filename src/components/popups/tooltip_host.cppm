@@ -7,9 +7,19 @@ using vui::compose::Content;
 using vui::compose::Element;
 
 export namespace vui::material3 {
+struct [[pmacro::derive("rstd::Clone")]] TooltipHostArgs {
+    Content content;
+};
+
 [[vui::compose]]
-auto tooltip_host(Content body, source_location source = source_location::current()) -> Element;
+auto tooltip_host(TooltipHostArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] TooltipBoxArgs {
+    Element anchor;
+    TooltipOptions options;
+    TooltipContent content;
+};
+
 [[vui::compose]]
-auto tooltip_box(Element anchor, TooltipContent content, TooltipOptions options = {},
-                 source_location source = source_location::current()) -> Element;
+auto tooltip_box(TooltipBoxArgs args) -> Element;
 }

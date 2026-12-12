@@ -367,7 +367,9 @@ auto navigation_rail_width(Insets insets, Option<Scalar> width) -> Scalar {
     return width.unwrap_or(NarrowContainerWidth) + insets.left + insets.right;
 }
 
-auto navigation_rail(Vec<Element> items, NavigationRailOptions options, source_location source) -> Element {
+auto navigation_rail(NavigationRailArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[items, options] = args;
     const auto preferred_width = navigation_rail_width(options.insets, options.width);
     if (!options.insets.valid() || !finite(preferred_width) ||
         (options.width && *options.width < NarrowContainerWidth) ||
@@ -375,7 +377,7 @@ auto navigation_rail(Vec<Element> items, NavigationRailOptions options, source_l
         (options.container_color && !options.container_color->valid()) || items.len() > usize(~Index {}))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    const auto theme = vui::compose::require(current_theme());
+    const auto theme = current_theme();
     const auto color = options.container_color.unwrap_or(theme.colors.get(ContainerColor));
     SemanticsProperties semantics;
     semantics.collection = Some(SemanticsCollection { Some(Index(items.len().to_primitive())), Some(Index(1)), false });
@@ -388,9 +390,10 @@ auto navigation_rail(Vec<Element> items, NavigationRailOptions options, source_l
     return with_semantics(rstd::move(rail), rstd::move(semantics));
 }
 
-auto navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
-                          NavigationRailItemOptions options, source_location source) -> Element {
-    const auto theme = vui::compose::require(current_theme());
+auto navigation_rail_item(NavigationRailItemArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[label, selected, activated, options, icon] = args;
+    const auto theme = current_theme();
     const auto &colors = theme.colors;
     const auto icon_color = options.enabled ? colors.get(selected ? ItemActiveIcon : ItemInactiveIcon)
                                             : disabled(colors.get(ItemInactiveIcon));
@@ -438,8 +441,9 @@ auto navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAct
     })));
 }
 
-auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailOptions options, source_location source)
-    -> Element {
+auto wide_navigation_rail(WideNavigationRailArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[items, expanded, options] = args;
     const auto fixed = options.expanded_width.unwrap_or(Expanded::ContainerWidthMinimum);
     const auto collapsed_arrangement = options.collapsed_arrangement.unwrap_or(options.arrangement);
     const auto header_spacing = options.header_spacing.unwrap_or(HeaderSpaceMinimum);
@@ -453,7 +457,7 @@ auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailO
         unsigned(collapsed_arrangement) > unsigned(WideNavigationRailArrangement::Bottom))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    const auto theme = vui::compose::require(current_theme());
+    const auto theme = current_theme();
     const bool modal = options.modal && expanded;
     const auto role = modal ? Expanded::ModalContainerColor : expanded ? Expanded::ContainerColor
                                                                        : ContainerColor;
@@ -470,10 +474,9 @@ auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailO
         items.push(compose::Stack { rstd::move(*options.footer) }
                        .style(NodeStyleBuilder {}.hit_self(false).build())
                        .key(compose::Key { "wide-navigation-rail-footer"_str }));
-    const auto state = compose::remember<Rc<WideRailSize>>([] {
+    auto frame = compose::remember([] {
         return rstd::rc::make_rc<WideRailSize>();
     });
-    auto frame = vui::compose::require(state.get())->clone();
     auto rail = element(WideRailLayout { frame.clone(), options.insets, options.top_padding, header_spacing, options.expanded_width, shape, motion, options.arrangement, collapsed_arrangement, has_header, has_footer, expanded, options.right_to_left },
                         rstd::move(items),
                         source)
@@ -484,11 +487,12 @@ auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailO
     return with_semantics(rstd::move(rail), rstd::move(semantics));
 }
 
-auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
-                               WideNavigationRailItemOptions options, source_location source) -> Element {
+auto wide_navigation_rail_item(WideNavigationRailItemArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[label, selected, activated, options, icon] = args;
     if (unsigned(options.icon_position) > unsigned(NavigationItemIconPosition::Start))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    const auto theme = vui::compose::require(current_theme());
+    const auto theme = current_theme();
     const auto &colors = theme.colors;
     const bool has_label = !label.is_empty() || options.label_content.is_some();
     const bool horizontal = has_label && options.icon_position == NavigationItemIconPosition::Start;
@@ -554,5 +558,4 @@ auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, Cli
         .selected = Some(bool(selected)),
     })));
 }
-
 }

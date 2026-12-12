@@ -509,13 +509,14 @@ struct SliderPresentation {
     }
 };
 
-auto present(Element control, const Theme &theme, const SliderStyle &style, const Option<ValueFormatter> &formatter,
-             SliderLabelVisibility visibility, bool legacy, bool vertical, bool enabled, bool range) -> Element {
+auto present(Element control, const Theme &theme, const SliderStyle &style,
+             const compose::OptionalAction<String(Scalar)> &formatter, SliderLabelVisibility visibility, bool legacy,
+             bool vertical, bool enabled, bool range) -> Element {
     using namespace tokens::SliderTokens;
     const auto halo = style.thumb.modulate({ halo_opacity, halo_opacity, halo_opacity, halo_opacity });
     const auto floating = visibility == SliderLabelVisibility::Floating;
     const auto shadow = theme.colors.shadow.modulate({ .24f, .24f, .24f, .24f });
-    SliderAppearance appearance { copy_formatter(formatter),
+    SliderAppearance appearance { formatter ? Some(ValueFormatter(*formatter)) : None<ValueFormatter>(),
                                   theme.typography.get(floating ? TypographyRole::LabelMedium
                                                        : legacy ? TypographyRole::BodySmall
                                                                 : TypographyRole::LabelLarge),
@@ -536,7 +537,7 @@ auto present(Element control, const Theme &theme, const SliderStyle &style, cons
 }
 }
 
-auto slider_presentation(Element control, const Theme &theme, const SliderOptions &options, const SliderStyle &style)
+auto slider_presentation(Element control, const Theme &theme, const SliderArgs &options, const SliderStyle &style)
     -> Element {
     const auto visibility = options.label_visibility == SliderLabelVisibility::Default
                                 ? SliderLabelVisibility::Automatic
@@ -544,7 +545,7 @@ auto slider_presentation(Element control, const Theme &theme, const SliderOption
     return present(rstd::move(control), theme, style, options.format_value, visibility, options.variant == SliderVariant::Legacy, options.input.axis == SliderAxis::Vertical, options.enabled, false);
 }
 
-auto range_slider_presentation(Element control, const Theme &theme, const RangeSliderOptions &options,
+auto range_slider_presentation(Element control, const Theme &theme, const RangeSliderArgs &options,
                                const SliderStyle &style) -> Element {
     return present(rstd::move(control), theme, style, options.format_value, options.label_visibility, false, options.input.axis == SliderAxis::Vertical, options.enabled, true);
 }

@@ -67,8 +67,14 @@ class CarouselState {
 using CarouselItem = compose::ContentFor<Index>;
 using CarouselItemKey = compose::Action<compose::Key(Index)>;
 
+struct CarouselArgs {
+    CarouselState state;
+    Index item_count;
+    CarouselOptions options;
+    compose::OptionalAction<compose::Key(Index)> key;
+    CarouselItem item;
+};
+
 [[vui::compose]]
-auto carousel(CarouselState state, Index item_count, CarouselItem item, CarouselOptions options = {},
-              Option<CarouselItemKey> key = {}, source_location source = source_location::current())
-    -> compose::Element;
+auto carousel(CarouselArgs args) -> compose::Element;
 }

@@ -25,10 +25,10 @@ struct TopAppBarScrollProgress {
     Scalar collapsed_fraction {}, overlap_fraction {};
 };
 
+struct TopAppBarScrollArgs;
 class TopAppBarScrollState {
     rstd::rc::Rc<detail::TopAppBarScrollData> data_;
-    friend auto with_top_app_bar_scroll(Element, NodeRef, TopAppBarScrollState, ClickAction, TopAppBarScrollOptions,
-                                        source_location) -> Element;
+    friend auto with_top_app_bar_scroll(TopAppBarScrollArgs) -> Element;
 
   public:
     TopAppBarScrollState();
@@ -41,8 +41,14 @@ class TopAppBarScrollState {
     void reset();
 };
 
+struct [[pmacro::derive("rstd::Clone")]] TopAppBarScrollArgs {
+    NodeRef scroll_view;
+    TopAppBarScrollState state;
+    ClickAction on_change;
+    TopAppBarScrollOptions options;
+    Element content;
+};
+
 [[vui::compose]]
-auto with_top_app_bar_scroll(Element content, NodeRef scroll_view, TopAppBarScrollState state, ClickAction changed,
-                             TopAppBarScrollOptions options = {}, source_location source = source_location::current())
-    -> Element;
+auto with_top_app_bar_scroll(TopAppBarScrollArgs args) -> Element;
 }

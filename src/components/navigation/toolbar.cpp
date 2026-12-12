@@ -89,10 +89,10 @@ auto colors(const Theme &theme, ToolbarColor mode) -> ToolbarScope {
     return { scheme.get(StandardToolbarTokens::ContainerColor), scheme.get(StandardToolbarTokens::IconColor), scheme.get(FloatingToolbarFabTokens::StandardContainerColor), scheme.get(FloatingToolbarFabTokens::StandardIconColor) };
 }
 
-auto toolbar(ToolbarSlots slots, ToolbarOptions options, bool floating, source_location source) -> Element {
+auto toolbar(ToolbarArgs slots, const Theme &theme, bool floating, source_location source) -> Element {
+    const auto &options = slots.options;
     if (!options.insets.valid())
         fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)), source);
-    const auto theme = require(current_theme(), source);
     const auto palette = colors(theme, options.color);
     const bool horizontal = !floating || options.orientation == ToolbarOrientation::Horizontal;
     const bool rtl = horizontal && options.right_to_left;
@@ -144,35 +144,62 @@ auto toolbar(ToolbarSlots slots, ToolbarOptions options, bool floating, source_l
 }
 }
 
-auto toolbar_host(Content body, source_location source) -> Element {
-    return dropdown_menu_host(rstd::move(body), source);
+auto toolbar_host(ToolbarHostArgs args) -> Element {
+    return dropdown_menu_host({ .content = rstd::move(args.content) });
 }
 
-auto toolbar_actions(compose::Key key, Vec<ButtonGroupItem> actions, bool right_to_left, source_location source)
-    -> Element {
+auto toolbar_actions(ToolbarActionsArgs args) -> Element {
+    const auto right_to_left = args.right_to_left;
     Option<ButtonGroupOverflowPresentation> popup;
     if (has_dropdown_menu_host())
         popup = Some(ButtonGroupOverflowPresentation {
-            [right_to_left] [[vui::compose]] (Element row, NodeRef anchor, Content entries, ClickAction dismiss, bool open) -> Element {
-                return hosted_dropdown_menu(rstd::move(row), open, rstd::move(anchor), rstd::move(entries), rstd::move(dismiss), { .offset = { 0, 4 }, .right_to_left = right_to_left, .max_height = Some(Scalar(320)), .min_width = Some(Scalar(144)), .max_width = Some(Scalar(280)) });
+            [right_to_left] [[vui::compose]] (Element row, NodeRef anchor, Content entries, ClickAction dismiss, bool open)
+                -> Element {
+                return hosted_dropdown_menu({
+                    .expanded = open,
+                    .anchor = rstd::move(anchor),
+                    .on_dismiss_request = rstd::move(dismiss),
+                    .options = { .offset = { 0, 4 },
+                                 .right_to_left = right_to_left,
+                                 .max_height = Some(Scalar(320)),
+                                 .min_width = Some(Scalar(144)),
+                                 .max_width = Some(Scalar(280)) },
+                    .body = rstd::move(row),
+                    .content = rstd::move(entries),
+                });
             } });
-    return button_group(rstd::move(key), rstd::move(actions), { .right_to_left = right_to_left, .gap = Some(Scalar(DockedToolbarTokens::ContainerMinSpacing)), .expanded_ratio = 0, .overflow_presentation = rstd::move(popup) }, source);
+    return button_group({
+        .key = rstd::move(args.key),
+        .items = rstd::move(args.actions),
+        .right_to_left = right_to_left,
+        .gap = Some(Scalar(DockedToolbarTokens::ContainerMinSpacing)),
+        .expanded_ratio = 0,
+        .overflow_presentation = rstd::move(popup),
+    });
 }
 
-auto docked_toolbar(ToolbarSlots slots, ToolbarOptions options, source_location source) -> Element {
-    return toolbar(rstd::move(slots), options, false, source);
+auto docked_toolbar(ToolbarArgs slots) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return toolbar(rstd::move(slots), current_theme(), false, source);
 }
 
-auto floating_toolbar(ToolbarSlots slots, ToolbarOptions options, source_location source) -> Element {
-    return toolbar(rstd::move(slots), options, true, source);
+auto floating_toolbar(ToolbarArgs slots) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return toolbar(rstd::move(slots), current_theme(), true, source);
 }
 
-auto with_floating_toolbar_scroll(Element content, NodeRef scrolling, TopAppBarScrollState scroll,
-                                  Action<void(bool)> expanded, Scalar collapse_distance, source_location source)
-    -> Element {
-    auto changed = ClickAction { [scroll, expanded] {
+auto with_floating_toolbar_scroll(FloatingToolbarScrollArgs args) -> Element {
+    auto changed = ClickAction { [scroll = args.scroll, expanded = rstd::move(args.on_expanded_change)] {
         expanded(scroll.progress().collapsed_fraction < .5);
     } };
-    return with_top_app_bar_scroll(rstd::move(content), rstd::move(scrolling), rstd::move(scroll), rstd::move(changed), { .behavior = TopAppBarScrollBehavior::EnterAlways, .collapse_distance = collapse_distance, .overlap_distance = collapse_distance }, source);
+    return with_top_app_bar_scroll({
+        .scroll_view = rstd::move(args.scrolling),
+        .state = rstd::move(args.scroll),
+        .on_change = rstd::move(changed),
+        .options = { .behavior = TopAppBarScrollBehavior::EnterAlways,
+                     .collapse_distance = args.collapse_distance,
+                     .overlap_distance = args.collapse_distance },
+        .content = rstd::move(args.content),
+    });
 }
 }

@@ -722,7 +722,7 @@ auto ButtonInteractionSource::emit(UiDocument &document, const ButtonInteraction
 
 namespace {
 template <class Click>
-auto make_button_surface(Element content, Click clicked, ButtonSurfaceSpec spec, const ButtonOptions &options,
+auto make_button_surface(Element content, Click clicked, ButtonSurfaceSpec spec, const ButtonSurfaceOptions &options,
                          source_location source, Alignment content_alignment, bool activation_enabled) -> Element {
     auto interactions = options.interaction_source ? Some(ButtonInteractionSource(*options.interaction_source))
                                                    : None<ButtonInteractionSource>();
@@ -740,25 +740,25 @@ auto make_button_surface(Element content, Click clicked, ButtonSurfaceSpec spec,
 }
 }
 
-auto button_surface(Element content, ClickAction clicked, ButtonSurfaceSpec spec, const ButtonOptions &options,
+auto button_surface(Element content, ClickAction clicked, ButtonSurfaceSpec spec, const ButtonSurfaceOptions &options,
                     source_location source, Alignment content_alignment, bool activation_enabled) -> Element {
     return make_button_surface(rstd::move(content), rstd::move(clicked), rstd::move(spec), options, source, content_alignment, activation_enabled);
 }
 
-auto button_surface(Element content, ClickResultAction clicked, ButtonSurfaceSpec spec, const ButtonOptions &options,
+auto button_surface(Element content, ClickResultAction clicked, ButtonSurfaceSpec spec, const ButtonSurfaceOptions &options,
                     source_location source, Alignment content_alignment, bool activation_enabled) -> Element {
     return make_button_surface(rstd::move(content), rstd::move(clicked), rstd::move(spec), options, source, content_alignment, activation_enabled);
 }
 
 auto button_surface(Element content, ClickAction clicked, ButtonStyle style, ButtonShapes shapes, MotionScheme motion,
-                    const ButtonOptions &options, source_location source, bool animate_configuration,
+                    const ButtonSurfaceOptions &options, source_location source, bool animate_configuration,
                     Option<Scalar> resting_z_index, Option<ButtonWidthReveal> width_reveal, Alignment content_alignment,
                     Option<ButtonContentFrame> content_frame, Option<ButtonSelectionLabel> selection_label) -> Element {
     return button_surface(rstd::move(content), rstd::move(clicked), { .style = style, .shapes = shapes, .motion = motion, .animate_configuration = animate_configuration, .resting_z_index = resting_z_index, .width_reveal = width_reveal, .content_frame = content_frame, .selection_label = rstd::move(selection_label) }, options, source, content_alignment);
 }
 
 auto container_surface(Element content, Option<ClickAction> clicked, ButtonStyle style, ShapeSpec shape,
-                       MotionScheme motion, const ButtonOptions &options, Option<Scalar> elevation_override,
+                       MotionScheme motion, const ButtonSurfaceOptions &options, Option<Scalar> elevation_override,
                        source_location source, bool focus_on_press) -> Element {
     const auto interactive = clicked.is_some();
     auto interactions = interactive && options.interaction_source

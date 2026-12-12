@@ -126,9 +126,18 @@ auto slot(Option<Element> child, ref<str> key) -> Element {
         .key(compose::Key { key });
 }
 
-auto scaffold_content(CompositionContext &context, const ScaffoldSlots &slots, ScaffoldOptions options,
-                      source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
+}
+
+auto ScaffoldScope::pad(Element body, source_location source) const -> Element {
+    return element(BodyPadding { content_padding }, elements({ rstd::move(body) }), source)
+        .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build());
+}
+
+auto scaffold(ScaffoldArgs slots) -> Element {
+    auto &context = *compose::compiler::context();
+    const auto source = context.source();
+    const auto &options = slots.options;
+    const auto theme = current_theme();
     const auto color = options.container_color ? *options.container_color : theme.colors.background;
     if (!options.content_insets.valid() || !color.valid() || !finite(options.floating_margin) ||
         options.floating_margin < 0 || unsigned(options.fab_position) > unsigned(FabPosition::EndOverlay))
@@ -142,30 +151,17 @@ auto scaffold_content(CompositionContext &context, const ScaffoldSlots &slots, S
         if (bars[usize(1)].height > 0)
             padding.bottom = bars[usize(1)].height;
     }
+    const auto section = [source](const compose::OptionalContent &body, ref<str> key) {
+        return slot(body ? Some(body->compose(compose::Key { key }, source)) : None<Element>(), key);
+    };
     Vec<Element> children;
     children.push(
-        slot(Some(slots.body.compose(compose::Key { "content"_str }, ScaffoldBodyScope { padding }, source)), "body"_str));
-    children.push(slot(slots.top_bar ? Some(Element(*slots.top_bar)) : None<Element>(), "top"_str));
-    children.push(slot(slots.bottom_bar ? Some(Element(*slots.bottom_bar)) : None<Element>(), "bottom"_str));
-    children.push(slot(slots.floating_action ? Some(Element(*slots.floating_action)) : None<Element>(), "fab"_str));
-    children.push(slot(slots.snackbar ? Some(Element(*slots.snackbar)) : None<Element>(), "snackbar"_str));
+        slot(Some(slots.content.compose(compose::Key { "content"_str }, ScaffoldScope { padding }, source)), "body"_str));
+    children.push(section(slots.top_bar, "top"_str));
+    children.push(section(slots.bottom_bar, "bottom"_str));
+    children.push(section(slots.floating_action, "fab"_str));
+    children.push(section(slots.snackbar, "snackbar"_str));
     return feedback.bind(element(ScaffoldLayout { options }, rstd::move(children), source)
                              .style(NodeStyleBuilder {}.background(color).hit_self(false).build()));
-}
-}
-
-auto ScaffoldBodyScope::pad(Element body, source_location source) const -> Element {
-    return element(BodyPadding { padding }, elements({ rstd::move(body) }), source)
-        .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build());
-}
-
-auto scaffold(ScaffoldSlots slots, ScaffoldOptions options, source_location source) -> Element {
-    auto content = rstd::rc::make_rc<ScaffoldSlots>(rstd::move(slots));
-    return component<ScaffoldLayout>(
-        compose::Key { "scaffold"_str },
-        [content, options, source](CompositionContext &context) {
-            return scaffold_content(context, *content, options, source);
-        },
-        source);
 }
 }

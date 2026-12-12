@@ -382,14 +382,37 @@ struct SwitchBehavior {
     }
 };
 
-auto make_switch(ref<str> label, bool checked, Option<Action<void(bool)>> on_change, SwitchOptions options,
-                 source_location source) -> Element {
-    const auto theme = vui::compose::require(current_theme());
-    const auto colors = options.colors.unwrap_or(switch_colors(theme));
+} // namespace
+
+auto switch_colors(const Theme &theme) -> SwitchColors {
+    const auto &colors = theme.colors;
+    auto disabled = [&](ColorRole role, float opacity) {
+        return state_layer_color(colors.surface, colors.get(role), opacity);
+    };
+    return {
+        { colors.get(SelectedHandleColor), colors.get(SelectedTrackColor), transparent, colors.get(SelectedIconColor) },
+        { colors.get(UnselectedHandleColor), colors.get(UnselectedTrackColor), colors.get(UnselectedTrackOutlineColor),
+          colors.get(UnselectedIconColor) },
+        { disabled(DisabledSelectedHandleColor, DisabledSelectedHandleOpacity),
+          disabled(DisabledSelectedTrackColor, DisabledTrackOpacity), transparent,
+          disabled(DisabledSelectedIconColor, DisabledSelectedIconOpacity) },
+        { disabled(DisabledUnselectedHandleColor, DisabledUnselectedHandleOpacity),
+          disabled(DisabledUnselectedTrackColor, DisabledTrackOpacity),
+          disabled(DisabledUnselectedTrackOutlineColor, DisabledTrackOpacity),
+          disabled(DisabledUnselectedIconColor, DisabledUnselectedIconOpacity) },
+    };
+}
+
+auto switch_control(SwitchArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    const auto checked = args.checked;
+    auto on_change = rstd::move(args.on_change).into_option();
+    const auto theme = current_theme();
+    const auto colors = args.colors.unwrap_or(switch_colors(theme));
     for (const auto &state : { colors.checked, colors.unchecked, colors.disabled_checked, colors.disabled_unchecked })
         if (!valid(state))
             vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
-    const auto appearance = switch_appearance(colors, options.enabled, checked);
+    const auto appearance = switch_appearance(colors, args.enabled, checked);
     const SwitchConfig config { appearance,
                                 theme.colors.get(FocusIndicatorColor),
                                 theme.colors.on_surface,
@@ -397,13 +420,13 @@ auto make_switch(ref<str> label, bool checked, Option<Action<void(bool)>> on_cha
                                 theme.shapes.get(HandleShape),
                                 theme.motion,
                                 checked,
-                                options.enabled,
-                                options.right_to_left,
-                                options.thumb_content.is_some() };
+                                args.enabled,
+                                args.right_to_left,
+                                args.thumb_content.is_some() };
     Vec<Element> children;
-    if (options.thumb_content)
-        children.push(options.thumb_content->compose(compose::Key { "thumb-content"_str },
-                                                     { appearance.icon, SelectedIconSize, checked, options.enabled }));
+    if (args.thumb_content)
+        children.push(args.thumb_content->compose(compose::Key { "thumb-content"_str },
+                                                  { appearance.icon, SelectedIconSize, checked, args.enabled }));
     auto content = compose::Stack { rstd::move(children) }.style(NodeStyleBuilder {}
                                                                      .width(SelectedIconSize)
                                                                      .height(SelectedIconSize)
@@ -419,48 +442,18 @@ auto make_switch(ref<str> label, bool checked, Option<Action<void(bool)>> on_cha
                 [checked, changed = *on_change] {
                     changed(!checked);
                 },
-                { .focus_on_press = false, .pointer_enabled = false },
-                source)
+                { .focus_on_press = false, .pointer_enabled = false }, source)
                 .style(
-                    NodeStyleBuilder {}.width(TrackWidth).height(minimum_touch_height).enabled(options.enabled).build());
-        return rstd::move(element).modifier(compose::Modifier {}.then(semantics({
-                                                .role = Some(SemanticsRole::Switch),
-                                                .label = Some(String::make(label)),
-                                                .checked = Some(bool(checked)),
-                                            })))
+                    NodeStyleBuilder {}.width(TrackWidth).height(minimum_touch_height).enabled(args.enabled).build());
+        auto description = semantics({ .role = Some(SemanticsRole::Switch),
+                                       .label = Some(rstd::move(args.label)),
+                                       .checked = Some(bool(checked)) });
+        return rstd::move(element)
+            .modifier(compose::Modifier {}.then(rstd::move(description)))
             .behavior(SwitchBehavior { config, rstd::move(on_change) });
     }
     return compose::Stack { { rstd::move(content) }, source }
         .style(NodeStyleBuilder {}.width(TrackWidth).height(TrackHeight).hit_test_visible(false).build())
         .behavior(SwitchBehavior { config, {} });
-}
-} // namespace
-
-auto switch_colors(const Theme &theme) -> SwitchColors {
-    const auto &colors = theme.colors;
-    auto disabled = [&](ColorRole role, float opacity) {
-        return state_layer_color(colors.surface, colors.get(role), opacity);
-    };
-    return {
-        { colors.get(SelectedHandleColor), colors.get(SelectedTrackColor), transparent, colors.get(SelectedIconColor) },
-        { colors.get(UnselectedHandleColor), colors.get(UnselectedTrackColor), colors.get(UnselectedTrackOutlineColor), colors.get(UnselectedIconColor) },
-        { disabled(DisabledSelectedHandleColor, DisabledSelectedHandleOpacity),
-          disabled(DisabledSelectedTrackColor, DisabledTrackOpacity),
-          transparent,
-          disabled(DisabledSelectedIconColor, DisabledSelectedIconOpacity) },
-        { disabled(DisabledUnselectedHandleColor, DisabledUnselectedHandleOpacity),
-          disabled(DisabledUnselectedTrackColor, DisabledTrackOpacity),
-          disabled(DisabledUnselectedTrackOutlineColor, DisabledTrackOpacity),
-          disabled(DisabledUnselectedIconColor, DisabledUnselectedIconOpacity) },
-    };
-}
-
-auto switch_control(String label, bool checked, Action<void(bool)> on_change, SwitchOptions options,
-                    source_location source) -> Element {
-    return make_switch(label, checked, Some(rstd::move(on_change)), rstd::move(options), source);
-}
-
-auto switch_control(bool checked, SwitchOptions options, source_location source) -> Element {
-    return make_switch(""_str, checked, {}, rstd::move(options), source);
 }
 } // namespace vui::material3

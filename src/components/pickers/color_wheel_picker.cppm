@@ -12,18 +12,35 @@ struct ColorWheelPickerOptions {
     auto operator==(const ColorWheelPickerOptions &) const -> bool = default;
 };
 
+struct ColorWheelPickerArgs {
+    Argb value;
+    ColorPickerChange on_change;
+    ColorWheelPickerOptions options;
+};
+
 [[vui::compose]]
-auto color_wheel_picker(Argb value, ColorPickerChange changed, ColorWheelPickerOptions options = {},
-                        source_location source = source_location::current()) -> Element;
+auto color_wheel_picker(ColorWheelPickerArgs args) -> Element;
 
 // The caller mounts the dialog while open and removes it on confirmation or dismissal.
+struct [[pmacro::derive("rstd::Clone")]] ColorWheelPickerDialogArgs {
+    String title;
+    Argb initial;
+    ColorPickerChange on_confirm;
+    Action<void()> on_dismiss_request;
+    ColorWheelPickerOptions options;
+};
+
 [[vui::compose]]
-auto color_wheel_picker_dialog(String title, Argb initial, ColorPickerChange confirmed, Action<void()> dismissed,
-                               ColorWheelPickerOptions options = {}, source_location source = source_location::current())
-    -> Element;
+auto color_wheel_picker_dialog(ColorWheelPickerDialogArgs args) -> Element;
 
 // Presents the dialog through the nearest color_picker_host.
+struct [[pmacro::derive("rstd::Clone")]] ColorWheelPickerButtonArgs {
+    String title;
+    Argb value;
+    ColorPickerChange on_change;
+    ColorWheelPickerOptions options;
+};
+
 [[vui::compose]]
-auto color_wheel_picker_button(String title, Argb value, ColorPickerChange confirmed, ColorWheelPickerOptions options = {},
-                               source_location source = source_location::current()) -> Element;
+auto color_wheel_picker_button(ColorWheelPickerButtonArgs args) -> Element;
 }

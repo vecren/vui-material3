@@ -19,8 +19,8 @@ auto glyph(VectorIcon icon) -> ButtonSlot {
     } };
 }
 
-auto record(Feedback feedback, ref<str> title) -> ClickAction {
-    return ClickAction { [feedback, title] {
+auto record(Feedback feedback, ref<str> title) -> material3::ClickAction {
+    return material3::ClickAction { [feedback, title] {
         feedback.set(title).unwrap();
     } };
 }
@@ -42,17 +42,25 @@ auto editor_actions(const Theme &theme, const ToolbarScope &colors, Feedback fee
         auto clicked = record(feedback, sample.name);
         actions.push({ compose::Key { sample.name },
                        ButtonGroupItemSlot { [sample, clicked, style](const ButtonGroupItemScope &) {
-                           return icon_button(String::make(sample.name), glyph(sample.icon()), clicked, { .style = Some(vui::material3::ButtonStyle(style)) });
+                           return icon_button({
+                               .label = String::make(sample.name),
+                               .on_click = clicked,
+                               .style = Some(vui::material3::ButtonStyle(style)),
+                               .content = glyph(sample.icon()),
+                           });
                        } },
-                       ButtonGroupMenuSlot { [sample, clicked](ClickAction close) {
-                           return dropdown_menu_item({ .label = String::make(sample.name) }, ClickAction { [clicked, close] {
-                                                         clicked();
-                                                         close();
-                                                     } });
+                       ButtonGroupMenuSlot { [sample, clicked](material3::ClickAction close) {
+                           return dropdown_menu_item({
+                               .label = String::make(sample.name),
+                               .on_click = [clicked, close] {
+                                   clicked();
+                                   close();
+                               },
+                           });
                        } },
                        { .preferred_width = 48, .compression_limit = 0 } });
     }
-    return toolbar_actions(compose::Key { "editor-actions"_str }, rstd::move(actions));
+    return toolbar_actions({ .key = compose::Key { "editor-actions"_str }, .actions = rstd::move(actions) });
 }
 
 auto floating_sample(const Theme &theme, bool expanded, bool vertical, Feedback feedback) -> Element {
@@ -60,19 +68,32 @@ auto floating_sample(const Theme &theme, bool expanded, bool vertical, Feedback 
         return ToolbarContent { [theme, title, icon, feedback](const ToolbarScope &colors) {
             auto style = icon_button_style(theme);
             style.content = colors.content;
-            return icon_button(String::make(title), glyph(icon), record(feedback, title), { .style = Some(style) });
+            return icon_button({
+                .label = String::make(title),
+                .on_click = record(feedback, title),
+                .style = Some(style),
+                .content = glyph(icon),
+            });
         } };
     };
     auto create = ToolbarContent { [feedback](const ToolbarScope &colors) {
-        return floating_action_button("New layer"_Str, glyph(symbols::add()), record(feedback, "New layer"_str), { .container_color = Some(Color(colors.primary_action)), .content_color = Some(Color(colors.on_primary_action)) });
+        return floating_action_button({
+            .label = "New layer"_Str,
+            .on_click = record(feedback, "New layer"_str),
+            .container_color = Some(Color(colors.primary_action)),
+            .content_color = Some(Color(colors.on_primary_action)),
+            .content = glyph(symbols::add()),
+        });
     } };
-    return floating_toolbar({ .content = item("Find layer"_str, symbols::search()),
-                              .leading = Some(item("Previous layer"_str, symbols::arrow_back())),
-                              .trailing = Some(item("Next layer"_str, symbols::arrow_forward())),
-                              .floating_action = Some(rstd::move(create)) },
-                            { .color = vertical ? ToolbarColor::Vibrant : ToolbarColor::Standard,
-                              .orientation = vertical ? ToolbarOrientation::Vertical : ToolbarOrientation::Horizontal,
-                              .expanded = expanded });
+    return floating_toolbar({
+        .options = { .color = vertical ? ToolbarColor::Vibrant : ToolbarColor::Standard,
+                     .orientation = vertical ? ToolbarOrientation::Vertical : ToolbarOrientation::Horizontal,
+                     .expanded = expanded },
+        .leading = item("Previous layer"_str, symbols::arrow_back()),
+        .trailing = item("Next layer"_str, symbols::arrow_forward()),
+        .floating_action = rstd::move(create),
+        .content = item("Find layer"_str, symbols::search()),
+    });
 }
 }
 }
@@ -83,22 +104,28 @@ auto toolbars_page(const Theme &theme, Scalar width) -> Element {
     auto feedback = compose::state("Ready"_str);
     auto expanded = compose::state(true);
     auto vertical = compose::state(false);
-    const bool show_actions = compose::read(expanded.value()).value();
-    const bool is_vertical = compose::read(vertical.value()).value();
-    auto dock = docked_toolbar({ .content = ToolbarContent { [theme, feedback](const ToolbarScope &colors) {
-                                     return editor_actions(theme, colors, feedback);
-                                 } } })
+    const bool show_actions = expanded.get();
+    const bool is_vertical = vertical.get();
+    auto dock = docked_toolbar({
+                                   .content = [theme, feedback](const ToolbarScope &colors) {
+                                       return editor_actions(theme, colors, feedback);
+                                   },
+                               })
                     .style(NodeStyleBuilder {}.width(min(Scalar(218), width - 32)).hit_self(false).build());
-    auto expand = button(show_actions ? "Collapse"_Str : "Expand"_Str,
-                         ClickAction { [expanded, show_actions] {
-                             expanded.set(!show_actions).unwrap();
-                         } },
-                         { .variant = ButtonVariant::FilledTonal });
-    auto orient = button(is_vertical ? "Horizontal"_Str : "Vertical"_Str,
-                         ClickAction { [vertical, is_vertical] {
-                             vertical.set(!is_vertical).unwrap();
-                         } },
-                         { .variant = ButtonVariant::Outlined });
+    auto expand = button({
+        .label = show_actions ? "Collapse"_Str : "Expand"_Str,
+        .on_click = [expanded, show_actions] {
+            expanded.set(!show_actions).unwrap();
+        },
+        .variant = ButtonVariant::FilledTonal,
+    });
+    auto orient = button({
+        .label = is_vertical ? "Horizontal"_Str : "Vertical"_Str,
+        .on_click = [vertical, is_vertical] {
+            vertical.set(!is_vertical).unwrap();
+        },
+        .variant = ButtonVariant::Outlined,
+    });
     auto controls =
         flow_row(elements({ rstd::move(expand), rstd::move(orient) }), { .column_spacing = 8, .row_spacing = 8 });
     auto stage = compose::Stack { floating_sample(theme, show_actions, is_vertical, feedback) }.style(
@@ -114,7 +141,7 @@ auto toolbars_page(const Theme &theme, Scalar width) -> Element {
         panel(rstd::move(dock), theme, width, 16),
         label("Floating toolbar"_str, theme, TypographyRole::TitleMedium),
         panel(compose::Column { rstd::move(controls), rstd::move(stage) }.gap(12), theme, width, 16),
-        label(compose::read(feedback.value()).value(), theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant),
+        label(feedback.get(), theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant),
     }
         .gap(12);
 }

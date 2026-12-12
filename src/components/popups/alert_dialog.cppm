@@ -1,8 +1,4 @@
-module;
-#include <rstd/enum.hpp>
-
 export module vui.material3:components.popups.alert_dialog;
-import :components.options;
 import :styles.theme;
 
 using namespace rstd::prelude;
@@ -44,57 +40,29 @@ struct DialogContentStyle {
 };
 using DialogSlot = compose::ContentFor<const DialogContentStyle &>;
 
-struct [[pmacro::derive("rstd::Clone")]] AlertDialogSlots {
-    Element confirm;
-    Option<Element> dismiss;
-    Option<DialogSlot> icon, title, text;
-    // Mutually exclusive with text. The caller owns any scrolling.
-    Option<DialogSlot> body;
-    Option<Element> auxiliary_action;
+struct [[pmacro::derive("rstd::Clone")]] BasicAlertDialogArgs {
+    Action<ComposeResult<empty>(PopupCloseReason)> on_dismiss_request;
+    DialogOptions options;
+    compose::Content content;
+};
+
+[[vui::compose]]
+auto basic_alert_dialog(BasicAlertDialogArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] AlertDialogArgs {
+    Action<ComposeResult<empty>(PopupCloseReason)> on_dismiss_request;
+    DialogOptions options;
     Vec<Element> overlays;
+    compose::OptionalContentFor<const DialogContentStyle &> icon;
+    compose::OptionalContentFor<const DialogContentStyle &> title;
+    // Text scrolls automatically. Custom content handles its own scrolling.
+    compose::OptionalContentFor<const DialogContentStyle &> text;
+    compose::OptionalContentFor<const DialogContentStyle &> content;
+    compose::OptionalContent auxiliary_action;
+    compose::OptionalContent dismiss_button;
+    compose::Content confirm_button;
 };
 
-struct AlertDialogRequired {
-    Element confirm;
-    Action<void(PopupCloseReason)> on_dismiss_request;
-};
-
-class AlertDialogArg {
-    RSTD_ENUM(AlertDialogArg,
-              (Dismiss, (Element value;)), (Icon, (DialogSlot value;)), (Title, (DialogSlot value;)),
-              (Text, (DialogSlot value;)), (Body, (DialogSlot value;)), (AuxiliaryAction, (Element value;)),
-              (Overlays, (Vec<Element> value;)), (Width, (Scalar value;)), (InitialFocus, (NodeRef value;)),
-              (FitWidth, (bool value;)), (RightToLeft, (bool value;)), (Open, (bool value;)))
-
-    AlertDialogArg(option::RightToLeftArg option) : AlertDialogArg(RightToLeft(option.value)) {}
-};
-
-namespace alert_dialog_option {
-inline constexpr detail::ValueKeyword<AlertDialogArg, Element> dismiss { AlertDialogArg::Dismiss<Element> };
-inline constexpr detail::SlotKeyword<AlertDialogArg, const DialogContentStyle &> icon { AlertDialogArg::Icon<DialogSlot> };
-inline constexpr detail::SlotKeyword<AlertDialogArg, const DialogContentStyle &> title { AlertDialogArg::Title<DialogSlot> };
-inline constexpr detail::SlotKeyword<AlertDialogArg, const DialogContentStyle &> text { AlertDialogArg::Text<DialogSlot> };
-inline constexpr detail::SlotKeyword<AlertDialogArg, const DialogContentStyle &> body { AlertDialogArg::Body<DialogSlot> };
-inline constexpr detail::ValueKeyword<AlertDialogArg, Element> auxiliary_action { AlertDialogArg::AuxiliaryAction<Element> };
-inline constexpr detail::ValueKeyword<AlertDialogArg, Vec<Element>> overlays { AlertDialogArg::Overlays<Vec<Element>> };
-inline constexpr detail::ValueKeyword<AlertDialogArg, Scalar> width { AlertDialogArg::Width<Scalar> };
-inline constexpr detail::ValueKeyword<AlertDialogArg, NodeRef> initial_focus { AlertDialogArg::InitialFocus<NodeRef> };
-inline constexpr detail::ValueKeyword<AlertDialogArg, bool> fit_width { AlertDialogArg::FitWidth<bool> };
-inline constexpr detail::ValueKeyword<AlertDialogArg, bool> open { AlertDialogArg::Open<bool> };
-}
-
-auto alert_dialog(AlertDialogRequired required, rstd::initializer_list<AlertDialogArg> arguments = {},
-                  source_location source = source_location::current()) -> Element;
-
 [[vui::compose]]
-auto basic_alert_dialog(Element content, Action<void(PopupCloseReason)> on_dismiss_request,
-                        const DialogOptions &options = {}, source_location source = source_location::current())
-    -> Element;
-[[vui::compose]]
-auto basic_alert_dialog(Element content, Action<ComposeResult<empty>(PopupCloseReason)> on_dismiss_request,
-                        const DialogOptions &options = {}, source_location source = source_location::current())
-    -> Element;
-[[vui::compose]]
-auto alert_dialog(AlertDialogSlots slots, Action<void(PopupCloseReason)> on_dismiss_request,
-                  const DialogOptions &options = {}, source_location source = source_location::current()) -> Element;
+auto alert_dialog(AlertDialogArgs args) -> Element;
 } // namespace vui::material3

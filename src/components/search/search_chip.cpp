@@ -213,61 +213,71 @@ auto clear_button(const Theme &theme, ClickAction clear, source_location source)
 }
 }
 
-auto search_chip(const TextEdit &query, SearchChipOptions options, source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
-    const auto focus = *require(remember_focus_requester().get(),
-                                source);
-    const auto timer = *require(remember<Rc<SearchChipEditState>>([] {
-                                    return make_rc<SearchChipEditState>();
-                                }).get(),
-                                source);
+auto search_chip(SearchChipArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    const auto &query = args.query;
+    auto submitted = rstd::move(args.on_submit).into_option();
+    const auto theme = current_theme();
+    const auto focus = *require(remember_focus_requester().get(), source);
+    const auto timer = remember([] {
+        return make_rc<SearchChipEditState>();
+    });
     auto focused = compose::state(false);
     auto hovered = compose::state(false);
     const auto editing = compose::read(query.value());
-    const bool is_focused = options.enabled && compose::read(focused.value()).value();
-    const bool is_hovered = options.enabled && compose::read(hovered.value()).value();
-    auto placeholder = options.placeholder.is_empty() ? l10n::search_bar_placeholder() : rstd::move(options.placeholder);
-    auto label = options.semantic_label.is_empty() ? placeholder.clone() : rstd::move(options.semantic_label);
+    const bool is_focused = args.enabled && compose::read(focused.value());
+    const bool is_hovered = args.enabled && compose::read(hovered.value());
+    auto placeholder = args.placeholder.is_empty() ? l10n::search_bar_placeholder() : rstd::move(args.placeholder);
+    auto label = args.semantic_label.is_empty() ? placeholder.clone() : rstd::move(args.semantic_label);
     const auto format = theme.typography.get(chip::LabelTextFont).format();
     auto hint = theme.colors.get(chip::UnselectedLabelTextColor);
-    const auto text = options.enabled ? theme.colors.on_surface
-                                      : faded(theme.colors.get(chip::DisabledLabelTextColor), chip::DisabledLabelTextOpacity);
+    const auto text = args.enabled
+                          ? theme.colors.on_surface
+                          : faded(theme.colors.get(chip::DisabledLabelTextColor), chip::DisabledLabelTextOpacity);
     const auto primary = theme.colors.primary;
-    const bool delayed = options.enabled && options.edited && options.edit_idle_ns != 0;
+    const bool delayed = args.enabled && args.on_edit && args.edit_idle_ns != 0;
     Option<TextFieldEditedAction> edited;
-    if (options.enabled && options.edited)
-        edited = Some(TextFieldEditedAction { [timer = timer.clone(), emit = *options.edited, delayed](const TextEditState &state) mutable {
-            if (delayed)
-                timer.get()->edit(state.text.text());
-            else
-                emit(state.text.text());
-        } });
-    if (delayed && options.submitted) {
-        auto submit = options.submitted.take().unwrap();
-        options.submitted = Some(TextFieldSubmitAction { [timer = timer.clone(), submit = rstd::move(submit)](const TextEditState &state) mutable {
-            timer.get()->cancel();
-            submit(state);
-        } });
+    if (args.enabled && args.on_edit)
+        edited = Some(TextFieldEditedAction {
+            [timer = timer.clone(), emit = *args.on_edit, delayed](const TextEditState &state) mutable {
+                if (delayed)
+                    timer.get()->edit(state.text.text());
+                else
+                    emit(state.text.text());
+            } });
+    if (delayed && submitted) {
+        auto submit = submitted.take().unwrap();
+        submitted = Some(TextFieldSubmitAction {
+            [timer = timer.clone(), submit = rstd::move(submit)](const TextEditState &state) mutable {
+                timer.get()->cancel();
+                submit(state);
+            } });
     }
     auto editor = search_editor(query,
-                                { .appearance = { .format = format, .text = text, .placeholder = options.enabled ? hint : text, .selection = faded(primary, .4f), .caret = primary, .composition = primary, .caret_width = 1, .caret_blink_rate = 1 },
+                                { .appearance = { .format = format,
+                                                  .text = text,
+                                                  .placeholder = args.enabled ? hint : text,
+                                                  .selection = faded(primary, .4f),
+                                                  .caret = primary,
+                                                  .composition = primary,
+                                                  .caret_width = 1,
+                                                  .caret_blink_rate = 1 },
                                   .placeholder = is_focused ? String {} : rstd::move(placeholder),
                                   .semantic_label = rstd::move(label),
-                                  .submitted = rstd::move(options.submitted),
+                                  .submitted = rstd::move(submitted),
                                   .edited = rstd::move(edited),
                                   .blur_on_cancel = true },
-                                focus,
-                                options.enabled,
-                                options.right_to_left,
-                                source);
-    editor = on_focus_changed(rstd::move(editor),
-                              FocusChangedAction { [focused](FocusState next) {
+                                focus, args.enabled, args.right_to_left, source);
+    editor = on_focus_changed(rstd::move(editor), FocusChangedAction { [focused](FocusState next) {
                                   (void)focused.set(next.is_focused);
                               } });
-    auto leading = search_symbol(SearchGlyph::Search, search_glyph, options.enabled ? hint : text);
+    auto leading = search_symbol(SearchGlyph::Search, search_glyph, args.enabled ? hint : text);
     Option<Element> trailing;
-    if (options.enabled && !editing.value().text.text()->is_empty()) {
-        auto clear = ClickAction { [timer = timer.clone(), notice = options.edited ? Some(SearchChipEditAction(*options.edited)) : None<SearchChipEditAction>(), cleared = rstd::move(options.cleared)]() mutable {
+    if (args.enabled && !editing.text.text()->is_empty()) {
+        auto clear = ClickAction { [timer = timer.clone(),
+                                    notice = args.on_edit ? Some(SearchChipEditAction(*args.on_edit))
+                                                          : None<SearchChipEditAction>(),
+                                    cleared = rstd::move(args.on_clear)]() mutable {
             timer.get()->cancel();
             if (notice)
                 (*notice)(""_str);
@@ -276,11 +286,24 @@ auto search_chip(const TextEdit &query, SearchChipOptions options, source_locati
         } };
         trailing = Some(clear_button(theme, clear_search_query(query, focus, Some(rstd::move(clear))), source));
     }
-    auto body = search_header(rstd::move(editor), Some(rstd::move(leading)), rstd::move(trailing), chip::ContainerHeight, options.right_to_left, source, SearchDensity::Chip)
-                    .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).height(chip::ContainerHeight).enabled(options.enabled).hit_self(true).build())
-                    .behavior(SearchChipFrame { focus, hovered, theme.shapes.get(chip::ContainerShape), options.enabled ? theme.colors.get(chip::UnselectedOutlineColor) : faded(theme.colors.get(chip::DisabledUnselectedOutlineColor), chip::DisabledUnselectedOutlineOpacity), is_hovered ? faded(hint, tokens::StateLayerTokens::HoverOpacity) : Color { 0, 0, 0, 0 }, theme.colors.secondary, theme.colors.on_secondary, options.enabled, is_focused });
+    auto body = search_header(rstd::move(editor), Some(rstd::move(leading)), rstd::move(trailing),
+                              chip::ContainerHeight, args.right_to_left, source, SearchDensity::Chip)
+                    .style(NodeStyleBuilder {}
+                               .horizontal(Alignment::Stretch)
+                               .height(chip::ContainerHeight)
+                               .enabled(args.enabled)
+                               .hit_self(true)
+                               .build())
+                    .behavior(SearchChipFrame {
+                        focus, hovered, theme.shapes.get(chip::ContainerShape),
+                        args.enabled ? theme.colors.get(chip::UnselectedOutlineColor)
+                                     : faded(theme.colors.get(chip::DisabledUnselectedOutlineColor),
+                                             chip::DisabledUnselectedOutlineOpacity),
+                        is_hovered ? faded(hint, tokens::StateLayerTokens::HoverOpacity) : Color { 0, 0, 0, 0 },
+                        theme.colors.secondary, theme.colors.on_secondary, args.enabled, is_focused });
     if (delayed)
-        body = rstd::move(body).behavior(SearchChipEditTimer { timer.clone(), query.clone(), rstd::move(*options.edited), options.edit_idle_ns });
+        body = rstd::move(body).behavior(
+            SearchChipEditTimer { timer.clone(), query.clone(), rstd::move(*args.on_edit), args.edit_idle_ns });
     body = focus_properties(rstd::move(body), { .retain_on_pointer_press_inside = true });
     return compose::Stack { { rstd::move(body) }, source }.style(
         NodeStyleBuilder {}.width(search_chip_default_width).hit_self(false).build());

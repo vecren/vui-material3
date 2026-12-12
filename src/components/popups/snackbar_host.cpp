@@ -415,22 +415,26 @@ struct PresentSnackbarHost {
 };
 } // namespace
 
-auto snackbar_host(SnackbarHostState host_state, SnackbarHostOptions options, source_location source) -> Element {
+auto snackbar_host(SnackbarHostArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[host_state, options] = args;
     const auto revision = compose::state<Serial>(0);
-    (void)compose::read(revision.value());
+    (void)revision.get();
     const auto display =
-        require(remember<Rc<SnackbarDisplay>>([] {
-                    return rstd::rc::make_rc<SnackbarDisplay>();
-                }).get())
-            ->clone();
-    const auto theme = require(current_theme());
+        remember([] {
+            return rstd::rc::make_rc<SnackbarDisplay>();
+        });
+    const auto theme = current_theme();
     Option<NodeRef> target;
     Vec<Element> children;
     if (display->item) {
         const auto &data = *display->item;
         auto group = compose::group(compose::Key { data.id });
         auto content = options.content ? options.content->compose(compose::Key { data.id }, data, source)
-                                       : snackbar(data, { .right_to_left = options.right_to_left }, source);
+                                       : snackbar_message({
+                                             .data = rstd::as<rstd::clone::Clone>(data).clone(),
+                                             .options = { .right_to_left = options.right_to_left },
+                                         });
         NodeRef reference;
         target = Some(NodeRef(reference));
         const auto show = !display->exiting;
@@ -450,7 +454,12 @@ auto snackbar_host(SnackbarHostState host_state, SnackbarHostOptions options, so
     }
     return compose::Stack { rstd::move(children), source }
         .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build())
-        .behavior(
-            PresentSnackbarHost { host_state, display, revision, rstd::move(target), options.animate, theme.motion, rstd::move(options.recommended_timeout) });
+        .behavior(PresentSnackbarHost { host_state,
+                                        display,
+                                        revision,
+                                        rstd::move(target),
+                                        options.animate,
+                                        theme.motion,
+                                        rstd::move(options.recommended_timeout).into_option() });
 }
 } // namespace vui::material3

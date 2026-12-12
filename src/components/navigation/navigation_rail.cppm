@@ -20,7 +20,7 @@ struct [[pmacro::derive("rstd::Clone")]] NavigationRailOptions {
 
 struct [[pmacro::derive("rstd::Clone")]] NavigationRailItemOptions {
     bool enabled { true }, always_show_label { true };
-    Option<ButtonSlot> label_content;
+    OptionalButtonSlot label_content;
 };
 
 enum class WideNavigationRailArrangement { Top,
@@ -47,34 +47,61 @@ struct [[pmacro::derive("rstd::Clone")]] WideNavigationRailOptions {
 struct [[pmacro::derive("rstd::Clone")]] WideNavigationRailItemOptions {
     NavigationItemIconPosition icon_position { NavigationItemIconPosition::Top };
     bool enabled { true }, right_to_left {};
-    Option<ButtonSlot> label_content;
+    OptionalButtonSlot label_content;
 };
 
 auto navigation_rail_width(Insets insets = {}, Option<Scalar> width = {}) -> Scalar;
+
 // The rail fills a bounded height and wraps its contents when unbounded.
-[[vui::compose]]
-auto navigation_rail(Vec<Element> items, NavigationRailOptions options = {},
-                     source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
-                          NavigationRailItemOptions options = {}, source_location source = source_location::current())
-    -> Element;
+struct [[pmacro::derive("rstd::Clone")]] NavigationRailArgs {
+    Vec<Element> items;
+    NavigationRailOptions options;
+};
 
 [[vui::compose]]
-auto wide_navigation_rail(Vec<Element> items, bool expanded, WideNavigationRailOptions options = {},
-                          source_location source = source_location::current()) -> Element;
+auto navigation_rail(NavigationRailArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] NavigationRailItemArgs {
+    String label;
+    bool selected {};
+    ClickAction on_click;
+    NavigationRailItemOptions options;
+    ButtonSlot icon;
+};
+
 [[vui::compose]]
-auto wide_navigation_rail_item(String label, ButtonSlot icon, bool selected, ClickAction activated,
-                               WideNavigationRailItemOptions options = {},
-                               source_location source = source_location::current()) -> Element;
+auto navigation_rail_item(NavigationRailItemArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] WideNavigationRailArgs {
+    Vec<Element> items;
+    bool expanded {};
+    WideNavigationRailOptions options;
+};
+
+[[vui::compose]]
+auto wide_navigation_rail(WideNavigationRailArgs args) -> Element;
+
+struct [[pmacro::derive("rstd::Clone")]] WideNavigationRailItemArgs {
+    String label;
+    bool selected {};
+    ClickAction on_click;
+    WideNavigationRailItemOptions options;
+    ButtonSlot icon;
+};
+
+[[vui::compose]]
+auto wide_navigation_rail_item(WideNavigationRailItemArgs args) -> Element;
+
 // Pass an expanded rail configured with modal appearance as the sheet.
 // The modal scope receives keys until focus moves into the sheet or an explicit target is requested.
+struct [[pmacro::derive("rstd::Clone")]] ModalWideNavigationRailArgs {
+    bool expanded {};
+    NodeRef viewport;
+    ClickAction on_dismiss_request;
+    ModalNavigationDrawerOptions options;
+    Content sheet;
+};
+
 [[vui::compose]]
-auto modal_wide_navigation_rail(Element sheet, bool expanded, NodeRef viewport, ClickAction dismiss,
-                                ModalNavigationDrawerOptions options = {},
-                                source_location source = source_location::current()) -> Element;
-[[vui::compose]]
-auto modal_wide_navigation_rail(Content sheet, bool expanded, NodeRef viewport, ClickAction dismiss,
-                                ModalNavigationDrawerOptions options = {},
-                                source_location source = source_location::current()) -> Element;
+auto modal_wide_navigation_rail(ModalWideNavigationRailArgs args) -> Element;
 }

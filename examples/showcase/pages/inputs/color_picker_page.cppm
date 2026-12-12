@@ -34,8 +34,8 @@ auto color_picker_page(const Theme &theme, Scalar width, NodeRef wheel_sample) -
     const auto wheel_width = min(width, Scalar(392));
     auto grid_selection = compose::state(0xb7478fb6_u32);
     auto wheel_selection = compose::state(0xdc7152b8_u32);
-    const auto grid_color = compose::read(grid_selection).value();
-    const auto wheel_color = compose::read(wheel_selection).value();
+    const auto grid_color = compose::read(grid_selection);
+    const auto wheel_color = compose::read(wheel_selection);
     auto grid_changed = ColorPickerChange { [grid_selection](Argb next) {
         (void)grid_selection.set(next);
     } };
@@ -43,18 +43,28 @@ auto color_picker_page(const Theme &theme, Scalar width, NodeRef wheel_sample) -
         (void)wheel_selection.set(next);
     } };
 
-    auto well = color_well("Edit color"_Str, grid_color, grid_changed);
-    auto wheel_button = color_wheel_picker_button("Pick wheel color"_Str, wheel_color, wheel_changed);
+    auto well = color_well({ .title = "Edit color"_Str, .value = grid_color, .on_change = grid_changed });
+    auto wheel_button = color_wheel_picker_button(
+        { .title = "Pick wheel color"_Str, .value = wheel_color, .on_change = wheel_changed });
     auto triggers = panel(compose::Row { picker_trigger("Color well"_str, rstd::move(well), theme),
                                          picker_trigger("Picker button"_str, rstd::move(wheel_button), theme) }
                               .gap(gap),
                           theme,
                           min(width, Scalar(276)),
                           inset);
-    auto palette = picker_sample("Palette"_str, color_picker(grid_color, grid_changed, { .max_width = grid_width - 2 * inset }), theme, grid_width, inset);
-    auto wheel =
-        picker_sample("Color wheel"_str, color_wheel_picker(wheel_color, wheel_changed), theme, wheel_width, inset)
-            .reference(wheel_sample);
+    auto palette = picker_sample(
+        "Palette"_str,
+        color_picker(
+            { .value = grid_color, .on_change = grid_changed, .options = { .max_width = grid_width - 2 * inset } }),
+        theme,
+        grid_width,
+        inset);
+    auto wheel = picker_sample("Color wheel"_str,
+                               color_wheel_picker({ .value = wheel_color, .on_change = wheel_changed }),
+                               theme,
+                               wheel_width,
+                               inset)
+                     .reference(wheel_sample);
     auto examples = flow_row(elements({ rstd::move(palette), rstd::move(wheel) }), { .column_spacing = gap, .row_spacing = gap }).width(width);
     return compose::Column { rstd::move(triggers), rstd::move(examples) }.gap(gap);
 }

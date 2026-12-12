@@ -40,6 +40,13 @@ struct ButtonContentFrame {
     auto operator==(const ButtonContentFrame &) const -> bool = default;
 };
 
+struct ButtonSurfaceOptions {
+    bool enabled { true };
+    Option<ButtonInteractionSource> interaction_source;
+    ButtonIndication indication;
+    bool right_to_left {};
+};
+
 struct ButtonSurfaceSpec {
     ButtonStyle style;
     ButtonShapes shapes;
@@ -54,21 +61,21 @@ struct ButtonSurfaceSpec {
     auto operator==(const ButtonSurfaceSpec &) const -> bool = default;
 };
 
-auto button_surface(Element content, ClickAction clicked, ButtonSurfaceSpec spec, const ButtonOptions &options,
+auto button_surface(Element content, ClickAction clicked, ButtonSurfaceSpec spec, const ButtonSurfaceOptions &options,
                     source_location source, Alignment content_alignment = Alignment::Center,
                     bool activation_enabled = true) -> Element;
-auto button_surface(Element content, ClickResultAction clicked, ButtonSurfaceSpec spec, const ButtonOptions &options,
+auto button_surface(Element content, ClickResultAction clicked, ButtonSurfaceSpec spec, const ButtonSurfaceOptions &options,
                     source_location source, Alignment content_alignment = Alignment::Center,
                     bool activation_enabled = true) -> Element;
 
 auto button_surface(Element content, ClickAction clicked, ButtonStyle style, ButtonShapes shapes, MotionScheme motion,
-                    const ButtonOptions &options, source_location source, bool animate_configuration = true,
+                    const ButtonSurfaceOptions &options, source_location source, bool animate_configuration = true,
                     Option<Scalar> resting_z_index = {}, Option<ButtonWidthReveal> width_reveal = {},
                     Alignment content_alignment = Alignment::Center, Option<ButtonContentFrame> content_frame = {},
                     Option<ButtonSelectionLabel> selection_label = {})
     -> Element;
 
 auto container_surface(Element content, Option<ClickAction> clicked, ButtonStyle style, ShapeSpec shape,
-                       MotionScheme motion, const ButtonOptions &options, Option<Scalar> elevation_override,
+                       MotionScheme motion, const ButtonSurfaceOptions &options, Option<Scalar> elevation_override,
                        source_location source, bool focus_on_press = false) -> Element;
 }

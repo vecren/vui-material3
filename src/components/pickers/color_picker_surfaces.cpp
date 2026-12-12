@@ -405,7 +405,7 @@ struct SpectrumPick {
 } // namespace
 
 auto picker_grid(Argb value, ColorPickerChange changed, Scalar width, source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
+    const auto theme = current_theme();
     return surface({ palette_image(), palette().selected(value), {}, theme.colors.primary, theme.shapes.medium.radii.top_left, true },
                    width,
                    "Color grid"_str,
@@ -418,21 +418,19 @@ auto picker_grid(Argb value, ColorPickerChange changed, Scalar width, source_loc
 }
 
 auto picker_spectrum(Argb value, ColorPickerChange changed, Scalar width, source_location source) -> Element {
-    const auto theme = require(current_theme(), source);
+    const auto theme = current_theme();
     const auto models = compose::state(SpectrumModel::Hsl);
     const auto picks = compose::state(Option<SpectrumPick> {});
-    const auto model = compose::read(models).value();
-    const auto last = compose::read(picks).value();
+    const auto model = compose::read(models);
+    const auto last = compose::read(picks);
     const auto point = last && last->model == model && rgb_of(last->emitted) == rgb_of(value) ? last->point
                                                                                               : spectrum_point(model, value);
     const auto &description = spectrum_models[unsigned(model)];
     const auto step = Scalar(1) / description.slider_max;
     const auto z_sample = Index(point.z * description.slider_max + .5);
-    auto cached = compose::remember<ImageData>(
+    auto cached = compose::remember_ref<ImageData>(
         EffectKeys { compose::Key { Serial(model) }, compose::Key { Serial(z_sample) } },
-        [model, z = z_sample * step] {
-            return spectrum_image(model, z);
-        });
+        [model, z = z_sample * step] { return spectrum_image(model, z); });
     auto texture = *require(cached.get(), source);
     const auto pick = [picks, model, value, changed](SpectrumPoint next) {
         const auto selected = with_alpha_of(spectrum_color(model, next), value);
@@ -446,14 +444,17 @@ auto picker_spectrum(Argb value, ColorPickerChange changed, Scalar width, source
                      .label = String::make(spectrum_models[i].name),
                      .selected = i == unsigned(model) });
     }
-    auto selector = single_choice_segmented_button_row(rstd::move(items), Action<void(compose::Key)> { [models](compose::Key selected) {
-                                                           for (unsigned i {}; i < sizeof(spectrum_models) / sizeof(spectrum_models[0]); ++i)
-                                                               if (selected == compose::Key { spectrum_models[i].name }) {
-                                                                   (void)models.set(SpectrumModel(i));
-                                                                   return;
-                                                               }
-                                                       } },
-                                                       { .show_default_icon = false, .size = Some(ButtonSize::ExtraSmall) })
+    auto selector = single_choice_segmented_button_row(
+                        { .items = rstd::move(items),
+                          .on_selected =
+                              [models](compose::Key selected) {
+                                  for (unsigned i {}; i < sizeof(spectrum_models) / sizeof(spectrum_models[0]); ++i)
+                                      if (selected == compose::Key { spectrum_models[i].name }) {
+                                          (void)models.set(SpectrumModel(i));
+                                          return;
+                                      }
+                              },
+                          .options = { .show_default_icon = false, .size = Some(ButtonSize::ExtraSmall) } })
                         .style(NodeStyleBuilder {}.width(width).build());
     auto plane = surface({ rstd::move(texture), Some(Point(point.xy)), color_from_argb(with_alpha_of(value, 0xff000000_u32)), theme.colors.primary, theme.shapes.medium.radii.top_left, false },
                          width,

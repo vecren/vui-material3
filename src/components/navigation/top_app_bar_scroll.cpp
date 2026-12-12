@@ -384,8 +384,9 @@ void TopAppBarScrollState::reset() {
         data_.get()->progress = {};
 }
 
-auto with_top_app_bar_scroll(Element content, NodeRef scroll_view, TopAppBarScrollState state, ClickAction changed,
-                             TopAppBarScrollOptions options, source_location source) -> Element {
+auto with_top_app_bar_scroll(TopAppBarScrollArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto &[scroll_view, state, changed, options, content] = args;
     if (!state.data_ || !finite(options.collapse_distance) || options.collapse_distance < 0 ||
         !finite(options.overlap_distance) || options.overlap_distance < 0 ||
         unsigned(options.behavior) > unsigned(TopAppBarScrollBehavior::ExitUntilCollapsed))

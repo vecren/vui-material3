@@ -84,10 +84,11 @@ auto group_item_slots(const Rc<ItemContent> &item, bool right_to_left) -> Button
     if (item->slots.content)
         return item->read();
     // The label and icons can extend into the trailing padding. The button still clips to its shape.
-    return { item->slots.label.clone(), {}, {}, Some(ButtonSlot { [item, right_to_left](const ButtonContentScope &scope) {
+    return { .label = item->slots.label.clone(),
+             .content = [item, right_to_left](const ButtonContentScope &scope) {
                  auto content = button_content(item->read(), scope, right_to_left);
                  return element(GroupLabelLayout { right_to_left }, elements({ rstd::move(content) }));
-             } }) };
+             } };
 }
 
 void group_item_padding(ButtonStyle &style, const ItemContent &item) {
@@ -416,11 +417,6 @@ auto group_shapes(usize i, usize count) -> ButtonShapes {
              ButtonShape::rounded({ pressed_start, pressed_end, pressed_end, pressed_start }, true) };
 }
 
-struct GroupContent {
-    Vec<ButtonGroupItem> items;
-    ButtonGroupOptions options;
-};
-
 struct GroupMenuEntry {
     compose::Key key;
     ButtonGroupMenuSlot slot;
@@ -436,20 +432,18 @@ auto overflow_entries(const Vec<GroupMenuEntry> &entries, ClickAction dismiss) -
     return fragment(rstd::move(children));
 }
 
-auto group_content(const GroupContent &group, CompositionContext &context) -> Element {
-    const auto theme = vui::compose::require(current_theme());
+auto group_content(CompositionContext &context, const ButtonGroupArgs &options, const Theme &theme) -> Element {
     const auto feedback =
         vui::compose::require(layout_measurements(context, compose::Key { "button-group-measurements"_str }));
     auto geometry = rstd::rc::make_rc<GroupGeometry>();
     auto &dimensions = *geometry.get();
-    const auto &options = group.options;
     dimensions.gap = options.gap         ? *options.gap
                      : options.connected ? ConnectedButtonGroupSmallTokens::BetweenSpace
                                          : StandardButtonGroupSmallTokens::BetweenSpace;
     dimensions.expanded_ratio = options.expanded_ratio;
     dimensions.motion = theme.motion.fast_spatial;
     dimensions.right_to_left = options.right_to_left;
-    const auto &items = group.items;
+    const auto &items = options.items;
     const auto &measurement = feedback.measured();
     const auto measured = measurement && measurement->children().len() == items.len() + usize(1);
     const auto constraints = measured ? measurement->constraints() : LayoutConstraints {};
@@ -517,7 +511,10 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> El
     } };
     auto trigger = options.overflow_indicator
                        ? options.overflow_indicator->compose(compose::Key { "trigger"_str }, rstd::move(reveal))
-                       : icon_button("More actions"_Str, ButtonSlot { overflow_icon }, rstd::move(reveal), { .variant = IconButtonVariant::Filled });
+                       : icon_button({ .label = "More actions"_Str,
+                                       .on_click = rstd::move(reveal),
+                                       .variant = IconButtonVariant::Filled,
+                                       .content = overflow_icon });
     NodeRef anchor;
     if (options.overflow_presentation) {
         anchor = vui::compose::require(context.node(compose::Key { "overflow-anchor"_str }));
@@ -542,7 +539,7 @@ auto group_content(const GroupContent &group, CompositionContext &context) -> El
             rstd::move(body),
             anchor,
             Content { [entries = rstd::rc::make_rc<Vec<GroupMenuEntry>>(rstd::move(entries)),
-                       dismiss] [[vui::compose]] () -> Element {
+                       dismiss]() -> Element {
                 return overflow_entries(*entries, dismiss);
             } },
             dismiss,
@@ -591,17 +588,33 @@ auto button_group_item(compose::Key key, ButtonSlots slots, ClickAction clicked,
     return { rstd::move(key),
              ButtonGroupItemSlot {
                  [content, clicked, enabled = options.enabled](const ButtonGroupItemScope &scope) -> Element {
-                     const auto theme = vui::compose::require(current_theme());
+                     const auto theme = current_theme();
                      auto style = button_style(theme);
                      group_item_padding(style, *content);
-                     return button(group_item_slots(content, scope.right_to_left), clicked, { .enabled = enabled, .style = Some(style), .shapes = scope.shapes, .label_format = Some(item_label_format(theme)), .interaction_source = Some(ButtonInteractionSource(scope.interactions)), .right_to_left = scope.right_to_left });
+                     auto slots = group_item_slots(content, scope.right_to_left);
+                     return button({
+                         .label = rstd::move(slots.label),
+                         .on_click = clicked,
+                         .enabled = enabled,
+                         .style = Some(style),
+                         .shapes = scope.shapes,
+                         .label_format = Some(item_label_format(theme)),
+                         .interaction_source = Some(ButtonInteractionSource(scope.interactions)),
+                         .right_to_left = scope.right_to_left,
+                         .leading = rstd::move(slots.leading),
+                         .trailing = rstd::move(slots.trailing),
+                         .content = rstd::move(slots.content),
+                     });
                  } },
              ButtonGroupMenuSlot { [content, clicked, enabled = options.enabled](ClickAction dismiss) {
-                 return legacy_dropdown_menu_item(content->read(), ClickAction { [clicked, dismiss] {
-                                                      clicked();
-                                                      dismiss();
-                                                  } },
-                                                  { .enabled = enabled });
+                 return legacy_dropdown_menu_item({
+                     .slots = content->read(),
+                     .on_click = [clicked, dismiss] {
+                         clicked();
+                         dismiss();
+                     },
+                     .options = { .enabled = enabled },
+                 });
              } },
              options };
 }
@@ -614,26 +627,43 @@ auto button_group_item(compose::Key key, ButtonSlots slots, bool checked, Action
     return { rstd::move(key),
              ButtonGroupItemSlot {
                  [content, checked, changed, enabled = options.enabled](const ButtonGroupItemScope &scope) -> Element {
-                     const auto theme = vui::compose::require(current_theme());
+                     const auto theme = current_theme();
                      auto style = toggle_button_style(theme, ButtonVariant::Filled, checked);
                      group_item_padding(style, *content);
                      Option<ToggleButtonShapes> shapes;
                      if (scope.shapes)
                          shapes = Some(ToggleButtonShapes { scope.shapes->normal, scope.shapes->pressed, ButtonShape {} });
-                     return toggle_button(group_item_slots(content, scope.right_to_left), checked, changed, { .enabled = enabled, .style = Some(style), .shapes = rstd::move(shapes), .label_format = Some(item_label_format(theme)), .interaction_source = Some(ButtonInteractionSource(scope.interactions)), .right_to_left = scope.right_to_left });
+                     auto slots = group_item_slots(content, scope.right_to_left);
+                     return toggle_button({
+                         .label = rstd::move(slots.label),
+                         .checked = checked,
+                         .on_change = changed,
+                         .enabled = enabled,
+                         .style = Some(style),
+                         .shapes = rstd::move(shapes),
+                         .label_format = Some(item_label_format(theme)),
+                         .interaction_source = Some(ButtonInteractionSource(scope.interactions)),
+                         .right_to_left = scope.right_to_left,
+                         .leading = rstd::move(slots.leading),
+                         .trailing = rstd::move(slots.trailing),
+                         .content = rstd::move(slots.content),
+                     });
                  } },
              ButtonGroupMenuSlot { [content, checked, changed, enabled = options.enabled](ClickAction dismiss) {
-                 return legacy_dropdown_menu_item(content->read(), ClickAction { [checked, changed, dismiss] {
-                                                      changed(!checked);
-                                                      dismiss();
-                                                  } },
-                                                  { .enabled = enabled, .checked = Some(bool(checked)) });
+                 return legacy_dropdown_menu_item({
+                     .slots = content->read(),
+                     .on_click = [checked, changed, dismiss] {
+                         changed(!checked);
+                         dismiss();
+                     },
+                     .options = { .enabled = enabled, .checked = Some(bool(checked)) },
+                 });
              } },
              options };
 }
 
-auto button_group(compose::Key key, Vec<ButtonGroupItem> items, ButtonGroupOptions options, source_location source)
-    -> Element {
+auto button_group(ButtonGroupArgs options) -> Element {
+    const auto &items = options.items;
     if (!finite(options.expanded_ratio) || options.expanded_ratio < 0 ||
         (options.gap && (!finite(*options.gap) || *options.gap < 0)))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
@@ -648,12 +678,7 @@ auto button_group(compose::Key key, Vec<ButtonGroupItem> items, ButtonGroupOptio
             if (items[i].key == items[j].key)
                 vui::compose::fail(ComposeError(ComposeStage::Key));
     }
-    auto group = rstd::rc::make_rc<GroupContent>(GroupContent { rstd::move(items), rstd::move(options) });
-    return component<GroupContent>(
-        rstd::move(key),
-        [group](CompositionContext &scope) {
-            return group_content(*group, scope);
-        },
-        source);
+    auto group = compose::group(options.key);
+    return group_content(*compose::compiler::context(), options, current_theme()).key(rstd::move(options.key));
 }
 }

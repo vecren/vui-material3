@@ -35,20 +35,22 @@ struct ButtonGroupItem {
     ButtonGroupItemOptions options;
 };
 
-struct [[pmacro::derive("rstd::Clone")]] ButtonGroupOptions {
+struct [[pmacro::derive("rstd::Clone")]] ButtonGroupArgs {
+    compose::Key key;
+    Vec<ButtonGroupItem> items;
     bool connected {}, right_to_left {};
     Option<Scalar> gap;
     Scalar expanded_ratio { .15f };
-    Option<ButtonGroupOverflowSlot> overflow_indicator;
+    compose::OptionalContentFor<ClickAction> overflow_indicator;
     // Wraps the measured row and receives the trigger, menu content, dismiss action and open state.
-    Option<ButtonGroupOverflowPresentation> overflow_presentation;
+    compose::OptionalContentFor<Element, compose::NodeRef, compose::Content, ClickAction, bool> overflow_presentation;
 };
 
 auto button_group_item(compose::Key key, ButtonSlots slots, ClickAction clicked, ButtonGroupItemOptions options = {})
     -> ButtonGroupItem;
 auto button_group_item(compose::Key key, ButtonSlots slots, bool checked, Action<void(bool)> changed,
                        ButtonGroupItemOptions options = {}) -> ButtonGroupItem;
+
 [[vui::compose]]
-auto button_group(compose::Key key, Vec<ButtonGroupItem> items, ButtonGroupOptions options = {},
-                  source_location source = source_location::current()) -> Element;
+auto button_group(ButtonGroupArgs args) -> Element;
 }

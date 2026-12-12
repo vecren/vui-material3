@@ -6,18 +6,18 @@ using namespace rstd::prelude;
 export namespace vui::material3 {
 using SearchChipEditAction = compose::Action<void(ref<str>)>;
 
-struct [[pmacro::derive("rstd::Clone")]] SearchChipOptions {
+struct [[pmacro::derive("rstd::Clone")]] SearchChipArgs {
+    TextEdit query;
     String placeholder, semantic_label;
-    bool enabled { true }, right_to_left {};
     // Runs only for an explicit clear action, after updating the caller's TextEdit.
-    Option<ClickAction> cleared;
-    Option<compose::TextFieldSubmitAction> submitted;
-    // Delivers committed user edits. A nonzero delay is cancelled by submit or clear.
-    Option<SearchChipEditAction> edited;
+    compose::OptionalAction<void()> on_clear;
+    compose::OptionalAction<void(const TextEditState &)> on_submit;
+    // A delayed edit is cancelled by submit or clear.
+    compose::OptionalAction<void(ref<str>)> on_edit;
     Serial edit_idle_ns {};
+    bool enabled { true }, right_to_left {};
 };
 
 [[vui::compose]]
-auto search_chip(const TextEdit &query, SearchChipOptions options = {},
-                 source_location source = source_location::current()) -> compose::Element;
+auto search_chip(SearchChipArgs args) -> compose::Element;
 }

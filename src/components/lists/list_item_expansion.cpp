@@ -160,23 +160,24 @@ struct ListExpansionLayout {
     }
 };
 
-[[vui::compose]]
-auto make_list_item_expansion(bool expanded, Content content, ListItemExpansionOptions options, source_location source)
-    -> Element {
+}
+
+auto list_item_expansion(ListItemExpansionArgs options) -> Element {
+    const auto source = compose::compiler::context()->source();
+    const auto expanded = options.expanded;
     require(options.alignment == Alignment::Start || options.alignment == Alignment::Center ||
                 options.alignment == Alignment::End,
             "list item expansion alignment is invalid"_str,
             source);
     const auto mounted = compose::state(expanded);
-    const bool retained = compose::read(mounted.value()).value();
-    const auto progress = require(remember<Rc<Scalar>>([expanded] {
-                                      return rstd::rc::make_rc<Scalar>(expanded ? Scalar(1) : Scalar(0));
-                                  }).get())
-                              ->clone();
-    const auto theme = require(current_theme());
+    const bool retained = mounted.get();
+    const auto progress = remember([expanded] {
+        return rstd::rc::make_rc<Scalar>(expanded ? Scalar(1) : Scalar(0));
+    });
+    const auto theme = current_theme();
     Vec<Element> children;
     if (expanded || retained) {
-        auto body = compose::Stack { { content.compose(compose::Key { "list-expansion-content"_str }, source) }, source }.style(
+        auto body = compose::Stack { { options.content.compose(compose::Key { "list-expansion-content"_str }, source) }, source }.style(
             NodeStyleBuilder {}
                 .horizontal(Alignment::Stretch)
                 .hit_self(false)
@@ -189,15 +190,5 @@ auto make_list_item_expansion(bool expanded, Content content, ListItemExpansionO
         .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build())
         .behavior(
             ListExpansionMotion { progress.clone(), mounted, theme.motion.fast_spatial, options.duration_ns, expanded });
-}
-}
-
-auto list_item_expansion(bool expanded, Content content, source_location source) -> Element {
-    return make_list_item_expansion(expanded, rstd::move(content), {}, source);
-}
-
-auto list_item_expansion(bool expanded, Content content, ListItemExpansionOptions options, source_location source)
-    -> Element {
-    return make_list_item_expansion(expanded, rstd::move(content), options, source);
 }
 }

@@ -58,17 +58,13 @@ struct [[pmacro::derive("rstd::Clone")]] ProgressIndicatorOptions {
 };
 
 [[vui::compose]]
-auto linear_progress_indicator(ProgressIndicatorOptions options = {},
-                               source_location source = source_location::current()) -> Element;
+auto linear_progress_indicator(ProgressIndicatorOptions options = {}) -> Element;
 [[vui::compose]]
-auto circular_progress_indicator(ProgressIndicatorOptions options = {},
-                                 source_location source = source_location::current()) -> Element;
+auto circular_progress_indicator(ProgressIndicatorOptions options = {}) -> Element;
 [[vui::compose]]
-auto linear_wavy_progress_indicator(ProgressIndicatorOptions options = {},
-                                    source_location source = source_location::current()) -> Element;
+auto linear_wavy_progress_indicator(ProgressIndicatorOptions options = {}) -> Element;
 [[vui::compose]]
-auto circular_wavy_progress_indicator(ProgressIndicatorOptions options = {},
-                                      source_location source = source_location::current()) -> Element;
+auto circular_wavy_progress_indicator(ProgressIndicatorOptions options = {}) -> Element;
 }
 
 export template struct vui::compose::compiler::Invocation<

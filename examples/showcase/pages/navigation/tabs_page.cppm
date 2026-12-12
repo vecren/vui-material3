@@ -26,16 +26,16 @@ auto make_tabs(slice<Choice> choices, State<Index> selected, TabIconPosition pos
         auto item = TabItem {
             .key = compose::Key { choice.name },
             .label = String::make(choice.name),
-            .activated = ClickAction { [selected, index] {
+            .activated = [selected, index] {
                 selected.set(index).unwrap();
-            } },
+            },
             .enabled = choice.enabled,
             .icon_position = position,
         };
         if (choice.icon)
-            item.icon = Some(ButtonSlot { [icon = choice.icon()](const ButtonContentScope &scope) {
+            item.icon = [icon = choice.icon()](const ButtonContentScope &scope) {
                 return symbol(icon, scope.icon_size, scope.color).unwrap();
-            } });
+            };
         items.push(rstd::move(item));
     }
     return items;
@@ -57,8 +57,11 @@ auto primary_preview(const Theme &theme, Scalar width) -> Element {
         { "Archive"_str, "Archived files"_str, symbols::settings, false },
     };
     auto selected = compose::state(Index(0));
-    const auto current = compose::read(selected.value()).value();
-    auto tabs = primary_tab_row(current, make_tabs(slice<Choice>::from_array(choices), selected));
+    const auto current = selected.get();
+    auto tabs = primary_tab_row({
+        .selected_index = current,
+        .items = make_tabs(slice<Choice>::from_array(choices), selected),
+    });
     return tab_preview("Fixed primary"_str, rstd::move(tabs), label(choices[current].panel_title, theme, TypographyRole::BodyMedium), theme, width);
 }
 
@@ -70,8 +73,11 @@ auto secondary_preview(const Theme &theme, Scalar width) -> Element {
         { "Tracks"_str, "All tracks"_str },
     };
     auto selected = compose::state(Index(0));
-    const auto current = compose::read(selected.value()).value();
-    auto tabs = secondary_tab_row(current, make_tabs(slice<Choice>::from_array(choices), selected));
+    const auto current = selected.get();
+    auto tabs = secondary_tab_row({
+        .selected_index = current,
+        .items = make_tabs(slice<Choice>::from_array(choices), selected),
+    });
     return tab_preview("Fixed secondary"_str, rstd::move(tabs), label(choices[current].panel_title, theme, TypographyRole::BodyMedium), theme, width);
 }
 
@@ -87,15 +93,19 @@ auto scrollable_primary_preview(const Theme &theme, Scalar width) -> Element {
     };
     constexpr Index last { sizeof(choices) / sizeof(*choices) - 1 };
     auto selected = compose::state(Index(0));
-    const auto current = compose::read(selected.value()).value();
-    auto tabs = primary_scrollable_tab_row(
-        current,
-        make_tabs(slice<Choice>::from_array(choices), selected, TabIconPosition::Leading));
+    const auto current = selected.get();
+    auto tabs = primary_scrollable_tab_row({
+        .selected_index = current,
+        .items = make_tabs(slice<Choice>::from_array(choices), selected, TabIconPosition::Leading),
+    });
     auto jump =
-        button("Jump to Preferences"_Str, ClickAction { [selected, index = last] {
-                   selected.set(index).unwrap();
-               } },
-               { .variant = ButtonVariant::Text });
+        button({
+            .label = "Jump to Preferences"_Str,
+            .on_click = [selected, index = last] {
+                selected.set(index).unwrap();
+            },
+            .variant = ButtonVariant::Text,
+        });
     auto body =
         compose::Column { label(choices[current].panel_title, theme, TypographyRole::BodyMedium), rstd::move(jump) }.gap(
             4);
@@ -113,13 +123,13 @@ auto scrollable_secondary_preview(const Theme &theme, Scalar width) -> Element {
         { "Muted conversations"_str, "Muted notifications"_str },
     };
     auto selected = compose::state(Index(0));
-    const auto current = compose::read(selected.value()).value();
+    const auto current = selected.get();
     auto items = make_tabs(slice<Choice>::from_array(choices), selected);
-    items[usize(1)].content = Some(ButtonSlot { [] [[vui::compose]] (const ButtonContentScope &scope) -> Element {
+    items[usize(1)].content = [] [[vui::compose]] (const ButtonContentScope &scope) -> Element {
         auto title = compose::text("Unread"_str).color(scope.color).format(scope.text_style.view());
-        auto mark = badge(BadgeOptions { .semantic_label = "New notifications"_Str });
-        return badged_box(rstd::move(title), rstd::move(mark));
-    } });
+        auto mark = badge({ .semantic_label = "New notifications"_Str });
+        return badged_box({ .anchor = rstd::move(title), .badge = rstd::move(mark) });
+    };
     auto indicator = TabIndicatorSlot { [](const TabIndicatorScope &scope) {
         return native(LayoutKind::Leaf)
             .style(NodeStyleBuilder {}
@@ -133,45 +143,81 @@ auto scrollable_secondary_preview(const Theme &theme, Scalar width) -> Element {
     auto divider = Content { [divider_color] [[vui::compose]] () -> Element {
         return horizontal_divider({ .color = Some(Color(divider_color)) });
     } };
-    auto tabs = secondary_scrollable_tab_row(current, rstd::move(items), { .indicator_color = Some(Color(theme.colors.tertiary)), .indicator = Some(rstd::move(indicator)), .divider = Some(rstd::move(divider)), .indicator_full_width = Some(false), .edge_padding = 20 });
-    return tab_preview("Scrollable secondary · Custom slots"_str, rstd::move(tabs), label(choices[current].panel_title, theme, TypographyRole::BodyMedium), theme, width);
+    auto tabs = secondary_scrollable_tab_row({
+        .selected_index = current,
+        .items = rstd::move(items),
+        .options = { .indicator_color = Some(Color(theme.colors.tertiary)),
+                     .indicator = rstd::move(indicator),
+                     .divider = rstd::move(divider),
+                     .indicator_full_width = Some(false),
+                     .edge_padding = 20 },
+    });
+    return tab_preview("Scrollable secondary · Custom slots"_str,
+                       rstd::move(tabs),
+                       label(choices[current].panel_title, theme, TypographyRole::BodyMedium),
+                       theme,
+                       width);
 }
 
 [[vui::compose]]
 auto badge_preview(const Theme &theme, Scalar width) -> Element {
     auto unread = compose::state(Index(9));
     auto selected = compose::state(false);
-    const auto count = compose::read(unread.value()).value();
-    const auto saved_selected = compose::read(selected.value()).value();
+    const auto count = unread.get();
+    const auto saved_selected = selected.get();
     auto browse_icon = ButtonSlot { [] [[vui::compose]] (const ButtonContentScope &scope) -> Element {
         auto icon = symbol(symbols::home(), scope.icon_size, scope.color).unwrap();
-        return badged_box(rstd::move(icon), badge(BadgeOptions { .semantic_label = "New activity"_Str }));
+        return badged_box({ .anchor = rstd::move(icon), .badge = badge({ .semantic_label = "New activity"_Str }) });
     } };
     auto saved_icon = ButtonSlot { [count] [[vui::compose]] (const ButtonContentScope &scope) -> Element {
         auto icon = symbol(symbols::favorite(), scope.icon_size, scope.color).unwrap();
         if (!count)
             return icon;
-        return badged_box(rstd::move(icon), badge(count, { .semantic_label = rstd::format("{} unread updates", count), .max_count = Some(Index(99)) }));
+        return badged_box({
+            .anchor = rstd::move(icon),
+            .badge = badge({
+                .count = Some(Index(count)),
+                .semantic_label = rstd::format("{} unread updates", count),
+                .max_count = Some(Index(99)),
+            }),
+        });
     } };
-    auto browse = short_navigation_bar_item("Activity"_Str, rstd::move(browse_icon), !saved_selected, ClickAction { [selected] {
-                                                selected.set(false).unwrap();
-                                            } });
-    auto saved = short_navigation_bar_item("Saved"_Str, rstd::move(saved_icon), saved_selected, ClickAction { [selected] {
-                                               selected.set(true).unwrap();
-                                           } });
-    auto bar = short_navigation_bar(elements({ rstd::move(browse), rstd::move(saved) }));
+    auto browse = short_navigation_bar_item({
+        .label = "Activity"_Str,
+        .selected = !saved_selected,
+        .on_click = [selected] {
+            selected.set(false).unwrap();
+        },
+        .icon = rstd::move(browse_icon),
+    });
+    auto saved = short_navigation_bar_item({
+        .label = "Saved"_Str,
+        .selected = saved_selected,
+        .on_click = [selected] {
+            selected.set(true).unwrap();
+        },
+        .icon = rstd::move(saved_icon),
+    });
+    auto bar = short_navigation_bar({ .items = elements({ rstd::move(browse), rstd::move(saved) }) });
     auto add =
-        button("Add unread"_Str, ClickAction { [unread] {
-                   unread.update([](Index n) {
-                             return n + 1;
-                         })
-                       .unwrap();
-               } },
-               { .variant = ButtonVariant::Text });
-    auto clear = button("Mark read"_Str, ClickAction { [unread] {
-                            unread.set(0).unwrap();
-                        } },
-                        { .variant = ButtonVariant::Text, .enabled = count > 0 });
+        button({
+            .label = "Add unread"_Str,
+            .on_click = [unread] {
+                unread.update([](Index n) {
+                          return n + 1;
+                      })
+                    .unwrap();
+            },
+            .variant = ButtonVariant::Text,
+        });
+    auto clear = button({
+        .label = "Mark read"_Str,
+        .on_click = [unread] {
+            unread.set(0).unwrap();
+        },
+        .enabled = count > 0,
+        .variant = ButtonVariant::Text,
+    });
     auto actions =
         compose::Row { rstd::move(add), vertical_divider({ .start_inset = 8, .end_inset = 8 }), rstd::move(clear) }.style(
             NodeStyleBuilder {}.height(44).gap(6).build());
@@ -194,7 +240,11 @@ auto tabs_page(const Theme &theme, Scalar width) -> Element {
     auto secondary = secondary_preview(theme, width);
     auto scrollable_primary = scrollable_primary_preview(theme, width);
     auto scrollable_secondary = scrollable_secondary_preview(theme, width);
-    return compose::Column { rstd::move(primary), rstd::move(secondary), rstd::move(scrollable_primary), rstd::move(scrollable_secondary), badge_preview(theme, width) }
+    return compose::Column { rstd::move(primary),
+                             rstd::move(secondary),
+                             rstd::move(scrollable_primary),
+                             rstd::move(scrollable_secondary),
+                             badge_preview(theme, width) }
         .gap(20);
 }
 }

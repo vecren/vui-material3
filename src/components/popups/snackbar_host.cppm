@@ -16,9 +16,9 @@ enum class SnackbarPresentation {
 
 struct [[pmacro::derive("rstd::Clone")]] SnackbarHostOptions {
     bool animate { true }, right_to_left {};
-    Option<ContentFor<const SnackbarData &>> content;
+    compose::OptionalContentFor<const SnackbarData &> content;
     // Receives a duration in nanoseconds and whether the message contains controls.
-    Option<Action<Serial(Serial, bool)>> recommended_timeout;
+    compose::OptionalAction<Serial(Serial, bool)> recommended_timeout;
 };
 
 class SnackbarHostState {
@@ -41,7 +41,11 @@ class SnackbarHostState {
     auto operator==(const SnackbarHostState &other) const -> bool;
 };
 
+struct [[pmacro::derive("rstd::Clone")]] SnackbarHostArgs {
+    SnackbarHostState state;
+    SnackbarHostOptions options;
+};
+
 [[vui::compose]]
-auto snackbar_host(SnackbarHostState state, SnackbarHostOptions options = {},
-                   source_location source = source_location::current()) -> Element;
+auto snackbar_host(SnackbarHostArgs args) -> Element;
 }

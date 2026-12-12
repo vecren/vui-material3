@@ -258,11 +258,14 @@ auto choice_style(const Theme &theme, bool selected, Scalar height) -> material3
 
 auto choice_group(const Theme &theme, ref<str> title, Vec<SegmentedButtonItem> items,
                   Action<void(compose::Key)> changed, Scalar height = 40) -> Element {
-    auto choices = single_choice_segmented_button_row(rstd::move(items), rstd::move(changed), {
-                                                                                                  .show_default_icon = false,
-                                                                                                  .selected_style = Some(choice_style(theme, true, height)),
-                                                                                                  .unselected_style = Some(choice_style(theme, false, height)),
-                                                                                              });
+    auto choices =
+        single_choice_segmented_button_row({ .items = rstd::move(items),
+                                             .on_selected = rstd::move(changed),
+                                             .options = {
+                                                 .show_default_icon = false,
+                                                 .selected_style = Some(choice_style(theme, true, height)),
+                                                 .unselected_style = Some(choice_style(theme, false, height)),
+                                             } });
     return compose::Column { label(title, theme, TypographyRole::LabelLarge), rstd::move(choices) }.gap(2);
 }
 
@@ -291,14 +294,12 @@ auto easing_choices(const Theme &theme, MotionEasing selected, Action<void(Motio
                                          .label = String::make(linear.name),
                                          .selected = selected == linear.value,
                                          .content = Some(easing_caption(linear, theme)) } };
-    groups.push(
-        single_choice_segmented_button_row(Vec<SegmentedButtonItem>::from(slice<SegmentedButtonItem>::from_array(item)),
-                                           Action<void(compose::Key)> { [select](compose::Key) {
-                                               select(linear.value);
-                                           } },
-                                           { .show_default_icon = false,
-                                             .selected_style = Some(choice_style(theme, true, 54)),
-                                             .unselected_style = Some(choice_style(theme, false, 54)) }));
+    groups.push(single_choice_segmented_button_row(
+        { .items = Vec<SegmentedButtonItem>::from(slice<SegmentedButtonItem>::from_array(item)),
+          .on_selected = [select](compose::Key) { select(linear.value); },
+          .options = { .show_default_icon = false,
+                       .selected_style = Some(choice_style(theme, true, 54)),
+                       .unselected_style = Some(choice_style(theme, false, 54)) } }));
     return compose::Column { rstd::move(groups) }.gap(8);
 }
 
@@ -334,19 +335,22 @@ auto artwork(const Theme &theme, Scalar width) -> Element {
 }
 
 [[vui::compose]]
-auto panel_content(const Theme &theme, Scalar width, const Rc<TimingPreview> &preview, ClickAction wake) -> Element {
+auto panel_content(const Theme &theme, Scalar width, const Rc<TimingPreview> &preview,
+                   vui::material3::ClickAction wake) -> Element {
     auto selection = compose::state(TimingSelection {});
-    const auto selected = compose::read(selection.value()).value();
+    const auto selected = compose::read(selection.value());
     constexpr Scalar padding = 16, gap = 12;
     const auto available = width - padding * 2;
     const bool wide = available >= 560;
     auto play_style = button_style(theme);
     play_style.content_padding = { 14, 8, 14, 8 };
-    auto play_button = button("Play preview"_Str, ClickAction { [preview = preview.clone(), wake]() mutable {
-                                  preview.get()->play();
-                                  wake();
-                              } },
-                              { .style = Some(play_style) });
+    auto play_button = button({ .label = "Play preview"_Str,
+                                .on_click =
+                                    [preview = preview.clone(), wake]() mutable {
+                                        preview.get()->play();
+                                        wake();
+                                    },
+                                .style = Some(play_style) });
     auto duration = rstd::format("{} ms", selected.duration());
     auto current = compose::Column {
         label(easing_name(selected.easing), theme, TypographyRole::TitleSmall),

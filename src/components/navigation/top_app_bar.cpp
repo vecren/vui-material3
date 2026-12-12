@@ -8,6 +8,7 @@ import vui.material3.tokens.components;
 import vui.material3.tokens.foundation;
 
 using namespace rstd::prelude;
+using namespace rstd::literals;
 using namespace vui::compose;
 using rstd::cmp::max;
 using rstd::cmp::min;
@@ -334,10 +335,17 @@ auto bar_label(ref<str> label, TextFormat format, Color color) -> Element {
         { .role = SemanticsRole::Text, .label = String::make(label) });
 }
 
-auto make_title(const Theme &theme, const TopAppBarSlots &slots, const TopAppBarOptions &options,
+auto make_title(const Theme &theme, const TopAppBarArgs &slots, const TopAppBarOptions &options,
                 VariantMetrics metrics, TitleLayout layout, Scalar opacity, bool active) -> Element {
     const auto wrap = layout.expanded && metrics.flexible;
-    const auto add = [&](Vec<Element> &children, ref<str> key, ref<str> label, const Option<ButtonSlot> &content, TypographyRole role, Color color) {
+    const auto add = [&](Vec<Element> &children,
+                         ref<str>
+                             key,
+                         ref<str>
+                             label,
+                         const OptionalButtonSlot &content,
+                         TypographyRole role,
+                         Color color) {
         auto format = label_style(theme, role, wrap);
         if (content) {
             children.push(slot_box(content->compose(compose::Key { key }, { color, format, icon_size, side_padding }))
@@ -367,7 +375,7 @@ auto make_title(const Theme &theme, const TopAppBarSlots &slots, const TopAppBar
     return result;
 }
 
-auto make_side(const Option<ButtonSlot> &slot, ref<str> key, ButtonContentScope scope) -> Element {
+auto make_side(const OptionalButtonSlot &slot, ref<str> key, ButtonContentScope scope) -> Element {
     if (slot)
         return slot_box(slot->compose(compose::Key { key }, scope));
     return compose::Stack {}.style(NodeStyleBuilder {}.hit_self(false).build());
@@ -384,7 +392,7 @@ auto mix_color(Color from, Color to, Scalar fraction) -> Color {
     return { channel(from.r, to.r), channel(from.g, to.g), channel(from.b, to.b), channel(from.a, to.a) };
 }
 
-auto make_search(const Theme &theme, const TopAppBarSlots &slots, const TopAppBarOptions &options,
+auto make_search(const Theme &theme, const TopAppBarArgs &slots, const TopAppBarOptions &options,
                  Scalar color_fraction) -> Element {
     const auto &colors = theme.colors;
     const auto format = label_style(theme, Small::SearchLabelTextFont);
@@ -434,20 +442,26 @@ auto top_app_bar_container_color(const ColorScheme &scheme, Scalar scroll_fracti
                      color_easing.sample(progress));
 }
 
-auto top_app_bar_actions(compose::Key key, Vec<ButtonGroupItem> actions, bool right_to_left, source_location source)
+auto top_app_bar_actions(compose::Key key, Vec<ButtonGroupItem> actions, bool right_to_left)
     -> ButtonSlot {
     auto items = rstd::rc::make_rc<Vec<ButtonGroupItem>>(rstd::move(actions));
     return ButtonSlot {
-        [key = rstd::move(key), items, right_to_left, source] [[vui::compose]] (const ButtonContentScope &) -> Element {
+        [key = rstd::move(key), items, right_to_left] [[vui::compose]] (const ButtonContentScope &) -> Element {
             Vec<ButtonGroupItem> current;
             for (const auto &item : *items)
                 current.push(ButtonGroupItem(item));
-            return toolbar_actions(compose::Key(key), rstd::move(current), right_to_left, source);
+            return toolbar_actions({
+                .key = compose::Key(key),
+                .actions = rstd::move(current),
+                .right_to_left = right_to_left,
+            });
         }
     };
 }
 
-auto top_app_bar(TopAppBarSlots slots, TopAppBarOptions options, source_location source) -> Element {
+auto top_app_bar(TopAppBarArgs slots) -> Element {
+    const auto source = compose::compiler::context()->source();
+    const auto &options = slots.options;
     const auto has_subtitle = slots.subtitle_content.is_some() || !slots.subtitle.is_empty();
     const auto heights = bar_heights(options, has_subtitle);
     if (unsigned(options.variant) > unsigned(TopAppBarVariant::Search) ||
@@ -459,7 +473,7 @@ auto top_app_bar(TopAppBarSlots slots, TopAppBarOptions options, source_location
         !valid_colors(options))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
-    const auto theme = vui::compose::require(current_theme());
+    const auto theme = current_theme();
     const auto &colors = theme.colors;
     const auto metrics = variant_metrics(options.variant);
     const auto small_metrics = variant_metrics(TopAppBarVariant::Small);
