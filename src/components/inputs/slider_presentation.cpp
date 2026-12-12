@@ -119,7 +119,8 @@ struct ThumbLabel {
                                             .overflow = TextOverflow::Ellipsis,
                                             .character_spacing = format.character_spacing,
                                             .line_height = format.line_height,
-                                            .line_height_alignment = format.line_height_alignment });
+                                            .line_height_alignment = format.line_height_alignment,
+                                            .weight = format.weight });
         if (shaped.is_ok())
             layout = Some(shaped.unwrap());
     }

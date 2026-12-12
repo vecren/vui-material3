@@ -93,7 +93,7 @@ auto TypographyStyle::format() const -> TextFormat {
         .line_height(line_height)
         .line_height_alignment(TextLineHeightAlignment::Center)
         .character_spacing(tracking)
-        .bold(weight >= 500)
+        .weight(weight)
         .build();
 }
 
