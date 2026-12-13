@@ -10,6 +10,12 @@ export namespace vui::material3 {
 enum class PageDialogPresentation { Centered,
                                     FillContent };
 
+enum class DialogSizeMotion { None,
+                              Height };
+
+auto page_dialog_height_animation() -> compose::ContentSizeAnimation;
+auto page_dialog_height_transform() -> compose::SizeTransform;
+
 struct [[pmacro::derive("rstd::Clone")]] PageDialogOptions {
     PageDialogPresentation presentation { PageDialogPresentation::Centered };
     bool modal { true };
@@ -28,6 +34,8 @@ struct [[pmacro::derive("rstd::Clone")]] PageDialogOptions {
     Option<String> label;
     // Keep the call composed when setting open to false to play the exit animation.
     bool open { true };
+    // Only affects centered dialogs that wrap their content vertically.
+    DialogSizeMotion size_motion { DialogSizeMotion::None };
 };
 
 // Mount in a window_popup_host overlay for a window-wide scrim and modal input scope.

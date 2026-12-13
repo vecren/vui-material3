@@ -108,8 +108,8 @@ auto adaptive_workspace(const Theme &theme, Scalar width) -> Element {
                              .list_width = 172,
                              .supporting_width = 120,
                              .minimum_widths = { .primary = 148, .secondary = 208, .extra = 104 } },
-                .primary = primary,
-                .secondary = secondary,
+                .list = primary,
+                .detail = secondary,
                 .extra = extra,
             });
         },

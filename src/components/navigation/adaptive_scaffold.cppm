@@ -55,10 +55,12 @@ struct AdaptivePaneMinimumWidths {
     Scalar primary {}, secondary {}, extra {};
 };
 
+inline constexpr Scalar ListPanePreferredWidth = 248;
+
 struct AdaptivePaneOptions {
     Scalar two_pane_threshold { adaptive::MediumWidthLowerBound };
     Scalar three_pane_threshold { adaptive::ExpandedWidthLowerBound };
-    Scalar list_width { 248 }, supporting_width { 280 };
+    Scalar list_width { ListPanePreferredWidth }, supporting_width { 280 };
     bool animate { true };
     AdaptivePaneMinimumWidths minimum_widths;
 };
@@ -71,6 +73,31 @@ struct [[pmacro::derive("rstd::Clone")]] AdaptivePaneArgs {
     Content secondary;
     compose::OptionalContent extra;
 };
+
+struct [[pmacro::derive("rstd::Clone")]] ListDetailPaneArgs {
+    compose::Key key;
+    AdaptivePane narrow_pane {};
+    AdaptivePaneOptions options;
+    Content list;
+    Content detail;
+    compose::OptionalContent extra;
+};
+
+[[vui::compose]]
+auto list_detail_pane_scaffold(ListDetailPaneArgs args) -> Element;
+
+struct ListDetailSceneOptions {
+    compose::Key key;
+    PageId list;
+    bool expanded {};
+    Scalar list_width { ListPanePreferredWidth };
+    Scalar list_min_width {}, detail_min_width {};
+    compose::OptionalContent placeholder;
+    SplitHandleStyle handle_style { SplitHandleStyle::Grip };
+    compose::Modifier detail_modifier;
+};
+
+auto list_detail_scene_strategy(ListDetailSceneOptions options) -> compose::SceneStrategy;
 
 [[vui::compose]]
 auto list_detail_pane_scaffold(AdaptivePaneArgs args) -> Element;

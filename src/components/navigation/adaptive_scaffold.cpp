@@ -67,7 +67,7 @@ struct SideNavigationLayout {
 };
 
 auto pane_split(Element leading, Element trailing, bool show_leading, bool show_trailing, SplitAxis axis,
-                const Option<SpringSpec> &motion) -> Element {
+                const Option<SpringSpec> &motion, SplitHandleStyle handle_style = SplitHandleStyle::Grip) -> Element {
     axis.divider = SplitDividerExtent;
     if (!show_leading || !show_trailing) {
         axis.leading.minimum = 0;
@@ -77,6 +77,7 @@ auto pane_split(Element leading, Element trailing, bool show_leading, bool show_
         .leading = rstd::move(leading),
         .trailing = rstd::move(trailing),
         .control = { .layout = { axis }, .leading_expanded = show_leading, .trailing_expanded = show_trailing, .transition = motion },
+        .handle_style = handle_style,
     });
 }
 
@@ -179,6 +180,45 @@ auto navigation_suite_scaffold(NavigationSuiteScaffoldArgs args) -> Element {
             });
         },
         source);
+}
+
+auto list_detail_pane_scaffold(ListDetailPaneArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    return panes({ rstd::move(args.key), args.narrow_pane, args.options,
+                   rstd::move(args.list), rstd::move(args.detail), rstd::move(args.extra) },
+                 SplitSide::Trailing, source);
+}
+
+auto list_detail_scene_strategy(ListDetailSceneOptions options) -> SceneStrategy {
+    return [options = rstd::move(options)](const NavSnapshot &snapshot) -> Option<Scene> {
+        if (!options.expanded || !snapshot.pages || snapshot.pages->is_empty() ||
+            (*snapshot.pages)[usize()].id != options.list)
+            return None();
+        if (!finite(options.list_width) || options.list_width <= 0 || !finite(options.list_min_width) ||
+            options.list_min_width < 0 || !finite(options.detail_min_width) || options.detail_min_width < 0)
+            fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+        Vec<PageId> panes;
+        panes.push(PageId(options.list));
+        return Some(Scene {
+            .key = options.key,
+            .panes = rstd::move(panes),
+            .layout = [options](const SceneScope &scene) {
+                auto placeholder = !scene.destination_id.value && options.placeholder
+                                       ? options.placeholder->compose(compose::Key { "placeholder"_str })
+                                       : fragment();
+                auto detail = compose::stack({ rstd::move(placeholder), scene.destination })
+                                  .align_x(Alignment::Stretch)
+                                  .align_y(Alignment::Stretch)
+                                  .hit_self(false)
+                                  .modifier(options.detail_modifier);
+                return pane_split((*scene.panes)[usize()].content, rstd::move(detail), true, true,
+                                  { .leading = { .minimum = options.list_min_width, .preferred = options.list_width },
+                                    .trailing = { .minimum = options.detail_min_width, .preferred = options.detail_min_width },
+                                    .fill = SplitSide::Trailing },
+                                  {}, options.handle_style);
+            },
+        });
+    };
 }
 
 auto list_detail_pane_scaffold(AdaptivePaneArgs args) -> Element {

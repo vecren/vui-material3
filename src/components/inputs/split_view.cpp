@@ -20,6 +20,7 @@ constexpr auto resize_duration = Serial(DurationShort2 * 1'000'000);
 struct HandleStyle {
     Color rest, active, layer;
     ShapeSpec full, medium;
+    SplitHandleStyle kind;
     auto operator==(const HandleStyle &) const -> bool = default;
 };
 
@@ -47,9 +48,20 @@ struct SplitHandlePresentation {
 
     auto paint(PaintContext &context) -> Result<empty, UiError> {
         auto size = context.size();
+        const auto vertical_bar = status.orientation == SplitOrientation::Horizontal;
+        if (style.kind == SplitHandleStyle::AutoHideDivider) {
+            const auto active = status.resizing || status.hovered || visual_focus;
+            if (!active && value == 0)
+                return Ok(empty {});
+            const auto thickness = 2 + value;
+            const auto width = vertical_bar ? rstd::min(size.width, thickness) : size.width;
+            const auto height = vertical_bar ? size.height : rstd::min(size.height, thickness);
+            const Rect line { (size.width - width) / 2, (size.height - height) / 2, width, height };
+            context.canvas().fill(Shape::rectangle(line), style.active.opacity(active ? 1.f : float(value)));
+            return Ok(empty {});
+        }
         const auto thickness = 4 + 8 * value;
         const auto length = 48 + 4 * value;
-        const auto vertical_bar = status.orientation == SplitOrientation::Horizontal;
         const auto width = rstd::min(size.width, vertical_bar ? thickness : length);
         const auto height = rstd::min(size.height, vertical_bar ? length : thickness);
         if (width <= 0 || height <= 0)
@@ -174,13 +186,15 @@ struct PresentSplitHandle {
 auto split_view(SplitViewArgs options) -> Element {
     const auto source = compose::compiler::context()->source();
     auto theme = current_theme();
-    if (!finite(options.handle_opacity) || options.handle_opacity < 0 || options.handle_opacity > 1)
+    if (unsigned(options.handle_style) > unsigned(SplitHandleStyle::AutoHideDivider) ||
+        !finite(options.handle_opacity) || options.handle_opacity < 0 || options.handle_opacity > 1)
         fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     if (!options.handle)
         return compose::split_view(rstd::move(options.leading), rstd::move(options.trailing), {}, options.control,
                                    source)
             .reference(options.view);
     options.control.divider_cursors = { Some(CursorShape::Grab), Some(CursorShape::Grabbing) };
+    const auto divider = options.handle_style == SplitHandleStyle::AutoHideDivider;
     NodeRef handle;
     auto visual =
         native(LayoutKind::Leaf, {}, source)
@@ -194,7 +208,9 @@ auto split_view(SplitViewArgs options) -> Element {
                                options.control, source)
         .reference(options.view)
         .behavior(PresentSplitHandle { handle,
-                                       { theme.colors.outline, theme.colors.on_surface, theme.colors.inverse_on_surface,
-                                         theme.shapes.full, theme.shapes.medium } });
+                                       { theme.colors.outline,
+                                         divider ? theme.colors.primary : theme.colors.on_surface,
+                                         theme.colors.inverse_on_surface, theme.shapes.full, theme.shapes.medium,
+                                         options.handle_style } });
 }
 }
