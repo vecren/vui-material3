@@ -22,6 +22,7 @@ using rstd::rc::make_rc;
 namespace vui::material3 {
 namespace {
 constexpr Scalar field_height = 40, field_inset = 10, field_min_width = 64, indicator_size = 20;
+constexpr Scalar compact_field_height = 32;
 constexpr Scalar menu_gap = 5;
 
 auto input_error(InputError cause) -> ComposeError {
@@ -708,7 +709,7 @@ auto combo_box(ComboBoxArgs args) -> Element {
         caption_format.line_height = Some(Scalar(16));
     }
     auto geometry = remember([] { return make_rc<ComboGeometry>(); });
-    const auto height = options.size == TextFieldSize::ExtraSmall   ? Scalar(32)
+    const auto height = options.size == TextFieldSize::ExtraSmall   ? compact_field_height
                         : options.size == TextFieldSize::Small      ? field_height
                         : options.size == TextFieldSize::Large      ? Scalar(64)
                         : options.size == TextFieldSize::ExtraLarge ? Scalar(72)
@@ -765,8 +766,9 @@ auto editable_combo_box(EditableComboBoxArgs args) -> Element {
         (void)focus.request_focus();
         overlay.get()->toggle(owner);
     } };
+    const bool compact = config.size == TextFieldSize::ExtraSmall;
     auto trailing = TextFieldContent {
-        [toggle, expanded, label = args.toggle_label.is_empty() ? label.clone() : rstd::move(args.toggle_label)](
+        [toggle, expanded, compact, label = args.toggle_label.is_empty() ? label.clone() : rstd::move(args.toggle_label)](
             const TextFieldContentScope &scope) -> Element {
             auto icon = ButtonSlot { [expanded](const ButtonContentScope &face) {
                 const auto y = expanded ? Scalar(1) : Scalar(-1);
@@ -782,8 +784,11 @@ auto editable_combo_box(EditableComboBoxArgs args) -> Element {
                 .label = label.clone(),
                 .on_click = toggle,
                 .enabled = scope.enabled,
+                .size = compact ? ButtonSize::ExtraSmall : ButtonSize::Small,
                 .content = rstd::move(icon),
             });
+            if (compact)
+                button = rstd::move(button).width(compact_field_height).height(compact_field_height);
             return rstd::move(button).modifier(compose::Modifier {}.then(semantics({ .expanded = Some(bool(expanded)) })));
         }
     };
@@ -808,6 +813,8 @@ auto editable_combo_box(EditableComboBoxArgs args) -> Element {
         .size = config.size,
         .trailing = rstd::move(trailing),
     });
+    if (compact)
+        field = rstd::move(field).height(compact_field_height);
     return focus_properties(rstd::move(field), { .retain_on_pointer_press_inside = true })
         .reference(anchor)
         .behavior(
