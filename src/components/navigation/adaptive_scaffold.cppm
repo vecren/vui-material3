@@ -93,6 +93,7 @@ struct ListDetailSceneOptions {
     Scalar list_width { ListPanePreferredWidth };
     Scalar list_min_width {}, detail_min_width {};
     compose::OptionalContent placeholder;
+    bool resizable { true };
     SplitHandleStyle handle_style { SplitHandleStyle::Grip };
     compose::Modifier detail_modifier;
 };

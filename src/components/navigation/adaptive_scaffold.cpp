@@ -66,6 +66,12 @@ struct SideNavigationLayout {
     }
 };
 
+struct FixedPaneLayout : SplitLayout {
+    auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
+        return Ok(context.layout_adapter(previous, style, *this));
+    }
+};
+
 auto pane_split(Element leading, Element trailing, bool show_leading, bool show_trailing, SplitAxis axis,
                 const Option<SpringSpec> &motion, SplitHandleStyle handle_style = SplitHandleStyle::Grip) -> Element {
     axis.divider = SplitDividerExtent;
@@ -211,11 +217,16 @@ auto list_detail_scene_strategy(ListDetailSceneOptions options) -> SceneStrategy
                                   .align_y(Alignment::Stretch)
                                   .hit_self(false)
                                   .modifier(options.detail_modifier);
-                return pane_split((*scene.panes)[usize()].content, rstd::move(detail), true, true,
-                                  { .leading = { .minimum = options.list_min_width, .preferred = options.list_width },
-                                    .trailing = { .minimum = options.detail_min_width, .preferred = options.detail_min_width },
-                                    .fill = SplitSide::Trailing },
-                                  {}, options.handle_style);
+                const auto &list = (*scene.panes)[usize()].content;
+                const SplitAxis axis {
+                    .leading = { .minimum = options.list_min_width, .preferred = options.list_width },
+                    .trailing = { .minimum = options.detail_min_width, .preferred = options.detail_min_width },
+                    .fill = SplitSide::Trailing,
+                };
+                if (!options.resizable)
+                    return element(FixedPaneLayout { SplitLayout { axis } }, elements({ list, rstd::move(detail) }))
+                        .hit_self(false);
+                return pane_split(list, rstd::move(detail), true, true, axis, {}, options.handle_style);
             },
         });
     };
