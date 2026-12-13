@@ -13,5 +13,7 @@ struct [[pmacro::derive("rstd::Clone")]] SheetModalOptions {
     // Window-space content owned by this sheet's modal input scope, outside the moving pane.
     compose::OptionalContent overlay_content;
     bool predictive_back { true };
+    // Only used when initial_focus is absent.
+    bool focus_first_item { true };
 };
 }

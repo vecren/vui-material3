@@ -290,9 +290,10 @@ auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Actio
     popup_options.backdrop = { 0, 0, 0, 0 };
     popup_options.escape = options.escape;
     popup_options.outside_press = options.outside_press;
-    if (open)
-        popup_options.initial_focus =
-            options.initial_focus ? Some(NodeRef(*options.initial_focus)) : Some(NodeRef(pane_focus));
+    if (open && options.initial_focus)
+        popup_options.initial_focus = Some(NodeRef(*options.initial_focus));
+    else if (open && options.focus_first_item)
+        popup_options.initial_focus = Some(NodeRef(pane_focus));
     Vec<Element> overlays;
     if (open && options.overlay_content)
         overlays.push(options.overlay_content->compose(compose::Key { "sheet-overlay"_str }, source));
