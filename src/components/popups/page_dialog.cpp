@@ -31,6 +31,11 @@ auto remaining(Option<Scalar> extent, Scalar used) -> Option<Scalar> {
     return extent ? Some(remaining(*extent, used)) : None<Scalar>();
 }
 
+auto body_extent(Scalar allocated, Scalar measured, Scalar inset) -> Scalar {
+    // Subtracting the insets can lose a bit and trigger another constraint subcomposition.
+    return allocated == measured + inset ? measured : remaining(allocated, inset);
+}
+
 void limit_extent(Option<Scalar> &limit, Scalar &minimum, Option<Scalar> preferred, Option<Scalar> maximum, bool fill) {
     if (!fill && maximum)
         limit = Some(max(minimum, min(*maximum, limit.unwrap_or(*maximum))));
@@ -54,6 +59,10 @@ struct PageDialogPane {
         return Ok(node);
     }
 
+    auto body_insets(Scalar bar_height) const -> Size {
+        return { insets.left + insets.right, bar_height + insets.top + insets.bottom };
+    }
+
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
         const bool fill = presentation == PageDialogPresentation::FillContent;
         limit_extent(limits.max_width, limits.min_width, width, max_width, fill);
@@ -61,17 +70,16 @@ struct PageDialogPane {
         Size bar;
         if (has_app_bar)
             bar = rstd_try(context.measure_child(usize(), { limits.max_width, limits.max_height, limits.min_width }));
-        const auto horizontal = insets.left + insets.right;
-        const auto vertical = insets.top + insets.bottom;
+        const auto inset = body_insets(bar.height);
         const LayoutConstraints body_limits {
-            remaining(limits.max_width, horizontal),
-            remaining(remaining(limits.max_height, bar.height), vertical),
-            remaining(limits.min_width, horizontal),
-            remaining(remaining(limits.min_height, bar.height), vertical)
+            remaining(limits.max_width, inset.width),
+            remaining(limits.max_height, inset.height),
+            remaining(limits.min_width, inset.width),
+            remaining(limits.min_height, inset.height)
         };
         const auto body = rstd_try(context.measure_child(usize(has_app_bar ? 1 : 0), body_limits));
-        const auto width = max(limits.min_width, max(bar.width, body.width + horizontal));
-        const auto height = max(limits.min_height, bar.height + body.height + vertical);
+        const auto width = max(limits.min_width, max(bar.width, body.width + inset.width));
+        const auto height = max(limits.min_height, body.height + inset.height);
         return Ok(
             Size { min(width, limits.max_width.unwrap_or(width)), min(height, limits.max_height.unwrap_or(height)) });
     }
@@ -85,8 +93,12 @@ struct PageDialogPane {
         }
         const auto left = min(insets.left, size.width);
         const auto top = min(insets.top, size.height - bar_height);
-        return context.arrange_child(usize(has_app_bar ? 1 : 0),
-                                     { left, bar_height + top, remaining(size.width - left, insets.right), remaining(size.height - bar_height - top, insets.bottom) });
+        const auto index = usize(has_app_bar ? 1 : 0);
+        const auto body = rstd_try(context.desired_child(index));
+        const auto inset = body_insets(bar_height);
+        return context.arrange_child(index, { left, bar_height + top,
+                                              body_extent(size.width, body.width, inset.width),
+                                              body_extent(size.height, body.height, inset.height) });
     }
 };
 
@@ -151,6 +163,7 @@ auto page_dialog(PageDialogArgs slots) -> Element {
 
     compose::PopupOptions popup_options;
     popup_options.modal = options.modal;
+    popup_options.input = options.input;
     popup_options.escape = options.escape;
     popup_options.outside_press = options.outside_press;
     popup_options.content_insets = options.window_insets;

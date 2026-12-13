@@ -19,6 +19,7 @@ auto page_dialog_height_transform() -> compose::SizeTransform;
 struct [[pmacro::derive("rstd::Clone")]] PageDialogOptions {
     PageDialogPresentation presentation { PageDialogPresentation::Centered };
     bool modal { true };
+    PopupInputOptions input;
     EscapePolicy escape { EscapePolicy::RequestClose };
     OutsidePressPolicy outside_press { OutsidePressPolicy::RequestClose };
     Option<NodeRef> initial_focus;
