@@ -749,7 +749,8 @@ auto modal_bottom_sheet(ModalBottomSheetArgs args) -> Element {
             } };
             return modal_sheet_overlay(rstd::move(stage), transition, rstd::move(dismiss), modal, source, independent_scrim, Some(rstd::move(next)));
         } },
-        source, options.hide_motion);
+        source,
+        options.hide_motion);
 }
 
 auto bottom_sheet_scaffold(BottomSheetScaffoldArgs args) -> Element {
@@ -768,6 +769,7 @@ auto bottom_sheet_scaffold(BottomSheetScaffoldArgs args) -> Element {
             auto stage = bottom_stage(Some(Element(body)), value, sheet, change, options, transition, theme, anchors, false, source);
             return with_sheet_motion(rstd::move(stage), transition, theme.motion);
         } },
-        source, options.hide_motion);
+        source,
+        options.hide_motion);
 }
 }

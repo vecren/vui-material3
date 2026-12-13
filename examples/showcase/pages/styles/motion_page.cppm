@@ -345,13 +345,17 @@ auto transitions_panel(const Theme &theme, Scalar width, Rc<MotionPreview> previ
             .hit_test_visible(false)
             .build());
     auto play = button({ .label = "Swap content"_Str,
-                         .on_click = [preview = preview.clone()]() mutable { preview.get()->swap(); } });
+                         .on_click = [preview = preview.clone()]() mutable {
+                             preview.get()->swap();
+                         } });
     auto style = slider_style(theme);
     style.length = available - style.thumb_size;
     auto scrub = vui::material3::slider(
         { .label = "Transition progress"_Str,
           .value = preview->progress,
-          .on_change = [preview = preview.clone()](Scalar value) mutable { preview.get()->scrub(value); },
+          .on_change = [preview = preview.clone()](Scalar value) mutable {
+              preview.get()->scrub(value);
+          },
           .style = Some(style),
           .reference = Some(NodeRef(preview->slider)) });
     Vec<Element> selectors;
@@ -407,7 +411,9 @@ auto motion_page(const Theme &theme, Scalar width, Borrowed<MotionDemo> demo) ->
     auto preview = demo->preview_.clone();
     auto springs = spring_panel(theme, width, preview);
     auto transitions = transitions_panel(theme, width, preview.clone());
-    auto wake = vui::material3::ClickAction { [preview = preview.clone()]() mutable { preview.get()->wake(); } };
+    auto wake = vui::material3::ClickAction { [preview = preview.clone()]() mutable {
+        preview.get()->wake();
+    } };
     auto timing = timing::panel_content(theme, width, preview->timing, rstd::move(wake));
     return compose::Column {
         compose::Column { label("Easing and duration"_str, theme, TypographyRole::TitleLarge), rstd::move(timing) }.gap(

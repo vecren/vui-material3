@@ -19,7 +19,6 @@ namespace vui::material3 {
 namespace {
 namespace View = tokens::SearchViewTokens;
 
-
 constexpr Scalar minimum_docked_height = 240;
 constexpr Scalar maximum_docked_height_ratio = Scalar(2) / 3;
 constexpr Scalar divider_height = 1;
@@ -106,8 +105,7 @@ struct SearchStage {
         const auto corner = [&](Scalar end) {
             return mix(radius, full_screen() ? end : min(radius, end), progress);
         };
-        const auto surface = Shape::rounded_rect(frame, { corner(target.top_left), corner(target.top_right),
-                                                          corner(target.bottom_right), corner(target.bottom_left) })
+        const auto surface = Shape::rounded_rect(frame, { corner(target.top_left), corner(target.top_right), corner(target.bottom_right), corner(target.bottom_left) })
                                  .normalized();
         if (surface != bounds->surface) {
             bounds.get()->surface = surface;
@@ -199,7 +197,8 @@ auto search_trailing(Option<Element> clear, Option<Element> custom, bool rtl, so
 auto search_view(SearchViewArgs args) -> Element {
     const auto source = compose::compiler::context()->source();
     require(args.query.options().single_line && unsigned(args.mode) <= unsigned(SearchViewMode::Docked),
-            "search view requires a single-line query and valid mode"_str, source);
+            "search view requires a single-line query and valid mode"_str,
+            source);
     auto modifier = rstd::move(args.modifier);
     const bool expanded = args.expanded;
     const auto geometry = remember([] {
@@ -247,27 +246,29 @@ auto search_view(SearchViewArgs args) -> Element {
                                     [submit = args.on_submit](const TextEditState &value) {
                                         submit(value.text.text());
                                     } }) },
-                              focus, true, rtl, source)
+                              focus,
+                              true,
+                              rtl,
+                              source)
                     .reference(editor);
             const auto leading_color = theme.colors.get(View::HeaderLeadingIconColor);
             const auto trailing_color = theme.colors.get(View::HeaderTrailingIconColor);
             auto leading =
                 args.leading ? args.leading->compose(compose::Key { "search-leading"_str },
-                                                     { leading_color, metrics.icon_size, open }, source)
+                                                     { leading_color, metrics.icon_size, open },
+                                                     source)
                              : search_action(SearchGlyph::Back, "Close search"_Str, leading_color, dismiss, rtl, metrics);
 
             Option<Element> clear;
             if (args.show_clear && !changed.display.text()->is_empty()) {
-                clear = Some(search_action(SearchGlyph::Clear, "Clear search"_Str, trailing_color,
-                                           clear_search_query(query, focus), rtl, metrics));
+                clear = Some(search_action(SearchGlyph::Clear, "Clear search"_Str, trailing_color, clear_search_query(query, focus), rtl, metrics));
             }
             Option<Element> trailing;
             if (args.trailing)
                 trailing = Some(args.trailing->compose(compose::Key { "search-trailing"_str },
-                                                       { trailing_color, metrics.icon_size, open }, source));
-            auto header = search_header(rstd::move(field), Some(rstd::move(leading)),
-                                        search_trailing(rstd::move(clear), rstd::move(trailing), rtl, source),
-                                        metrics, rtl, source);
+                                                       { trailing_color, metrics.icon_size, open },
+                                                       source));
+            auto header = search_header(rstd::move(field), Some(rstd::move(leading)), search_trailing(rstd::move(clear), rstd::move(trailing), rtl, source), metrics, rtl, source);
             auto line = native(LayoutKind::Leaf)
                             .style(stretch()
                                        .background(theme.colors.get(View::DividerColor))
@@ -277,9 +278,9 @@ auto search_view(SearchViewArgs args) -> Element {
                 compose::Stack { { args.content.compose(compose::Key { "search-results"_str }, source) },
                                  source }
                     .style(stretch().hit_self(false).build());
-            auto pane = element(SearchLayoutNode { SearchPane { geometry.clone(), transition.frame.clone(),
-                                                                bar.height, metrics.height } },
-                                elements({ rstd::move(header), rstd::move(line), rstd::move(results) }), source)
+            auto pane = element(SearchLayoutNode { SearchPane { geometry.clone(), transition.frame.clone(), bar.height, metrics.height } },
+                                elements({ rstd::move(header), rstd::move(line), rstd::move(results) }),
+                                source)
                             .style(stretch().enabled(open).hit_test_visible(open).build());
             pane = with_semantics(
                 rstd::move(pane),
@@ -288,12 +289,11 @@ auto search_view(SearchViewArgs args) -> Element {
 
             const auto shape =
                 theme.shapes.get(full ? View::FullScreenContainerShape : View::DockedContainerShape);
-            auto stage = element(SearchLayoutNode { SearchStage { geometry.clone(), transition.frame.clone(),
-                                                                  args.mode, bar.height, shape, rtl } },
-                                 elements({ rstd::move(pane) }), source)
+            auto stage = element(SearchLayoutNode { SearchStage { geometry.clone(), transition.frame.clone(), args.mode, bar.height, shape, rtl } },
+                                 elements({ rstd::move(pane) }),
+                                 source)
                              .style(stretch().hit_self(false).build())
-                             .behavior(SearchSurface { geometry.clone(), theme.colors.get(View::ContainerColor),
-                                                       full ? Scalar(0) : View::ContainerElevation });
+                             .behavior(SearchSurface { geometry.clone(), theme.colors.get(View::ContainerColor), full ? Scalar(0) : View::ContainerElevation });
             stage = with_sheet_motion(rstd::move(stage), transition, theme.motion);
             compose::PopupOptions popup_options;
             popup_options.backdrop = transparent;
@@ -301,10 +301,12 @@ auto search_view(SearchViewArgs args) -> Element {
             if (open)
                 popup_options.initial_focus = Some(NodeRef(editor));
             popup_options.placement = Some(PopupPlacement {
-                args.anchor, Action<Point(Rect, Rect, Size)> { [bounds = geometry.clone()](
-                                                                   Rect anchor_bounds, Rect area, Size) mutable {
-                    bounds.get()->anchor = Some(Rect { anchor_bounds.x - area.x, anchor_bounds.y - area.y,
-                                                       anchor_bounds.width, anchor_bounds.height });
+                args.anchor,
+                Action<Point(Rect, Rect, Size)> { [bounds = geometry.clone()](
+                                                      Rect anchor_bounds,
+                                                      Rect area,
+                                                      Size) mutable {
+                    bounds.get()->anchor = Some(Rect { anchor_bounds.x - area.x, anchor_bounds.y - area.y, anchor_bounds.width, anchor_bounds.height });
                     return Point { area.x, area.y };
                 } } });
             return popup(
@@ -313,7 +315,8 @@ auto search_view(SearchViewArgs args) -> Element {
                     if (open)
                         dismiss();
                 },
-                rstd::move(popup_options), source);
+                rstd::move(popup_options),
+                source);
         }
     };
     return sheet_transition(expanded ? 1 : 0, true, rstd::move(render), source).modifier(modifier);

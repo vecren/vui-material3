@@ -96,9 +96,7 @@ struct PageDialogPane {
         const auto index = usize(has_app_bar ? 1 : 0);
         const auto body = rstd_try(context.desired_child(index));
         const auto inset = body_insets(bar_height);
-        return context.arrange_child(index, { left, bar_height + top,
-                                              body_extent(size.width, body.width, inset.width),
-                                              body_extent(size.height, body.height, inset.height) });
+        return context.arrange_child(index, { left, bar_height + top, body_extent(size.width, body.width, inset.width), body_extent(size.height, body.height, inset.height) });
     }
 };
 
@@ -112,7 +110,9 @@ auto slot_box(Element content, ref<str> key) -> Element {
 auto page_dialog_height_animation() -> ContentSizeAnimation {
     return { .axis = SizeAnimationAxis::Vertical,
              .duration_ns = Serial(tokens::MotionTokens::DurationLong1) * 1'000'000,
-             .easing = [](Scalar t) { return motion_easing(MotionEasing::Emphasized, t); },
+             .easing = [](Scalar t) {
+                 return motion_easing(MotionEasing::Emphasized, t);
+             },
              .snap_on_constraints_change = true };
 }
 
@@ -149,14 +149,12 @@ auto page_dialog(PageDialogArgs slots) -> Element {
         children.push(slot_box(slots.app_bar->compose(compose::Key { "app-bar"_str }, source), "app-bar"_str));
     children.push(slot_box(slots.content.compose(compose::Key { "content"_str }, source), "body"_str));
     auto pane =
-        element(PageDialogPane { options.presentation, options.content_insets, options.width, options.height,
-                                 options.max_width, options.max_height, has_app_bar },
+        element(PageDialogPane { options.presentation, options.content_insets, options.width, options.height, options.max_width, options.max_height, has_app_bar },
                 rstd::move(children),
                 source);
     if (centered && !options.height && options.size_motion == DialogSizeMotion::Height)
         pane = rstd::move(pane).modifier(Modifier {}.animate_content_size(page_dialog_height_animation()));
-    auto surface = surface_frame(colors.provide(rstd::move(pane)), shape, colors.background, 0, {},
-                                 options.right_to_left, source);
+    auto surface = surface_frame(colors.provide(rstd::move(pane)), shape, colors.background, 0, {}, options.right_to_left, source);
     auto panel = with_semantics(
         focus_properties(focus_group(rstd::move(surface)), { .retain_on_pointer_press_inside = true }),
         { .role = SemanticsRole::Dialog, .label = options.label ? options.label->clone() : l10n::dialog_label() });

@@ -123,7 +123,10 @@ auto checkbox_page(const Theme &theme, Scalar width, State<SelectionDemo> demo) 
 
     auto passive = checkbox({ .checked = selection.include_metadata });
     auto metadata = selection_action_row(
-        "Include metadata"_str, rstd::move(passive), SemanticsRole::Checkbox, selection.include_metadata,
+        "Include metadata"_str,
+        rstd::move(passive),
+        SemanticsRole::Checkbox,
+        selection.include_metadata,
         [demo] {
             demo.update([](SelectionDemo next) {
                     next.include_metadata = !next.include_metadata;
@@ -131,7 +134,8 @@ auto checkbox_page(const Theme &theme, Scalar width, State<SelectionDemo> demo) 
                 })
                 .unwrap();
         },
-        theme, row_width);
+        theme,
+        row_width);
     return compose::Column {
         label("States"_str, theme, TypographyRole::TitleMedium),
         panel(compose::Column { selection_row("Remember device"_str, rstd::move(device), theme, row_width),

@@ -190,9 +190,9 @@ auto navigation_suite_scaffold(NavigationSuiteScaffoldArgs args) -> Element {
 
 auto list_detail_pane_scaffold(ListDetailPaneArgs args) -> Element {
     const auto source = compose::compiler::context()->source();
-    return panes({ rstd::move(args.key), args.narrow_pane, args.options,
-                   rstd::move(args.list), rstd::move(args.detail), rstd::move(args.extra) },
-                 SplitSide::Trailing, source);
+    return panes({ rstd::move(args.key), args.narrow_pane, args.options, rstd::move(args.list), rstd::move(args.detail), rstd::move(args.extra) },
+                 SplitSide::Trailing,
+                 source);
 }
 
 auto list_detail_scene_strategy(ListDetailSceneOptions options) -> SceneStrategy {

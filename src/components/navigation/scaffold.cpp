@@ -130,7 +130,9 @@ auto scaffold(ScaffoldArgs slots) -> Element {
     if (!options.content_insets.valid_padding() || !color.valid() || !finite(options.floating_margin) ||
         options.floating_margin < 0 || unsigned(options.fab_position) > unsigned(FabPosition::EndOverlay))
         fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)), source);
-    const auto padding = compose::remember([] { return PaddingValues::measured(); });
+    const auto padding = compose::remember([] {
+        return PaddingValues::measured();
+    });
     const auto section = [source](const compose::OptionalContent &body, ref<str> key) {
         return slot(body ? Some(body->compose(compose::Key { key }, source)) : None<Element>(), key);
     };

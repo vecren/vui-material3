@@ -19,7 +19,9 @@ auto refresh_preview(const Theme &theme, Scalar width) -> Element {
     auto updates = compose::state(Index(0));
     const auto loading = compose::read(refreshing.value());
     const auto refreshed = compose::read(updates.value());
-    auto start = vui::material3::ClickAction { [refreshing] { refreshing.set(true).unwrap(); } };
+    auto start = vui::material3::ClickAction { [refreshing] {
+        refreshing.set(true).unwrap();
+    } };
     auto complete = vui::material3::ClickAction { [refreshing, updates] {
         refreshing.set(false).unwrap();
         updates.update([](Index previous) {
@@ -37,7 +39,9 @@ auto refresh_preview(const Theme &theme, Scalar width) -> Element {
     auto list = scroll_view(rstd::move(files), { .motion = { .enabled = true, .synchronous_drag = true }, .viewport_layout = { .fit_width = true } })
                     .style(NodeStyleBuilder {}.width(width - 2 * padding).height(184).build());
     auto control = pull_to_refresh(
-        { .refreshing = loading, .on_refresh = start, .content = [list = rstd::move(list)] { return list; } });
+        { .refreshing = loading, .on_refresh = start, .content = [list = rstd::move(list)] {
+             return list;
+         } });
     auto action =
         loading
             ? button({ .label = "Finish refresh"_Str,
@@ -71,7 +75,10 @@ auto dismiss_preview(const Theme &theme, Scalar width) -> Element {
             continue;
         auto group = compose::group(compose::Key { index });
         auto remove = vui::material3::ClickAction { [removed, mask] {
-            removed.update([mask](unsigned value) { return value | mask; }).unwrap();
+            removed.update([mask](unsigned value) {
+                       return value | mask;
+                   })
+                .unwrap();
         } };
         auto trailing =
             ListItemSlot { [remove, name = items[index]] [[vui::compose]] (const ListItemScope &) -> Element {
@@ -91,16 +98,24 @@ auto dismiss_preview(const Theme &theme, Scalar width) -> Element {
                                                                        .padding(8)
                                                                        .background(theme.colors.error_container)
                                                                        .build());
-        rows.push(swipe_to_dismiss({ .on_dismiss = [remove](SwipeDismissDirection) { remove(); },
+        rows.push(swipe_to_dismiss({ .on_dismiss = [remove](SwipeDismissDirection) {
+                                        remove();
+                                    },
                                      .options = { .start_to_end = false },
-                                     .background = [backdrop = rstd::move(backdrop)] { return backdrop; },
-                                     .content = [item = rstd::move(item)] { return item; } })
+                                     .background = [backdrop = rstd::move(backdrop)] {
+                                         return backdrop;
+                                     },
+                                     .content = [item = rstd::move(item)] {
+                                         return item;
+                                     } })
                       .key(compose::Key { index }));
     }
     if (rows.is_empty())
         rows.push(label("All tasks cleared"_str, theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant));
     rows.push(button({ .label = "Restore tasks"_Str,
-                       .on_click = [removed] { removed.set(0).unwrap(); },
+                       .on_click = [removed] {
+                           removed.set(0).unwrap();
+                       },
                        .enabled = hidden != 0,
                        .variant = ButtonVariant::Text }));
     return compose::Column { label("Swipe to dismiss"_str, theme, TypographyRole::TitleMedium),

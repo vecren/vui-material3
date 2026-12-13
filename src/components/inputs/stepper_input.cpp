@@ -44,7 +44,9 @@ auto step_button(String label, bool increase, bool enabled, Scalar height, Click
                     .variant = ButtonVariant::Text,
                     .style = Some(style),
                     .indication = { .focus = ButtonFocusIndication::InsetRing },
-                    .content = [increase, ink] { return step_icon(increase, ink); } });
+                    .content = [increase, ink] {
+                        return step_icon(increase, ink);
+                    } });
 }
 }
 
@@ -75,23 +77,21 @@ auto stepper_input(StepperInputArgs options) -> Element {
     format.wrap = TextWrap::None;
     format.alignment = TextAlignment::Center;
     auto field = basic_text_field(editor, {
-        .appearance = { .format = format,
-                        .text = theme.colors.on_surface,
-                        .selection = theme.colors.primary_container,
-                        .caret = theme.colors.primary },
-        .semantic_label = rstd::move(options.label),
-        .read_only = !options.enabled,
-        .max_lines = 1,
-        .select_all_on_focus = true,
-        .propagate_escape = true,
-        .edited = Some(TextFieldEditedAction { [on_changed, minimum, maximum](const TextEditState &state) {
-            if (!state.composing)
-                if (auto number = parse(state.text.text(), minimum, maximum))
-                    on_changed(*number);
-        } }),
-    });
+                                              .appearance = { .format = format, .text = theme.colors.on_surface, .selection = theme.colors.primary_container, .caret = theme.colors.primary },
+                                              .semantic_label = rstd::move(options.label),
+                                              .read_only = !options.enabled,
+                                              .max_lines = 1,
+                                              .select_all_on_focus = true,
+                                              .propagate_escape = true,
+                                              .edited = Some(TextFieldEditedAction { [on_changed, minimum, maximum](const TextEditState &state) {
+                                                  if (!state.composing)
+                                                      if (auto number = parse(state.text.text(), minimum, maximum))
+                                                          on_changed(*number);
+                                              } }),
+                                          });
     field = on_focus_changed(
-        rstd::move(field), [editor = editor.clone(), value, minimum, maximum](FocusState focus) mutable {
+        rstd::move(field),
+        [editor = editor.clone(), value, minimum, maximum](FocusState focus) mutable {
             if (auto state = editor.state(); !focus.is_focused && state && !parse(state->text.text(), minimum, maximum))
                 (void)editor.set_text(rstd::format("{}", value).as_str());
         });
@@ -99,13 +99,19 @@ auto stepper_input(StepperInputArgs options) -> Element {
         rstd::move(field).width(options.value_width).height(options.height),
         compose::Column {
             step_button(
-                rstd::move(options.increase_label), true, options.enabled && value < maximum, options.height / 2,
+                rstd::move(options.increase_label),
+                true,
+                options.enabled && value < maximum,
+                options.height / 2,
                 [on_changed, value, step, maximum] {
                     on_changed(rstd::cmp::min(value.saturating_add(step), maximum));
                 },
                 theme),
             step_button(
-                rstd::move(options.decrease_label), false, options.enabled && value > minimum, options.height / 2,
+                rstd::move(options.decrease_label),
+                false,
+                options.enabled && value > minimum,
+                options.height / 2,
                 [on_changed, value, step, minimum] {
                     on_changed(rstd::cmp::max(value.saturating_sub(step), minimum));
                 },

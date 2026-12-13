@@ -142,7 +142,9 @@ auto color_button(String label, Argb value, ClickAction click, const Theme &them
                           .style = Some(style),
                           .shapes = Some(ButtonShapes { corners, corners }),
                           .indication = { .focus = ButtonFocusIndication::InsetRing },
-                          .content = [face = rstd::move(face)] { return face; } });
+                          .content = [face = rstd::move(face)] {
+                              return face;
+                          } });
     return rstd::move(entry).modifier(compose::Modifier {}.then(semantics({ .label = Some(rstd::move(label)),
                                                                             .value = Some(hex_color(value)) })));
 }
@@ -402,7 +404,9 @@ auto color_picker_sheet(ColorPickerSheetArgs args) -> Element {
                               -> Element {
         const auto theme = current_theme();
         auto done = button({ .label = "Done"_Str,
-                             .on_click = [set_value] { set_value(BottomSheetValue::Hidden); },
+                             .on_click = [set_value] {
+                                 set_value(BottomSheetValue::Hidden);
+                             },
                              .variant = ButtonVariant::Text });
         auto heading = compose::Row {
             caption(name->as_str(), TypographyRole::TitleLarge, theme.colors.on_surface)
@@ -430,7 +434,9 @@ auto color_picker_host(ColorPickerHostArgs args) -> Element {
     const auto source = compose::compiler::context()->source();
     auto revision = compose::state(Serial(0));
     (void)compose::read(revision);
-    auto host = remember([revision] { return make_rc<ColorPickerHost>(ColorPickerHost { revision }); });
+    auto host = remember([revision] {
+        return make_rc<ColorPickerHost>(ColorPickerHost { revision });
+    });
     Vec<Element> overlays;
     if (host->well) {
         const auto generation = host->generation;

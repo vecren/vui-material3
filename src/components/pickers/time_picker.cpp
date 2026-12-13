@@ -278,7 +278,9 @@ auto mark(unsigned value, bool active, Point center, const Dial &dial, const The
     auto caption =
         dial.minutes || (dial.use_24_hour && value == 0) ? rstd::format("{:02}", value) : rstd::format("{}", value);
     auto item = button({ .label = rstd::move(caption),
-                         .on_click = [pick, value] { pick(value, true); },
+                         .on_click = [pick, value] {
+                             pick(value, true);
+                         },
                          .enabled = enabled,
                          .variant = variant,
                          .style = Some(style),
@@ -601,9 +603,13 @@ auto time_scroll(TimeScrollArgs args) -> Element {
             .unwrap();
     });
     const auto minute_field = compose::remember(
-        [value] { return ScrollFieldState::create(60, Index(value.minute().to_primitive())).unwrap(); });
+        [value] {
+            return ScrollFieldState::create(60, Index(value.minute().to_primitive())).unwrap();
+        });
     auto sync =
-        compose::remember([value] { return rstd::rc::make_rc<TimeScrollSync>(TimeScrollSync { value, value }); });
+        compose::remember([value] {
+            return rstd::rc::make_rc<TimeScrollSync>(TimeScrollSync { value, value });
+        });
     const auto hour_status = compose::read(hour_field.status_value());
     const auto minute_status = compose::read(minute_field.status_value());
     const auto afternoon = value.hour() >= u8(12);
@@ -641,12 +647,13 @@ auto time_scroll(TimeScrollArgs args) -> Element {
         .height = height,
         .item_height = item_height,
         .enabled = options.enabled,
-        .describe = [is_24_hour](Index index) { return clock_label(index, false, is_24_hour); },
-        .item =
-            [is_24_hour](const ScrollFieldItemScope &scope) {
-                const auto caption = rstd::format("{:02}", is_24_hour ? scope.index : scope.index + 1);
-                return compose::text(caption.as_str()).format(scope.format.view()).color(scope.color);
-            },
+        .describe = [is_24_hour](Index index) {
+            return clock_label(index, false, is_24_hour);
+        },
+        .item = [is_24_hour](const ScrollFieldItemScope &scope) {
+            const auto caption = rstd::format("{:02}", is_24_hour ? scope.index : scope.index + 1);
+            return compose::text(caption.as_str()).format(scope.format.view()).color(scope.color);
+        },
     });
     auto minute = scroll_field({
         .state = minute_field,
@@ -655,7 +662,9 @@ auto time_scroll(TimeScrollArgs args) -> Element {
         .height = height,
         .item_height = item_height,
         .enabled = options.enabled,
-        .describe = [](Index index) { return clock_label(index, true, false); },
+        .describe = [](Index index) {
+            return clock_label(index, true, false);
+        },
     });
     auto fields = compose::elements({ rstd::move(hour), separator(theme, height), rstd::move(minute) });
     if (!is_24_hour)
@@ -721,7 +730,9 @@ auto time_picker(TimePickerArgs args) -> Element {
         });
         return time_input(
             { .initial = current.time,
-              .on_change = TimeInputAction { [state](Option<CivilTime> value) { (void)state.edit(value); } },
+              .on_change = TimeInputAction { [state](Option<CivilTime> value) {
+                  (void)state.edit(value);
+              } },
               .options = options });
     }
     auto changed = TimeSelectionAction { [state](CivilTime value) {
@@ -857,7 +868,9 @@ auto time_picker_mode_toggle(TimePickerModeToggleArgs args) -> Element {
     const auto icon = VectorIcon { input ? slice<IconPathSegment>::from_array(clock_icon)
                                          : slice<IconPathSegment>::from_array(keyboard_icon) };
     return icon_button({ .label = String::make(label),
-                         .on_click = [state, next] { return state.set_mode(next); },
+                         .on_click = [state, next] {
+                             return state.set_mode(next);
+                         },
                          .enabled = enabled,
                          .content = button_icon_slot(icon) });
 }
@@ -874,8 +887,12 @@ auto time_picker_dialog(TimePickerDialogArgs args) -> Element {
             return time_dialog_content(state, on_confirm, on_dismiss, options, limits, width);
         },
         source);
-    return basic_alert_dialog({ .on_dismiss_request = [on_dismiss](PopupCloseReason) { return on_dismiss(); },
+    return basic_alert_dialog({ .on_dismiss_request = [on_dismiss](PopupCloseReason) {
+                                   return on_dismiss();
+                               },
                                 .options = { .width = Some(Scalar(width)) },
-                                .content = [content = rstd::move(content)] { return content; } });
+                                .content = [content = rstd::move(content)] {
+                                    return content;
+                                } });
 }
 }

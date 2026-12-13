@@ -203,12 +203,12 @@ template <class Args>
 auto make_card(Args &args, Option<ClickAction> clicked, Option<bool> checked, const Theme &theme,
                CompositionContext &context) -> Element {
     const auto source = context.source();
-    const CardOptions options { args.variant, args.enabled, args.right_to_left, args.dragged,
-                                args.show_checked_icon, args.style };
+    const CardOptions options { args.variant, args.enabled, args.right_to_left, args.dragged, args.show_checked_icon, args.style };
     auto style = style_for(options, theme, source);
     auto &container = options.enabled ? style.colors.container : style.colors.disabled_container;
     const CardContentScope scope { options.enabled ? style.colors.content : style.colors.disabled_content,
-                                   options.enabled, checked };
+                                   options.enabled,
+                                   checked };
     const auto colors = detail::resolve_surface(context, theme.colors, container, 0, Some(Color(scope.color)));
     container = colors.background;
     auto body = args.content.compose(compose::Key { "card-content"_str }, scope, source);
@@ -217,12 +217,10 @@ auto make_card(Args &args, Option<ClickAction> clicked, Option<bool> checked, co
 }
 
 auto card(CardArgs args) -> Element {
-    return make_card(args, rstd::move(args.on_click).into_option(), None(), current_theme(),
-                     *compose::compiler::context());
+    return make_card(args, rstd::move(args.on_click).into_option(), None(), current_theme(), *compose::compiler::context());
 }
 
 auto toggleable_card(ToggleableCardArgs args) -> Element {
-    return make_card(args, Some(toggle_action(args.checked, rstd::move(args.on_change))), Some(bool(args.checked)),
-                     current_theme(), *compose::compiler::context());
+    return make_card(args, Some(toggle_action(args.checked, rstd::move(args.on_change))), Some(bool(args.checked)), current_theme(), *compose::compiler::context());
 }
 } // namespace vui::material3

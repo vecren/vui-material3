@@ -256,7 +256,9 @@ struct Showcase {
     }
 
     auto select_destination(Page destination) -> vui::material3::ClickAction {
-        return vui::material3::ClickAction { [this, destination] { navigate(destination); } };
+        return vui::material3::ClickAction { [this, destination] {
+            navigate(destination);
+        } };
     }
 
     auto bottom_bar() -> Element {
@@ -317,7 +319,9 @@ struct Showcase {
     }
 
     auto drawer() -> Element {
-        auto close = vui::material3::ClickAction { [this] { set_drawer_open(false); } };
+        auto close = vui::material3::ClickAction { [this] {
+            set_drawer_open(false);
+        } };
         auto sheet = Content { [owner = compose::borrow(*this), close] [[vui::compose]] () -> Element {
             auto sheet_ref = compose::node();
             compose::on_commit([owner, sheet_ref](CommittedContext &) -> ComposeResult<empty> {
@@ -331,7 +335,9 @@ struct Showcase {
         ModalNavigationDrawerOptions options;
         if (navigation_layout(size.width) != NavigationLayout::InlineRail)
             options.swipe = Some(
-                ModalNavigationDrawerSwipe { vui::material3::ClickAction { [this] { set_drawer_open(true); } } });
+                ModalNavigationDrawerSwipe { vui::material3::ClickAction { [this] {
+                    set_drawer_open(true);
+                } } });
         return modal_wide_navigation_rail({ .expanded = drawer_open,
                                             .viewport = window_viewport,
                                             .on_dismiss_request = rstd::move(close),
@@ -350,7 +356,9 @@ struct Showcase {
                   return Element(navigation);
               } }),
               .actions = Some(
-                  ButtonSlot { [mode = rstd::move(mode)](const ButtonContentScope &) { return Element(mode); } }),
+                  ButtonSlot { [mode = rstd::move(mode)](const ButtonContentScope &) {
+                      return Element(mode);
+                  } }),
               .title_content = Some(ButtonSlot { [page = page, title_progress](const ButtonContentScope &scope) {
                   return scrolling_title(page_title(page),
                                          scope.text_style.view(),
@@ -448,11 +456,21 @@ struct Showcase {
         case Page::Styles:
             return styles_page(theme,
                                width,
-                               vui::material3::ClickAction { [this] { navigate(Page::Color); } },
-                               vui::material3::ClickAction { [this] { navigate(Page::Elevation); } },
-                               vui::material3::ClickAction { [this] { navigate(Page::Typography); } },
-                               vui::material3::ClickAction { [this] { navigate(Page::Shape); } },
-                               vui::material3::ClickAction { [this] { navigate(Page::Motion); } });
+                               vui::material3::ClickAction { [this] {
+                                   navigate(Page::Color);
+                               } },
+                               vui::material3::ClickAction { [this] {
+                                   navigate(Page::Elevation);
+                               } },
+                               vui::material3::ClickAction { [this] {
+                                   navigate(Page::Typography);
+                               } },
+                               vui::material3::ClickAction { [this] {
+                                   navigate(Page::Shape);
+                               } },
+                               vui::material3::ClickAction { [this] {
+                                   navigate(Page::Motion);
+                               } });
         case Page::Color:
             return color_page(theme, width, preview, state.color, compose::borrow(color_demo));
         case Page::Elevation:
@@ -557,10 +575,14 @@ struct Showcase {
                             .options = { .container_color = Some(Color(theme.colors.surface)) },
                             .top_bar = optional_bar(rstd::move(top)),
                             .bottom_bar = show_bottom_bar
-                                              ? compose::OptionalContent { [this] { return bottom_bar(); } }
+                                              ? compose::OptionalContent { [this] {
+                                                    return bottom_bar();
+                                                } }
                                               : compose::OptionalContent {},
                             .snackbar = optional_bar(rstd::move(notice)),
-                            .content = [viewport](const ScaffoldScope &scope) { return scope.pad(viewport); },
+                            .content = [viewport](const ScaffoldScope &scope) {
+                                return scope.pad(viewport);
+                            },
                         })
             .layout(LayoutStyleBuilder {}.width(size.width).height(size.height).build())
             .reference(window_viewport);
@@ -588,7 +610,9 @@ struct Showcase {
 
 [[vui::compose]]
 auto showcase_content(Borrowed<Showcase> owner, bool initial_diagnostics) -> Element {
-    auto host = compose::remember({ owner->page == Page::Snackbar }, [] { return SnackbarHostState {}; });
+    auto host = compose::remember({ owner->page == Page::Snackbar }, [] {
+        return SnackbarHostState {};
+    });
     auto make_search_query = [] {
         return rstd::rc::make_rc<TextEdit>(TextEdit::create(""_str).unwrap());
     };
@@ -643,7 +667,9 @@ auto showcase_content(Borrowed<Showcase> owner, bool initial_diagnostics) -> Ele
                                       settings.variant.to_primitive(),
                                       settings.contrast.to_primitive(),
                                       dark },
-                                    [settings, dark] { return selected_color_scheme(settings, dark); });
+                                    [settings, dark] {
+                                        return selected_color_scheme(settings, dark);
+                                    });
         if (settings.apply_to_showcase)
             theme.colors = preview;
     }
@@ -661,7 +687,9 @@ auto showcase_content(Borrowed<Showcase> owner, bool initial_diagnostics) -> Ele
         .theme = theme,
         .content = [screen] {
             return tooltip_host({ .content = [screen] {
-                return color_picker_host({ .content = [screen] { return combo_box_host(screen); } });
+                return color_picker_host({ .content = [screen] {
+                    return combo_box_host(screen);
+                } });
             } });
         },
     });

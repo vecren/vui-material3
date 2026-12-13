@@ -431,7 +431,9 @@ auto picker_spectrum(Argb value, ColorPickerChange changed, Scalar width, source
     const auto z_sample = Index(point.z * description.slider_max + .5);
     auto cached = compose::remember_ref<ImageData>(
         EffectKeys { compose::Key { Serial(model) }, compose::Key { Serial(z_sample) } },
-        [model, z = z_sample * step] { return spectrum_image(model, z); });
+        [model, z = z_sample * step] {
+            return spectrum_image(model, z);
+        });
     auto texture = *require(cached.get(), source);
     const auto pick = [picks, model, value, changed](SpectrumPoint next) {
         const auto selected = with_alpha_of(spectrum_color(model, next), value);

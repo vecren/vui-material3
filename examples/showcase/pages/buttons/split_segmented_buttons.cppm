@@ -179,15 +179,12 @@ auto segmented_buttons_page(const Theme &theme, Scalar width, State<SegmentedBut
           .selected_icon = [](const ButtonContentScope &scope) {
               return symbol(symbols::home(), scope.icon_size, scope.color).unwrap();
           } },
-        { .key = compose::Key { "archived"_str },
-          .label = "Include archived"_Str,
-          .selected = demo.archived,
-          .content = [](const ButtonContentScope &scope) {
-              return compose::text("Archived"_str)
-                  .format(scope.text_style.view())
-                  .color(scope.color)
-                  .style(NodeStyleBuilder {}.vertical(Alignment::Center).hit_test_visible(false).build());
-          } },
+        { .key = compose::Key { "archived"_str }, .label = "Include archived"_Str, .selected = demo.archived, .content = [](const ButtonContentScope &scope) {
+             return compose::text("Archived"_str)
+                 .format(scope.text_style.view())
+                 .color(scope.color)
+                 .style(NodeStyleBuilder {}.vertical(Alignment::Center).hit_test_visible(false).build());
+         } },
     };
     auto multi_row = multi_choice_segmented_button_row({
         .items = Vec<SegmentedButtonItem>::from(slice<SegmentedButtonItem>::from_array(multi)),

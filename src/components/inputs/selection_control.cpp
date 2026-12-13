@@ -340,9 +340,10 @@ auto checkbox(CheckboxArgs args) -> Element {
     const auto source = compose::compiler::context()->source();
     Option<ClickAction> click;
     if (args.on_change)
-        click = Some(ClickAction { [checked = args.checked, change = *args.on_change] { change(!checked); } });
-    return make_checkbox(args.label, args.checked ? CheckboxState::Checked : CheckboxState::Unchecked,
-                         rstd::move(click), args, current_theme(), source);
+        click = Some(ClickAction { [checked = args.checked, change = *args.on_change] {
+            change(!checked);
+        } });
+    return make_checkbox(args.label, args.checked ? CheckboxState::Checked : CheckboxState::Unchecked, rstd::move(click), args, current_theme(), source);
 }
 
 auto tri_state_checkbox(TriStateCheckboxArgs args) -> Element {

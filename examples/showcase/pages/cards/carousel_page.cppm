@@ -120,8 +120,12 @@ auto study_carousel(CarouselState state, CarouselOptions options, Scalar width) 
                         .state = state,
                         .item_count = study_count,
                         .options = options,
-                        .key = [](Index index) { return compose::Key { studies[index].name }; },
-                        .item = [](Index index) { return study_artwork(index); },
+                        .key = [](Index index) {
+                            return compose::Key { studies[index].name };
+                        },
+                        .item = [](Index index) {
+                            return study_artwork(index);
+                        },
                     })
         .style(NodeStyleBuilder {}.width(width).height(options.height).build());
 }
@@ -129,7 +133,9 @@ auto study_carousel(CarouselState state, CarouselOptions options, Scalar width) 
 [[vui::compose]]
 auto horizontal_example(const Theme &theme, ref<str> title, Scalar width, CarouselOptions options, Index initial = 0)
     -> Element {
-    auto state = compose::remember([initial] { return CarouselState(initial); });
+    auto state = compose::remember([initial] {
+        return CarouselState(initial);
+    });
     auto preview = study_carousel(state, options, width);
     return compose::Column { label(title, theme, TypographyRole::TitleMedium), rstd::move(preview) }.gap(8);
 }
@@ -138,11 +144,15 @@ auto horizontal_example(const Theme &theme, ref<str> title, Scalar width, Carous
 auto full_screen_controls(const Theme &theme, CarouselState state) -> Element {
     const auto current = compose::read(state.status_value()).current_item;
     auto previous = button({ .label = "Previous"_Str,
-                             .on_click = [state, current] { state.animate_scroll_to_item(current - 1).unwrap(); },
+                             .on_click = [state, current] {
+                                 state.animate_scroll_to_item(current - 1).unwrap();
+                             },
                              .enabled = current > 0,
                              .variant = ButtonVariant::Text });
     auto next = button({ .label = "Next"_Str,
-                         .on_click = [state, current] { state.animate_scroll_to_item(current + 1).unwrap(); },
+                         .on_click = [state, current] {
+                             state.animate_scroll_to_item(current + 1).unwrap();
+                         },
                          .enabled = current + 1 < study_count,
                          .variant = ButtonVariant::Text });
     return compose::Row { center_in_row(label(studies[current].name, theme, TypographyRole::BodyMedium)),
@@ -153,7 +163,9 @@ auto full_screen_controls(const Theme &theme, CarouselState state) -> Element {
 
 [[vui::compose]]
 auto full_screen_example(const Theme &theme, Scalar width) -> Element {
-    auto state = compose::remember([] { return CarouselState(); });
+    auto state = compose::remember([] {
+        return CarouselState();
+    });
     auto preview = study_carousel(
         state,
         { .variant = CarouselVariant::FullScreen, .orientation = CarouselOrientation::Vertical, .height = 260 },

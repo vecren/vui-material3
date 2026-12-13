@@ -224,7 +224,9 @@ auto style_entry(const Theme &theme, ref<str> title, Element art, Scalar width, 
     return button({ .label = String::make(title),
                     .on_click = rstd::move(open),
                     .style = Some(style),
-                    .content = [face](const ButtonContentScope &) { return face; } });
+                    .content = [face](const ButtonContentScope &) {
+                        return face;
+                    } });
 }
 }
 }
@@ -317,12 +319,13 @@ auto color_page(const Theme &theme, Scalar width, const ColorScheme &colors, Col
             .gap(4)
             .key(compose::Key { "seed"_str });
     auto selector = button({ .label = String::make(variants[settings.variant.to_primitive()].label),
-                             .on_click = [menu = state.menu_open] { menu.set(true).unwrap(); },
+                             .on_click = [menu = state.menu_open] {
+                                 menu.set(true).unwrap();
+                             },
                              .variant = ButtonVariant::FilledTonal,
-                             .trailing =
-                                 [](const ButtonContentScope &scope) {
-                                     return symbol(symbols::expand_more(), scope.icon_size, scope.color).unwrap();
-                                 } })
+                             .trailing = [](const ButtonContentScope &scope) {
+                                 return symbol(symbols::expand_more(), scope.icon_size, scope.color).unwrap();
+                             } })
                         .reference(owner->anchor);
     auto picker =
         compose::Column { label("Scheme"_str, theme, TypographyRole::TitleSmall), rstd::move(selector) }.gap(4).key(

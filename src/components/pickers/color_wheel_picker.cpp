@@ -482,7 +482,9 @@ auto step_button(ref<str> label, VectorIcon glyph, ClickAction click, const Them
                           .style = Some(style),
                           .shapes = Some(ButtonShapes { corners, corners }),
                           .indication = { .focus = ButtonFocusIndication::InsetRing },
-                          .content = [icon = rstd::move(icon)] { return icon; } });
+                          .content = [icon = rstd::move(icon)] {
+                              return icon;
+                          } });
     return rstd::move(entry).modifier(compose::Modifier {}.then(semantics({ .label = Some(String::make(label)) })));
 }
 
@@ -590,7 +592,9 @@ auto wheel_picker_body(Argb value, ColorPickerChange changed, ColorWheelPickerOp
     modes.push({ compose::Key { "rgb"_str }, "RGB"_Str, rgb });
     auto select = single_choice_segmented_button_row(
         { .items = rstd::move(modes),
-          .on_selected = [mode](compose::Key choice) { (void)mode.set(choice == compose::Key { "rgb"_str }); },
+          .on_selected = [mode](compose::Key choice) {
+              (void)mode.set(choice == compose::Key { "rgb"_str });
+          },
           .options = { .show_default_icon = false, .size = Some(ButtonSize::ExtraSmall) } });
     auto preview = native(LayoutKind::Leaf).style(NodeStyleBuilder {}.width(20).height(20).radius(4).background(color_from_argb(value)).vertical(Alignment::Center).build());
     auto preview_line =
@@ -655,30 +659,34 @@ auto color_wheel_picker_dialog(ColorWheelPickerDialogArgs args) -> Element {
                                     const DialogContentStyle &) -> Element {
         auto picker =
             color_wheel_picker({ .value = value,
-                                 .on_change = [draft, initial](Argb next) { (void)draft.set({ initial, next }); },
+                                 .on_change = [draft, initial](Argb next) {
+                                     (void)draft.set({ initial, next });
+                                 },
                                  .options = options });
         return scroll_view(rstd::move(picker), { .motion = { .enabled = true, .synchronous_drag = true }, .viewport_layout = { .fit_width = true, .fit_height = true } });
     } };
     return alert_dialog(
-        { .on_dismiss_request = [dismissed](PopupCloseReason) { dismissed(); },
-          .options = { .width = Some(options.max_width + 32),
-                       .layout = { .padding = { 16, 16, 16, 12 }, .header_spacing = 10, .body_spacing = 8 } },
-          .title =
-              [name](const DialogContentStyle &style) {
-                  return compose::text(name->as_str()).format(style.text.view()).color(style.color);
-              },
+        { .on_dismiss_request = [dismissed](PopupCloseReason) {
+             dismissed();
+         },
+          .options = { .width = Some(options.max_width + 32), .layout = { .padding = { 16, 16, 16, 12 }, .header_spacing = 10, .body_spacing = 8 } },
+          .title = [name](const DialogContentStyle &style) {
+              return compose::text(name->as_str()).format(style.text.view()).color(style.color);
+          },
           .content = rstd::move(content),
-          .dismiss_button =
-              [dismissed] {
-                  return button({ .label = "Cancel"_Str,
-                                  .on_click = [dismissed] { dismissed(); },
-                                  .variant = ButtonVariant::Text });
-              },
-          .confirm_button =
-              [confirmed, value] {
-                  return button({ .label = "OK"_Str,
-                                  .on_click = [confirmed, value] { confirmed(value); },
-                                  .variant = ButtonVariant::Text });
-              } });
+          .dismiss_button = [dismissed] {
+              return button({ .label = "Cancel"_Str,
+                              .on_click = [dismissed] {
+                                  dismissed();
+                              },
+                              .variant = ButtonVariant::Text });
+          },
+          .confirm_button = [confirmed, value] {
+              return button({ .label = "OK"_Str,
+                              .on_click = [confirmed, value] {
+                                  confirmed(value);
+                              },
+                              .variant = ButtonVariant::Text });
+          } });
 }
 }

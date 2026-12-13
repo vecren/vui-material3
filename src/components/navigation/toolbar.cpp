@@ -164,7 +164,9 @@ auto toolbar_actions(ToolbarActionsArgs args) -> Element {
         items.push({
             rstd::move(action.key),
             [content = rstd::move(action.content)] [[vui::compose]] (const AppBarItemScope &scope) {
-                auto source = remember([] { return ButtonInteractionSource {}; });
+                auto source = remember([] {
+                    return ButtonInteractionSource {};
+                });
                 return content.compose(compose::Key { "content"_str }, { source, {}, scope.right_to_left });
             },
             [overflow = rstd::move(action.overflow)](const AppBarMenuItemScope &scope) {

@@ -599,13 +599,11 @@ auto fab(Element content, ref<str> label, ClickAction clicked, const FabAppearan
     auto interaction_source = options.interaction_source ? Some(ButtonInteractionSource(*options.interaction_source))
                                                          : None<ButtonInteractionSource>();
     ButtonSurfaceOptions button { .enabled = options.enabled,
-                           .interaction_source = rstd::move(interaction_source),
-                           .indication = options.indication,
-                           .right_to_left = options.right_to_left };
-    const detail::SurfaceContext surface { style.container, options.enabled ? style.content : style.disabled_content,
-                                           appearance.absolute_elevation };
-    return button_surface(surface.provide(rstd::move(content)), rstd::move(clicked), style, { shape, shape },
-                          theme.motion, button, source, animate_configuration, {}, width_reveal)
+                                  .interaction_source = rstd::move(interaction_source),
+                                  .indication = options.indication,
+                                  .right_to_left = options.right_to_left };
+    const detail::SurfaceContext surface { style.container, options.enabled ? style.content : style.disabled_content, appearance.absolute_elevation };
+    return button_surface(surface.provide(rstd::move(content)), rstd::move(clicked), style, { shape, shape }, theme.motion, button, source, animate_configuration, {}, width_reveal)
         .modifier(compose::Modifier {}.then(semantics({
             .label = Some(String::make(label)),
             .checked = rstd::move(checked),
@@ -900,9 +898,7 @@ auto extended_floating_action_button(ExtendedFloatingActionButtonArgs args) -> E
     auto result = animate_fab(
         args.expanded || !has_icon,
         theme.motion.fast_spatial,
-        [name = rstd::move(args.label), leading = rstd::move(args.leading), trailing = rstd::move(args.trailing),
-         label_slot = rstd::move(args.content), clicked = rstd::move(args.on_click),
-         options = rstd::move(options), theme, metrics, base, shape, has_icon, source](CompositionContext &, Scalar progress) -> Element {
+        [name = rstd::move(args.label), leading = rstd::move(args.leading), trailing = rstd::move(args.trailing), label_slot = rstd::move(args.content), clicked = rstd::move(args.on_click), options = rstd::move(options), theme, metrics, base, shape, has_icon, source](CompositionContext &, Scalar progress) -> Element {
             auto appearance = base;
             auto &style = appearance.style;
             const auto regular_minimum = options.size == FloatingActionButtonSize::Regular ? 80 : metrics.size;
@@ -971,9 +967,7 @@ auto toggle_floating_action_button(ToggleFloatingActionButtonArgs args) -> Eleme
     auto result = animate_fab(
         checked,
         theme.motion.fast_spatial,
-        [name = rstd::move(args.label), checked, changed = rstd::move(args.on_change),
-         content = rstd::move(args.content), options = rstd::move(options), theme, metrics, base, shape,
-         end_size, end_corner, end_icon, end_container, end_content, source](CompositionContext &, Scalar progress) -> Element {
+        [name = rstd::move(args.label), checked, changed = rstd::move(args.on_change), content = rstd::move(args.content), options = rstd::move(options), theme, metrics, base, shape, end_size, end_corner, end_icon, end_container, end_content, source](CompositionContext &, Scalar progress) -> Element {
             auto appearance = base;
             auto &style = appearance.style;
             style.minimum_width = style.container_height = mix(metrics.size, end_size, progress);

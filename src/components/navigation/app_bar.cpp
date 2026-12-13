@@ -106,7 +106,8 @@ struct AppBarActionsLayout {
             const auto child = rstd_try(context.desired_child(i));
             const auto start = vertical ? 0 : cursor;
             const auto x = right_to_left ? size.width - start - child.width : start;
-            const auto y = vertical ? cursor : toolbar ? (size.height - child.height) / 2 : 0;
+            const auto y = vertical ? cursor : toolbar ? (size.height - child.height) / 2
+                                                       : 0;
             rstd_try(context.arrange_child(i, { x, y, child.width, child.height }));
             cursor += main(child) + gap;
         }
@@ -196,24 +197,28 @@ auto app_bar(AppBarArgs args, AppBarActionsLayout layout) -> Element {
     const auto slots = Index(layout.shown.to_primitive() + hidden);
     SemanticsProperties semantics;
     semantics.collection = Some(SemanticsCollection { Some(Index(layout.vertical ? slots : 1)),
-                                                      Some(Index(layout.vertical ? 1 : slots)), true });
+                                                      Some(Index(layout.vertical ? 1 : slots)),
+                                                      true });
     auto body = with_semantics(rstd::move(strip), rstd::move(semantics)).key(compose::Key { "items"_str });
 
     return hosted_dropdown_menu({
-        .expanded = menu.expanded,
-        .anchor = rstd::move(anchor),
-        .on_dismiss_request = menu.dismiss,
-        .options = { .offset = { 0, 4 },
-                     .right_to_left = rtl,
-                     .max_height = Some(Scalar(320)),
-                     .min_width = Some(Scalar(144)),
-                     .max_width = Some(Scalar(280)) },
-        .body = rstd::move(body),
-        .content = [entries = rstd::rc::make_rc<Vec<AppBarItem>>(rstd::move(args.items)),
-                    first = layout.shown, dismiss = menu.dismiss, rtl] {
-            return menu_items(*entries, first, dismiss, rtl);
-        },
-    }).key(rstd::move(args.key));
+                                    .expanded = menu.expanded,
+                                    .anchor = rstd::move(anchor),
+                                    .on_dismiss_request = menu.dismiss,
+                                    .options = { .offset = { 0, 4 },
+                                                 .right_to_left = rtl,
+                                                 .max_height = Some(Scalar(320)),
+                                                 .min_width = Some(Scalar(144)),
+                                                 .max_width = Some(Scalar(280)) },
+                                    .body = rstd::move(body),
+                                    .content = [entries = rstd::rc::make_rc<Vec<AppBarItem>>(rstd::move(args.items)),
+                                                first = layout.shown,
+                                                dismiss = menu.dismiss,
+                                                rtl] {
+                                        return menu_items(*entries, first, dismiss, rtl);
+                                    },
+                                })
+        .key(rstd::move(args.key));
 }
 }
 
@@ -242,7 +247,10 @@ auto app_bar_item(compose::Key key, String label, ButtonSlot icon, bool checked,
                                                     .content = icon });
                  return with_tooltip(rstd::move(button), label.clone(), scope.right_to_left);
              },
-             item_menu(rstd::move(label), [checked, on_change] { on_change(!checked); }, enabled) };
+             item_menu(rstd::move(label), [checked, on_change] {
+                 on_change(!checked);
+             },
+                       enabled) };
 }
 
 auto app_bar_row(AppBarArgs args) -> Element {
@@ -256,8 +264,7 @@ auto app_bar_column(AppBarArgs args) -> Element {
 }
 
 auto detail::toolbar_row(AppBarArgs args, Vec<ToolbarItemSize> sizes, Scalar gap) -> Element {
-    const AppBarActionsLayout layout { false, args.right_to_left, args.max_item_count, gap,
-                                       rstd::rc::make_rc<Vec<ToolbarItemSize>>(rstd::move(sizes)) };
+    const AppBarActionsLayout layout { false, args.right_to_left, args.max_item_count, gap, rstd::rc::make_rc<Vec<ToolbarItemSize>>(rstd::move(sizes)) };
     return app_bar(rstd::move(args), layout);
 }
 }

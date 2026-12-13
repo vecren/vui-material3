@@ -407,8 +407,7 @@ auto slider(SliderArgs options) -> Element {
     const auto source = compose::compiler::context()->source();
     const auto value = options.value;
     const auto theme = current_theme();
-    const auto style = disabled_style(options.style.unwrap_or(slider_style(theme, options.variant)), theme,
-                                      options.enabled, options.variant);
+    const auto style = disabled_style(options.style.unwrap_or(slider_style(theme, options.variant)), theme, options.enabled, options.variant);
     if (!valid_style(style))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     auto &icon = options.active_start_icon;
@@ -426,10 +425,8 @@ auto slider(SliderArgs options) -> Element {
             : track_element(
                   { reference, style, options.input, mode, false, options.thumb.is_some(), rstd::move(icon) });
     auto thumb = options.thumb ? slider_part(*options.thumb, { style, options.input, value, options.enabled })
-                               : thumb_element({ reference, style, options.variant, vertical, false, options.enabled,
-                                                 RangeSliderThumb::End });
-    auto control = compose::slider(rstd::move(track), rstd::move(thumb), value, rstd::move(options.on_change),
-                                   options.input, options.label, rstd::move(options.interaction), source)
+                               : thumb_element({ reference, style, options.variant, vertical, false, options.enabled, RangeSliderThumb::End });
+    auto control = compose::slider(rstd::move(track), rstd::move(thumb), value, rstd::move(options.on_change), options.input, options.label, rstd::move(options.interaction), source)
                        .style(NodeStyleBuilder {}
                                   .min_height(vertical ? 0 : style.minimum_interactive_size)
                                   .min_width(vertical ? style.minimum_interactive_size : 0)
@@ -454,19 +451,14 @@ auto range_slider(RangeSliderArgs options) -> Element {
     const bool vertical = options.input.axis == SliderAxis::Vertical;
     auto track = options.track
                      ? slider_part(*options.track, { style, options.input, values, true, false, options.enabled })
-                     : track_element({ reference, style, options.input, TrackMode::Range, options.start_thumb.is_some(),
-                                       options.end_thumb.is_some() });
+                     : track_element({ reference, style, options.input, TrackMode::Range, options.start_thumb.is_some(), options.end_thumb.is_some() });
     auto start = options.start_thumb
                      ? slider_part(*options.start_thumb, { style, options.input, values.start, options.enabled })
-                     : thumb_element({ reference, style, SliderVariant::Expressive, vertical, true, options.enabled,
-                                       RangeSliderThumb::Start });
+                     : thumb_element({ reference, style, SliderVariant::Expressive, vertical, true, options.enabled, RangeSliderThumb::Start });
     auto end = options.end_thumb
                    ? slider_part(*options.end_thumb, { style, options.input, values.end, options.enabled })
-                   : thumb_element({ reference, style, SliderVariant::Expressive, vertical, true, options.enabled,
-                                     RangeSliderThumb::End });
-    auto control = compose::range_slider(rstd::move(track), rstd::move(start), rstd::move(end), values,
-                                         rstd::move(options.on_change), options.input, options.label,
-                                         rstd::move(options.interaction), source)
+                   : thumb_element({ reference, style, SliderVariant::Expressive, vertical, true, options.enabled, RangeSliderThumb::End });
+    auto control = compose::range_slider(rstd::move(track), rstd::move(start), rstd::move(end), values, rstd::move(options.on_change), options.input, options.label, rstd::move(options.interaction), source)
                        .style(NodeStyleBuilder {}
                                   .min_height(vertical ? 0 : style.minimum_interactive_size)
                                   .min_width(vertical ? style.minimum_interactive_size : 0)

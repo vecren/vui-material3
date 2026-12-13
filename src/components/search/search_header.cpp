@@ -191,15 +191,16 @@ auto search_action(SearchGlyph glyph, String label, Color color, ClickAction act
         style = Some(rstd::move(button));
     }
     return icon_button({
-        .label = rstd::move(label),
-        .on_click = rstd::move(action),
-        .size = size,
-        .style = rstd::move(style),
-        .right_to_left = rtl,
-        .content = [glyph, color, rtl, icon](const ButtonContentScope &) {
-            return search_symbol(glyph, icon, color, rtl).align_x(Alignment::Center).align_y(Alignment::Center);
-        },
-    }).width(min(metrics.height, Scalar(48)));
+                           .label = rstd::move(label),
+                           .on_click = rstd::move(action),
+                           .size = size,
+                           .style = rstd::move(style),
+                           .right_to_left = rtl,
+                           .content = [glyph, color, rtl, icon](const ButtonContentScope &) {
+                               return search_symbol(glyph, icon, color, rtl).align_x(Alignment::Center).align_y(Alignment::Center);
+                           },
+                       })
+        .width(min(metrics.height, Scalar(48)));
 }
 
 auto search_header(Element text, Option<Element> leading, Option<Element> trailing, SearchBarMetrics metrics, bool rtl,

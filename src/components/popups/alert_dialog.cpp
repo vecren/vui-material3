@@ -212,7 +212,8 @@ auto alert_dialog(AlertDialogArgs slots) -> Element {
         const auto style = foreground(options.icon_color, IconColor, HeadlineFont);
         auto icon = slots.icon->compose(compose::Key { "icon"_str }, style);
         children.push(slot_box(provide({ detail::content_color_binding(style.color) }, rstd::move(icon)),
-                               "icon"_str, layout.header_padding));
+                               "icon"_str,
+                               layout.header_padding));
     }
     if (slots.title) {
         const auto style = foreground(options.title_color, HeadlineColor, HeadlineFont);

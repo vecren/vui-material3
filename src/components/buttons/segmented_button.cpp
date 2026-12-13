@@ -242,13 +242,15 @@ auto segmented_row(slice<SegmentedButtonItem> items, Action<void(compose::Key, b
 
 auto single_choice_segmented_button_row(SingleChoiceSegmentedButtonRowArgs args) -> Element {
     return segmented_row(args.items.as_slice(), [on_selected = rstd::move(args.on_selected)](compose::Key key, bool) {
-                             on_selected(rstd::move(key));
-                         },
-                         args.options, SemanticsRole::RadioButton, current_theme(), compose::compiler::context()->source());
+        on_selected(rstd::move(key));
+    },
+                         args.options,
+                         SemanticsRole::RadioButton,
+                         current_theme(),
+                         compose::compiler::context()->source());
 }
 
 auto multi_choice_segmented_button_row(MultiChoiceSegmentedButtonRowArgs args) -> Element {
-    return segmented_row(args.items.as_slice(), rstd::move(args.on_selection_change), args.options,
-                         SemanticsRole::Checkbox, current_theme(), compose::compiler::context()->source());
+    return segmented_row(args.items.as_slice(), rstd::move(args.on_selection_change), args.options, SemanticsRole::Checkbox, current_theme(), compose::compiler::context()->source());
 }
 } // namespace vui::material3

@@ -213,11 +213,11 @@ auto split_button(SplitButtonArgs options) -> Element {
         label_format.direction = TextDirection::RightToLeft;
     const SplitButtonTrailingScope scope { { color, label_format, split.trailing_icon, metrics.icon_spacing }, expanded };
     auto icon = options.trailing_content ? options.trailing_content->compose(compose::Key { "icon"_str }, scope)
-                               : symbol(VectorIcon { expanded ? slice<IconPathSegment>::from_array(expanded_icon)
-                                                              : slice<IconPathSegment>::from_array(collapsed_icon) },
-                                        scope.content.icon_size,
-                                        color)
-                                     .unwrap();
+                                         : symbol(VectorIcon { expanded ? slice<IconPathSegment>::from_array(expanded_icon)
+                                                                        : slice<IconPathSegment>::from_array(collapsed_icon) },
+                                                  scope.content.icon_size,
+                                                  color)
+                                               .unwrap();
     const auto trailing_shapes =
         expanded ? ButtonShapes { shapes.trailing_expanded, shapes.trailing.pressed } : shapes.trailing;
     auto trailing =

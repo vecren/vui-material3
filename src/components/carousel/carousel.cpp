@@ -515,7 +515,9 @@ auto carousel(CarouselArgs args) -> Element {
             "invalid carousel dimensions"_str,
             source);
     const auto data = CarouselAccess::share(state);
-    auto runtime = compose::remember({ Serial(data->identity) }, [data] { return make_rc<CarouselRuntime>(data); });
+    auto runtime = compose::remember({ Serial(data->identity) }, [data] {
+        return make_rc<CarouselRuntime>(data);
+    });
     auto window_state = compose::state(CarouselWindow {});
     const auto window = compose::read(window_state.value());
     const auto theme = current_theme();

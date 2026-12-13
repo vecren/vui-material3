@@ -391,10 +391,10 @@ auto switch_colors(const Theme &theme) -> SwitchColors {
     };
     return {
         { colors.get(SelectedHandleColor), colors.get(SelectedTrackColor), transparent, colors.get(SelectedIconColor) },
-        { colors.get(UnselectedHandleColor), colors.get(UnselectedTrackColor), colors.get(UnselectedTrackOutlineColor),
-          colors.get(UnselectedIconColor) },
+        { colors.get(UnselectedHandleColor), colors.get(UnselectedTrackColor), colors.get(UnselectedTrackOutlineColor), colors.get(UnselectedIconColor) },
         { disabled(DisabledSelectedHandleColor, DisabledSelectedHandleOpacity),
-          disabled(DisabledSelectedTrackColor, DisabledTrackOpacity), transparent,
+          disabled(DisabledSelectedTrackColor, DisabledTrackOpacity),
+          transparent,
           disabled(DisabledSelectedIconColor, DisabledSelectedIconOpacity) },
         { disabled(DisabledUnselectedHandleColor, DisabledUnselectedHandleOpacity),
           disabled(DisabledUnselectedTrackColor, DisabledTrackOpacity),
@@ -442,7 +442,8 @@ auto switch_control(SwitchArgs args) -> Element {
                 [checked, changed = *on_change] {
                     changed(!checked);
                 },
-                { .focus_on_press = false, .pointer_enabled = false }, source)
+                { .focus_on_press = false, .pointer_enabled = false },
+                source)
                 .style(
                     NodeStyleBuilder {}.width(TrackWidth).height(minimum_touch_height).enabled(args.enabled).build());
         auto description = semantics({ .role = Some(SemanticsRole::Switch),

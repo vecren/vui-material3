@@ -383,8 +383,7 @@ auto buttons_page(const Theme &theme, Scalar width, State<ButtonDemo> state) -> 
                 .unwrap();
         } };
     };
-    auto standard = button_page(theme, width, demo.clicks, demo.last_click, demo.icon_modes, rstd::move(sample_clicked),
-                                toggle_motion(&IconModes::favorite), toggle_motion(&IconModes::alternate));
+    auto standard = button_page(theme, width, demo.clicks, demo.last_click, demo.icon_modes, rstd::move(sample_clicked), toggle_motion(&IconModes::favorite), toggle_motion(&IconModes::alternate));
     auto busy = busy_button_examples(theme, width);
     const auto toggle_choice = [state](unsigned IconToggleButtonsState::*member) {
         return Action<void(Index, bool)> { [state, member](Index item, bool checked) {
@@ -406,9 +405,7 @@ auto buttons_page(const Theme &theme, Scalar width, State<ButtonDemo> state) -> 
             })
             .unwrap();
     } };
-    auto icons = icon_toggle_button_examples(theme, width, demo.icon_buttons,
-                                             toggle_choice(&IconToggleButtonsState::icon_checked),
-                                             toggle_choice(&IconToggleButtonsState::checked), rstd::move(icon_clicked));
+    auto icons = icon_toggle_button_examples(theme, width, demo.icon_buttons, toggle_choice(&IconToggleButtonsState::icon_checked), toggle_choice(&IconToggleButtonsState::checked), rstd::move(icon_clicked));
     auto group_clicked = OnSample { [state](ref<str> name) {
         state
             .update([name](ButtonDemo next) {

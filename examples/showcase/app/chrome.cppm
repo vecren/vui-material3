@@ -246,7 +246,9 @@ class WindowBar {
         auto minimize = window_title_bar_icon_button(
             { .action = { "Minimize window"_Str,
                           { slice<IconPathSegment>::from_array(minimize_icon) },
-                          vui::material3::ClickAction { [this] { (void)app_.window().minimize(); } } },
+                          vui::material3::ClickAction { [this] {
+                              (void)app_.window().minimize();
+                          } } },
               .options = window_control_options });
         const bool maximized = maximized_.unwrap_or(false);
         auto maximize_options = window_control_options;
@@ -262,7 +264,9 @@ class WindowBar {
         auto close = window_title_bar_icon_button(
             { .action = { "Close window"_Str,
                           { slice<IconPathSegment>::from_array(close_icon) },
-                          vui::material3::ClickAction { [this] { app_.request_close(); } } },
+                          vui::material3::ClickAction { [this] {
+                              app_.request_close();
+                          } } },
               .options = window_control_options });
         auto actions =
             compose::Row { rstd::move(minimize), rstd::move(maximize).reference(maximize_), rstd::move(close) }.gap(3);

@@ -74,7 +74,7 @@ auto make_list_item(Args &args, Option<ClickAction> clicked, SemanticsRole role,
     const auto shapes = args.shapes.unwrap_or(list_item_shapes(theme, args.segment, args.variant));
     const bool expressive = args.variant == ListItemVariant::Expressive;
     const bool selected = checked.unwrap_or(false);
-    const auto &palette = args.enabled                        ? (selected ? colors.selected : colors.normal)
+    const auto &palette = args.enabled                           ? (selected ? colors.selected : colors.normal)
                           : selected && colors.selected_disabled ? *colors.selected_disabled
                                                                  : colors.disabled;
     const auto rtl = args.right_to_left;
@@ -93,16 +93,11 @@ auto make_list_item(Args &args, Option<ClickAction> clicked, SemanticsRole role,
         format.overflow = TextOverflow::Ellipsis;
         return ListItemScope { color, format, icon_size, title };
     };
-    auto headline = slot(args.content, args.headline.as_str(), "headline"_str,
-                         scope(palette.headline, ItemLabelTextFont, 1, 0), source);
-    auto overline = slot(args.overline_content, args.overline.as_str(), "overline"_str,
-                         scope(palette.overline, ItemOverlineFont, 1, 0), source);
-    auto supporting = slot(args.supporting_content, args.supporting.as_str(), "supporting"_str,
-                           scope(palette.supporting, ItemSupportingTextFont, 2, 0), source);
-    auto leading = slot(args.leading, ""_str, "leading"_str,
-                        scope(palette.leading, ItemLabelTextFont, 1, leading_size), source);
-    auto trailing = slot(args.trailing, args.trailing_text.as_str(), "trailing"_str,
-                         scope(trailing_color, ItemTrailingSupportingTextFont, 1, trailing_size), source);
+    auto headline = slot(args.content, args.headline.as_str(), "headline"_str, scope(palette.headline, ItemLabelTextFont, 1, 0), source);
+    auto overline = slot(args.overline_content, args.overline.as_str(), "overline"_str, scope(palette.overline, ItemOverlineFont, 1, 0), source);
+    auto supporting = slot(args.supporting_content, args.supporting.as_str(), "supporting"_str, scope(palette.supporting, ItemSupportingTextFont, 2, 0), source);
+    auto leading = slot(args.leading, ""_str, "leading"_str, scope(palette.leading, ItemLabelTextFont, 1, leading_size), source);
+    auto trailing = slot(args.trailing, args.trailing_text.as_str(), "trailing"_str, scope(trailing_color, ItemTrailingSupportingTextFont, 1, trailing_size), source);
     Option<Element> footer;
     if (args.footer)
         footer = Some(args.footer->compose(compose::Key { "footer"_str },
@@ -111,14 +106,19 @@ auto make_list_item(Args &args, Option<ClickAction> clicked, SemanticsRole role,
     const auto supporting_multiline_height =
         args.supporting_content ? Scalar(30) : Scalar(1.5) * theme.typography.get(ItemSupportingTextFont).line_height;
     auto content = list_item_layout(
-        headline.unwrap_or(Element {}), rstd::move(overline), rstd::move(supporting),
-        rstd::move(leading), rstd::move(trailing), rstd::move(footer),
+        headline.unwrap_or(Element {}),
+        rstd::move(overline),
+        rstd::move(supporting),
+        rstd::move(leading),
+        rstd::move(trailing),
+        rstd::move(footer),
         { .padding = args.padding,
           .vertical_alignment = args.vertical_alignment,
           .right_to_left = rtl,
           .variant = args.variant,
           .trailing_fill_height = args.trailing_fill_height && bool(args.trailing) },
-        supporting_multiline_height, source);
+        supporting_multiline_height,
+        source);
     const auto shape = selected ? shapes.selected : shapes.normal;
     const auto description = compose::Modifier {}.then(semantics({ .role = Some(role),
                                                                    .label = Some(rstd::move(args.headline)),
@@ -233,20 +233,17 @@ auto list_item_divider(ListItemDividerOptions options) -> Element {
 
 auto list_item(ListItemArgs args) -> Element {
     const auto role = args.on_click ? SemanticsRole::Button : SemanticsRole::Generic;
-    return make_list_item(args, rstd::move(args.on_click).into_option(), role, None(), current_theme(),
-                          compose::compiler::context()->source());
+    return make_list_item(args, rstd::move(args.on_click).into_option(), role, None(), current_theme(), compose::compiler::context()->source());
 }
 
 auto selectable_list_item(SelectableListItemArgs args) -> Element {
-    return make_list_item(args, Some(rstd::move(args.on_click)), SemanticsRole::RadioButton, Some(bool(args.selected)),
-                          current_theme(), compose::compiler::context()->source());
+    return make_list_item(args, Some(rstd::move(args.on_click)), SemanticsRole::RadioButton, Some(bool(args.selected)), current_theme(), compose::compiler::context()->source());
 }
 
 auto toggleable_list_item(ToggleableListItemArgs args) -> Element {
     auto clicked = ClickAction { [changed = rstd::move(args.on_change), checked = args.checked] {
         changed(!checked);
     } };
-    return make_list_item(args, Some(rstd::move(clicked)), SemanticsRole::Checkbox, Some(bool(args.checked)),
-                          current_theme(), compose::compiler::context()->source());
+    return make_list_item(args, Some(rstd::move(clicked)), SemanticsRole::Checkbox, Some(bool(args.checked)), current_theme(), compose::compiler::context()->source());
 }
 }

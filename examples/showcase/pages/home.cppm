@@ -312,7 +312,9 @@ auto component_card(const Theme &theme, Scalar width, Card card, vui::material3:
                           .on_click = rstd::move(open),
                           .style = Some(style),
                           .indication = { .focus = ButtonFocusIndication::InsetRing },
-                          .content = [content = rstd::move(content)] { return content; } });
+                          .content = [content = rstd::move(content)] {
+                              return content;
+                          } });
     auto semantics = Button::default_semantics();
     semantics.label = String::make(title);
     semantics.merge_descendants = true;

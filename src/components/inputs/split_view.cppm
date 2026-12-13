@@ -8,7 +8,7 @@ export namespace vui::material3 {
 inline constexpr Scalar SplitDividerExtent = 24;
 
 enum class SplitHandleStyle { Grip,
-                               AutoHideDivider };
+                              AutoHideDivider };
 
 struct SplitViewArgs {
     Element leading, trailing;

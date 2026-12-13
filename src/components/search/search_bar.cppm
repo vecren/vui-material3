@@ -9,7 +9,11 @@ using vui::compose::Element;
 using vui::compose::NodeRef;
 
 export namespace vui::material3 {
-enum class SearchBarSize { ExtraSmall, Small, Medium, Large, ExtraLarge };
+enum class SearchBarSize { ExtraSmall,
+                           Small,
+                           Medium,
+                           Large,
+                           ExtraLarge };
 
 struct SearchBarMetrics {
     Scalar height, icon_size, inset, icon_gap;

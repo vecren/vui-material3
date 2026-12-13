@@ -296,10 +296,10 @@ auto easing_choices(const Theme &theme, MotionEasing selected, Action<void(Motio
                                          .content = Some(easing_caption(linear, theme)) } };
     groups.push(single_choice_segmented_button_row(
         { .items = Vec<SegmentedButtonItem>::from(slice<SegmentedButtonItem>::from_array(item)),
-          .on_selected = [select](compose::Key) { select(linear.value); },
-          .options = { .show_default_icon = false,
-                       .selected_style = Some(choice_style(theme, true, 54)),
-                       .unselected_style = Some(choice_style(theme, false, 54)) } }));
+          .on_selected = [select](compose::Key) {
+              select(linear.value);
+          },
+          .options = { .show_default_icon = false, .selected_style = Some(choice_style(theme, true, 54)), .unselected_style = Some(choice_style(theme, false, 54)) } }));
     return compose::Column { rstd::move(groups) }.gap(8);
 }
 

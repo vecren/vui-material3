@@ -170,8 +170,7 @@ auto dismiss_button(Element graphic, ChipDismiss dismiss, const Theme &theme, Co
     style.content_padding = {};
     const auto shape = theme.shapes.get(ChipsTokens::SelectedShape);
     auto button =
-        button_surface(rstd::move(graphic), rstd::move(dismiss.on_click), style, { shape, shape }, theme.motion,
-                       { .enabled = enabled, .indication = { .focus = ButtonFocusIndication::InsetRing } }, source);
+        button_surface(rstd::move(graphic), rstd::move(dismiss.on_click), style, { shape, shape }, theme.motion, { .enabled = enabled, .indication = { .focus = ButtonFocusIndication::InsetRing } }, source);
     return rstd::move(button).modifier(
         compose::Modifier {}.then(semantics({ .label = Some(rstd::move(dismiss.label)) })));
 }
@@ -226,9 +225,7 @@ auto make_chip(ChipVariant variant, Args &options, bool selected, Option<ChipDis
         trailing_gap = !selection_layout || trailing ? *options.spacing : 0;
     }
     auto lift = options.elevation.unwrap_or(elevation(variant, selected));
-    for (const auto value : { padding.left, padding.right, padding.top, padding.bottom, leading_gap, trailing_gap,
-                              lift.normal, lift.pressed, lift.focused, lift.hovered, lift.disabled,
-                              options.minimum_interactive_size.unwrap_or(0), options.spacing.unwrap_or(0) })
+    for (const auto value : { padding.left, padding.right, padding.top, padding.bottom, leading_gap, trailing_gap, lift.normal, lift.pressed, lift.focused, lift.hovered, lift.disabled, options.minimum_interactive_size.unwrap_or(0), options.spacing.unwrap_or(0) })
         if (!finite(value) || value < 0)
             vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     if (!valid(on) || !valid(off))
@@ -241,15 +238,15 @@ auto make_chip(ChipVariant variant, Args &options, bool selected, Option<ChipDis
     format.max_lines = 1;
     format.overflow = TextOverflow::Ellipsis;
     // RTL changes the slot positions independently of the label's text direction.
-    const ChipContentScope label_scope { active.label, format, ChipsTokens::LeadingIconSize, selected,
-                                         options.enabled };
-    const ChipContentScope trailing_scope { active.trailing, format, ChipsTokens::TrailingIconSize, selected,
-                                            options.enabled };
+    const ChipContentScope label_scope { active.label, format, ChipsTokens::LeadingIconSize, selected, options.enabled };
+    const ChipContentScope trailing_scope { active.trailing, format, ChipsTokens::TrailingIconSize, selected, options.enabled };
     const auto leading_size = avatar ? ChipsTokens::AvatarSize : ChipsTokens::LeadingIconSize;
     const ChipContentScope leading_scope { active.leading, format, leading_size, selected, options.enabled };
     auto start = check     ? selection_indicator(leading_scope)
                  : leading ? chip_icon(avatar ? *avatar : *options.leading,
-                                       compose::Key { avatar ? "avatar"_str : "icon"_str }, leading_scope, bool(avatar))
+                                       compose::Key { avatar ? "avatar"_str : "icon"_str },
+                                       leading_scope,
+                                       bool(avatar))
                            : empty_slot();
     auto label = options.content
                      ? compose::Stack { options.content->compose(compose::Key { "content"_str }, label_scope) }.style(
@@ -262,8 +259,7 @@ auto make_chip(ChipVariant variant, Args &options, bool selected, Option<ChipDis
                : dismiss        ? close_mark(active.trailing)
                                 : empty_slot();
     if (dismiss)
-        end = dismiss_button(rstd::move(end), rstd::move(dismiss).unwrap(), theme, active.trailing, options.enabled,
-                             source);
+        end = dismiss_button(rstd::move(end), rstd::move(dismiss).unwrap(), theme, active.trailing, options.enabled, source);
     auto content =
         element(ChipRow { leading_gap, trailing_gap, options.right_to_left },
                 elements({ rstd::move(start).key(compose::Key { "leading"_str }),
@@ -292,13 +288,7 @@ auto make_chip(ChipVariant variant, Args &options, bool selected, Option<ChipDis
         description.role = Some(SemanticsRole::Checkbox);
         description.checked = Some(bool(selected));
     }
-    auto chip = button_surface(rstd::move(content), rstd::move(options.on_click), style,
-                               { selected ? shapes.selected : shapes.normal, shapes.pressed }, theme.motion,
-                               { .enabled = options.enabled,
-                                 .interaction_source = rstd::move(options.interaction_source),
-                                 .indication = { .focus = ButtonFocusIndication::InsetRing },
-                                 .right_to_left = options.right_to_left },
-                               source, true, {}, {}, Alignment::Stretch);
+    auto chip = button_surface(rstd::move(content), rstd::move(options.on_click), style, { selected ? shapes.selected : shapes.normal, shapes.pressed }, theme.motion, { .enabled = options.enabled, .interaction_source = rstd::move(options.interaction_source), .indication = { .focus = ButtonFocusIndication::InsetRing }, .right_to_left = options.right_to_left }, source, true, {}, {}, Alignment::Stretch);
     return rstd::move(chip).modifier(compose::Modifier {}.then(semantics(rstd::move(description))));
 }
 } // namespace

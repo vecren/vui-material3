@@ -175,13 +175,13 @@ auto text_field(TextFieldArgs args) -> Element {
     if (args.leading)
         add(TextFieldPart::Leading,
             args.leading->compose(compose::Key { "text-field-leading"_str },
-                                   { colors.leading, args.enabled, size->icon_size },
-                                   source));
+                                  { colors.leading, args.enabled, size->icon_size },
+                                  source));
     if (args.trailing)
         add(TextFieldPart::Trailing,
             args.trailing->compose(compose::Key { "text-field-trailing"_str },
-                                    { colors.trailing, args.enabled, size->icon_size },
-                                    source));
+                                   { colors.trailing, args.enabled, size->icon_size },
+                                   source));
     if (!support->is_empty()) {
         auto caption = decoration_text(support, colors.supporting, supporting_style, true);
         add(TextFieldPart::Supporting,

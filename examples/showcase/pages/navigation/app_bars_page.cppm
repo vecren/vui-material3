@@ -144,10 +144,7 @@ struct SearchField {
 };
 
 auto books(const Theme &theme) -> Element {
-    constexpr ref<str> titles[] { "Pride and Prejudice"_str, "The Secret Garden"_str,  "Jane Eyre"_str,
-                                  "The Time Machine"_str,    "A Room with a View"_str, "Little Women"_str,
-                                  "The Odyssey"_str,         "The Blue Castle"_str,    "The Wonderful Wizard of Oz"_str,
-                                  "Treasure Island"_str };
+    constexpr ref<str> titles[] { "Pride and Prejudice"_str, "The Secret Garden"_str, "Jane Eyre"_str, "The Time Machine"_str, "A Room with a View"_str, "Little Women"_str, "The Odyssey"_str, "The Blue Castle"_str, "The Wonderful Wizard of Oz"_str, "Treasure Island"_str };
     Vec<Element> entries;
     for (const auto title : titles) {
         auto inset = native(LayoutKind::Leaf).style(NodeStyleBuilder {}.width(16).hit_test_visible(false).build());

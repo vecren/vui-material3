@@ -177,10 +177,11 @@ auto make_icon_button(Args &options, Click clicked, Option<bool> checked, const 
                                .build());
     auto element = button_surface(rstd::move(icon), rstd::move(clicked), { .style = style, .shapes = { target, shapes.pressed }, .motion = active.motion }, { .enabled = options.enabled, .interaction_source = rstd::move(options.interaction_source), .indication = options.indication, .right_to_left = options.right_to_left }, source);
     return rstd::move(element).modifier(compose::Modifier {}.then(semantics({
-        .role = checked ? Some(SemanticsRole::Checkbox) : None<SemanticsRole>(),
-        .label = Some(rstd::move(options.label)),
-        .checked = rstd::move(checked),
-    }))).modifier(options.modifier);
+                                            .role = checked ? Some(SemanticsRole::Checkbox) : None<SemanticsRole>(),
+                                            .label = Some(rstd::move(options.label)),
+                                            .checked = rstd::move(checked),
+                                        })))
+        .modifier(options.modifier);
 }
 
 } // namespace
@@ -221,7 +222,6 @@ auto icon_toggle_button(IconToggleButtonArgs args) -> Element {
     auto clicked = ClickAction { [checked = args.checked, on_change = rstd::move(args.on_change)] {
         on_change(!checked);
     } };
-    return make_icon_button(args, rstd::move(clicked), Some(bool(args.checked)), current_theme(),
-                            *compose::compiler::context());
+    return make_icon_button(args, rstd::move(clicked), Some(bool(args.checked)), current_theme(), *compose::compiler::context());
 }
 } // namespace vui::material3

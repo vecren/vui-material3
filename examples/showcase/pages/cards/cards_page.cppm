@@ -191,10 +191,10 @@ auto cards_page(const Theme &theme, Scalar width) -> Element {
         },
     });
     auto interactions = group(width, elements({
-        rstd::move(clickable).style(frame(card_width, 88)),
-        rstd::move(disabled).style(frame(card_width, 88)),
-        rstd::move(toggle).style(frame(card_width, 88)),
-    }));
+                                         rstd::move(clickable).style(frame(card_width, 88)),
+                                         rstd::move(disabled).style(frame(card_width, 88)),
+                                         rstd::move(toggle).style(frame(card_width, 88)),
+                                     }));
     auto interaction_demo =
         compose::Column { rstd::move(interactions),
                           label(result.get(), theme, TypographyRole::BodyMedium, theme.colors.on_surface_variant) }

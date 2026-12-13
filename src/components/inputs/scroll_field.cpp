@@ -447,7 +447,8 @@ auto scroll_field(ScrollFieldArgs args) -> Element {
     require(finite(args.width) && args.width > 0 && finite(args.height) && args.height > 0 &&
                 finite(args.item_height) && args.item_height > 0 &&
                 args.height / args.item_height <= 2 * Scalar(max_slots_each_side - 2),
-            "invalid scroll field dimensions"_str, source);
+            "invalid scroll field dimensions"_str,
+            source);
     const auto theme = current_theme();
     const auto colors = args.colors.unwrap_or(scroll_field_colors(theme));
     const auto shape = args.shape.unwrap_or(theme.shapes.large);
@@ -466,8 +467,7 @@ auto scroll_field(ScrollFieldArgs args) -> Element {
         items.push(rstd::move(item).key(rstd::move(key)));
     }
 
-    auto wheel = scroll_field_presentation(rstd::move(items), first, data->position.clone(), args, colors, shape,
-                                           theme.colors.secondary, source);
+    auto wheel = scroll_field_presentation(rstd::move(items), first, data->position.clone(), args, colors, shape, theme.colors.secondary, source);
     auto semantics = SemanticsProperties { .role = SemanticsRole::Slider,
                                            .label = rstd::move(args.label),
                                            .value = args.describe ? (*args.describe)(status.target_option)

@@ -167,16 +167,15 @@ auto date_cell(CivilDate day, const DateRangeSelection &selected, const Theme &t
         appearance.outline = theme.colors.get(date_tokens::DateTodayContainerOutlineColor);
     }
     auto control = button({ .label = rstd::format("{}", day.day()),
-                            .on_click = [picked, day] { picked(day); },
+                            .on_click = [picked, day] {
+                                picked(day);
+                            },
                             .enabled = options.enabled && selectable(day, options),
                             .variant = variant,
                             .style = Some(appearance),
                             .size = Some(ButtonSize::ExtraSmall),
-                            .label_format = Some(
-                                TextFormatValue(theme.typography.get(date_tokens::DateLabelTextFont).format())) })
-                       .layout(LayoutStyle { .width = Some(Scalar(extent)),
-                                             .horizontal = Alignment::Center,
-                                             .vertical = Alignment::Center });
+                            .label_format = Some(TextFormatValue(theme.typography.get(date_tokens::DateLabelTextFont).format())) })
+                       .layout(LayoutStyle { .width = Some(Scalar(extent)), .horizontal = Alignment::Center, .vertical = Alignment::Center });
     auto description = semantics({ .label = Some(format_picker_date(day)), .selected = Some(is_start || is_end) });
     Vec<Element> layers;
     if (fills_before || fills_after) {
@@ -309,7 +308,9 @@ auto calendar_menu(CivilDate month, const Theme &theme, const DatePickerOptions 
                                              item == at,
                                              enabled && index >= low && index <= high,
                                              width / Scalar(columns),
-                                             ClickAction { [navigate, index] { navigate(indexed_month(index)); } },
+                                             ClickAction { [navigate, index] {
+                                                 navigate(indexed_month(index));
+                                             } },
                                              theme,
                                              docked));
                 }
@@ -399,9 +400,13 @@ auto range_calendar(CivilDate month, DateRangeSelection selected, const Theme &t
     const auto target = month_index(month);
     auto bounds = compose::group(compose::Key { Serial(first * 120000LL + last) });
     auto state = compose::remember(
-        [first, target] { return compose::LazyState::restore({ Index(target - first), 0 }).unwrap(); });
+        [first, target] {
+            return compose::LazyState::restore({ Index(target - first), 0 }).unwrap();
+        });
     auto position =
-        compose::remember([target] { return rstd::rc::make_rc<RangePosition>(RangePosition { target, target }); });
+        compose::remember([target] {
+            return rstd::rc::make_rc<RangePosition>(RangePosition { target, target });
+        });
     const auto shown = compose::read(state.first_visible_index_value().unwrap());
     compose::on_commit([state, position, target, shown, first, changed = options.month_changed](
                            compose::CommittedContext &) mutable -> compose::ComposeResult<empty> {
@@ -607,7 +612,9 @@ auto controlled_date_picker(ControlledDatePickerArgs args) -> Element {
     check_options(options, source);
     if (options.mode == DatePickerMode::Input) {
         auto editor = compose::remember_ref<TextEdit>(
-            [selected, order = options.input_order] { return make_date_editor(selected, order); });
+            [selected, order = options.input_order] {
+                return make_date_editor(selected, order);
+            });
         const auto &edit = *compose::require(editor.get(), source);
         const auto state = compose::snapshot(edit.value());
         const auto value = state.value().text.text();
@@ -634,9 +641,13 @@ auto controlled_date_range_picker(ControlledDateRangePickerArgs args) -> Element
     check_options(options, source);
     if (options.mode == DatePickerMode::Input) {
         auto first_editor = compose::remember_ref<TextEdit>(
-            [selected, order = options.input_order] { return make_date_editor(selected.start, order); });
+            [selected, order = options.input_order] {
+                return make_date_editor(selected.start, order);
+            });
         auto last_editor = compose::remember_ref<TextEdit>(
-            [selected, order = options.input_order] { return make_date_editor(selected.end, order); });
+            [selected, order = options.input_order] {
+                return make_date_editor(selected.end, order);
+            });
         const auto &from = *compose::require(first_editor.get(), source);
         const auto &to = *compose::require(last_editor.get(), source);
         const auto from_state = compose::snapshot(from.value());
@@ -981,9 +992,13 @@ auto date_picker_dialog(DatePickerDialogArgs args) -> Element {
             return date_dialog_pane(rstd::move(heading), rstd::move(body), rstd::move(actions), width, input ? 8 : 4);
         });
     return basic_alert_dialog(
-        { .on_dismiss_request = [dismiss](PopupCloseReason) { return dismiss(); },
+        { .on_dismiss_request = [dismiss](PopupCloseReason) {
+             return dismiss();
+         },
           .options = { .width = Some(Scalar(preferred_width)) },
-          .content = [pane = rstd::move(pane)] { return pane; } });
+          .content = [pane = rstd::move(pane)] {
+              return pane;
+          } });
 }
 
 auto date_range_picker_dialog(DateRangePickerDialogArgs args) -> Element {
@@ -1014,9 +1029,13 @@ auto date_range_picker_dialog(DateRangePickerDialogArgs args) -> Element {
             return date_dialog_pane(rstd::move(heading), rstd::move(body), rstd::move(actions), width, 8);
         });
     return basic_alert_dialog(
-        { .on_dismiss_request = [dismiss](PopupCloseReason) { return dismiss(); },
+        { .on_dismiss_request = [dismiss](PopupCloseReason) {
+             return dismiss();
+         },
           .options = { .width = Some(Scalar(preferred_width)) },
-          .content = [pane = rstd::move(pane)] { return pane; } });
+          .content = [pane = rstd::move(pane)] {
+              return pane;
+          } });
 }
 
 auto docked_date_picker(DockedDatePickerArgs args) -> Element {

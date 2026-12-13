@@ -109,9 +109,11 @@ auto text_fields_page(const Theme &theme, Scalar width) -> Element {
     });
     auto variants = pair_fields(wide,
                                 compose::Column { label("Filled"_str, theme, TypographyRole::LabelLarge),
-                                                  field_width(rstd::move(project_field), cell) }.gap(8),
+                                                  field_width(rstd::move(project_field), cell) }
+                                    .gap(8),
                                 compose::Column { label("Outlined"_str, theme, TypographyRole::LabelLarge),
-                                                  field_width(rstd::move(owner_field), cell) }.gap(8));
+                                                  field_width(rstd::move(owner_field), cell) }
+                                    .gap(8));
 
     auto folder = compose::remember(initialize_edit("Sketches"_str));
     auto tag = compose::remember(initialize_edit());

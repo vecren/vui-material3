@@ -190,8 +190,7 @@ auto split_view(SplitViewArgs options) -> Element {
         !finite(options.handle_opacity) || options.handle_opacity < 0 || options.handle_opacity > 1)
         fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     if (!options.handle)
-        return compose::split_view(rstd::move(options.leading), rstd::move(options.trailing), {}, options.control,
-                                   source)
+        return compose::split_view(rstd::move(options.leading), rstd::move(options.trailing), {}, options.control, source)
             .reference(options.view);
     options.control.divider_cursors = { Some(CursorShape::Grab), Some(CursorShape::Grabbing) };
     const auto divider = options.handle_style == SplitHandleStyle::AutoHideDivider;
@@ -204,13 +203,14 @@ auto split_view(SplitViewArgs options) -> Element {
                 .hit_test_visible = false,
                 .hit_self = false })
             .reference(handle);
-    return compose::split_view(rstd::move(options.leading), rstd::move(options.trailing), Some(rstd::move(visual)),
-                               options.control, source)
+    return compose::split_view(rstd::move(options.leading), rstd::move(options.trailing), Some(rstd::move(visual)), options.control, source)
         .reference(options.view)
         .behavior(PresentSplitHandle { handle,
                                        { theme.colors.outline,
                                          divider ? theme.colors.primary : theme.colors.on_surface,
-                                         theme.colors.inverse_on_surface, theme.shapes.full, theme.shapes.medium,
+                                         theme.colors.inverse_on_surface,
+                                         theme.shapes.full,
+                                         theme.shapes.medium,
                                          options.handle_style } });
 }
 }

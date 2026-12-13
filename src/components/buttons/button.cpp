@@ -418,12 +418,16 @@ auto slot_button(Args &args, const Theme &theme, source_location source, const B
         }
     }
     auto surface = button_surface(
-        rstd::move(content), rstd::move(args.on_click), rstd::move(resolved.surface),
+        rstd::move(content),
+        rstd::move(args.on_click),
+        rstd::move(resolved.surface),
         { .enabled = args.enabled,
           .interaction_source = rstd::move(args.interaction_source),
           .indication = args.indication,
           .right_to_left = args.right_to_left },
-        source, Alignment::Center, !showing_progress);
+        source,
+        Alignment::Center,
+        !showing_progress);
     auto face = rstd::move(surface).modifier(compose::Modifier {}.then(semantics(rstd::move(description))));
     if (!busy)
         return rstd::move(face).modifier(args.modifier);

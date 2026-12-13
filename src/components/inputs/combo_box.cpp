@@ -433,7 +433,9 @@ auto item_tooltip(Element target, ref<str> tooltip) -> Element {
         return target;
     return tooltip_box({ .anchor = rstd::move(target),
                          .options = { .passive_hover = true },
-                         .content = [label = String::make(tooltip)] { return plain_tooltip({ .label = label.clone() }); } });
+                         .content = [label = String::make(tooltip)] {
+                             return plain_tooltip({ .label = label.clone() });
+                         } });
 }
 } // namespace
 
@@ -630,31 +632,24 @@ auto combo_menu(Rc<ComboOverlay> overlay, Rc<ComboControl> control, bool expande
             if (auto live = overlay.upgrade())
                 live->get()->close_activation(generation);
         },
-        .options = { .offset = { 0, menu_gap },
-                     .right_to_left = rtl,
-                     .escape = model.editable ? EscapePolicy::Ignore : EscapePolicy::RequestClose,
-                     .max_height = model.options.max_popup_height,
-                     .initial_focus = model.editable ? None<NodeRef>() : rstd::move(chosen),
-                     .max_width = model.options.max_popup_width,
-                     .modal = !model.editable,
-                     .outside_press_anchor_inside = true,
-                     .input = { .focus = Some(FocusBoundary::Unrestricted), .pointer = Some(PointerBoundary::Unrestricted) },
-                     .match_anchor_width = true },
-        .content = [group = rstd::move(group)] { return group; },
+        .options = { .offset = { 0, menu_gap }, .right_to_left = rtl, .escape = model.editable ? EscapePolicy::Ignore : EscapePolicy::RequestClose, .max_height = model.options.max_popup_height, .initial_focus = model.editable ? None<NodeRef>() : rstd::move(chosen), .max_width = model.options.max_popup_width, .modal = !model.editable, .outside_press_anchor_inside = true, .input = { .focus = Some(FocusBoundary::Unrestricted), .pointer = Some(PointerBoundary::Unrestricted) }, .match_anchor_width = true },
+        .content = [group = rstd::move(group)] {
+            return group;
+        },
     });
 }
 } // namespace
 
 auto combo_box_host(ComboBoxHostArgs args) -> Element {
     const auto source = compose::compiler::context()->source();
-    auto host = args.host ? *args.host : ComboBoxHostContent {
-        [source](Element panel, Vec<Element> overlays) {
-            return window_popup_host(rstd::move(panel), rstd::move(overlays), source);
-        }
-    };
+    auto host = args.host ? *args.host : ComboBoxHostContent { [source](Element panel, Vec<Element> overlays) {
+        return window_popup_host(rstd::move(panel), rstd::move(overlays), source);
+    } };
     auto revision = compose::state(Serial(0));
     (void)compose::read(revision.value());
-    auto overlay = remember([revision] { return make_rc<ComboOverlay>(revision); });
+    auto overlay = remember([revision] {
+        return make_rc<ComboOverlay>(revision);
+    });
     Vec<Element> layers;
     if (auto control = overlay->active ? overlay->active.clone() : overlay->previous.upgrade().unwrap_or(Rc<ComboControl> {})) {
         auto menu_instance = compose::group(compose::Key { overlay->activation });
@@ -670,8 +665,7 @@ auto combo_box_host(ComboBoxHostArgs args) -> Element {
 auto combo_box(ComboBoxArgs args) -> Element {
     const auto source = compose::compiler::context()->source();
     auto &label = args.label;
-    const ComboBoxOptions options { args.enabled, args.right_to_left, args.max_popup_width,
-                                    args.max_popup_height, args.show_label, args.size };
+    const ComboBoxOptions options { args.enabled, args.right_to_left, args.max_popup_width, args.max_popup_height, args.show_label, args.size };
     require((!options.max_popup_width || (finite(*options.max_popup_width) && *options.max_popup_width > 0)) &&
                 (!options.max_popup_height || (finite(*options.max_popup_height) && *options.max_popup_height > 0)),
             "invalid combo box popup size"_str,
@@ -683,7 +677,9 @@ auto combo_box(ComboBoxArgs args) -> Element {
     const auto open = compose::state(false);
     const auto focused = compose::state(false);
     const auto hovered = compose::state(false);
-    auto owner = remember([anchor, open] { return make_rc<ComboControl>(anchor, open); });
+    auto owner = remember([anchor, open] {
+        return make_rc<ComboControl>(anchor, open);
+    });
     auto model = make_rc<ComboModel>(rstd::move(args.items), rstd::move(args.selected), rstd::move(args.on_selected), options);
     const auto index = model->index();
     const auto value = index ? model->items[*index].text.as_str() : ""_str;
@@ -708,7 +704,9 @@ auto combo_box(ComboBoxArgs args) -> Element {
         caption_format.size = 11;
         caption_format.line_height = Some(Scalar(16));
     }
-    auto geometry = remember([] { return make_rc<ComboGeometry>(); });
+    auto geometry = remember([] {
+        return make_rc<ComboGeometry>();
+    });
     const auto height = options.size == TextFieldSize::ExtraSmall   ? compact_field_height
                         : options.size == TextFieldSize::Small      ? field_height
                         : options.size == TextFieldSize::Large      ? Scalar(64)
@@ -759,7 +757,9 @@ auto editable_combo_box(EditableComboBoxArgs args) -> Element {
     const auto anchor = compose::node();
     const auto open = compose::state(false);
     const auto focus = *require(remember_focus_requester().get(), source);
-    auto owner = remember([anchor, open] { return make_rc<ComboControl>(anchor, open); });
+    auto owner = remember([anchor, open] {
+        return make_rc<ComboControl>(anchor, open);
+    });
     const bool expanded = compose::read(open.value()) && !args.items.is_empty();
     auto model = make_rc<ComboModel>(rstd::move(args.items), rstd::move(args.selected), rstd::move(args.on_selected), config, true);
     auto toggle = ClickAction { [overlay = overlay.clone(), owner = owner.clone(), focus]() mutable {

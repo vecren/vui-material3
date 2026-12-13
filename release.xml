@@ -1,2 +1,21 @@
+<release version="0.1.1" date="2026-12-13">
+  <description>
+    <ul>
+      <li>Material components now take named argument structs. Migrate existing calls to types such as ButtonArgs and IconButtonArgs.</li>
+      <li>Add surface and propagate content color and absolute tonal elevation through nested surfaces.</li>
+      <li>Add app_bar_row and app_bar_column with automatic overflow and a configurable item limit.</li>
+      <li>Use a transparent overflow button in toolbar_actions and let standard icon buttons inherit the content color.</li>
+      <li>Delay tooltip hover by 300 ms, keep keyboard hints visible while focused and respect the system long-press timeout.</li>
+      <li>Measure scaffold content padding with bars, window insets and overlay padding.</li>
+      <li>Add list_detail_scene_strategy with fixed or resizable panes.</li>
+      <li>Support optional height animation and popup input options in page_dialog.</li>
+      <li>Add hide_motion to BottomSheetOptions and focus_first_item to SheetModalOptions.</li>
+      <li>Apply SearchBarSize to search bars and docked search views. Match the heights of ExtraSmall combo boxes and editable combo boxes.</li>
+      <li>Add ListItemScope::headline and ListItemScope::text and resolve localized labels during composition.</li>
+      <li>Preserve numeric font weights in TypographyStyle and slider labels.</li>
+      <li>Ignore pending scrollbar updates after the scrollbar detaches.</li>
+    </ul>
+  </description>
+</release>
 <release version="0.1.0" date="2026-12-11">
 </release>

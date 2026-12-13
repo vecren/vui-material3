@@ -268,7 +268,10 @@ auto search_chip(SearchChipArgs args) -> Element {
                                   .submitted = rstd::move(submitted),
                                   .edited = rstd::move(edited),
                                   .blur_on_cancel = true },
-                                focus, args.enabled, args.right_to_left, source);
+                                focus,
+                                args.enabled,
+                                args.right_to_left,
+                                source);
     editor = on_focus_changed(rstd::move(editor), FocusChangedAction { [focused](FocusState next) {
                                   (void)focused.set(next.is_focused);
                               } });
@@ -287,8 +290,7 @@ auto search_chip(SearchChipArgs args) -> Element {
         } };
         trailing = Some(clear_button(theme, clear_search_query(query, focus, Some(rstd::move(clear))), source));
     }
-    auto body = search_header(rstd::move(editor), Some(rstd::move(leading)), rstd::move(trailing),
-                              { .height = chip::ContainerHeight }, args.right_to_left, source, SearchDensity::Chip)
+    auto body = search_header(rstd::move(editor), Some(rstd::move(leading)), rstd::move(trailing), { .height = chip::ContainerHeight }, args.right_to_left, source, SearchDensity::Chip)
                     .style(NodeStyleBuilder {}
                                .horizontal(Alignment::Stretch)
                                .height(chip::ContainerHeight)
@@ -296,12 +298,17 @@ auto search_chip(SearchChipArgs args) -> Element {
                                .hit_self(true)
                                .build())
                     .behavior(SearchChipFrame {
-                        focus, hovered, theme.shapes.get(chip::ContainerShape),
+                        focus,
+                        hovered,
+                        theme.shapes.get(chip::ContainerShape),
                         args.enabled ? theme.colors.get(chip::UnselectedOutlineColor)
                                      : faded(theme.colors.get(chip::DisabledUnselectedOutlineColor),
                                              chip::DisabledUnselectedOutlineOpacity),
                         is_hovered ? faded(hint, tokens::StateLayerTokens::HoverOpacity) : Color { 0, 0, 0, 0 },
-                        theme.colors.secondary, theme.colors.on_secondary, args.enabled, is_focused });
+                        theme.colors.secondary,
+                        theme.colors.on_secondary,
+                        args.enabled,
+                        is_focused });
     if (delayed)
         body = rstd::move(body).behavior(
             SearchChipEditTimer { timer.clone(), query.clone(), rstd::move(*args.on_edit), args.edit_idle_ns });
