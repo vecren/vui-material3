@@ -26,6 +26,7 @@ struct TopAppBarOptions {
     Option<Color> navigation_color, action_color, title_color, subtitle_color;
     Option<Color> search_container_color, scrolled_search_container_color, search_content_color;
     Scalar minimum_title_width {};
+    Option<Scalar> search_height;
 };
 
 // Preferred heights include the supplied insets. Flexible expanded rows can grow to fit their content.

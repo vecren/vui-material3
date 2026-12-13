@@ -3,6 +3,7 @@ module;
 
 module vui.material3;
 import :components.search.search_header;
+import :components.buttons.icon_button;
 import :icons.vector_icons;
 import vui.material3.tokens.components;
 
@@ -17,7 +18,7 @@ namespace {
 using namespace tokens::SearchBarTokens;
 
 struct SearchHeaderLayout {
-    Scalar height;
+    SearchBarMetrics metrics;
     bool rtl, leading, trailing;
     SearchDensity density;
 
@@ -27,7 +28,7 @@ struct SearchHeaderLayout {
     auto icon_span(Scalar width, Scalar inset) const -> Scalar {
         if (density == SearchDensity::Chip)
             return width;
-        return width - min(max(Scalar(0), width - IconSize), 2 * inset);
+        return width - min(max(Scalar(0), width - metrics.icon_size), 2 * inset);
     }
 
     struct Insets {
@@ -40,20 +41,20 @@ struct SearchHeaderLayout {
 
     auto insets(Scalar width, Scalar leading_width, Scalar trailing_width) const -> Insets {
         const bool compact = density == SearchDensity::Chip;
-        const auto start = min(compact ? Scalar(8) : LeadingSpace, width / 3);
-        const auto end = min(compact ? Scalar(trailing ? 4 : 8) : TrailingSpace, width / 3);
+        const auto start = min(compact ? Scalar(8) : metrics.inset, width / 3);
+        const auto end = min(compact ? Scalar(trailing ? 4 : 8) : metrics.inset, width / 3);
         const auto left = icon_span(leading_width, start);
         const auto right = icon_span(trailing_width, end);
         const auto room = max(Scalar(0), width - start - end - left - right);
         const auto count = Scalar(leading) + Scalar(trailing);
-        const auto gap = min(compact ? Scalar(6) : LeadingLeadingIconIconLabelSpace, room / (count + 1));
+        const auto gap = min(compact ? Scalar(6) : metrics.icon_gap, room / (count + 1));
         return { start, end, left, right, gap };
     }
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
         const auto preferred = density == SearchDensity::Chip ? search_chip_default_width : search_bar_default_width;
         const auto width = limits.max_width.unwrap_or(max(preferred, limits.min_width));
-        const auto h = min(height, limits.max_height.unwrap_or(height));
+        const auto h = min(metrics.height, limits.max_height.unwrap_or(metrics.height));
         const auto height_limit = Some(Scalar(h));
         const auto space = insets(width, 0, 0);
         const auto room = width - space.start - space.end;
@@ -161,9 +162,49 @@ auto search_symbol(SearchGlyph glyph, Scalar size, Color color, bool rtl) -> Ele
     return artwork;
 }
 
-auto search_header(Element text, Option<Element> leading, Option<Element> trailing, Scalar height, bool rtl,
+auto search_bar_metrics(SearchBarSize size) -> SearchBarMetrics {
+    using enum SearchBarSize;
+    switch (size) {
+    case ExtraSmall:
+        return { 40, 18, 12, 8, TypographyRole::BodySmall };
+    case Small:
+        return { 48, 20, 12, 8, TypographyRole::BodyMedium };
+    case Medium:
+        return { ContainerHeight, IconSize, LeadingSpace, LeadingLeadingIconIconLabelSpace, InputTextFont };
+    case Large:
+        return { 64, 24, 20, 12, InputTextFont };
+    case ExtraLarge:
+        return { 72, 32, 24, 16, InputTextFont };
+    }
+    compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+}
+
+auto search_action(SearchGlyph glyph, String label, Color color, ClickAction action, bool rtl,
+                   const SearchBarMetrics &metrics) -> Element {
+    const auto icon = metrics.icon_size;
+    auto size = icon < IconSize ? ButtonSize::ExtraSmall : ButtonSize::Small;
+    Option<ButtonStyle> style;
+    if (icon > IconSize) {
+        size = ButtonSize::Large;
+        auto button = icon_button_style(current_theme(), IconButtonVariant::Standard, ButtonSize::Small);
+        button.minimum_width = button.container_height = icon + 16;
+        style = Some(rstd::move(button));
+    }
+    return icon_button({
+        .label = rstd::move(label),
+        .on_click = rstd::move(action),
+        .size = size,
+        .style = rstd::move(style),
+        .right_to_left = rtl,
+        .content = [glyph, color, rtl, icon](const ButtonContentScope &) {
+            return search_symbol(glyph, icon, color, rtl).align_x(Alignment::Center).align_y(Alignment::Center);
+        },
+    }).width(min(metrics.height, Scalar(48)));
+}
+
+auto search_header(Element text, Option<Element> leading, Option<Element> trailing, SearchBarMetrics metrics, bool rtl,
                    source_location source, SearchDensity density) -> Element {
-    const SearchHeaderLayout layout { height, rtl, bool(leading), bool(trailing), density };
+    const SearchHeaderLayout layout { metrics, rtl, bool(leading), bool(trailing), density };
     auto children = elements({ rstd::move(text) });
     if (leading)
         children.push(leading.unwrap().key(compose::Key { "search-leading"_str }));

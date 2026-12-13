@@ -20,6 +20,7 @@ auto muted(Color color, float opacity) -> Color { return color.modulate({ opacit
 auto search_bar(SearchBarArgs args) -> Element {
     const auto source = compose::compiler::context()->source();
     const auto &query = args.query;
+    const auto metrics = search_bar_metrics(args.size);
     require(query.options().single_line, "search query must use a single line"_str, source);
     const auto theme = current_theme();
     const auto value = compose::read(query.value());
@@ -28,7 +29,7 @@ auto search_bar(SearchBarArgs args) -> Element {
     const auto empty = committed->is_empty();
     const auto role = empty ? SupportingTextColor : InputTextColor;
     const auto text_color = theme.colors.get(role);
-    auto format = theme.typography.get(InputTextFont).format();
+    auto format = theme.typography.get(metrics.input_font).format();
     format.wrap = TextWrap::None;
     format.overflow = TextOverflow::Ellipsis;
     if (args.right_to_left)
@@ -46,13 +47,13 @@ auto search_bar(SearchBarArgs args) -> Element {
     };
     auto leading = args.leading
                        ? args.leading->compose(compose::Key { "search-bar-leading"_str },
-                                               { icon_color(LeadingIconColor), IconSize, args.enabled }, source)
-                       : search_symbol(SearchGlyph::Search, IconSize, icon_color(LeadingIconColor));
+                                               { icon_color(LeadingIconColor), metrics.icon_size, args.enabled }, source)
+                       : search_symbol(SearchGlyph::Search, metrics.icon_size, icon_color(LeadingIconColor));
     Option<Element> trailing;
     if (args.trailing)
         trailing = Some(args.trailing->compose(compose::Key { "search-bar-trailing"_str },
-                                               { icon_color(TrailingIconColor), IconSize, args.enabled }, source));
-    auto header = search_header(rstd::move(display), Some(rstd::move(leading)), rstd::move(trailing), ContainerHeight,
+                                               { icon_color(TrailingIconColor), metrics.icon_size, args.enabled }, source));
+    auto header = search_header(rstd::move(display), Some(rstd::move(leading)), rstd::move(trailing), metrics,
                                 args.right_to_left, source);
     const auto shape = theme.shapes.get(ContainerShape);
     const ButtonStyle style { .container = args.container_color.unwrap_or(theme.colors.get(ContainerColor)),
@@ -63,7 +64,7 @@ auto search_bar(SearchBarArgs args) -> Element {
                               .content_padding = {},
                               .outline_width = 0,
                               .minimum_width = 0,
-                              .container_height = ContainerHeight };
+                              .container_height = metrics.height };
     auto bar = container_surface(rstd::move(header), Some(rstd::move(args.on_open)), style, shape, theme.motion,
                                  { .enabled = args.enabled,
                                    .indication = { .focus = ButtonFocusIndication::InsetRing },
@@ -73,6 +74,7 @@ auto search_bar(SearchBarArgs args) -> Element {
                               .horizontal(Alignment::Stretch)
                               .vertical(Alignment::Stretch)
                               .max_width(search_bar_max_width)
+                              .max_height(metrics.height)
                               .enabled(args.enabled)
                               .build())
                    .reference(NodeRef(args.anchor));
@@ -87,11 +89,12 @@ auto search_bar(SearchBarArgs args) -> Element {
 auto editable_search_bar(EditableSearchBarArgs args) -> Element {
     const auto source = compose::compiler::context()->source();
     const auto &query = args.query;
+    const auto metrics = search_bar_metrics(args.size);
     const auto theme = current_theme();
     const auto focus = *require(remember_focus_requester().get());
     const auto value = compose::read(query.value());
     auto placeholder = args.placeholder.is_empty() ? l10n::search_bar_placeholder() : rstd::move(args.placeholder);
-    const auto format = theme.typography.get(InputTextFont).format();
+    const auto format = theme.typography.get(metrics.input_font).format();
     const auto primary = theme.colors.primary;
     const auto color = [&](ColorRole role) {
         return args.enabled ? theme.colors.get(role) : muted(theme.colors.on_surface, .38f);
@@ -113,33 +116,27 @@ auto editable_search_bar(EditableSearchBarArgs args) -> Element {
           } }) },
         focus, args.enabled, args.right_to_left, source);
     auto leading = args.leading ? args.leading->compose(compose::Key { "search-input-leading"_str },
-                                                        { color(LeadingIconColor), IconSize, args.enabled }, source)
-                                : search_symbol(SearchGlyph::Search, IconSize, color(LeadingIconColor));
+                                                        { color(LeadingIconColor), metrics.icon_size, args.enabled }, source)
+                                : search_symbol(SearchGlyph::Search, metrics.icon_size, color(LeadingIconColor));
     Vec<Element> actions;
     if (args.enabled && !value.display.text()->is_empty()) {
-        actions.push(icon_button({
-            .label = l10n::search_clear_label(),
-            .on_click = clear_search_query(query, focus),
-            .content =
-                [ink = color(TrailingIconColor)](const ButtonContentScope &scope) {
-                    return search_symbol(SearchGlyph::Clear, scope.icon_size, ink);
-                },
-        }));
+        actions.push(search_action(SearchGlyph::Clear, l10n::search_clear_label(), color(TrailingIconColor),
+                                   clear_search_query(query, focus), args.right_to_left, metrics));
     }
     if (args.trailing)
         actions.push(args.trailing->compose(compose::Key { "search-input-trailing"_str },
-                                            { color(TrailingIconColor), IconSize, args.enabled }, source));
+                                            { color(TrailingIconColor), metrics.icon_size, args.enabled }, source));
     Option<Element> trailing;
     if (!actions.is_empty())
         trailing = Some<Element>(compose::Row { rstd::move(actions) });
-    auto header = search_header(rstd::move(field), Some(rstd::move(leading)), rstd::move(trailing), ContainerHeight,
+    auto header = search_header(rstd::move(field), Some(rstd::move(leading)), rstd::move(trailing), metrics,
                                 args.right_to_left, source);
     auto body = focus_properties(
         rstd::move(header).style(NodeStyleBuilder {}
                                      .horizontal(Alignment::Stretch)
-                                     .height(ContainerHeight)
+                                     .height(metrics.height)
                                      .background(args.container_color.unwrap_or(theme.colors.get(ContainerColor)))
-                                     .radius(ContainerHeight / 2)
+                                     .radius(metrics.height / 2)
                                      .enabled(args.enabled)
                                      .hit_self(false)
                                      .build()),
@@ -150,6 +147,7 @@ auto editable_search_bar(EditableSearchBarArgs args) -> Element {
 
 auto app_bar_with_search(SearchAppBarArgs args) -> Element {
     args.bar.variant = TopAppBarVariant::Search;
+    args.bar.search_height = Some(search_bar_metrics(args.size).height);
     auto input = SearchBarArgs {
         .query = rstd::move(args.query),
         .anchor = args.anchor,
@@ -160,6 +158,7 @@ auto app_bar_with_search(SearchAppBarArgs args) -> Element {
         .right_to_left = args.bar.right_to_left,
         .container_color = Some(Color { 0, 0, 0, 0 }),
         .expanded = Some(bool(args.expanded)),
+        .size = args.size,
         .leading = rstd::move(args.leading),
         .trailing = rstd::move(args.trailing),
     };

@@ -34,6 +34,8 @@ struct Entry {
     ref<str> name, detail;
 };
 
+constexpr auto docked_size = SearchBarSize::ExtraSmall;
+
 constexpr Entry destinations[] {
     { "Amsterdam"_str, "Netherlands"_str },
     { "Barcelona"_str, "Spain"_str },
@@ -126,6 +128,7 @@ auto example_section(const Theme &theme, Scalar width, State<SearchExample> acti
             .on_open = rstd::move(open),
             .placeholder = String::make(search_label(example)),
             .semantic_label = String::make(search_label(example)),
+            .size = docked_size,
         });
         bar = rstd::move(bar).style(NodeStyleBuilder {}.width(width).build());
     }
@@ -202,6 +205,7 @@ auto example_view(const Theme &theme, SearchExample example, const SearchExample
         .placeholder = String::make(hint),
         .semantic_label = String::make(hint),
         .mode = example == SearchExample::FullScreen ? SearchViewMode::FullScreen : SearchViewMode::Docked,
+        .size = example == SearchExample::FullScreen ? SearchBarSize::Medium : docked_size,
         .content = [theme, example, state, active] [[vui::compose]] () -> Element {
             return result_rows(theme, example, state, active);
         },

@@ -25,7 +25,7 @@ namespace MediumFlexible = tokens::AppBarMediumFlexibleTokens;
 namespace LargeFlexible = tokens::AppBarLargeFlexibleTokens;
 
 constexpr Scalar small_height = Small::ContainerHeight;
-constexpr Scalar search_height = Small::SearchContainerHeight;
+constexpr Scalar default_search_height = Small::SearchContainerHeight;
 constexpr Scalar search_max_width = 720;
 constexpr Scalar side_padding = Space50, title_inset = Space200, search_inset = Space100;
 constexpr Scalar icon_size = Space300;
@@ -85,7 +85,10 @@ auto value_or(const Option<T> &value, T fallback) -> T { return value ? *value :
 auto bar_heights(const TopAppBarOptions &options, bool has_subtitle) -> Heights {
     const auto metrics = variant_metrics(options.variant);
     if (!metrics.two_rows) {
-        const auto height = value_or(options.collapsed_height, value_or(options.expanded_height, small_height));
+        const auto preferred = options.variant == TopAppBarVariant::Search
+                                   ? max(small_height, value_or(options.search_height, default_search_height) + 2 * side_padding)
+                                   : small_height;
+        const auto height = value_or(options.collapsed_height, value_or(options.expanded_height, preferred));
         return { height, value_or(options.expanded_height, height) };
     }
     const auto collapsed = value_or(options.collapsed_height, small_height);
@@ -224,7 +227,7 @@ struct AppBarLayout {
     TopAppBarAlignment alignment;
     Scalar row_height;
     bool right_to_left, search, expanded;
-    Scalar minimum_title_width {};
+    Scalar minimum_title_width {}, search_height {};
 
     auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
         const auto vertical_insets = insets.top + insets.bottom;
@@ -465,13 +468,14 @@ auto top_app_bar(TopAppBarArgs slots) -> Element {
     const auto &options = slots.options;
     const auto has_subtitle = slots.subtitle_content.is_some() || !slots.subtitle.is_empty();
     const auto heights = bar_heights(options, has_subtitle);
+    const auto search_height = value_or(options.search_height, default_search_height);
     if (unsigned(options.variant) > unsigned(TopAppBarVariant::Search) ||
         unsigned(options.alignment) > unsigned(TopAppBarAlignment::Center) || !options.insets.valid() ||
         !finite(options.insets.left + options.insets.right) || !finite(heights.collapsed) ||
         !finite(heights.expanded + options.insets.top + options.insets.bottom) || heights.collapsed < 0 ||
         heights.expanded < heights.collapsed || !finite(options.collapse_fraction) ||
         !finite(options.overlap_fraction) || !finite(options.minimum_title_width) || options.minimum_title_width < 0 ||
-        !valid_colors(options))
+        !finite(search_height) || search_height < 0 || !valid_colors(options))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     const auto theme = current_theme();
@@ -507,7 +511,7 @@ auto top_app_bar(TopAppBarArgs slots) -> Element {
             children.push(make_title(theme, slots, options, small_metrics, { options.alignment, options.right_to_left, false, false, 0, 0, collapse }, 1, true));
     }
 
-    return element(BarNode { AppBarLayout { options.insets, options.alignment, row_height, options.right_to_left, search, two_rows, options.minimum_title_width } },
+    return element(BarNode { AppBarLayout { options.insets, options.alignment, row_height, options.right_to_left, search, two_rows, options.minimum_title_width, search_height } },
                    rstd::move(children),
                    source)
         .style(NodeStyleBuilder {}.background(container).horizontal(Alignment::Stretch).hit_self(false).build());

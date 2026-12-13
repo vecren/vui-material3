@@ -288,7 +288,7 @@ auto search_chip(SearchChipArgs args) -> Element {
         trailing = Some(clear_button(theme, clear_search_query(query, focus, Some(rstd::move(clear))), source));
     }
     auto body = search_header(rstd::move(editor), Some(rstd::move(leading)), rstd::move(trailing),
-                              chip::ContainerHeight, args.right_to_left, source, SearchDensity::Chip)
+                              { .height = chip::ContainerHeight }, args.right_to_left, source, SearchDensity::Chip)
                     .style(NodeStyleBuilder {}
                                .horizontal(Alignment::Stretch)
                                .height(chip::ContainerHeight)

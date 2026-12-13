@@ -16,6 +16,9 @@ enum class SearchDensity { Bar,
                            Chip };
 
 auto search_symbol(SearchGlyph glyph, Scalar size, Color color, bool rtl = false) -> Element;
-auto search_header(Element text, Option<Element> leading, Option<Element> trailing, Scalar height, bool rtl,
+[[vui::compose]]
+auto search_action(SearchGlyph glyph, String label, Color color, ClickAction action, bool rtl,
+                   const SearchBarMetrics &metrics) -> Element;
+auto search_header(Element text, Option<Element> leading, Option<Element> trailing, SearchBarMetrics metrics, bool rtl,
                    source_location source, SearchDensity density = SearchDensity::Bar) -> Element;
 }

@@ -19,6 +19,7 @@ struct [[pmacro::derive("rstd::Clone")]] SearchViewArgs {
     Action<void(ref<str>)> on_submit;
     String placeholder, semantic_label;
     SearchViewMode mode { SearchViewMode::FullScreen };
+    SearchBarSize size { SearchBarSize::Medium };
     bool right_to_left {}, show_clear { true };
     compose::Modifier modifier;
     compose::OptionalContentFor<const SearchSlotScope &> leading, trailing;

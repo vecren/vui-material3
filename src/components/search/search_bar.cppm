@@ -9,6 +9,15 @@ using vui::compose::Element;
 using vui::compose::NodeRef;
 
 export namespace vui::material3 {
+enum class SearchBarSize { ExtraSmall, Small, Medium, Large, ExtraLarge };
+
+struct SearchBarMetrics {
+    Scalar height, icon_size, inset, icon_gap;
+    TypographyRole input_font;
+};
+
+auto search_bar_metrics(SearchBarSize size = SearchBarSize::Medium) -> SearchBarMetrics;
+
 struct SearchSlotScope {
     Color color;
     Scalar icon_size;
@@ -25,6 +34,7 @@ struct [[pmacro::derive("rstd::Clone")]] SearchBarArgs {
     bool enabled { true }, right_to_left {};
     Option<Color> container_color;
     Option<bool> expanded;
+    SearchBarSize size { SearchBarSize::Medium };
     compose::OptionalContentFor<const SearchSlotScope &> leading, trailing;
 };
 
@@ -34,6 +44,7 @@ struct [[pmacro::derive("rstd::Clone")]] EditableSearchBarArgs {
     String placeholder, semantic_label;
     bool enabled { true }, right_to_left {};
     Option<Color> container_color;
+    SearchBarSize size { SearchBarSize::Medium };
     compose::OptionalContentFor<const SearchSlotScope &> leading, trailing;
 };
 
@@ -45,6 +56,7 @@ struct [[pmacro::derive("rstd::Clone")]] SearchAppBarArgs {
     String placeholder, semantic_label;
     bool enabled { true };
     TopAppBarOptions bar;
+    SearchBarSize size { SearchBarSize::Medium };
     compose::OptionalContentFor<const SearchSlotScope &> leading, trailing;
     compose::OptionalContentFor<const ButtonContentScope &> navigation, actions;
 };
