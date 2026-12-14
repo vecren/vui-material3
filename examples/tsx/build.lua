@@ -1,7 +1,7 @@
 local target = lito.target({ kind = "bin", name = "vui-material3-tsx" })
 local components = lito.plugin_outputs(target, "vui-material3", "vui-compose-plugin", "components")
 local generated = lito.run({
-  tool = lito.host_tool(target, "vui-js-bindgen", "vui-js-bindgen"),
+  tool = lito.host_tool(target, "vui-tools", "vui-js-bindgen"),
   cwd = ".",
   inputs = { components },
   outputs = { "bindings.cppm", "material3.d.ts" },
