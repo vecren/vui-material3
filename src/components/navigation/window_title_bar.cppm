@@ -35,6 +35,9 @@ struct [[pmacro::derive("rstd::Clone")]] WindowTitleBarArgs {
     Scalar width {};
     compose::WindowCaptionControls controls;
     Vec<WindowTitleBarAction> actions;
+    compose::OptionalContentFor<Scalar> center;
+    Scalar height { window_title_bar_height };
+    Scalar center_min_width {};
 };
 
 [[vui::compose]]

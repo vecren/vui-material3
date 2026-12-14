@@ -1,3 +1,6 @@
+module;
+#include <rstd/macro.hpp>
+
 module vui.material3;
 import :components.navigation.window_title_bar;
 import :components.buttons.button;
@@ -10,17 +13,66 @@ import vui.compose.window_caption;
 using namespace rstd::prelude;
 using namespace rstd::literals;
 using namespace vui::compose;
+using rstd::cmp::max;
+using rstd::cmp::min;
 
 namespace vui::material3 {
 namespace {
-constexpr Scalar button_width = 36;
-constexpr Scalar button_height = 28;
 constexpr Scalar inset = 8;
 constexpr Scalar button_gap = 2;
-constexpr WindowTitleBarIconButtonOptions caption_button_options {
-    .container = { button_width, button_height }, .icon_size = 16, .radius = 6
+constexpr Scalar center_gap = 6;
+constexpr Scalar minimum_title_width = 50;
+
+auto scaled_button(WindowTitleBarIconButtonOptions base, Scalar height) -> WindowTitleBarIconButtonOptions {
+    const auto scale = height / window_title_bar_height;
+    const auto extent = [scale](Scalar value) {
+        return Scalar(2 * f64(value * scale / 2).round().to_primitive());
+    };
+    base.container = { extent(base.container.width), extent(base.container.height) };
+    base.icon_size = extent(base.icon_size);
+    base.radius *= scale;
+    return base;
+}
+
+struct CaptionLayout {
+    Size size;
+    auto operator==(const CaptionLayout &) const -> bool = default;
+
+    auto prepare(PrepareContext &context, Option<UiId> previous, NodeStyle style) -> ComposeResult<UiNodeRef> {
+        return Ok(context.layout_adapter(previous, style, *this));
+    }
+
+    static auto center_left(Scalar extent, Scalar actions, Scalar center) -> Scalar {
+        return max(Scalar(0), min((extent - center) / 2, extent - actions - center_gap - center));
+    }
+
+    auto measure(LayoutMeasureContext &context, LayoutConstraints limits) -> Result<Size, UiError> {
+        const auto extent = min(size.width, limits.max_width.unwrap_or(size.width));
+        const auto height = min(size.height, limits.max_height.unwrap_or(size.height));
+        const auto buttons = rstd_try(context.measure_child(usize(2), { Some(Scalar(extent)), Some(Scalar(height)) }));
+        const auto available = max(Scalar(0), extent - buttons.width - center_gap);
+        const auto center = rstd_try(context.measure_child(usize(1), { Some(Scalar(available)), Some(Scalar(height)) }));
+        const auto title = center.width > 0 ? center_left(extent, buttons.width, center.width) - center_gap
+                                           : extent - buttons.width - button_gap;
+        const auto hide_title = center.width > 0 && title < minimum_title_width;
+        const auto label = hide_title ? Size {} : Size { max(Scalar(0), title), height };
+        rstd_try(context.measure_child(usize(0), { Some(Scalar(label.width)), Some(Scalar(label.height)) }));
+        return Ok(Size { extent, height });
+    }
+
+    auto arrange(LayoutArrangeContext &context, Size size) -> Result<empty, UiError> {
+        const auto caption = rstd_try(context.desired_child(usize(0)));
+        const auto center = rstd_try(context.desired_child(usize(1)));
+        const auto buttons = rstd_try(context.desired_child(usize(2)));
+        const auto place = [&](usize index, Scalar x, Size part) {
+            const auto height = min(part.height, size.height);
+            return context.arrange_child(index, { x, (size.height - height) / 2, part.width, height });
+        };
+        rstd_try(place(usize(0), 0, caption));
+        rstd_try(place(usize(1), center_left(size.width, buttons.width, center.width), center));
+        return place(usize(2), max(Scalar(0), size.width - buttons.width), buttons);
+    }
 };
-constexpr WindowTitleBarIconButtonOptions app_button_options {};
 
 constexpr PathCommand minimize_path[] {
     { PathVerb::Move, { 4, 11 } },
@@ -125,12 +177,21 @@ auto window_title_bar_icon_button(WindowTitleBarIconButtonArgs args) -> Element 
 
 auto window_title_bar(WindowTitleBarArgs args) -> Element {
     const auto source = compose::compiler::context()->source();
-    auto &[title, width, controls, app_actions] = args;
+    auto &[title, width, controls, app_actions, center, height, center_min_width] = args;
     const auto theme = current_theme();
-    const auto content_width = rstd::cmp::max(Scalar(0), width - 2 * inset);
+    const auto content_width = max(Scalar(0), width - 2 * inset);
     const auto items = controls.buttons ? controls.buttons->as_slice() : slice<WindowCaptionButton> {};
-    const auto reserved = Scalar(items.len().to_primitive()) * (caption_button_options.container.width + button_gap) +
-                          Scalar(app_actions.len().to_primitive()) * (app_button_options.container.width + button_gap);
+    auto app_button_options = scaled_button({}, height);
+    auto caption_button_options = scaled_button({ .container = { 36, 28 }, .icon_size = 16, .radius = 6 }, height);
+    const auto available_width = [&] {
+        const auto reserved = Scalar(items.len().to_primitive()) * (caption_button_options.container.width + button_gap) +
+                              Scalar(app_actions.len().to_primitive()) * (app_button_options.container.width + button_gap);
+        return max(Scalar(0), content_width - max(Scalar(0), reserved - button_gap) - center_gap);
+    };
+    if (center && available_width() < center_min_width) {
+        app_button_options.container.width = app_button_options.container.height;
+        caption_button_options.container.width = caption_button_options.container.height;
+    }
     auto format = theme.typography.get(TypographyRole::TitleSmall).format();
     format.max_lines = 1;
     format.overflow = TextOverflow::Ellipsis;
@@ -177,22 +238,24 @@ auto window_title_bar(WindowTitleBarArgs args) -> Element {
     auto caption = compose::text(title.as_str())
                        .format(format)
                        .color(theme.colors.on_surface)
+                       .modifier(Modifier {}.clip())
+                       .style(NodeStyleBuilder {}.hit_self(false).build());
+    auto middle = compose::Stack { center ? center->compose(compose::Key { "center"_str }, available_width(), source) : Element {} }
+                      .style(NodeStyleBuilder {}.hit_self(false).build())
+                      .reference(controls.center_region);
+    auto content = element(CaptionLayout { { content_width, height } },
+                           elements({ rstd::move(caption), rstd::move(middle), rstd::move(actions) }),
+                           source)
                        .style(NodeStyleBuilder {}
-                                  .width(rstd::cmp::max(Scalar(0), content_width - reserved))
-                                  .horizontal(Alignment::Start)
-                                  .vertical(Alignment::Center)
+                                  .width(content_width)
+                                  .height(height)
+                                  .horizontal(Alignment::Center)
                                   .hit_self(false)
                                   .build());
-    auto content = compose::Stack { rstd::move(caption), rstd::move(actions) }.style(NodeStyleBuilder {}
-                                                                                         .width(content_width)
-                                                                                         .height(window_title_bar_height)
-                                                                                         .horizontal(Alignment::Center)
-                                                                                         .hit_self(false)
-                                                                                         .build());
     return compose::Stack { { rstd::move(content) }, source }
         .style(NodeStyleBuilder {}
                    .width(width)
-                   .height(window_title_bar_height)
+                   .height(height)
                    .background(theme.colors.surface_container)
                    .hit_self(false)
                    .build())
