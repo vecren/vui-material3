@@ -44,17 +44,17 @@ struct LinearProgressMotion {
 
 struct [[pmacro::derive("rstd::Clone")]] ProgressIndicatorOptions {
     // Empty progress selects the indeterminate indicator. Extent is the length or diameter.
-    Option<Scalar> progress, extent, thickness, gap, stop_size, amplitude, wavelength;
-    Option<Color> color, track_color;
+    Option<Scalar> progress {}, extent {}, thickness {}, gap {}, stop_size {}, amplitude {}, wavelength {};
+    Option<Color> color {}, track_color {};
     bool animate { true }, right_to_left {};
     // An empty label uses the control's default accessible name.
-    String label;
+    String label {};
     // Tints the remaining track in normalized coordinates on determinate linear indicators.
-    Option<ProgressBuffer> buffer;
+    Option<ProgressBuffer> buffer {};
     // A live source is determinate and updates the mounted indicator without recomposition.
-    state::Value<ProgressValue> live_value;
+    state::Value<ProgressValue> live_value {};
     // Opt-in motion for the flat linear indicator. Animate=false snaps to the target or a fixed phase.
-    LinearProgressMotion linear_motion;
+    LinearProgressMotion linear_motion {};
 };
 
 [[vui::compose]]

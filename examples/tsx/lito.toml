@@ -1,0 +1,39 @@
+[package]
+name = "vui-material3-tsx"
+version = "0.1.1"
+license = "MIT OR Apache-2.0"
+standard = "c++23"
+
+[[bin]]
+name = "vui-material3-tsx"
+sources = ["main.cpp"]
+link-stdlib = false
+
+[profile.base]
+exceptions = true
+rtti = false
+
+[profile.debug]
+host-exceptions = false
+
+[profile.release]
+host-exceptions = false
+
+[profile.plain]
+host-exceptions = false
+
+[dependencies]
+vui-material3 = "0.1.1"
+vui-js = "0.1.1"
+vui-js-bindgen = { version = "0.1.1", usage = "tool" }
+vui-compose-plugin = "0.1.1"
+vui-examples = "0.1.0"
+vui = "0.1.1"
+rstd-std = "0.1.19"
+rstd-nostd = { version = "0.1.5", usage = "link", condition = 'target.os == "linux" || target.os == "windows"' }
+
+[[when]]
+condition = 'target.os == "macos"'
+
+[when.usage]
+system-libraries = ["c++"]

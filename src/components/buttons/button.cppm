@@ -141,15 +141,15 @@ struct [[pmacro::derive("rstd::Clone")]] ButtonArgs {
     ClickResultAction on_click;
     bool enabled { true };
     ButtonVariant variant { ButtonVariant::Filled };
-    Option<ButtonStyle> style;
-    Option<ButtonSize> size;
-    Option<ButtonShapes> shapes;
-    Option<TextFormatValue> label_format;
-    Option<ButtonInteractionSource> interaction_source;
-    ButtonIndication indication;
+    Option<ButtonStyle> style {};
+    Option<ButtonSize> size {};
+    Option<ButtonShapes> shapes {};
+    Option<TextFormatValue> label_format {};
+    Option<ButtonInteractionSource> interaction_source {};
+    ButtonIndication indication {};
     bool precision_pointer {}, right_to_left {};
-    compose::Modifier modifier;
-    OptionalButtonSlot leading, trailing, content;
+    compose::Modifier modifier {};
+    OptionalButtonSlot leading {}, trailing {}, content {};
 
     friend auto operator==(const ButtonArgs &, const ButtonArgs &) -> bool = default;
 };
