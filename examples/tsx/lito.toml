@@ -11,16 +11,8 @@ link-stdlib = false
 
 [profile.base]
 exceptions = true
+host-exceptions = false
 rtti = false
-
-[profile.debug]
-host-exceptions = false
-
-[profile.release]
-host-exceptions = false
-
-[profile.plain]
-host-exceptions = false
 
 [dependencies]
 vui-material3 = "0.1.1"
