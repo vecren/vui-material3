@@ -364,7 +364,8 @@ auto slider_style(const Theme &theme, SliderVariant variant) -> SliderStyle {
                         .thumb = colors.get(HandleColor),
                         .active_shape = theme.shapes.get(ActiveTrackShape),
                         .inactive_shape = theme.shapes.get(InactiveTrackShape),
-                        .thumb_shape = theme.shapes.get(HandleShape) };
+                        .thumb_shape = theme.shapes.get(HandleShape),
+                        .minimum_interactive_size = theme.minimum_interactive_size };
     if (variant == SliderVariant::Legacy) {
         style.inactive = colors.surface_container_highest;
         style.thickness = 4;

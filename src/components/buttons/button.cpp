@@ -319,6 +319,7 @@ auto button_style(const Theme &theme, ButtonVariant variant) -> ButtonStyle {
         .radius = theme.button_radius,
         .content_padding = { BaselineButtonTokens::LeadingSpace, MeasurementTokens::Space100, BaselineButtonTokens::TrailingSpace, MeasurementTokens::Space100 },
         .container_height = BaselineButtonTokens::ContainerHeight,
+        .minimum_interactive_size = theme.minimum_interactive_size,
         .focus_inner = Some(Color(colors.on_secondary)),
     };
     auto content = [&](ColorRole normal, ColorRole disabled, float alpha) {

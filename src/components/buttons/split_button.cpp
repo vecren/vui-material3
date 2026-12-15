@@ -159,7 +159,7 @@ auto split_button_layout(SplitButtonLayoutArgs args) -> Element {
     children.push(rstd::move(leading));
     children.push(rstd::move(trailing));
     return element(SplitElement { { spacing, right_to_left } }, rstd::move(children), source)
-        .style(NodeStyleBuilder {}.min_height(48).hit_self(false).build());
+        .style(NodeStyleBuilder {}.min_height(current_theme().minimum_interactive_size).hit_self(false).build());
 }
 
 auto split_button(SplitButtonArgs options) -> Element {

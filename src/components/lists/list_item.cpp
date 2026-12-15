@@ -146,7 +146,7 @@ auto make_list_item(Args &args, Option<ClickAction> clicked, SemanticsRole role,
                               .outline_width = 0,
                               .minimum_width = 0,
                               .container_height = 0,
-                              .minimum_interactive_size = 48 };
+                              .minimum_interactive_size = theme.minimum_interactive_size };
     auto interactive = button_surface(
         rstd::move(content),
         clicked.unwrap(),

@@ -8,11 +8,14 @@ using vui::compose::Element;
 
 export namespace vui::material3 {
 struct Theme {
+    static constexpr Scalar default_minimum_interactive_size = 48;
+
     ColorScheme colors;
     Scalar button_radius { 24 };
     Shapes shapes;
     Typography typography;
     MotionScheme motion { MotionScheme::standard() };
+    Scalar minimum_interactive_size { default_minimum_interactive_size };
 
     friend auto operator==(const Theme &, const Theme &) -> bool = default;
 };

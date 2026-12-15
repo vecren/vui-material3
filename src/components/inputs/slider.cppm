@@ -32,7 +32,7 @@ struct SliderStyle {
     Color active_stop, inactive_stop;
     bool inactive_ticks { true };
     // The minimum hit extent perpendicular to the track.
-    Scalar minimum_interactive_size { 48 };
+    Scalar minimum_interactive_size { Theme::default_minimum_interactive_size };
     Color thumb_outline { 0, 0, 0, 0 };
     Scalar thumb_outline_width {};
 

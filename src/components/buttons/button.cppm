@@ -65,7 +65,8 @@ struct ButtonStyle {
     Option<Color> disabled_outline;
     ButtonElevation elevation;
     Color shadow_color { 0, 0, 0, .24f };
-    Scalar minimum_width { 58 }, container_height { 40 }, minimum_interactive_size { 48 };
+    Scalar minimum_width { 58 }, container_height { 40 };
+    Scalar minimum_interactive_size { Theme::default_minimum_interactive_size };
     Option<Color> focus_inner;
 
     friend auto operator==(const ButtonStyle &, const ButtonStyle &) -> bool = default;

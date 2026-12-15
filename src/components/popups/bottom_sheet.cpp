@@ -21,7 +21,6 @@ namespace vui::material3 {
 namespace {
 using namespace tokens::SheetBottomTokens;
 using enum BottomSheetValue;
-constexpr Scalar handle_hit_height = 48;
 constexpr Scalar positional_threshold = 56, velocity_threshold = 125;
 constexpr PanOptions sheet_pan { .axis = PanAxis::Vertical };
 
@@ -647,7 +646,10 @@ auto bottom_handle(BottomSheetValue value, const SheetTransition &transition, co
                                .vertical(Alignment::Center)
                                .hit_test_visible(false)
                                .build());
-    auto style = NodeStyleBuilder {}.width(handle_hit_height).height(handle_hit_height).build();
+    auto style = NodeStyleBuilder {}
+                     .width(max(DockedDragHandleWidth, theme.minimum_interactive_size))
+                     .height(max(DockedDragHandleHeight, theme.minimum_interactive_size))
+                     .build();
     if (!gestures_enabled || !reachable_lower_anchor)
         return compose::Stack { { rstd::move(grip) }, source }.style(
             NodeStyleBuilder(style).hit_test_visible(false).build());

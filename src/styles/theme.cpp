@@ -24,6 +24,8 @@ auto expressive_theme() -> Theme {
 auto current_theme() -> Theme { return read(local_theme).value; }
 
 auto with_theme(ThemeArgs args) -> Element {
+    if (!finite(args.theme.minimum_interactive_size) || args.theme.minimum_interactive_size < 0)
+        fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     return provide({ local_theme.provides(StableValue { move(args.theme) }) }, move(args.content));
 }
 }

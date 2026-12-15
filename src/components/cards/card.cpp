@@ -148,7 +148,7 @@ auto card_face(Element content, Option<ClickAction> clicked, Option<bool> checke
         .elevation = { elevation.resting, elevation.pressed, elevation.focused, elevation.hovered, elevation.disabled },
         .minimum_width = 0,
         .container_height = 0,
-        .minimum_interactive_size = clickable ? Scalar(48) : Scalar(0)
+        .minimum_interactive_size = clickable ? theme.minimum_interactive_size : Scalar(0)
     };
     auto body =
         compose::Column { { rstd::move(content) }, source }

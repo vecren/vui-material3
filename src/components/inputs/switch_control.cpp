@@ -21,7 +21,6 @@ using namespace SwitchTokens;
 
 constexpr Color transparent { 0, 0, 0, 0 };
 constexpr Scalar travel = TrackWidth - TrackHeight;
-constexpr Scalar minimum_touch_height = 48;
 constexpr Scalar fling_speed = 125;
 constexpr PanOptions pan_options { .axis = PanAxis::Horizontal };
 
@@ -444,8 +443,11 @@ auto switch_control(SwitchArgs args) -> Element {
                 },
                 { .focus_on_press = false, .pointer_enabled = false },
                 source)
-                .style(
-                    NodeStyleBuilder {}.width(TrackWidth).height(minimum_touch_height).enabled(args.enabled).build());
+                .style(NodeStyleBuilder {}
+                           .width(max(TrackWidth, theme.minimum_interactive_size))
+                           .height(max(TrackHeight, theme.minimum_interactive_size))
+                           .enabled(args.enabled)
+                           .build());
         auto description = semantics({ .role = Some(SemanticsRole::Switch),
                                        .label = Some(rstd::move(args.label)),
                                        .checked = Some(bool(checked)) });
