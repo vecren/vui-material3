@@ -58,3 +58,5 @@ auto rich_tooltip(RichTooltipArgs args) -> Element;
 namespace vui::material3 {
 auto tooltip_position(Rect anchor, Rect available, Size content, TooltipOptions options) -> Point;
 }
+
+export extern template struct vui::compose::compiler::NamedCall<&vui::material3::plain_tooltip>;

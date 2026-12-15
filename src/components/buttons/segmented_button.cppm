@@ -43,3 +43,5 @@ auto single_choice_segmented_button_row(SingleChoiceSegmentedButtonRowArgs args)
 [[vui::compose]]
 auto multi_choice_segmented_button_row(MultiChoiceSegmentedButtonRowArgs args) -> Element;
 } // namespace vui::material3
+
+export extern template struct vui::compose::compiler::NamedCall<&vui::material3::single_choice_segmented_button_row>;

@@ -493,3 +493,5 @@ auto interactive_scrollbar(ScrollbarArgs args) -> Element {
     return scrollbar_overlay(rstd::move(viewport), rstd::move(scroll), options, style, true, source);
 }
 } // namespace vui::material3
+
+template struct vui::compose::compiler::NamedCall<&vui::material3::interactive_scrollbar>;

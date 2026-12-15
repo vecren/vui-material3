@@ -447,3 +447,5 @@ auto busy_button(BusyButtonArgs args) -> Element {
     return slot_button(args, current_theme(), compose::compiler::context()->source(), &args.state);
 }
 } // namespace vui::material3
+
+template struct vui::compose::compiler::NamedCall<&vui::material3::button>;

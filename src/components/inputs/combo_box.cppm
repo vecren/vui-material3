@@ -76,3 +76,5 @@ auto editable_combo_box(EditableComboBoxArgs args) -> compose::Element;
 
 export template <>
 inline constexpr bool vui::compose::compiler::input_stable<vui::material3::ComboBoxHostArgs> = true;
+
+export extern template struct vui::compose::compiler::NamedCall<&vui::material3::combo_box>;

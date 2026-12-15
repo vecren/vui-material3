@@ -66,3 +66,5 @@ struct [[pmacro::derive("rstd::Clone")]] AlertDialogArgs {
 [[vui::compose]]
 auto alert_dialog(AlertDialogArgs args) -> Element;
 } // namespace vui::material3
+
+export extern template struct vui::compose::compiler::NamedCall<&vui::material3::alert_dialog>;

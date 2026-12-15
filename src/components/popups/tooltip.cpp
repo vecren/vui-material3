@@ -194,3 +194,5 @@ auto rich_tooltip(RichTooltipArgs slots) -> Element {
     return surface(rstd::move(content), theme, style, Rich::ContainerShape, Rich::ContainerColor, rich_max_width, Rich::ContainerElevation, source);
 }
 } // namespace vui::material3
+
+template struct vui::compose::compiler::NamedCall<&vui::material3::plain_tooltip>;

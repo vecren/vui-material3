@@ -27,3 +27,5 @@ auto with_theme(ThemeArgs args) -> Element {
     return provide({ local_theme.provides(StableValue { move(args.theme) }) }, move(args.content));
 }
 }
+
+template struct vui::compose::compiler::NamedCall<&vui::material3::current_theme>;

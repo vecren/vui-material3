@@ -269,3 +269,5 @@ auto alert_dialog(AlertDialogArgs slots) -> Element {
                           source);
 }
 } // namespace vui::material3
+
+template struct vui::compose::compiler::NamedCall<&vui::material3::alert_dialog>;

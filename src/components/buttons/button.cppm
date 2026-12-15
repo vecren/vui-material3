@@ -185,3 +185,5 @@ export template <>
 inline constexpr bool vui::compose::compiler::input_stable<vui::material3::ButtonArgs> = true;
 export template <>
 inline constexpr bool vui::compose::compiler::input_stable<vui::material3::BusyButtonArgs> = true;
+
+export extern template struct vui::compose::compiler::NamedCall<&vui::material3::button>;

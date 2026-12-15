@@ -225,3 +225,5 @@ auto icon_toggle_button(IconToggleButtonArgs args) -> Element {
     return make_icon_button(args, rstd::move(clicked), Some(bool(args.checked)), current_theme(), *compose::compiler::context());
 }
 } // namespace vui::material3
+
+template struct vui::compose::compiler::NamedCall<&vui::material3::icon_button>;

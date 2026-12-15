@@ -219,3 +219,5 @@ auto text_field(TextFieldArgs args) -> Element {
         source);
 }
 }
+
+template struct vui::compose::compiler::NamedCall<&vui::material3::text_field>;

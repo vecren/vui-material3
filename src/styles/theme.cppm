@@ -35,3 +35,5 @@ auto with_theme(ThemeArgs args) -> Element;
 
 export template <>
 inline constexpr bool vui::compose::compiler::input_stable<vui::material3::ThemeArgs> = true;
+
+export extern template struct vui::compose::compiler::NamedCall<&vui::material3::current_theme>;

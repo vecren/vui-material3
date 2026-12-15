@@ -23,3 +23,5 @@ struct [[pmacro::derive("rstd::Clone")]] TooltipBoxArgs {
 [[vui::compose]]
 auto tooltip_box(TooltipBoxArgs args) -> Element;
 }
+
+export extern template struct vui::compose::compiler::NamedCall<&vui::material3::tooltip_box>;

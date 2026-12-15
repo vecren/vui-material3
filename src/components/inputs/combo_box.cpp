@@ -821,3 +821,5 @@ auto editable_combo_box(EditableComboBoxArgs args) -> Element {
             EditableComboAnchor { rstd::move(overlay), rstd::move(owner), rstd::move(model), editor.clone(), focus });
 }
 } // namespace vui::material3
+
+template struct vui::compose::compiler::NamedCall<&vui::material3::combo_box>;

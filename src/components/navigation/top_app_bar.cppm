@@ -50,3 +50,5 @@ struct [[pmacro::derive("rstd::Clone")]] TopAppBarArgs {
 [[vui::compose]]
 auto top_app_bar(TopAppBarArgs args) -> Element;
 }
+
+export extern template struct vui::compose::compiler::NamedCall<&vui::material3::top_app_bar>;

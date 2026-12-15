@@ -878,3 +878,5 @@ auto dropdown_menu_item(DropdownMenuItemArgs options) -> Element {
                      rstd::move(options.focus_requester));
 }
 } // namespace vui::material3
+
+template struct vui::compose::compiler::NamedCall<&vui::material3::dropdown_menu_item>;

@@ -39,3 +39,5 @@ auto non_interactive_scrollbar(ScrollbarArgs args) -> compose::Element;
 [[vui::compose]]
 auto interactive_scrollbar(ScrollbarArgs args) -> compose::Element;
 }
+
+export extern template struct vui::compose::compiler::NamedCall<&vui::material3::interactive_scrollbar>;

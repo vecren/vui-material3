@@ -86,3 +86,5 @@ export template <>
 inline constexpr bool vui::compose::compiler::input_stable<vui::material3::IconButtonArgs> = true;
 export template <>
 inline constexpr bool vui::compose::compiler::input_stable<vui::material3::IconToggleButtonArgs> = true;
+
+export extern template struct vui::compose::compiler::NamedCall<&vui::material3::icon_button>;

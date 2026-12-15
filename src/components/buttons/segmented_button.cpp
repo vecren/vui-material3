@@ -254,3 +254,5 @@ auto multi_choice_segmented_button_row(MultiChoiceSegmentedButtonRowArgs args) -
     return segmented_row(args.items.as_slice(), rstd::move(args.on_selection_change), args.options, SemanticsRole::Checkbox, current_theme(), compose::compiler::context()->source());
 }
 } // namespace vui::material3
+
+template struct vui::compose::compiler::NamedCall<&vui::material3::single_choice_segmented_button_row>;

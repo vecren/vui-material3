@@ -607,3 +607,5 @@ auto tooltip_box(TooltipBoxArgs args) -> Element {
     return rstd::move(trigger).behavior(TooltipTriggerBinding { overlay, reference, rstd::move(content), options });
 }
 } // namespace vui::material3
+
+template struct vui::compose::compiler::NamedCall<&vui::material3::tooltip_box>;

@@ -49,3 +49,5 @@ struct [[pmacro::derive("rstd::Clone")]] TextFieldArgs {
 [[vui::compose]]
 auto text_field(TextFieldArgs args) -> compose::Element;
 }
+
+export extern template struct vui::compose::compiler::NamedCall<&vui::material3::text_field>;

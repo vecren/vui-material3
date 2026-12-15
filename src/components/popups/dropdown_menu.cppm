@@ -193,3 +193,5 @@ namespace vui::material3 {
 auto legacy_dropdown_menu_content(Vec<Element> items, LegacyDropdownMenuOptions options = {},
                                   source_location source = source_location::current()) -> Element;
 }
+
+export extern template struct vui::compose::compiler::NamedCall<&vui::material3::dropdown_menu_item>;

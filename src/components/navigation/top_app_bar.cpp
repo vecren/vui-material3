@@ -517,3 +517,5 @@ auto top_app_bar(TopAppBarArgs slots) -> Element {
         .style(NodeStyleBuilder {}.background(container).horizontal(Alignment::Stretch).hit_self(false).build());
 }
 } // namespace vui::material3
+
+template struct vui::compose::compiler::NamedCall<&vui::material3::top_app_bar>;
