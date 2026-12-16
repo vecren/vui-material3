@@ -32,6 +32,7 @@ struct ScrollbarArgs {
     Element viewport;
     NodeRef scroll;
     ScrollbarOptions options;
+    compose::Modifier modifier;
 };
 
 [[vui::compose]]

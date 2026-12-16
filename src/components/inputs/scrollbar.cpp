@@ -430,15 +430,13 @@ struct PresentScrollbar {
     }
 };
 
-auto scrollbar_overlay(Element viewport, NodeRef scroll, const ScrollbarOptions &options, ScrollbarStyle style,
-                       bool interactive, source_location source) -> Element {
+auto scrollbar_overlay(ScrollbarArgs args, ScrollbarStyle style, bool interactive, source_location source) -> Element {
+    auto &[viewport, scroll, options, modifier] = args;
     if (!valid_style(style) || unsigned(options.axis) > unsigned(ScrollbarAxis::Vertical))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
     const auto vertical = options.axis == ScrollbarAxis::Vertical;
     const auto reverse = options.reverse_direction != (!vertical && options.right_to_left);
-    auto overlay_style = NodeStyle { .layout = viewport.data().style.layout, .hit_self = false };
-    overlay_style.layout.gap = overlay_style.layout.padding = 0;
     NodeRef rail;
     const auto thumb_style = NodeStyleBuilder {}.hit_self(false).build();
     const auto track_style = NodeStyleBuilder {}.hit_test_visible(false).build();
@@ -454,9 +452,10 @@ auto scrollbar_overlay(Element viewport, NodeRef scroll, const ScrollbarOptions 
     return element(ScrollbarOverlayLayout { style.thickness, style.main_axis_inset, style.cross_axis_inset, vertical, options.right_to_left },
                    elements({ rstd::move(viewport), rstd::move(track) }),
                    source)
-        .style(overlay_style)
+        .hit_self(false)
         .behavior(
-            PresentScrollbar { { style, interactive, vertical, options.right_to_left, options.fade, rail, scroll } });
+            PresentScrollbar { { style, interactive, vertical, options.right_to_left, options.fade, rail, scroll } })
+        .modifier(modifier);
 }
 } // namespace
 
@@ -481,16 +480,14 @@ auto interactive_scrollbar_style(const Theme &theme) -> ScrollbarStyle {
 
 auto non_interactive_scrollbar(ScrollbarArgs args) -> Element {
     const auto source = compose::compiler::context()->source();
-    auto &[viewport, scroll, options] = args;
-    const auto style = options.style ? *options.style : non_interactive_scrollbar_style(current_theme());
-    return scrollbar_overlay(rstd::move(viewport), rstd::move(scroll), options, style, false, source);
+    const auto style = args.options.style ? *args.options.style : non_interactive_scrollbar_style(current_theme());
+    return scrollbar_overlay(rstd::move(args), style, false, source);
 }
 
 auto interactive_scrollbar(ScrollbarArgs args) -> Element {
     const auto source = compose::compiler::context()->source();
-    auto &[viewport, scroll, options] = args;
-    const auto style = options.style ? *options.style : interactive_scrollbar_style(current_theme());
-    return scrollbar_overlay(rstd::move(viewport), rstd::move(scroll), options, style, true, source);
+    const auto style = args.options.style ? *args.options.style : interactive_scrollbar_style(current_theme());
+    return scrollbar_overlay(rstd::move(args), style, true, source);
 }
 } // namespace vui::material3
 

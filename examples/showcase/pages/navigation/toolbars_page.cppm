@@ -30,13 +30,22 @@ auto tool_action(Feedback feedback, ref<str> title, VectorIcon icon) -> AppBarIt
 }
 
 auto editor_actions(Feedback feedback) -> Element {
-    Vec<AppBarItem> actions;
-    actions.push(tool_action(feedback, "Find"_str, symbols::search()));
-    actions.push(tool_action(feedback, "Favorite"_str, symbols::favorite()));
-    actions.push(tool_action(feedback, "Previous"_str, symbols::arrow_back()));
-    actions.push(tool_action(feedback, "Next"_str, symbols::arrow_forward()));
-    actions.push(tool_action(feedback, "Settings"_str, symbols::settings()));
-    return app_bar_row({ .key = compose::Key { "editor-actions"_str }, .items = rstd::move(actions) });
+    Vec<ButtonGroupItem> actions;
+    const auto add = [&](ref<str> title, VectorIcon icon) {
+        actions.push(toolbar_action({
+            .key = compose::Key { title },
+            .label = String::make(title),
+            .icon = glyph(icon),
+            .on_click = record(feedback, title),
+            .tooltip = label_tooltip(),
+        }));
+    };
+    add("Find"_str, symbols::search());
+    add("Favorite"_str, symbols::favorite());
+    add("Previous"_str, symbols::arrow_back());
+    add("Next"_str, symbols::arrow_forward());
+    add("Settings"_str, symbols::settings());
+    return toolbar_actions({ .key = compose::Key { "editor-actions"_str }, .actions = rstd::move(actions) });
 }
 
 auto floating_sample(bool expanded, bool vertical, Feedback feedback) -> Element {

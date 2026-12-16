@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :components.navigation.toolbar;
 import :components.navigation.app_bar;
+import :components.buttons.icon_button;
 import :components.popups.dropdown_menu;
 import :components.popups.popup_surface;
 import :styles.surface_context;
@@ -151,6 +152,52 @@ auto toolbar_host(ToolbarHostArgs args) -> Element {
     return dropdown_menu_host({ .content = rstd::move(args.content) });
 }
 
+auto toolbar_action(ToolbarActionArgs args) -> ButtonGroupItem {
+    auto key = rstd::move(args.key);
+    const ButtonGroupItemOptions options { .preferred_width = args.preferred_width, .compression_limit = 0,
+                                           .weight = args.weight, .enabled = args.enabled };
+    auto action = rstd::rc::make_rc<ToolbarActionArgs>(rstd::move(args));
+    return {
+        rstd::move(key),
+        [action](const ButtonGroupItemScope &scope) {
+            if (action->checked)
+                return icon_toggle_button({
+                    .label = action->label.clone(),
+                    .checked = *action->checked,
+                    .on_change = [clicked = action->on_click](bool) { clicked(); },
+                    .enabled = action->enabled,
+                    .variant = action->variant,
+                    .interaction_source = Some(ButtonInteractionSource(scope.interactions)),
+                    .right_to_left = scope.right_to_left,
+                    .tooltip = action->tooltip,
+                    .content = action->icon,
+                });
+            return icon_button({
+                .label = action->label.clone(),
+                .on_click = action->on_click,
+                .enabled = action->enabled,
+                .variant = action->variant,
+                .interaction_source = Some(ButtonInteractionSource(scope.interactions)),
+                .right_to_left = scope.right_to_left,
+                .tooltip = action->tooltip,
+                .content = action->icon,
+            });
+        },
+        [action](const MenuItemScope &scope) {
+            return dropdown_menu_item({
+                .label = action->label.clone(),
+                .on_click = scope.on_select(action->on_click, action->dismiss_order),
+                .enabled = action->enabled,
+                .right_to_left = scope.right_to_left,
+                .checked = action->checked,
+                .position = scope.position,
+                .leading = action->icon,
+            });
+        },
+        options
+    };
+}
+
 auto toolbar_actions(ToolbarActionsArgs args) -> Element {
     Vec<AppBarItem> items;
     Vec<detail::ToolbarItemSize> sizes;
@@ -169,9 +216,7 @@ auto toolbar_actions(ToolbarActionsArgs args) -> Element {
                 });
                 return content.compose(compose::Key { "content"_str }, { source, {}, scope.right_to_left });
             },
-            [overflow = rstd::move(action.overflow)](const AppBarMenuItemScope &scope) {
-                return overflow.compose(compose::Key { "overflow"_str }, scope.dismiss);
-            },
+            rstd::move(action.overflow),
         });
     }
     return detail::toolbar_row({ .key = rstd::move(args.key),

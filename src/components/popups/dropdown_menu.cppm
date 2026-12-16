@@ -38,6 +38,30 @@ struct MenuPosition {
     Index index {}, count { 1 };
 };
 
+enum class DismissOrder { BeforeAction,
+                          AfterAction };
+
+struct MenuItemScope {
+    ClickAction dismiss;
+    MenuPosition position;
+    bool right_to_left {};
+
+    auto on_select(ClickAction action, DismissOrder order = DismissOrder::AfterAction) const -> ClickAction {
+        return [dismiss = dismiss, action = rstd::move(action), order] {
+            if (order == DismissOrder::BeforeAction) {
+                dismiss();
+                action();
+            } else {
+                action();
+                dismiss();
+            }
+        };
+    }
+
+    // Existing button group slots accept only the dismiss action.
+    operator ClickAction() const { return dismiss; }
+};
+
 enum class MenuColorStyle { Standard,
                             Vibrant };
 

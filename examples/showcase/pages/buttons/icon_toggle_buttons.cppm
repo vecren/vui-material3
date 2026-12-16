@@ -54,6 +54,7 @@ auto icon_samples(IconToggleButtonsState state, ToggleSample on_toggle, vui::mat
             .label = String::make(sample.action),
             .on_click = on_click,
             .variant = sample.variant,
+            .tooltip = label_tooltip(),
             .content = icon_slot(sample.icon()),
         }));
         toggles.push(icon_toggle_button({
@@ -64,6 +65,7 @@ auto icon_samples(IconToggleButtonsState state, ToggleSample on_toggle, vui::mat
                     on_toggle(index, next);
                 },
             .variant = sample.variant,
+            .tooltip = label_tooltip(),
             .content = icon_slot(symbols::favorite(), checked ? 1 : 0),
         }));
     }

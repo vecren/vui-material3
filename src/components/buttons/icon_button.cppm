@@ -41,6 +41,9 @@ struct [[pmacro::derive("rstd::Clone")]] IconButtonArgs {
     ButtonIndication indication { .focus = ButtonFocusIndication::InsetRing };
     bool right_to_left {};
     compose::Modifier modifier;
+    Option<compose::NodeRef> reference;
+    Option<compose::FocusRequester> focus_requester;
+    Option<TooltipOptions> tooltip;
     ButtonSlot content;
 
     friend auto operator==(const IconButtonArgs &, const IconButtonArgs &) -> bool = default;
@@ -61,6 +64,9 @@ struct [[pmacro::derive("rstd::Clone")]] IconToggleButtonArgs {
     ButtonIndication indication { .focus = ButtonFocusIndication::InsetRing };
     bool right_to_left {};
     compose::Modifier modifier;
+    Option<compose::NodeRef> reference;
+    Option<compose::FocusRequester> focus_requester;
+    Option<TooltipOptions> tooltip;
     ButtonSlot content;
 
     friend auto operator==(const IconToggleButtonArgs &, const IconToggleButtonArgs &) -> bool = default;

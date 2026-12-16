@@ -141,17 +141,22 @@ auto menu_panel(const Theme &theme, Scalar width, Scalar padding, bool expanded,
         clicked();
         changed(false);
     } };
-    auto document =
-        floating_action_button_menu_item({ .label = "New document"_Str, .on_click = choose, .leading = graphic(plus) });
-    auto favorites = floating_action_button_menu_item({
-        .label = "Open favorites"_Str,
-        .on_click = choose,
-        .color = FloatingActionButtonColor::SecondaryContainer,
-        .leading = graphic(symbols::favorite()),
-    });
-    Vec<Element> items;
-    items.push(rstd::move(document));
-    items.push(rstd::move(favorites));
+    Vec<FabMenuEntry> entries;
+    entries.push({ compose::Key { "document"_str }, [choose] {
+        return floating_action_button_menu_item({
+            .label = "New document"_Str,
+            .on_click = choose,
+            .leading = graphic(plus),
+        });
+    } });
+    entries.push({ compose::Key { "favorites"_str }, [choose] {
+        return floating_action_button_menu_item({
+            .label = "Open favorites"_Str,
+            .on_click = choose,
+            .color = FloatingActionButtonColor::SecondaryContainer,
+            .leading = graphic(symbols::favorite()),
+        });
+    } });
     auto menu = floating_action_button_menu({
         .trigger = rstd::move(trigger),
         .expanded = expanded,
@@ -159,7 +164,7 @@ auto menu_panel(const Theme &theme, Scalar width, Scalar padding, bool expanded,
             [changed] {
                 changed(false);
             },
-        .items = rstd::move(items),
+        .entries = rstd::move(entries),
     });
     auto anchored = compose::Stack { rstd::move(menu) }.style(
         NodeStyleBuilder {}.horizontal(Alignment::End).vertical(Alignment::End).hit_self(false).build());

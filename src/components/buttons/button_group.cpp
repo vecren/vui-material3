@@ -382,11 +382,13 @@ struct GroupMenuEntry {
 };
 
 [[vui::compose]]
-auto overflow_entries(const Vec<GroupMenuEntry> &entries, ClickAction dismiss) -> Element {
+auto overflow_entries(const Vec<GroupMenuEntry> &entries, ClickAction dismiss, bool right_to_left) -> Element {
     Vec<Element> children;
+    Index index {};
     for (const auto &entry : entries) {
         auto group = compose::group(entry.key);
-        children.push(entry.slot.compose(entry.key, dismiss).key(entry.key));
+        const MenuPosition position { index++, Index(entries.len().to_primitive()) };
+        children.push(entry.slot.compose(entry.key, { dismiss, position, right_to_left }).key(entry.key));
     }
     return fragment(rstd::move(children));
 }
@@ -484,8 +486,8 @@ auto group_content(CompositionContext &context, const ButtonGroupArgs &options, 
             rstd::move(body),
             anchor,
             Content { [entries = rstd::rc::make_rc<Vec<GroupMenuEntry>>(rstd::move(entries)),
-                       dismiss]() -> Element {
-                return overflow_entries(*entries, dismiss);
+                       dismiss, rtl = options.right_to_left]() -> Element {
+                return overflow_entries(*entries, dismiss, rtl);
             } },
             dismiss,
             open);
@@ -494,8 +496,12 @@ auto group_content(CompositionContext &context, const ButtonGroupArgs &options, 
         return popup_host(rstd::move(body));
 
     Vec<Element> entries;
-    for (usize i = shown; i < items.len(); ++i)
-        entries.push(items[i].overflow.compose(items[i].key, dismiss));
+    for (usize i = shown; i < items.len(); ++i) {
+        const auto &item = items[i];
+        auto group = compose::group(item.key);
+        const MenuPosition position { Index((i - shown).to_primitive()), Index((items.len() - shown).to_primitive()) };
+        entries.push(item.overflow.compose(item.key, { dismiss, position, options.right_to_left }).key(item.key));
+    }
     const auto row_width = weight > 0 ? available : occupied;
     const auto edge = min(available, max(menu_min_width, row_width));
     const auto extent = min(edge, menu_max_width);
@@ -551,14 +557,11 @@ auto button_group_item(compose::Key key, ButtonSlots slots, ClickAction clicked,
                          .content = rstd::move(slots.content),
                      });
                  } },
-             ButtonGroupMenuSlot { [content, clicked, enabled = options.enabled](ClickAction dismiss) {
+             ButtonGroupMenuSlot { [content, clicked, enabled = options.enabled](const MenuItemScope &scope) {
                  return legacy_dropdown_menu_item({
                      .slots = content->read(),
-                     .on_click = [clicked, dismiss] {
-                         clicked();
-                         dismiss();
-                     },
-                     .options = { .enabled = enabled },
+                     .on_click = scope.on_select(clicked),
+                     .options = { .enabled = enabled, .right_to_left = scope.right_to_left },
                  });
              } },
              options };
@@ -594,14 +597,11 @@ auto button_group_item(compose::Key key, ButtonSlots slots, bool checked, Action
                          .content = rstd::move(slots.content),
                      });
                  } },
-             ButtonGroupMenuSlot { [content, checked, changed, enabled = options.enabled](ClickAction dismiss) {
+             ButtonGroupMenuSlot { [content, checked, changed, enabled = options.enabled](const MenuItemScope &scope) {
                  return legacy_dropdown_menu_item({
                      .slots = content->read(),
-                     .on_click = [checked, changed, dismiss] {
-                         changed(!checked);
-                         dismiss();
-                     },
-                     .options = { .enabled = enabled, .checked = Some(bool(checked)) },
+                     .on_click = scope.on_select([checked, changed] { changed(!checked); }),
+                     .options = { .enabled = enabled, .right_to_left = scope.right_to_left, .checked = Some(bool(checked)) },
                  });
              } },
              options };
@@ -609,7 +609,7 @@ auto button_group_item(compose::Key key, ButtonSlots slots, bool checked, Action
 
 auto button_group(ButtonGroupArgs options) -> Element {
     const auto &items = options.items;
-    if (!finite(options.expanded_ratio) || options.expanded_ratio < 0 ||
+    if (items.len() > usize(~Index {}) || !finite(options.expanded_ratio) || options.expanded_ratio < 0 ||
         (options.gap && (!finite(*options.gap) || *options.gap < 0)))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     for (usize i; i < items.len(); ++i) {

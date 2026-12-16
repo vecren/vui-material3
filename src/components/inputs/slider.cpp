@@ -433,7 +433,8 @@ auto slider(SliderArgs options) -> Element {
                                   .min_width(vertical ? style.minimum_interactive_size : 0)
                                   .enabled(options.enabled)
                                   .build())
-                       .reference(NodeRef(reference));
+                       .reference(NodeRef(reference))
+                       .modifier(options.modifier);
     if (options.variant == SliderVariant::Legacy || options.label_visibility == SliderLabelVisibility::Automatic ||
         options.label_visibility == SliderLabelVisibility::Always ||
         options.label_visibility == SliderLabelVisibility::Floating)
@@ -465,7 +466,8 @@ auto range_slider(RangeSliderArgs options) -> Element {
                                   .min_width(vertical ? style.minimum_interactive_size : 0)
                                   .enabled(options.enabled)
                                   .build())
-                       .reference(rstd::move(reference));
+                       .reference(rstd::move(reference))
+                       .modifier(options.modifier);
     if (options.label_visibility == SliderLabelVisibility::Automatic ||
         options.label_visibility == SliderLabelVisibility::Always ||
         options.label_visibility == SliderLabelVisibility::Floating)

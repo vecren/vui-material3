@@ -11,11 +11,7 @@ struct AppBarItemScope {
     bool right_to_left {};
 };
 
-struct AppBarMenuItemScope {
-    ClickAction dismiss;
-    MenuPosition position;
-    bool right_to_left {};
-};
+using AppBarMenuItemScope = MenuItemScope;
 
 struct AppBarItem {
     compose::Key key;

@@ -94,34 +94,27 @@ struct TilePaint {
 };
 
 auto tile_art(Scalar width, Scalar height, TilePaint paint) -> Element {
-    return native(LayoutKind::Leaf)
-        .style(NodeStyleBuilder {}
-                   .width(width)
-                   .height(height)
-                   .horizontal(Alignment::Center)
-                   .vertical(Alignment::Center)
-                   .hit_test_visible(false)
-                   .build())
-        .behavior(rstd::move(paint));
+    return native(LayoutKind::Leaf,
+                  { .style = { .layout = { .horizontal = Alignment::Center, .vertical = Alignment::Center },
+                               .hit_test_visible = false },
+                    .modifier = compose::Modifier {}.size(width, height).then(rstd::move(paint)) },
+                  {});
 }
 
-auto tile(const Theme &theme, Scalar width, ref<str> name, Element art) -> Element {
-    auto preview = compose::Stack { rstd::move(art) }.style(NodeStyleBuilder {}
-                                                                .width(width)
-                                                                .height(72)
-                                                                .radius(16)
-                                                                .background(theme.colors.surface_container_low)
-                                                                .hit_self(false)
-                                                                .build());
-    auto format = theme.typography.get(TypographyRole::LabelSmall).format();
-    format.alignment = TextAlignment::Center;
-    auto text = with_semantics(compose::text(name)
-                                   .format(format)
-                                   .color(theme.colors.on_surface)
-                                   .style(NodeStyleBuilder {}.width(width).hit_test_visible(false).build()),
-                               { .role = SemanticsRole::Text, .label = String::make(name) });
-    return compose::Column { rstd::move(preview), rstd::move(text) }.style(
-        NodeStyleBuilder {}.width(width).height(112).gap(6).hit_self(false).build());
+[[vui::compose]]
+auto tile(Scalar width, ref<str> name, Element art) -> Element {
+    const auto theme = current_theme();
+    auto preview = compose::stack(
+        { .modifier = compose::Modifier {}.size(width, 72).background(theme.colors.surface_container_low, 16),
+          .hit_self = false },
+        { rstd::move(art) });
+    auto caption = material3::text({ .value = String::make(name),
+                                     .role = TypographyRole::LabelSmall,
+                                     .color = Some(Color(theme.colors.on_surface)),
+                                     .modifier = compose::Modifier {}.width(width),
+                                     .alignment = Some(TextAlignment::Center) });
+    return compose::column({ .modifier = compose::Modifier {}.size(width, 112), .gap = 6, .hit_self = false },
+                           { rstd::move(preview), rstd::move(caption) });
 }
 
 auto shape_grid(const Theme &theme, Scalar width, slice<Path> paths, bool expressive) -> Element {
@@ -134,22 +127,22 @@ auto shape_grid(const Theme &theme, Scalar width, slice<Path> paths, bool expres
     auto append = [&](Element entry) {
         entries.push(rstd::move(entry));
         if (entries.len() == usize(columns)) {
-            rows.push(compose::Row { rstd::move(entries) }.gap(spacing));
+            rows.push(compose::row({ .gap = spacing }, rstd::move(entries)));
             entries = {};
         }
     };
     if (expressive) {
         usize i {};
         for (const auto &entry : material_shapes()) {
-            append(tile(theme, cell, entry.name, tile_art(48, 48, { .color = theme.colors.tertiary, .path = Some(Path(paths[i++])) })));
+            append(tile(cell, entry.name, tile_art(48, 48, { .color = theme.colors.tertiary, .path = Some(Path(paths[i++])) })));
         }
     } else {
         for (const auto &entry : corner_samples)
-            append(tile(theme, cell, entry.name, tile_art(min(Scalar(70), cell - 12), 56, { .color = theme.colors.primary, .shape = theme.shapes.get(entry.role) })));
+            append(tile(cell, entry.name, tile_art(min(Scalar(70), cell - 12), 56, { .color = theme.colors.primary, .shape = theme.shapes.get(entry.role) })));
     }
     if (!entries.is_empty())
-        rows.push(compose::Row { rstd::move(entries) }.gap(spacing));
-    return compose::Column { rstd::move(rows) }.gap(spacing);
+        rows.push(compose::row({ .gap = spacing }, rstd::move(entries)));
+    return compose::column({ .gap = spacing }, rstd::move(rows));
 }
 }
 
@@ -449,14 +442,13 @@ class ShapeDemo {
         vui::compose::require(prepare(sample.from, sample.to));
         auto pair = morph_panel(theme, width, sample, state);
         auto section = [&](ref<str> title, Element content) {
-            return compose::Column { label(title, theme, TypographyRole::TitleLarge), rstd::move(content) }.gap(10);
+            return compose::column({ .gap = 10 }, { label(title, theme, TypographyRole::TitleLarge), rstd::move(content) });
         };
-        return compose::Column {
+        return compose::column({ .gap = 20 }, {
             section("Morph"_str, rstd::move(pair)),
             section("Expressive shapes"_str, shape_grid(theme, width, presets_.as_slice(), true)),
             section("Component corners"_str, shape_grid(theme, width, {}, false)),
-        }
-            .gap(20);
+        });
     }
 };
 

@@ -67,10 +67,12 @@ auto overflow_menu(CompositionContext &context, bool has_overflow) -> OverflowMe
     return { has_overflow && open, rstd::move(reveal), rstd::move(dismiss) };
 }
 
-auto overflow_button(IconButtonVariant variant, String label, ClickAction on_click) -> Element {
+auto overflow_button(IconButtonVariant variant, String label, ClickAction on_click, Option<TooltipOptions> tooltip)
+    -> Element {
     return icon_button({ .label = rstd::move(label),
                          .on_click = rstd::move(on_click),
                          .variant = variant,
+                         .tooltip = rstd::move(tooltip),
                          .content = overflow_icon });
 }
 }

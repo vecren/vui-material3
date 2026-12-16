@@ -4,6 +4,7 @@ module;
 module vui.material3;
 import :components.popups.tooltip;
 import :components.popups.popup_surface;
+import :styles.text;
 import vui.material3.tokens.components;
 
 using namespace rstd::prelude;
@@ -90,14 +91,12 @@ struct TooltipLayout {
     }
 };
 
-auto tooltip_text(Element content, const Typography &typography, TypographyRole role, Color color, bool right_to_left)
-    -> Element {
-    if (content.data().text.is_none())
-        return content;
-    auto format = typography.get(role).format();
+auto tooltip_format(const Typography &typography, TypographyRole role, bool right_to_left) -> TextFormatValue {
+    const auto style = typography.get(role);
+    auto format = style.format();
     if (right_to_left)
         format.direction = TextDirection::RightToLeft;
-    return rstd::move(content).format(format).color(color);
+    return TextFormatValue(format);
 }
 
 auto surface(Element content, const Theme &theme, TooltipStyle style, ShapeRole shape_role, ColorRole container_role,
@@ -153,7 +152,8 @@ auto plain_tooltip(PlainTooltipArgs args) -> Element {
     const auto text_color = style.content_color.unwrap_or(theme.colors.get(Plain::SupportingTextColor));
     if (!text_color.valid())
         fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)), source);
-    auto text = tooltip_text(compose::text(label.as_str(), source), theme.typography, Plain::SupportingTextType, text_color, style.right_to_left);
+    const auto format = tooltip_format(theme.typography, Plain::SupportingTextType, style.right_to_left);
+    auto text = compose::text(label.as_str(), source).format(format.view()).color(text_color);
     auto content = element(TooltipLayout { Plain::PaddingHorizontal, style.right_to_left }, elements({ text }), source)
                        .style(NodeStyleBuilder {}.hit_self(false).build());
     return surface(rstd::move(content), theme, style, Plain::ContainerShape, Plain::ContainerColor, plain_max_width, 0, source);
@@ -171,23 +171,15 @@ auto rich_tooltip(RichTooltipArgs slots) -> Element {
     const auto has_title = slots.title.is_some();
     const auto has_action = slots.action.is_some();
     Vec<Element> children;
+    const auto add = [&](ref<str> key, const Content &slot, TypographyRole role, Color color) {
+        children.push(provide_text_style(tooltip_format(theme.typography, role, rtl), color, slot, source)
+                          .key(compose::Key { key }));
+    };
     if (has_title)
-        children.push(tooltip_text(slots.title->compose(compose::Key { "title"_str }, source),
-                                   theme.typography,
-                                   Rich::SubheadFont,
-                                   title_color,
-                                   rtl));
-    children.push(tooltip_text(slots.content.compose(compose::Key { "content"_str }, source),
-                               theme.typography,
-                               Rich::SupportingTextFont,
-                               content_color,
-                               rtl));
+        add("title"_str, *slots.title, Rich::SubheadFont, title_color);
+    add("content"_str, slots.content, Rich::SupportingTextFont, content_color);
     if (has_action)
-        children.push(tooltip_text(slots.action->compose(compose::Key { "action"_str }, source),
-                                   theme.typography,
-                                   Rich::ActionLabelTextFont,
-                                   theme.colors.get(Rich::ActionLabelTextColor),
-                                   rtl));
+        add("action"_str, *slots.action, Rich::ActionLabelTextFont, theme.colors.get(Rich::ActionLabelTextColor));
     auto content =
         element(TooltipLayout { rich_horizontal_padding, rtl, has_title, has_action }, rstd::move(children), source)
             .style(NodeStyleBuilder {}.hit_self(false).build());

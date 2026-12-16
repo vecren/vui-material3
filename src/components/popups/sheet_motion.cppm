@@ -41,6 +41,7 @@ struct SheetTransition {
     MotionRole motion;
 
     auto clone() const -> SheetTransition { return { frame.clone(), retained, visible, target, motion }; }
+    auto stage_style(bool modal) const -> NodeStyle;
 };
 
 [[vui::compose]]

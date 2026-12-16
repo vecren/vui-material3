@@ -5,6 +5,7 @@ module vui.material3;
 import :components.buttons.button;
 import :components.buttons.button_surface;
 import :components.indicators.progress_indicator;
+import :components.popups.tooltip_host;
 import :styles.theme;
 import :styles.text;
 import vui.material3.tokens.button;
@@ -440,11 +441,22 @@ auto slot_button(Args &args, const Theme &theme, source_location source, const B
 }
 } // namespace
 
+auto button_tooltip(const String &label, TooltipOptions options, bool right_to_left) -> compose::Modifier {
+    options.right_to_left |= right_to_left;
+    return tooltip_trigger([text = label.clone(), rtl = options.right_to_left] {
+        return plain_tooltip({ .label = text.clone(), .style = { .right_to_left = rtl } });
+    }, options);
+}
+
 auto button(ButtonArgs args) -> Element {
+    if (args.tooltip)
+        args.modifier = args.modifier.then(button_tooltip(args.label, *args.tooltip, args.right_to_left));
     return slot_button(args, current_theme(), compose::compiler::context()->source());
 }
 
 auto busy_button(BusyButtonArgs args) -> Element {
+    if (args.tooltip)
+        args.modifier = args.modifier.then(button_tooltip(args.label, *args.tooltip, args.right_to_left));
     return slot_button(args, current_theme(), compose::compiler::context()->source(), &args.state);
 }
 } // namespace vui::material3

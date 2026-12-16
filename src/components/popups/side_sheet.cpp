@@ -362,7 +362,7 @@ auto stage(Vec<Element> children, bool has_body, bool right, const SideSheetOpti
                SideSheetNode { SideDock { transition.frame.clone(), options.width, options.detached ? detached_margin : 0, right, has_body, has_body && options.layout == SideSheetLayout::Coplanar } },
                rstd::move(children),
                source)
-        .style(fill_style().build());
+        .style(transition.stage_style(!has_body));
 }
 }
 

@@ -1,5 +1,6 @@
 export module vui.material3:components.buttons.button;
 import :icons.vector_icons;
+export import :components.popups.tooltip;
 export import :styles.surface;
 
 using namespace rstd::prelude;
@@ -102,6 +103,10 @@ class ButtonInteractionSource {
 
 using ClickAction = Action<void()>;
 using ClickResultAction = Action<ComposeResult<empty>()>;
+inline auto label_tooltip(TooltipOptions options = {}) -> Option<TooltipOptions> {
+    return Some(rstd::move(options));
+}
+
 struct ButtonIconOptions {
     Option<Scalar> size;
     Option<Color> color;
@@ -150,6 +155,7 @@ struct [[pmacro::derive("rstd::Clone")]] ButtonArgs {
     ButtonIndication indication {};
     bool precision_pointer {}, right_to_left {};
     compose::Modifier modifier {};
+    Option<TooltipOptions> tooltip {};
     OptionalButtonSlot leading {}, trailing {}, content {};
 
     friend auto operator==(const ButtonArgs &, const ButtonArgs &) -> bool = default;
@@ -169,6 +175,7 @@ struct [[pmacro::derive("rstd::Clone")]] BusyButtonArgs {
     ButtonIndication indication;
     bool precision_pointer {}, right_to_left {};
     compose::Modifier modifier;
+    Option<TooltipOptions> tooltip;
     OptionalButtonSlot leading, trailing, content;
 
     friend auto operator==(const BusyButtonArgs &, const BusyButtonArgs &) -> bool = default;

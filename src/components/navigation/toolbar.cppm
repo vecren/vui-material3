@@ -1,5 +1,7 @@
 export module vui.material3:components.navigation.toolbar;
 import :components.buttons.button_group;
+import :components.buttons.icon_button;
+import :components.popups.dropdown_menu;
 import :components.navigation.top_app_bar_scroll;
 
 using namespace rstd::prelude;
@@ -36,6 +38,21 @@ struct [[pmacro::derive("rstd::Clone")]] ToolbarHostArgs {
 
 [[vui::compose]]
 auto toolbar_host(ToolbarHostArgs args) -> Element;
+
+struct ToolbarActionArgs {
+    compose::Key key;
+    String label;
+    ButtonSlot icon;
+    ClickAction on_click;
+    bool enabled { true };
+    IconButtonVariant variant { IconButtonVariant::Standard };
+    Option<bool> checked;
+    Option<TooltipOptions> tooltip;
+    DismissOrder dismiss_order { DismissOrder::AfterAction };
+    Scalar preferred_width {}, weight {};
+};
+
+auto toolbar_action(ToolbarActionArgs args) -> ButtonGroupItem;
 
 struct [[pmacro::derive("rstd::Clone")]] ToolbarActionsArgs {
     compose::Key key;

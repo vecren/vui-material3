@@ -81,6 +81,7 @@ struct [[pmacro::derive("rstd::Clone")]] SliderArgs {
     Option<SliderTrackIcon> active_start_icon;
     compose::OptionalContentFor<const SliderTrackScope &> track;
     compose::OptionalContentFor<const SliderThumbScope &> thumb;
+    compose::Modifier modifier;
 };
 
 struct [[pmacro::derive("rstd::Clone")]] RangeSliderArgs {
@@ -96,6 +97,7 @@ struct [[pmacro::derive("rstd::Clone")]] RangeSliderArgs {
     compose::SliderInteractionCallbacks interaction;
     compose::OptionalContentFor<const SliderTrackScope &> track;
     compose::OptionalContentFor<const SliderThumbScope &> start_thumb, end_thumb;
+    compose::Modifier modifier;
 };
 
 auto slider_style(const Theme &theme, SliderVariant variant = SliderVariant::Expressive) -> SliderStyle;

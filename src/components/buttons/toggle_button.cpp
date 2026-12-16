@@ -79,6 +79,8 @@ auto toggle_button_style(const Theme &theme, ButtonVariant variant, bool checked
 
 auto toggle_button(ToggleButtonArgs options) -> Element {
     const auto source = compose::compiler::context()->source();
+    if (options.tooltip)
+        options.modifier = options.modifier.then(button_tooltip(options.label, *options.tooltip, options.right_to_left));
     const auto checked = options.checked;
     auto on_change = rstd::move(options.on_change);
     ButtonSlots slots { rstd::move(options.label),
@@ -116,6 +118,6 @@ auto toggle_button(ToggleButtonArgs options) -> Element {
                                     .indication = options.indication,
                                     .right_to_left = options.right_to_left },
                                   source);
-    return rstd::move(element).modifier(compose::Modifier {}.then(semantics(rstd::move(description))));
+    return rstd::move(element).modifier(options.modifier.then(semantics(rstd::move(description))));
 }
 } // namespace vui::material3

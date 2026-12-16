@@ -137,6 +137,9 @@ auto page_dialog(PageDialogArgs slots) -> Element {
                 (!options.container_color || options.container_color->valid()),
             "invalid page dialog options"_str,
             source);
+    const auto presentation = remember_dialog_presentation(options.open);
+    if (!presentation)
+        return {};
     const auto theme = current_theme();
     const auto shape = options.shape ? *options.shape : centered ? theme.shapes.extra_large
                                                                  : theme.shapes.none;
@@ -154,7 +157,9 @@ auto page_dialog(PageDialogArgs slots) -> Element {
                 source);
     if (centered && !options.height && options.size_motion == DialogSizeMotion::Height)
         pane = rstd::move(pane).modifier(Modifier {}.animate_content_size(page_dialog_height_animation()));
-    auto surface = surface_frame(colors.provide(rstd::move(pane)), shape, colors.background, 0, {}, options.right_to_left, source);
+    auto surface = surface_frame(colors.provide(rstd::move(pane)), shape, colors.background, 0, {}, options.right_to_left, source)
+                       .style(presentation->style())
+                       .reference(presentation->visual);
     auto panel = with_semantics(
         focus_properties(focus_group(rstd::move(surface)), { .retain_on_pointer_press_inside = true }),
         { .role = SemanticsRole::Dialog, .label = options.label ? options.label->clone() : l10n::dialog_label() });
@@ -174,7 +179,7 @@ auto page_dialog(PageDialogArgs slots) -> Element {
                                    : Color { 0, 0, 0, 0 };
     popup_options.backdrop = options.scrim ? *options.scrim : default_scrim;
     return animate_dialog(
-        options.open,
+        *presentation,
         centered,
         rstd::move(panel),
         {},

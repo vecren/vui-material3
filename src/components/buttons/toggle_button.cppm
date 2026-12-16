@@ -23,6 +23,8 @@ struct [[pmacro::derive("rstd::Clone")]] ToggleButtonArgs {
     Option<ButtonInteractionSource> interaction_source;
     ButtonIndication indication;
     bool precision_pointer {}, right_to_left {};
+    compose::Modifier modifier;
+    Option<TooltipOptions> tooltip;
     OptionalButtonSlot leading, trailing, content;
 
     friend auto operator==(const ToggleButtonArgs &, const ToggleButtonArgs &) -> bool = default;

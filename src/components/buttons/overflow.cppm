@@ -11,5 +11,6 @@ struct OverflowMenu {
 
 auto overflow_menu(compose::CompositionContext &context, bool has_overflow) -> OverflowMenu;
 auto overflow_item(compose::Element content, const compose::Key &key, bool visible) -> compose::Element;
-auto overflow_button(IconButtonVariant variant, String label, ClickAction on_click) -> compose::Element;
+auto overflow_button(IconButtonVariant variant, String label, ClickAction on_click,
+                     Option<TooltipOptions> tooltip = {}) -> compose::Element;
 }

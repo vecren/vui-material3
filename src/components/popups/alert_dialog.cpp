@@ -155,11 +155,18 @@ auto slot_box(Element content, ref<str> key, Insets padding = {}) -> Element {
         .key(compose::Key { key });
 }
 [[vui::compose]]
-auto alert_dialog_pane(Element content, const DialogOptions &options, source_location source) -> Element {
+auto alert_dialog_presentation(const DialogOptions &options) -> Option<DialogPresentation> {
     if ((options.width && (!finite(*options.width) || *options.width <= 0)) || !valid_color(options.scrim))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
+    return remember_dialog_presentation(options.open);
+}
 
-    auto pane = element(DialogElement { DialogPane { options.width, options.fit_width } }, elements({ rstd::move(content) }), source);
+[[vui::compose]]
+auto alert_dialog_pane(Element content, const DialogOptions &options, const DialogPresentation &presentation,
+                       source_location source) -> Element {
+    auto pane = element(DialogElement { DialogPane { options.width, options.fit_width } }, elements({ rstd::move(content) }), source)
+                    .style(presentation.style())
+                    .reference(presentation.visual);
     return with_semantics(rstd::move(pane), { .role = SemanticsRole::Dialog, .label = l10n::dialog_label() });
 }
 
@@ -178,9 +185,17 @@ auto alert_popup_options(const DialogOptions &options) -> compose::PopupOptions 
 auto basic_alert_dialog(BasicAlertDialogArgs slots) -> Element {
     const auto source = compose::compiler::context()->source();
     const auto &options = slots.options;
+    const auto presentation = alert_dialog_presentation(options);
+    if (!presentation)
+        return {};
     auto content = slots.content.compose(compose::Key { "body"_str }, source);
-    auto on_dismiss_request = rstd::move(slots.on_dismiss_request);
-    return animate_dialog(options.open, true, alert_dialog_pane(rstd::move(content), options, source), {}, rstd::move(on_dismiss_request), alert_popup_options(options), source);
+    return animate_dialog(*presentation,
+                          true,
+                          alert_dialog_pane(rstd::move(content), options, *presentation, source),
+                          {},
+                          rstd::move(slots.on_dismiss_request),
+                          alert_popup_options(options),
+                          source);
 }
 
 auto alert_dialog(AlertDialogArgs slots) -> Element {
@@ -197,6 +212,9 @@ auto alert_dialog(AlertDialogArgs slots) -> Element {
         !valid_color(options.icon_color) || !valid_color(options.title_color) || !valid_color(options.text_color))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
 
+    const auto presentation = alert_dialog_presentation(options);
+    if (!presentation)
+        return {};
     const auto theme = current_theme();
     const auto foreground = [&](Option<Color> color, ColorRole default_color, TypographyRole typography) {
         return DialogContentStyle { color.unwrap_or(theme.colors.get(default_color)),
@@ -260,9 +278,9 @@ auto alert_dialog(AlertDialogArgs slots) -> Element {
     auto surface = popup_surface(colors.provide(rstd::move(content)), shape, colors.background, options.shadow_elevation);
     if (options.width)
         surface = rstd::move(surface).style(NodeStyleBuilder {}.width(*options.width).horizontal(Alignment::Stretch).build());
-    return animate_dialog(options.open,
+    return animate_dialog(*presentation,
                           true,
-                          alert_dialog_pane(rstd::move(surface), options, source),
+                          alert_dialog_pane(rstd::move(surface), options, *presentation, source),
                           rstd::move(slots.overlays),
                           rstd::move(slots.on_dismiss_request),
                           alert_popup_options(options),

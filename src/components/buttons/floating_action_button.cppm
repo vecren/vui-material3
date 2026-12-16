@@ -131,11 +131,18 @@ struct FloatingActionButtonMenuOptions {
     Option<Scalar> max_items_height;
 };
 
+struct FabMenuEntry {
+    compose::Key key;
+    compose::Content content;
+};
+
 struct [[pmacro::derive("rstd::Clone")]] FloatingActionButtonMenuArgs {
     Element trigger;
     bool expanded;
     ClickAction on_dismiss_request;
+    // Supply either fixed items by position or keyed entries for a dynamic menu.
     Vec<Element> items;
+    Vec<FabMenuEntry> entries;
     FloatingActionButtonMenuOptions options;
 };
 

@@ -717,7 +717,7 @@ auto bottom_stage(Option<Element> body, BottomSheetValue value, const Content &s
     return element(SheetElement { BottomStageLayout { transition.frame.clone(), anchors.clone(), options.max_width, options.peek_height, options.wide_side_margin, options.top_margin, options.allow_partial, modal, has_body, options.scroll_content, hide_on_drag } },
                    rstd::move(children),
                    source)
-        .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).hit_self(false).build());
+        .style(transition.stage_style(modal));
 }
 
 auto bottom_progress(BottomSheetValue value) -> Scalar { return value == Hidden ? 0 : value == Expanded ? 2

@@ -6,7 +6,6 @@ import :components.navigation.app_bar;
 import :components.buttons.icon_button;
 import :components.buttons.overflow;
 import :components.popups.dropdown_menu;
-import :components.popups.tooltip_host;
 
 using namespace rstd::prelude;
 using namespace rstd::literals;
@@ -115,25 +114,11 @@ struct AppBarActionsLayout {
     }
 };
 
-[[vui::compose]]
-auto with_tooltip(Element button, String label, bool right_to_left) -> Element {
-    return tooltip_box({
-        .anchor = rstd::move(button),
-        .options = { .right_to_left = right_to_left },
-        .content = [label = rstd::move(label), right_to_left] {
-            return plain_tooltip({ .label = label.clone(), .style = { .right_to_left = right_to_left } });
-        },
-    });
-}
-
 auto item_menu(String label, ClickAction on_click, bool enabled) -> ContentFor<const AppBarMenuItemScope &> {
     return [label = rstd::move(label), on_click, enabled](const AppBarMenuItemScope &scope) {
         return dropdown_menu_item({
             .label = label.clone(),
-            .on_click = [on_click, dismiss = scope.dismiss] {
-                on_click();
-                dismiss();
-            },
+            .on_click = scope.on_select(on_click),
             .enabled = enabled,
             .right_to_left = scope.right_to_left,
             .position = scope.position,
@@ -189,8 +174,8 @@ auto app_bar(AppBarArgs args, AppBarActionsLayout layout) -> Element {
         trigger = args.overflow_indicator->compose(compose::Key { "trigger"_str }, menu.show);
     } else {
         auto label = rstd::move(args.overflow_label).unwrap_or("More actions"_Str);
-        auto button = detail::overflow_button(IconButtonVariant::Standard, label.clone(), menu.expanded ? menu.dismiss : menu.show);
-        trigger = with_tooltip(rstd::move(button), rstd::move(label), rtl);
+        trigger = detail::overflow_button(IconButtonVariant::Standard, rstd::move(label),
+                                          menu.expanded ? menu.dismiss : menu.show, label_tooltip({ .right_to_left = rtl }));
     }
     children.push(detail::overflow_item(rstd::move(trigger), trigger_key, hidden).reference(anchor));
     auto strip = feedback.bind(element(layout, rstd::move(children)).hit_self(false));
@@ -225,12 +210,12 @@ auto app_bar(AppBarArgs args, AppBarActionsLayout layout) -> Element {
 auto app_bar_item(compose::Key key, String label, ButtonSlot icon, ClickAction on_click, bool enabled) -> AppBarItem {
     return { rstd::move(key),
              [label = label.clone(), icon, on_click, enabled](const AppBarItemScope &scope) {
-                 auto button = icon_button({ .label = label.clone(),
-                                             .on_click = on_click,
-                                             .enabled = enabled,
-                                             .right_to_left = scope.right_to_left,
-                                             .content = icon });
-                 return with_tooltip(rstd::move(button), label.clone(), scope.right_to_left);
+                 return icon_button({ .label = label.clone(),
+                                      .on_click = on_click,
+                                      .enabled = enabled,
+                                      .right_to_left = scope.right_to_left,
+                                      .tooltip = label_tooltip(),
+                                      .content = icon });
              },
              item_menu(rstd::move(label), on_click, enabled) };
 }
@@ -239,13 +224,13 @@ auto app_bar_item(compose::Key key, String label, ButtonSlot icon, bool checked,
                   bool enabled) -> AppBarItem {
     return { rstd::move(key),
              [label = label.clone(), icon, checked, on_change, enabled](const AppBarItemScope &scope) {
-                 auto button = icon_toggle_button({ .label = label.clone(),
-                                                    .checked = checked,
-                                                    .on_change = on_change,
-                                                    .enabled = enabled,
-                                                    .right_to_left = scope.right_to_left,
-                                                    .content = icon });
-                 return with_tooltip(rstd::move(button), label.clone(), scope.right_to_left);
+                 return icon_toggle_button({ .label = label.clone(),
+                                             .checked = checked,
+                                             .on_change = on_change,
+                                             .enabled = enabled,
+                                             .right_to_left = scope.right_to_left,
+                                             .tooltip = label_tooltip(),
+                                             .content = icon });
              },
              item_menu(rstd::move(label), [checked, on_change] {
                  on_change(!checked);

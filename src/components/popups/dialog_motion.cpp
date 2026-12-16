@@ -137,27 +137,27 @@ struct AnimateDialog {
 };
 }
 
-auto animate_dialog(bool open, bool scale_panel, Element panel, Vec<Element> overlays,
-                    Action<ComposeResult<empty>(PopupCloseReason)> dismiss, compose::PopupOptions options,
-                    source_location source) -> Element {
+auto remember_dialog_presentation(bool open) -> Option<DialogPresentation> {
     const auto retained = compose::state(open);
     const auto shown = retained.get();
     if (!open && !shown)
-        return {};
+        return None();
     if (open && !shown)
         compose::on_commit([retained](CommittedContext &) {
             return retained.set(true);
         });
+    // The panel reference expires when the retained exit finishes.
+    return Some(DialogPresentation { retained, compose::node(), open });
+}
 
-    auto visual = compose::node();
-    auto style = NodeStyleBuilder(panel.data().style);
-    style.opacity(0);
+auto animate_dialog(DialogPresentation presentation, bool scale_panel, Element panel, Vec<Element> overlays,
+                    Action<ComposeResult<empty>(PopupCloseReason)> dismiss, compose::PopupOptions options,
+                    source_location source) -> Element {
+    const auto open = presentation.open;
     if (!open) {
-        style.enabled(false).hit_test_visible(false);
         panel = with_semantics(rstd::move(panel), { .exclude_subtree = true });
         overlays.clear();
     }
-    panel = rstd::move(panel).style(style.build()).reference(visual);
     const auto scrim = options.backdrop;
     options.backdrop = { 0, 0, 0, 0 };
     return popup_with_overlays(rstd::move(panel), rstd::move(overlays), [open, dismiss](PopupCloseReason reason) -> ComposeResult<empty> {
@@ -165,6 +165,6 @@ auto animate_dialog(bool open, bool scale_panel, Element panel, Vec<Element> ove
            },
                                rstd::move(options),
                                source)
-        .behavior(AnimateDialog { retained, rstd::move(visual), scrim, open, scale_panel });
+        .behavior(AnimateDialog { presentation.retained, rstd::move(presentation.visual), scrim, open, scale_panel });
 }
 }

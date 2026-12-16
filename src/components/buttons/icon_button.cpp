@@ -176,6 +176,10 @@ auto make_icon_button(Args &options, Click clicked, Option<bool> checked, const 
                                .hit_self(false)
                                .build());
     auto element = button_surface(rstd::move(icon), rstd::move(clicked), { .style = style, .shapes = { target, shapes.pressed }, .motion = active.motion }, { .enabled = options.enabled, .interaction_source = rstd::move(options.interaction_source), .indication = options.indication, .right_to_left = options.right_to_left }, source);
+    if (options.reference)
+        element = rstd::move(element).reference(*options.reference);
+    if (options.focus_requester)
+        element = compose::focus_requester(rstd::move(element), *options.focus_requester);
     return rstd::move(element).modifier(compose::Modifier {}.then(semantics({
                                             .role = checked ? Some(SemanticsRole::Checkbox) : None<SemanticsRole>(),
                                             .label = Some(rstd::move(options.label)),
@@ -215,10 +219,14 @@ auto icon_toggle_button_style(const Theme &theme, IconButtonVariant variant, boo
 }
 
 auto icon_button(IconButtonArgs args) -> Element {
+    if (args.tooltip)
+        args.modifier = args.modifier.then(button_tooltip(args.label, *args.tooltip, args.right_to_left));
     return make_icon_button(args, rstd::move(args.on_click), None(), current_theme(), *compose::compiler::context());
 }
 
 auto icon_toggle_button(IconToggleButtonArgs args) -> Element {
+    if (args.tooltip)
+        args.modifier = args.modifier.then(button_tooltip(args.label, *args.tooltip, args.right_to_left));
     auto clicked = ClickAction { [checked = args.checked, on_change = rstd::move(args.on_change)] {
         on_change(!checked);
     } };

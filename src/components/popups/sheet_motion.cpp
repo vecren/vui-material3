@@ -243,6 +243,17 @@ auto with_sheet_motion(Element stage, const SheetTransition &transition, MotionS
         AnimateSheet { transition.frame.clone(), transition.retained, spec, transition.target, independent_scrim });
 }
 
+auto SheetTransition::stage_style(bool modal) const -> NodeStyle {
+    const bool interactive = !modal || target > 0;
+    return NodeStyleBuilder {}
+        .horizontal(Alignment::Stretch)
+        .vertical(Alignment::Stretch)
+        .hit_self(false)
+        .enabled(interactive)
+        .hit_test_visible(interactive)
+        .build();
+}
+
 auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Action<void(PopupCloseReason)> dismiss,
                          const SheetModalOptions &options, source_location source, bool independent_scrim,
                          Option<Action<Scalar()>> back_target) -> Element {
@@ -281,10 +292,8 @@ auto modal_sheet_overlay(Element stage, const SheetTransition &transition, Actio
                                       return true;
                                   } });
     }
-    if (!open) {
-        const auto disabled = NodeStyleBuilder(pane.data().style).enabled(false).hit_test_visible(false).build();
-        pane = with_semantics(rstd::move(pane).style(disabled), { .exclude_subtree = true });
-    }
+    if (!open)
+        pane = with_semantics(rstd::move(pane), { .exclude_subtree = true });
     pane = focus_group(rstd::move(pane));
     compose::PopupOptions popup_options;
     popup_options.backdrop = { 0, 0, 0, 0 };

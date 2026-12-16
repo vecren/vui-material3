@@ -18,7 +18,11 @@ struct [[pmacro::derive("rstd::Clone")]] TooltipBoxArgs {
     Element anchor;
     TooltipOptions options;
     TooltipContent content;
+    compose::Modifier modifier;
 };
+
+[[vui::compose]]
+auto tooltip_trigger(TooltipContent content, TooltipOptions options = {}) -> compose::Modifier;
 
 [[vui::compose]]
 auto tooltip_box(TooltipBoxArgs args) -> Element;

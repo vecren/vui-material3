@@ -97,7 +97,7 @@ struct TooltipAnchor {
     auto attach(BehaviorContext &context, Weak<TooltipAnchor> weak) -> ComposeResult<EffectLease>;
     auto bind_hover(Weak<TooltipAnchor> weak, bool passive) -> ComposeResult<empty>;
     Rc<TooltipOverlay> overlay;
-    NodeRef anchor;
+    Option<NodeRef> anchor;
     TooltipContent content;
     TooltipOptions options;
     Serial owner { new_session() };
@@ -130,10 +130,10 @@ struct TooltipAnchor {
 
     void show(TooltipTrigger next) {
         timer = None();
-        if (!options.enabled || !placed)
+        if (!options.enabled || !placed || !anchor)
             return;
         trigger = Some(next);
-        overlay.get()->show(owner, anchor, role, content, options);
+        overlay.get()->show(owner, *anchor, role, content, options);
     }
 
     void hover(bool inside) {
@@ -159,8 +159,9 @@ struct TooltipAnchor {
                 hide();
             return;
         }
-        // Returning from an interactive tooltip restores focus without starting another invocation.
-        if (trigger != Some(TooltipTrigger::Keyboard) && session->input().input_mode() == InputMode::Keyboard &&
+        // Closing an overlay may restore focus to the same trigger.
+        if (state.origin != FocusOrigin::Restored && trigger != Some(TooltipTrigger::Keyboard) &&
+            session->input().input_mode() == InputMode::Keyboard &&
             session->input().contacts().is_empty())
             show(TooltipTrigger::Keyboard);
     }
@@ -202,6 +203,7 @@ struct TooltipAnchor {
         availability.disconnect();
         driver.binding.disconnect();
         hide(true);
+        anchor = None();
         session = nullptr;
     }
 };
@@ -275,6 +277,7 @@ auto TooltipAnchor::bind_hover(Weak<TooltipAnchor> weak, bool passive) -> Compos
 
 auto TooltipAnchor::attach(BehaviorContext &context, Weak<TooltipAnchor> weak) -> ComposeResult<EffectLease> {
     session = &context.session();
+    anchor = Some(context.target_ref());
     target = context.target();
     role = context.role();
     auto lease = EffectLease([weak = weak.clone()] {
@@ -405,12 +408,11 @@ struct TooltipTriggerBinding {
     };
 
     Rc<TooltipOverlay> overlay;
-    NodeRef anchor;
     TooltipContent content;
     TooltipOptions options;
 
     auto create() const -> ComposeResult<Node> {
-        return Ok(Node { make_rc<TooltipAnchor>(TooltipAnchor { .overlay = overlay.clone(), .anchor = anchor, .content = content, .options = options }) });
+        return Ok(Node { make_rc<TooltipAnchor>(TooltipAnchor { .overlay = overlay.clone(), .content = content, .options = options }) });
     }
 
     auto delegates(const Node &node, ModifierDelegates &children) const -> ComposeResult<empty> {
@@ -427,7 +429,6 @@ struct TooltipTriggerBinding {
         if (state.session && previous.passive_hover != options.passive_hover)
             rstd_try(state.bind_hover(node.state.downgrade(), options.passive_hover));
         state.overlay = overlay.clone();
-        state.anchor = anchor;
         state.options = options;
         state.content = content;
         const auto trigger = state.trigger;
@@ -592,19 +593,21 @@ auto tooltip_host(TooltipHostArgs args) -> Element {
         .behavior(TooltipKeys { overlay, panel });
 }
 
-auto tooltip_box(TooltipBoxArgs args) -> Element {
+auto tooltip_trigger(TooltipContent content, TooltipOptions options) -> Modifier {
     const auto source = compose::compiler::context()->source();
-    auto &[anchor, options, content] = args;
     if (!finite(options.gap) || options.gap < 0 || unsigned(options.placement) > unsigned(TooltipPlacement::End))
         fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)), source);
     auto overlay = compose::read(local_tooltip_host).value.overlay.clone();
     if (!overlay)
-        return anchor;
-    auto reference = compose::node();
-    auto style = NodeStyle { .layout = anchor.data().style.layout, .hit_self = false };
-    style.layout.padding = style.layout.gap = 0;
-    auto trigger = compose::Stack { { rstd::move(anchor) }, source }.style(style).reference(reference);
-    return rstd::move(trigger).behavior(TooltipTriggerBinding { overlay, reference, rstd::move(content), options });
+        return {};
+    return Modifier {}.then(TooltipTriggerBinding { rstd::move(overlay), rstd::move(content), options });
+}
+
+auto tooltip_box(TooltipBoxArgs args) -> Element {
+    const auto source = compose::compiler::context()->source();
+    auto trigger = tooltip_trigger(rstd::move(args.content), args.options);
+    return compose::stack({ .modifier = args.modifier.then(trigger), .hit_self = false },
+                          { rstd::move(args.anchor) }, source);
 }
 } // namespace vui::material3
 

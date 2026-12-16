@@ -191,6 +191,11 @@ struct FabMenuItemFrame {
     auto operator==(const FabMenuItemFrame &) const -> bool = default;
 };
 
+struct FabMenuItem {
+    Option<compose::Key> key;
+    Element content;
+};
+
 struct FabMenuItemMotion {
     Option<compose::Key> key;
     SpringTransition width, alpha;
@@ -200,7 +205,7 @@ struct FabMenuMotionState {
     auto attach(BehaviorContext &context, Weak<FabMenuMotionState> receiver) -> ComposeResult<EffectLease>;
 
     compose::State<Vec<FabMenuItemFrame>> frame;
-    rstd::rc::Rc<Vec<Element>> items;
+    rstd::rc::Rc<Vec<FabMenuItem>> items;
     Vec<FabMenuItemMotion> motion;
     MotionScheme scheme;
     SpringTransition count;
@@ -208,10 +213,10 @@ struct FabMenuMotionState {
     Serial time {};
     bool opened {};
 
-    void reconcile(const Vec<Element> &children, Scalar initial) {
+    void reconcile(const Vec<FabMenuItem> &children, Scalar initial) {
         Vec<FabMenuItemMotion> updated;
         for (usize i; i < children.len(); ++i) {
-            const auto &key = children[i].data().key;
+            const auto &key = children[i].key;
             if (auto old = menu_item_index(motion, key, i))
                 updated.push({ copy_menu_key(key), motion[*old].width, motion[*old].alpha });
             else
@@ -455,7 +460,7 @@ struct FabReveal {
 struct FabMenuMotion {
     using Node = FabMenuMotionState;
     compose::State<Vec<FabMenuItemFrame>> frame;
-    rstd::rc::Rc<Vec<Element>> items;
+    rstd::rc::Rc<Vec<FabMenuItem>> items;
     MotionScheme scheme;
     bool expanded;
 
@@ -674,18 +679,18 @@ struct FabMenuLayout {
 
 const CompositionLocal<StableValue<Option<ButtonWidthReveal>>> fab_menu_width { StableValue { None<ButtonWidthReveal>() } };
 
-auto menu_items(const Vec<Element> &items, const Vec<FabMenuItemFrame> &frame, bool expanded, bool visible,
+auto menu_items(const Vec<FabMenuItem> &items, const Vec<FabMenuItemFrame> &frame, bool expanded, bool visible,
                 FloatingActionButtonMenuOptions options) -> Element {
     Vec<Element> children;
     for (usize index {}; index < items.len(); ++index) {
         const auto &item = items[index];
-        const auto &key = item.data().key;
+        const auto &key = item.key;
         const auto at = menu_item_index(frame, key, index);
         const auto alpha = at ? frame[*at].alpha : 0;
         const auto width = at ? frame[*at].width : 0;
         const bool enabled = expanded && alpha > 0 && width > 0;
         auto content =
-            provide({ fab_menu_width.provides(StableValue { Some(ButtonWidthReveal { width, options.horizontal }) }) }, item);
+            provide({ fab_menu_width.provides(StableValue { Some(ButtonWidthReveal { width, options.horizontal }) }) }, item.content);
         auto tile = compose::Stack { rstd::move(content) }.style(NodeStyleBuilder {}
                                                                      .horizontal(options.horizontal)
                                                                      .hit_self(false)
@@ -1046,12 +1051,24 @@ auto floating_action_button_menu_item(FloatingActionButtonMenuItemArgs options) 
 
 auto floating_action_button_menu(FloatingActionButtonMenuArgs args) -> Element {
     const auto source = compose::compiler::context()->source();
-    auto &[trigger, expanded, dismiss, items, options] = args;
-    if (!valid_alignment(options.horizontal) ||
+    auto &[trigger, expanded, dismiss, items, entries, options] = args;
+    if ((!items.is_empty() && !entries.is_empty()) || !valid_alignment(options.horizontal) ||
         (options.max_items_height && (!finite(*options.max_items_height) || *options.max_items_height <= 0)))
         vui::compose::fail(ComposeError(ComposeStage::Evaluation, Some(UiError::InvalidValue)));
     const auto theme = current_theme();
-    auto menu = rstd::rc::make_rc<Vec<Element>>(rstd::move(items));
+    Vec<FabMenuItem> children;
+    children.reserve(items.len() + entries.len());
+    for (auto &item : items)
+        children.push({ {}, rstd::move(item) });
+    for (auto &entry : entries) {
+        for (const auto &child : children)
+            if (child.key && *child.key == entry.key)
+                vui::compose::fail(ComposeError(ComposeStage::Key));
+        auto group = compose::group(entry.key);
+        auto content = entry.content.compose(entry.key);
+        children.push({ Some(rstd::move(entry.key)), rstd::move(content) });
+    }
+    auto menu = rstd::rc::make_rc<Vec<FabMenuItem>>(rstd::move(children));
     auto content = Content { [expanded, dismiss, trigger, menu, options, scheme = theme.motion, source]() -> Element {
         auto state = compose::state(Vec<FabMenuItemFrame> {});
         const auto frame = compose::snapshot(state);

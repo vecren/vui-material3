@@ -1,5 +1,6 @@
 export module vui.material3:components.buttons.button_group;
 import :components.buttons.button;
+import :components.popups.dropdown_menu;
 import vui.material3.tokens.button;
 
 using namespace rstd::prelude;
@@ -28,7 +29,7 @@ struct ButtonGroupItemScope {
 };
 
 using ButtonGroupItemSlot = ContentFor<const ButtonGroupItemScope &>;
-using ButtonGroupMenuSlot = ContentFor<ClickAction>;
+using ButtonGroupMenuSlot = ContentFor<const MenuItemScope &>;
 using ButtonGroupOverflowSlot = ContentFor<ClickAction>;
 using ButtonGroupOverflowPresentation = ContentFor<Element, compose::NodeRef, compose::Content, ClickAction, bool>;
 
