@@ -116,12 +116,12 @@ auto selection_indicator(const ChipContentScope &scope) -> Element {
     return decorative(symbol(VectorIcon { slice<IconPathSegment>::from_array(segments) }, scope.icon_size, scope.color)
                           .unwrap());
 }
+} // namespace
 
-struct CloseMark {
+struct [[pmacro::derive("rstd::PartialEq")]] CloseMark {
     using Node = CloseMark;
     Color color;
-    auto eq(const CloseMark &other) const noexcept -> bool { return color == other.color; }
-    auto ne(const CloseMark &other) const noexcept -> bool { return !eq(other); }
+
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
     auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = *this;
@@ -140,7 +140,6 @@ struct CloseMark {
         return context.draw_content();
     }
 };
-} // namespace
 } // namespace vui::material3
 
 namespace rstd {

@@ -66,15 +66,13 @@ auto checked_path() -> const Path & {
     static const auto path = Path::create(slice<PathCommand>::from_array(outline)).unwrap();
     return path;
 }
+} // namespace
 
-struct CardDecoration {
+struct [[pmacro::derive("rstd::PartialEq")]] CardDecoration {
     using Node = CardDecoration;
     Color layer, checked_icon;
     bool right_to_left;
 
-    auto operator==(const CardDecoration &) const -> bool = default;
-    auto eq(const CardDecoration &other) const noexcept -> bool { return *this == other; }
-    auto ne(const CardDecoration &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
     auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = *this;
@@ -105,6 +103,7 @@ struct CardDecoration {
     }
 };
 
+namespace {
 struct CardOptions {
     CardVariant variant { CardVariant::Filled };
     bool enabled { true }, right_to_left {}, dragged {}, show_checked_icon { true };

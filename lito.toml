@@ -22,8 +22,8 @@ vui = { version = "0.1.1", pub = true, features = ["image"] }
 vui-compose-plugin = { version = "0.1.1" }
 vui-tools = { version = "0.1.1", usage = "tool", condition = "feature.l10n" }
 vectext = { version = "0.1.1" }
-rstd-std = { version = "0.1.17" }
-rstd-macro = { version = "0.1.5" }
+rstd-std = { version = "0.1.21" }
+rstd-macro = { version = "0.1.21" }
 
 [dev-dependencies]
 vui-host = { version = "0.1.1" }

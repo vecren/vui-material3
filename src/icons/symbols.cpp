@@ -49,8 +49,9 @@ struct SymbolPaint {
     Scalar size;
     Color color;
 
-    auto eq(const SymbolPaint &other) const noexcept -> bool { return layout.id() == other.layout.id() && size == other.size && color == other.color; }
-    auto ne(const SymbolPaint &other) const noexcept -> bool { return !eq(other); }
+    auto operator==(const SymbolPaint &other) const -> bool {
+        return layout.id() == other.layout.id() && size == other.size && color == other.color;
+    }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
     auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = *this;

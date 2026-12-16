@@ -22,17 +22,16 @@ namespace vui::material3 {
 namespace {
 constexpr usize recent_limit { 8 };
 constexpr Scalar sheet_padding = 16;
+constexpr Scalar well_diameter = 28, well_ring = 3, well_gap = 2;
 
 auto hex_color(Argb color) -> String { return rstd::format("#{:08X}", color); }
+}
 
-struct ColorSwatchPaint {
+struct [[pmacro::derive("rstd::PartialEq")]] ColorSwatchPaint {
     using Node = ColorSwatchPaint;
     Color color, outline;
     bool circle;
 
-    auto operator==(const ColorSwatchPaint &) const -> bool = default;
-    auto eq(const ColorSwatchPaint &other) const noexcept -> bool { return *this == other; }
-    auto ne(const ColorSwatchPaint &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(*this); }
     auto update(Node &value, BehaviorContext &) const -> ComposeResult<empty> {
         value = *this;
@@ -61,21 +60,10 @@ struct ColorSwatchPaint {
     }
 };
 
-auto swatch(Argb value, Color outline, Scalar size, bool circle) -> Element {
-    return native(LayoutKind::Leaf)
-        .style(NodeStyleBuilder {}.width(size).height(size).hit_test_visible(false).build())
-        .behavior(ColorSwatchPaint { color_from_argb(value), outline, circle });
-}
-
-constexpr Scalar well_diameter = 28, well_ring = 3, well_gap = 2;
-
-struct WellFace {
+struct [[pmacro::derive("rstd::PartialEq")]] WellFace {
     using Node = WellFace;
     Color color;
 
-    auto operator==(const WellFace &) const -> bool = default;
-    auto eq(const WellFace &other) const noexcept -> bool { return *this == other; }
-    auto ne(const WellFace &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(*this); }
     auto update(Node &node, BehaviorContext &) const -> ComposeResult<empty> {
         node = *this;
@@ -106,6 +94,13 @@ struct WellFace {
         return Ok(empty {});
     }
 };
+
+namespace {
+auto swatch(Argb value, Color outline, Scalar size, bool circle) -> Element {
+    return native(LayoutKind::Leaf)
+        .style(NodeStyleBuilder {}.width(size).height(size).hit_test_visible(false).build())
+        .behavior(ColorSwatchPaint { color_from_argb(value), outline, circle });
+}
 
 auto wheel_button_face(Argb value, const Theme &theme) -> Element {
     constexpr Scalar width = 80, height = 32, trailing = height + 6, gap = 2;

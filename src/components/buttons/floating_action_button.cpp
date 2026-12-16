@@ -442,14 +442,13 @@ struct FabMotion {
         return Ok(empty {});
     }
 };
+} // namespace
 
-struct FabReveal {
+struct [[pmacro::derive("rstd::PartialEq")]] FabReveal {
     using Node = FabRevealState;
     Scalar progress;
     Alignment origin;
 
-    auto eq(const FabReveal &other) const noexcept -> bool { return progress == other.progress && origin == other.origin; }
-    auto ne(const FabReveal &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node { progress, origin }); }
     auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = { progress, origin };
@@ -457,6 +456,7 @@ struct FabReveal {
     }
 };
 
+namespace {
 struct FabMenuMotion {
     using Node = FabMenuMotionState;
     compose::State<Vec<FabMenuItemFrame>> frame;

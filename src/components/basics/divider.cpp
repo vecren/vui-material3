@@ -37,17 +37,14 @@ struct DividerLayout {
         return Ok(node);
     }
 };
+}
 
-struct DividerSurface {
+struct [[pmacro::derive("rstd::PartialEq")]] DividerSurface {
     using Node = DividerSurface;
     Color color;
     Scalar start, end;
     bool vertical;
 
-    friend auto operator==(const DividerSurface &, const DividerSurface &) -> bool = default;
-
-    auto eq(const DividerSurface &other) const noexcept -> bool { return *this == other; }
-    auto ne(const DividerSurface &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
     auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = *this;
@@ -66,6 +63,7 @@ struct DividerSurface {
     }
 };
 
+namespace {
 auto divider(DividerOptions options, bool vertical, const Theme &theme, source_location source) -> Element {
     const auto color = options.color.unwrap_or(theme.colors.get(tokens::DividerTokens::Color));
     require(color.valid() && finite(options.thickness) && options.thickness >= 0 && finite(options.start_inset) &&

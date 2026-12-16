@@ -182,14 +182,14 @@ struct AnimateSheet {
         return Ok(empty {});
     }
 };
+}
 
-struct SheetScrim {
+struct [[pmacro::derive("rstd::PartialEq")]] SheetScrim {
     using Node = SheetScrim;
+    [[pmacro::helper("rstd::PartialEq", skip)]]
     Rc<SheetMotionFrame> frame;
     Color color;
 
-    auto eq(const SheetScrim &other) const noexcept -> bool { return color == other.color; }
-    auto ne(const SheetScrim &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node { frame.clone(), color }); }
 
     auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
@@ -217,7 +217,6 @@ struct SheetScrim {
         return Ok(empty {});
     }
 };
-}
 
 auto sheet_transition(Scalar target, bool enter_from_hidden, ContentFor<const SheetTransition &> render,
                       source_location source, MotionRole hide_motion) -> Element {

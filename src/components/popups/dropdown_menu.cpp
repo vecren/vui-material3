@@ -467,12 +467,7 @@ struct MenuGroupStyle {
     Option<ButtonBorder> border;
     SpringSpec motion;
 
-    auto operator==(const MenuGroupStyle &other) const -> bool {
-        return shape == other.shape && inactive_shape == other.inactive_shape && fill == other.fill &&
-               shadow == other.shadow && elevation == other.elevation && motion == other.motion &&
-               bool(border) == bool(other.border) &&
-               (!border || (border->color == other.border->color && border->width == other.border->width));
-    }
+    auto operator==(const MenuGroupStyle &) const -> bool = default;
 };
 
 struct MenuGroupState {
@@ -586,13 +581,10 @@ auto MenuGroupState::attach(BehaviorContext &context, Weak<MenuGroupState> recei
         }));
 }
 
-namespace {
-struct MenuGroup {
+struct [[pmacro::derive("rstd::PartialEq")]] MenuGroup {
     using Node = MenuGroupState;
     MenuGroupStyle style;
 
-    auto eq(const MenuGroup &other) const noexcept -> bool { return style == other.style; }
-    auto ne(const MenuGroup &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node { style }); }
     auto update(Node &state, BehaviorContext &context) const -> ComposeResult<empty> {
         const auto motion_changed = state.style.motion != style.motion;
@@ -604,7 +596,6 @@ struct MenuGroup {
         return Ok(empty {});
     }
 };
-} // namespace
 
 auto legacy_dropdown_menu_content(Vec<Element> items, LegacyDropdownMenuOptions options, source_location source)
     -> Element {

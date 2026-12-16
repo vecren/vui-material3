@@ -9,8 +9,7 @@ using namespace rstd::prelude;
 using namespace vui::compose;
 
 namespace vui::material3 {
-namespace {
-struct SurfacePaint {
+struct [[pmacro::derive("rstd::PartialEq")]] SurfacePaint {
     using Node = SurfacePaint;
     ShapeSpec shape;
     Color color;
@@ -18,9 +17,6 @@ struct SurfacePaint {
     Option<BorderStroke> border;
     bool right_to_left;
 
-    auto operator==(const SurfacePaint &) const -> bool = default;
-    auto eq(const SurfacePaint &other) const noexcept -> bool { return *this == other; }
-    auto ne(const SurfacePaint &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
     auto update(Node &node, BehaviorContext &) const -> ComposeResult<empty> {
         node = *this;
@@ -41,6 +37,7 @@ struct SurfacePaint {
     }
 };
 
+namespace {
 struct SurfaceBox {
     Option<ShapeSpec> clip;
     bool right_to_left {};

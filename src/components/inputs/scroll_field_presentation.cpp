@@ -223,13 +223,10 @@ auto ScrollFieldTextState::attach(BehaviorContext &context, Weak<ScrollFieldText
     }));
 }
 
-namespace {
-struct ScrollFieldSurface {
+struct [[pmacro::derive("rstd::PartialEq")]] ScrollFieldSurface {
     using Node = ScrollFieldSurfaceState;
     ScrollFieldSurfaceStyle style;
 
-    auto eq(const ScrollFieldSurface &other) const noexcept -> bool { return style == other.style; }
-    auto ne(const ScrollFieldSurface &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node { style }); }
 
     auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
@@ -238,6 +235,7 @@ struct ScrollFieldSurface {
     }
 };
 
+namespace {
 struct AnimateScrollFieldText {
     using Node = ScrollFieldTextState;
     ScrollFieldTextStyle style;

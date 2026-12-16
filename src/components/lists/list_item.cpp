@@ -19,19 +19,12 @@ auto ListItemScope::text(ref<str> label, source_location source) const -> Elemen
     return compose::text(label, source).color(color).format(text_style.view());
 }
 
-namespace {
-using namespace tokens::ListTokens;
-
-struct ListItemSurface {
+struct [[pmacro::derive("rstd::PartialEq")]] ListItemSurface {
     using Node = ListItemSurface;
     ShapeSpec shape;
     Color color;
     bool right_to_left;
 
-    friend auto operator==(const ListItemSurface &, const ListItemSurface &) -> bool = default;
-
-    auto eq(const ListItemSurface &other) const noexcept -> bool { return *this == other; }
-    auto ne(const ListItemSurface &other) const noexcept -> bool { return !eq(other); }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
     auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = *this;
@@ -51,6 +44,9 @@ struct ListItemSurface {
         return drawn;
     }
 };
+
+namespace {
+using namespace tokens::ListTokens;
 
 auto slot(const OptionalListItemSlot &custom, ref<str> default_text, ref<str> identity, const ListItemScope &style,
           source_location source) -> Option<Element> {

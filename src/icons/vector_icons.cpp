@@ -35,8 +35,7 @@ struct IconPaint {
     Path path;
     Color color;
 
-    auto eq(const IconPaint &other) const noexcept -> bool { return color == other.color && path.commands() == other.path.commands(); }
-    auto ne(const IconPaint &other) const noexcept -> bool { return !eq(other); }
+    auto operator==(const IconPaint &other) const -> bool { return color == other.color && path == other.path; }
     auto create() const -> ComposeResult<Node> { return Ok(Node(*this)); }
     auto update(Node &state, BehaviorContext &) const -> ComposeResult<empty> {
         state = *this;
