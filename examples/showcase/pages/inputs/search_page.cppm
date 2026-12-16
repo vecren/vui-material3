@@ -1,6 +1,7 @@
 export module vui.material3.showcase:pages.inputs.search_page;
 import :shared.style;
 import :icons;
+import :pages.inputs.component_search;
 
 using namespace rstd::prelude;
 using namespace rstd::literals;
@@ -30,8 +31,14 @@ struct SearchShowcaseState {
 
 namespace showcase {
 namespace {
-struct Entry {
-    ref<str> name, detail;
+using search::components;
+using search::Entry;
+using search::lower;
+
+struct SearchAttempt {
+    Serial number {};
+    bool simulate_failure {};
+    friend auto operator==(const SearchAttempt &, const SearchAttempt &) -> bool = default;
 };
 
 constexpr auto docked_size = SearchBarSize::ExtraSmall;
@@ -48,24 +55,6 @@ constexpr Entry destinations[] {
     { "Tokyo"_str, "Japan"_str },
 };
 
-constexpr Entry components[] {
-    { "Button"_str, "Actions"_str },
-    { "Cards"_str, "Containment"_str },
-    { "Dialog"_str, "Containment"_str },
-    { "Menu"_str, "Selection"_str },
-    { "Search"_str, "Navigation"_str },
-    { "Slider"_str, "Selection"_str },
-    { "Snackbar"_str, "Communication"_str },
-    { "Text fields"_str, "Input"_str },
-    { "Tooltip"_str, "Communication"_str },
-};
-
-auto lower(ref<str> value) -> String {
-    auto text = String::make(value);
-    text.as_mut_str().make_ascii_lowercase();
-    return text;
-}
-
 auto search_label(SearchExample example) -> ref<str> {
     return example == SearchExample::FullScreen ? "Search destinations"_str : "Search components"_str;
 }
@@ -79,7 +68,7 @@ void submit(State<String> submitted, State<SearchExample> active, ref<str> query
 auto example_section(const Theme &theme, Scalar width, State<SearchExample> active, SearchExample example,
                      const SearchExampleState &state) -> Element {
     const bool full = example == SearchExample::FullScreen;
-    const auto title = full ? "Top app bar"_str : "Docked"_str;
+    const auto title = full ? "Top app bar"_str : "Docked · asynchronous search"_str;
     auto open = vui::material3::ClickAction { [active, example] {
         (void)active.set(example);
     } };
@@ -149,6 +138,32 @@ auto result_rows(const Theme &theme, SearchExample example, const SearchExampleS
     const auto editing = compose::read(state.query->value());
     const auto filter = lower(editing.display.text()->trim());
     const auto needle = filter.as_str();
+    const bool background = example == SearchExample::Docked && !needle->is_empty();
+    search::Results results { search::Status::Ready };
+    Option<Element> action;
+    if (background) {
+        if (active.get() != example)
+            return fragment();
+        auto service = compose::remember([] {
+            return rstd::rc::make_rc<search::ComponentSearch>();
+        });
+        auto attempt = compose::state(compose::Key { needle }, SearchAttempt {});
+        const auto request = attempt.get();
+        auto output = produce_state(search::Results {}, { needle, request.number }, [service, query = filter.clone(), fail = request.simulate_failure](UiSender<search::Results> sender) mutable {
+            return service.get()->start(query.clone(), fail, rstd::move(sender));
+        });
+        results = compose::read(output);
+        if (results.status != search::Status::Loading) {
+            const auto failed = results.status == search::Status::Failed;
+            action = Some(button({
+                .label = failed ? "Retry"_Str : "Simulate error"_Str,
+                .on_click = [attempt, request, failed] {
+                    (void)attempt.set({ request.number + 1, !failed });
+                },
+                .variant = ButtonVariant::Text,
+            }));
+        }
+    }
     const auto body_style = NodeStyleBuilder {}.horizontal(Alignment::Stretch).hit_self(false).build();
     auto palette = list_item_colors(theme);
     palette.normal.container = { 0, 0, 0, 0 };
@@ -156,9 +171,9 @@ auto result_rows(const Theme &theme, SearchExample example, const SearchExampleS
         return symbol(symbols::search(), scope.icon_size, scope.color).unwrap();
     } };
     Vec<Element> rows;
-    for (const auto &entry : entries) {
-        if (!needle->is_empty() && !lower(entry.name).as_str()->contains(needle) &&
-            !lower(entry.detail).as_str()->contains(needle))
+    for (usize i {}; i < entries.len(); ++i) {
+        const auto &entry = entries[i];
+        if (background ? !results.matches[i.to_primitive()] : !entry.matches(needle))
             continue;
         auto item = list_item({
             .headline = String::make(entry.name),
@@ -175,8 +190,11 @@ auto result_rows(const Theme &theme, SearchExample example, const SearchExampleS
         if (needle->is_empty() && rows.len() == usize(4))
             break;
     }
-    const auto heading = rows.is_empty() ? "No matches"_str : needle->is_empty() ? "Suggestions"_str
-                                                                                 : "Results"_str;
+    const auto heading = results.status == search::Status::Loading  ? "Searching…"_str
+                         : results.status == search::Status::Failed ? "Search failed"_str
+                         : rows.is_empty()                          ? "No matches"_str
+                         : needle->is_empty()                       ? "Suggestions"_str
+                                                                    : "Results"_str;
     auto caption =
         compose::Stack { label(heading, theme, TypographyRole::LabelMedium, theme.colors.on_surface_variant) }.style(
             NodeStyleBuilder {}.padding(16).horizontal(Alignment::Stretch).hit_self(false).build());
@@ -184,6 +202,8 @@ auto result_rows(const Theme &theme, SearchExample example, const SearchExampleS
     children.push(rstd::move(caption));
     for (auto &item : rows)
         children.push(rstd::move(item));
+    if (action)
+        children.push(action.unwrap());
     return scroll_view(compose::Column { rstd::move(children) }.style(body_style), { .motion = { .enabled = true } })
         .style(NodeStyleBuilder {}.horizontal(Alignment::Stretch).vertical(Alignment::Stretch).build());
 }
