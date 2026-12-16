@@ -190,8 +190,9 @@ auto toolbar_action(ToolbarActionArgs args) -> ButtonGroupItem {
                 .enabled = action->enabled,
                 .right_to_left = scope.right_to_left,
                 .checked = action->checked,
+                .selected = action->selected,
                 .position = scope.position,
-                .leading = action->icon,
+                .leading = action->menu_icon ? *action->menu_icon : action->icon,
             });
         },
         options

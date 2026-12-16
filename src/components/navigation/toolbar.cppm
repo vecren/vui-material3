@@ -47,6 +47,9 @@ struct ToolbarActionArgs {
     bool enabled { true };
     IconButtonVariant variant { IconButtonVariant::Standard };
     Option<bool> checked;
+    // A selected menu entry can open a panel without toggling the toolbar button.
+    Option<bool> selected;
+    OptionalButtonSlot menu_icon;
     Option<TooltipOptions> tooltip;
     DismissOrder dismiss_order { DismissOrder::AfterAction };
     Scalar preferred_width {}, weight {};
