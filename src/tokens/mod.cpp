@@ -104,6 +104,9 @@ Typography::Typography() {
     }
 }
 
+// Clang 23 can crash emitting the style array destructor in a reduced BMI consumer.
+Typography::~Typography() = default;
+
 auto Typography::get(TypographyRole role) const -> TypographyStyle {
     const auto index = unsigned(role);
     return styles_[index < unsigned(TypographyRole::Count) ? index : unsigned(TypographyRole::LabelLarge)];

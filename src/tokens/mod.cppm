@@ -56,6 +56,12 @@ class Typography {
 
   public:
     Typography();
+    Typography(const Typography &) = default;
+    Typography(Typography &&) = default;
+    auto operator=(const Typography &) -> Typography & = default;
+    auto operator=(Typography &&) -> Typography & = default;
+    ~Typography();
+
     auto get(TypographyRole role) const -> TypographyStyle;
     void set(TypographyRole role, TypographyStyle style);
     friend auto operator==(const Typography &, const Typography &) -> bool = default;
