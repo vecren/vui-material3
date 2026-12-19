@@ -1,6 +1,6 @@
 [package]
 name = "vui-material3-tsx"
-version = "0.1.1"
+version = "0.1.2"
 license = "MIT OR Apache-2.0"
 standard = "c++23"
 
@@ -15,11 +15,11 @@ host-exceptions = false
 rtti = false
 
 [dependencies]
-vui-material3 = "0.1.1"
-vui-tools = { version = "0.1.2", usage = "tool", default-features = false, features = ["js"] }
-vui-compose-plugin = "0.1.1"
+vui-material3 = "0.1.2"
+vui-tools = { version = "0.1.4", usage = "tool", default-features = false, features = ["js"] }
+vui-compose-plugin = "0.1.4"
 vui-examples = "0.1.0"
-vui = { version = "0.1.2", features = ["js"] }
+vui = { version = "0.1.4", features = ["js"] }
 rstd-std = "0.1.19"
 rstd-nostd = { version = "0.1.5", usage = "link", condition = 'target.os == "linux" || target.os == "windows"' }
 

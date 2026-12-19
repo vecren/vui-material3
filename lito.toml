@@ -1,6 +1,6 @@
 [package]
 name = "vui-material3"
-version = "0.1.1"
+version = "0.1.2"
 authors = ["hypengw <hypengwip@gmail.com>"]
 license = "MIT OR Apache-2.0"
 
@@ -22,15 +22,15 @@ enables = ["vui-host/debug"]
 
 [dependencies]
 licolor = { version = "0.1.0" }
-vui = { version = "0.1.1", pub = true, features = ["image"] }
-vui-compose-plugin = { version = "0.1.1" }
-vui-tools = { version = "0.1.1", usage = "tool", condition = "feature.l10n" }
-vectext = { version = "0.1.1" }
+vui = { version = "0.1.4", pub = true, features = ["image"] }
+vui-compose-plugin = { version = "0.1.4" }
+vui-tools = { version = "0.1.4", usage = "tool", condition = "feature.l10n" }
+vectext = { version = "0.1.3" }
 rstd-std = { version = "0.1.21" }
 rstd-macro = { version = "0.1.21" }
 
 [dev-dependencies]
-vui-host = { version = "0.1.1" }
+vui-host = { version = "0.1.4" }
 rstd-nostd = { version = "0.1.5", usage = "link", condition = 'target.os == "linux" || target.os == "windows"' }
 
 [[example]]

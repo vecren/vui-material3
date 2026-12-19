@@ -1,3 +1,17 @@
+<release version="0.1.2" date="2026-12-19">
+  <description>
+    <ul>
+      <li>Configure the minimum touch target size with Theme::minimum_interactive_size. The default is 48 logical pixels.</li>
+      <li>Add label_tooltip and toolbar_action. Use ToolbarActionArgs::selected and menu_icon to customize the overflow menu independently of the toolbar button.</li>
+      <li>Use keyed FabMenuEntry values for dynamic floating action button menus or keep using positional items for fixed menus.</li>
+      <li>Add fade-through and horizontal shared-axis navigation transitions.</li>
+      <li>Support custom center content in window_title_bar and scale the control buttons with the title bar height.</li>
+      <li>Stop bottom sheet motion at the hidden edge when dismissing a sheet.</li>
+      <li>Add a TSX example with bindings for button and linear_wavy_progress_indicator. Building the example requires Lito 0.8.22 or later.</li>
+      <li>Enable the debug feature to connect Showcase to vui-mcp. Use --compact to start with a narrow window.</li>
+    </ul>
+  </description>
+</release>
 <release version="0.1.1" date="2026-12-13">
   <description>
     <ul>
