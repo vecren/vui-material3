@@ -699,6 +699,10 @@ auto showcase_content(Borrowed<Showcase> owner, bool initial_diagnostics) -> Ele
 
 auto showcase::run(int argc, char **argv) -> int {
     bool run_smoke {}, run_picker_smoke {}, frameless {}, diagnostics {}, open_color_picker {};
+    Index width = Index(initial_size.width);
+#if LITO_FEAT_DEBUG && !defined(__wasm__)
+    vui::debug::Options debug {};
+#endif
     auto shadow = ClientShadow::Default;
     auto transparency = WindowTransparency::Default;
     for (int i = 1; i < argc; ++i) {
@@ -709,6 +713,27 @@ auto showcase::run(int argc, char **argv) -> int {
             run_picker_smoke = true;
         else if (argument && *argument == "--diagnostics"_str)
             diagnostics = true;
+        else if (argument && *argument == "--compact"_str)
+            width = 420;
+#if LITO_FEAT_DEBUG && !defined(__wasm__)
+        else if (argument && *argument == "--debug-port"_str && i + 1 < argc && !debug.port && !debug.socket) {
+            auto value = CStr::from_ptr(argv[++i]).to_str();
+            auto port = rstd::from_str<u16>(value.unwrap_or(""_str));
+            if (!port || *port == u16()) {
+                eprintln("Expected a TCP port from 1 to 65535");
+                return 2;
+            }
+            debug.port = port->to_primitive();
+        }
+#if defined(__linux__) && !defined(__ANDROID__)
+        else if (argument && *argument == "--debug-socket"_str && i + 1 < argc && !debug.port && !debug.socket)
+            debug.socket = argv[++i];
+#endif
+        else if (argument && *argument == "--debug-write"_str)
+            debug.write = true;
+        else if (argument && *argument == "--debug-inspect"_str)
+            debug.inspect = true;
+#endif
         else if (argument && *argument == "--color-picker"_str)
             open_color_picker = true;
         else if (argument && *argument == "--frameless"_str)
@@ -724,12 +749,26 @@ auto showcase::run(int argc, char **argv) -> int {
         else if (argument && *argument == "--shadow=none"_str)
             shadow = ClientShadow::None;
         else {
-            eprintln("usage: showcase [--smoke|--smoke-pickers] [--diagnostics] [--color-picker] "
+            eprintln("usage: showcase [--smoke|--smoke-pickers] [--diagnostics] [--color-picker] [--compact] "
+#if LITO_FEAT_DEBUG && !defined(__wasm__)
+                     "[--debug-port PORT"
+#if defined(__linux__) && !defined(__ANDROID__)
+                     " | --debug-socket PATH"
+#endif
+                     "] [--debug-write] [--debug-inspect] "
+#endif
                      "[--frameless] [--transparent|--opaque] "
                      "[--shadow=default|subtle|none]");
             return 2;
         }
     }
+#if LITO_FEAT_DEBUG && !defined(__wasm__)
+    const bool debugging = debug.socket || debug.port;
+    if ((debugging && (run_smoke || run_picker_smoke)) || (!debugging && (debug.write || debug.inspect))) {
+        eprintln("Debug permissions require a debug endpoint. Disable the built-in smoke driver when using one.");
+        return 2;
+    }
+#endif
     if (run_smoke && !ShowcaseSmoke::verify_icon_pixels()) {
         eprintln("Showcase vector icon pixels failed validation");
         return 1;
@@ -737,7 +776,7 @@ auto showcase::run(int argc, char **argv) -> int {
 
     Application app;
     auto opened = app.open({ .title = "Vui Material 3 Showcase",
-                             .width = Index(initial_size.width),
+                             .width = width,
                              .height = Index(initial_size.height),
                              .validation = false,
                              .decoration = frameless ? WindowDecoration::Frameless : WindowDecoration::Client,
@@ -757,6 +796,17 @@ auto showcase::run(int argc, char **argv) -> int {
                     *applied == WindowTransparency::Transparent ? "transparent"_str : "opaque"_str);
     }
     app.window().set_minimum_size(320, 320).unwrap();
+#if LITO_FEAT_DEBUG && !defined(__wasm__)
+    Option<vui::debug::WindowLease> lease;
+    if (debugging) {
+        auto attached = vui::debug::attach(app, debug);
+        if (!attached) {
+            eprintln("Could not attach Vui debug service: {}", attached.unwrap_err().as_str());
+            return 1;
+        }
+        lease = Some(attached.unwrap());
+    }
+#endif
     auto &session = app.session();
     auto &ui = session.document();
     auto fonts = Box<SystemTextService>::make();

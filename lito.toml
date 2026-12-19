@@ -16,6 +16,10 @@ rtti = false
 [features.l10n]
 default = false
 
+[features.debug]
+default = false
+enables = ["vui-host/debug"]
+
 [dependencies]
 licolor = { version = "0.1.0" }
 vui = { version = "0.1.1", pub = true, features = ["image"] }
