@@ -100,7 +100,11 @@ struct SheetMotionDriver {
             motion.spring.retarget(target, motion.time, spec);
             const auto value = max(Scalar(0), motion.spring.sample(motion.time).value);
             rstd_try(motion.publish(value), Err(MotionError::Unavailable));
-            sheet_running = motion.spring.running(motion.time);
+            // Overshoot past the hidden edge must not keep an invisible modal blocking input.
+            if (target == 0 && value == 0)
+                motion.spring.snap(0, motion.time);
+            else
+                sheet_running = motion.spring.running(motion.time);
             if (motion.scrim_fade)
                 motion.scrim_fade->retarget(target == 0 ? 0 : 1, motion.time);
         }
