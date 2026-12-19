@@ -19,6 +19,25 @@ using rstd::cmp::min;
 
 namespace vui::material3 {
 namespace {
+constexpr Serial page_duration = Serial(tokens::MotionTokens::DurationLong1) * 1'000'000;
+
+auto wraps_height(const PageDialogOptions &options) -> bool {
+    return options.presentation == PageDialogPresentation::Centered && !options.height;
+}
+
+auto page_easing(Scalar progress) -> Scalar {
+    return motion_easing(MotionEasing::Emphasized, progress);
+}
+
+auto page_frame(const TransitionSample &sample, Scalar progress) -> TransitionFrame {
+    const auto pose = [](Size size, Scalar opacity) -> LayerPose {
+        constexpr Scalar shrunk = .92;
+        const auto scale = shrunk + (1 - shrunk) * opacity;
+        return { { .a = scale, .d = scale, .tx = size.width * (1 - scale) / 2, .ty = size.height * (1 - scale) / 2 }, opacity };
+    };
+    return { pose(sample.incoming_size, progress), pose(sample.outgoing_size, 1 - progress) };
+}
+
 auto valid_insets(Insets insets) -> bool {
     return insets.valid() && finite(insets.left + insets.right) && finite(insets.top + insets.bottom);
 }
@@ -109,19 +128,53 @@ auto slot_box(Element content, ref<str> key) -> Element {
 
 auto page_dialog_height_animation() -> ContentSizeAnimation {
     return { .axis = SizeAnimationAxis::Vertical,
-             .duration_ns = Serial(tokens::MotionTokens::DurationLong1) * 1'000'000,
-             .easing = [](Scalar t) {
-                 return motion_easing(MotionEasing::Emphasized, t);
-             },
+             .duration_ns = page_duration,
+             .easing = page_easing,
              .snap_on_constraints_change = true };
 }
 
 auto page_dialog_height_transform() -> SizeTransform {
     return { .sample = [](const SizeTransformSample &sample) -> Size {
-        const auto t = sample.predictive ? sample.progress : motion_easing(MotionEasing::Emphasized, sample.progress);
+        const auto t = sample.predictive ? sample.progress : page_easing(sample.progress);
         const auto from = sample.initial_size.height;
         return { sample.target_size.width, from + (sample.target_size.height - from) * t };
     } };
+}
+
+auto page_dialog_navigation_options(const PageDialogOptions &dialog, Option<SpringSpec> predictive_pop)
+    -> NavDisplayOptions {
+    const auto timed = [](LayerOrder order) -> TimedTransition {
+        return { { [](const TransitionSample &sample) {
+                      return page_frame(sample, page_easing(sample.progress));
+                  },
+                   order },
+                 page_duration };
+    };
+    NavDisplayOptions options;
+    options.transitions.push = Some(timed(LayerOrder::IncomingAbove));
+    options.transitions.pop = Some(timed(LayerOrder::OutgoingAbove));
+    options.transitions.replace = Some(timed(LayerOrder::IncomingAbove));
+    if (predictive_pop)
+        options.transitions.predictive_pop = Some(PredictiveTransition {
+            { [](const TransitionSample &sample) {
+                 return page_frame(sample, sample.progress);
+             },
+              LayerOrder::OutgoingAbove },
+            *predictive_pop });
+    if (wraps_height(dialog) && dialog.size_motion == DialogSizeMotion::None)
+        options.size_transform = page_dialog_height_transform();
+    return options;
+}
+
+auto page_dialog_destination(Element app_bar, Element content, DialogSizeMotion size_motion) -> Element {
+    const auto source = compose::compiler::context()->source();
+    const auto page = current_page();
+    auto body = slot_box(rstd::move(content), "body"_str);
+    if (size_motion == DialogSizeMotion::Height && page && page->phase == PagePhase::Current)
+        body = rstd::move(body).modifier(Modifier {}.animate_content_size(page_dialog_height_animation()));
+    return element(PageDialogPane { .presentation = PageDialogPresentation::Centered, .has_app_bar = true },
+                   elements({ slot_box(rstd::move(app_bar), "app-bar"_str), rstd::move(body) }),
+                   source);
 }
 
 auto page_dialog(PageDialogArgs slots) -> Element {
@@ -155,7 +208,7 @@ auto page_dialog(PageDialogArgs slots) -> Element {
         element(PageDialogPane { options.presentation, options.content_insets, options.width, options.height, options.max_width, options.max_height, has_app_bar },
                 rstd::move(children),
                 source);
-    if (centered && !options.height && options.size_motion == DialogSizeMotion::Height)
+    if (wraps_height(options) && options.size_motion == DialogSizeMotion::Height)
         pane = rstd::move(pane).modifier(Modifier {}.animate_content_size(page_dialog_height_animation()));
     auto surface = surface_frame(colors.provide(rstd::move(pane)), shape, colors.background, 0, {}, options.right_to_left, source)
                        .style(presentation->style())

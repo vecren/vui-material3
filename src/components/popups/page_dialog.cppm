@@ -39,6 +39,14 @@ struct [[pmacro::derive("rstd::Clone")]] PageDialogOptions {
     DialogSizeMotion size_motion { DialogSizeMotion::None };
 };
 
+// Leave the outer size_motion at None to synchronize the height with navigation.
+auto page_dialog_navigation_options(const PageDialogOptions &dialog, Option<SpringSpec> predictive_pop = {})
+    -> compose::NavDisplayOptions;
+
+// Measure the app bar first so the scrollable body only gets the remaining height.
+[[vui::compose]]
+auto page_dialog_destination(Element app_bar, Element content, DialogSizeMotion size_motion = DialogSizeMotion::None) -> Element;
+
 // Mount in a window_popup_host overlay for a window-wide scrim and modal input scope.
 struct [[pmacro::derive("rstd::Clone")]] PageDialogArgs {
     Action<void(PopupCloseReason)> on_dismiss_request;
